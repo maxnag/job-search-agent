@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.12.0](https://github.com/maxnag/job-search-agent/compare/v0.11.1...v0.12.0) (2026-11-28)
+
+
+### Features
+
+* run the api and the web on the mac by command ([#39](https://github.com/maxnag/job-search-agent/issues/39)) ([9dbc351](https://github.com/maxnag/job-search-agent/commit/9dbc3511ee8748b1e23ef5be75e9b42da5f82d2a))
+
 ## [0.11.1](https://github.com/maxnag/job-search-agent/compare/v0.11.0...v0.11.1) (2026-11-28)
 
 
