@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.11.1](https://github.com/maxnag/job-search-agent/compare/v0.11.0...v0.11.1) (2026-11-28)
+
+
+### Bug Fixes
+
+* **api:** report truncated ollama answers as LLM_OUTPUT_TRUNCATED ([#37](https://github.com/maxnag/job-search-agent/issues/37)) ([f70454f](https://github.com/maxnag/job-search-agent/commit/f70454f87661c3120278a588b78f6f9a1016d08e))
+
 ## [0.11.0](https://github.com/maxnag/job-search-agent/compare/v0.10.0...v0.11.0) (2026-11-28)
 
 
