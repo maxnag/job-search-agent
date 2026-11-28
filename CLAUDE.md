@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-> **Last synced commit:** `d29ff19` (web UI phase 1 — vacancies)
+> **Last synced commit:** `7ab7cff` (web UI phase 2 — companies, sources, resumes)
 > Run `git log 89ee529..HEAD --stat` to see what changed since this doc was last updated.
 > Plus run `git status --short` and also include these changes when docs update.
 > Keep this file under 200 lines — detail belongs in `docs/`, `.claude/rules/` (path-scoped) or a skill.
@@ -84,8 +84,8 @@ pnpm install                           # respects minimumReleaseAge (7 days)
 pnpm db:migrate && pnpm db:migrate:test  # apply migrations to the dev and the test database
 pnpm db:seed                           # reference data and default llm_settings, idempotent; db:seed:dev — demo data
 # every command below: --help for its options and examples, needs neither the database nor Redis
-pnpm cv:import <file> --profile <name> # resume → new version of a profile (PDF); prints the profile, re-matches vacancies
-pnpm sources:add <url> [--name <company>]  # add a career page or an ATS board (any link to it); a board is read once
+pnpm cv:import <file> --profile <name> # resume → new version of a profile (PDF); re-matches vacancies; the web uploads too
+pnpm sources:add <url> [--name <company>]  # add a career page or an ATS board; a board is read once; the web adds too
 pnpm sources:discover [--dry-run]      # find ATS boards by web search, cards to Telegram; --dry-run stores nothing
 pnpm sources:scan [--source <id>] [--force]  # scan career pages now; the running API extracts what was queued
 pnpm vacancies:report [options]        # positions with stage and reason; filters by source, stage, verdict, reason, …
@@ -124,7 +124,7 @@ job alerts   ─► email queue  ─► (LLM tells the kind by headers) ─► L
 - **Both channels converge** into one extraction step and one set of filters
 - **Career pages** are rows of `sources`, fetched by code — `html` or `rendered` (headless Playwright, scrolled), a numbered list followed page after page by code; the crawler obeys `robots.txt`, makes one request at a time per site with random pauses, and stops a source on 403 / 429 / captcha (ADR-017). The LLM picks vacancy links by number, code screens them by the profiles' preferences before any extraction (ADR-018)
 - **ATS boards** (Comeet, Greenhouse, Lever) are `ats` sources read through their public APIs by the same crawler, a shorter pause for an API; country and work mode come from the system, the LLM reads only titles (ADR-021)
-- **Discovery** builds web search queries (Brave) from the profiles, keeps only the board a result URL leads to — results are never stored — and offers a board with fitting positions as a Telegram card; the owner adds or ignores it
+- **Discovery** builds web search queries (Brave) from the profiles, keeps only the board a result URL leads to — results are never stored — and stores a board with fitting positions as a candidate; the owner adds or ignores it in the web (tab *Candidates*), a Telegram card tells only of the boards a run found
 - **Browser agent** only for sites whose list answers a form: it drives Playwright once and saves a **recipe**; later runs replay it without an LLM
 - **Web text is untrusted** (ADR-020): LLM steps that read it have no tools, the text is fenced in the prompt, hidden elements are dropped, fields are clipped, and no request reaches a private address
 - **Job-alert e-mails** (ADR-022): every `JOB_MAIL_INTERVAL_MINUTES` the last `JOB_MAIL_LOOKBACK_HOURS` of the mailbox are read over IMAP, read-only, each e-mail once (`job_mail_messages`, keyed by `Message-ID`). The LLM tells the kind from the headers only; only a job alert has its body fetched and is read like a listing — it closes nothing. Its sender domain is a `job_mail` source
@@ -133,7 +133,7 @@ job alerts   ─► email queue  ─► (LLM tells the kind by headers) ─► L
 - **Dedup** by URL and by normalized `company + title` (lowercase, legal suffixes like Ltd/Inc stripped) within one country
 - **Queues** (BullMQ, Redis): `search`, `email`, `extract` (`EXTRACT_CONCURRENCY`, `1` for Ollama — it serves one request at a time), `notify` (one message a second). Schedules are Job Schedulers (`upsertJobScheduler`); Bull Board is mounted as a NestJS route
 - **MCP servers** (ADR-023) are entry points of the API over a Nest context without queues; `jobs-db` answers the owner's questions in Claude Code / Claude Desktop — six read tools and `record_action`, the same choice a card button stores. Logs go to stderr — stdout is the protocol. `browser`, `gmail`, `notify` come with the agents that need them
-- **Web UI** (ADR-025): Next.js is the only door to the API (`/api/vacancies`) — server components read it through one server-only client, the browser never knows its address; language in the address (`/en`, `/uk`), filters in the query string, Mantine; a phone is told by `User-Agent`, view choices live in `jsa-` cookies
+- **Web UI** (ADR-025): Next.js is the only door to the API (`/api/vacancies`, `/api/companies`, `/api/sources`, `/api/resumes`) — server components read it through one server-only client, the browser never knows its address; language in the address (`/en`, `/uk`), filters in the query string, Mantine; a phone is told by `User-Agent`, view choices live in `jsa-` cookies. A source and a resume are added from the web by the same code as the commands; a company is the normalized name of the dedup key
 - **Telegram cards on events** (ADR-019): a `fit` / `almost` vacancy at once, a closed or changed one the owner saw, a stopped source, a company board from discovery (*Add as a source / Ignore*); buttons *Interested / Skip / Applied* are stored, and a choice from any channel is ticked under every card of the vacancy (ADR-026). The owner sends the CV themselves
 
 Details: [docs/project-brief.md](docs/project-brief.md), decisions: [docs/decisions.md](docs/decisions.md).

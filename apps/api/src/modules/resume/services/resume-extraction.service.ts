@@ -39,6 +39,7 @@ export class ResumeExtractionService {
    * @param {string} text
    *
    * @throws {Error} `LLM_OUTPUT_SCHEMA_INVALID` if the answer does not match the schema
+   * @throws {Error} `RESUME_NOT_RECOGNIZED` if the LLM tells the document is not a resume — nothing is stored
    *
    * @returns {Promise<IExtractedResume>}
    */
@@ -50,6 +51,13 @@ export class ResumeExtractionService {
       prompt: text,
       schema: resumeExtractionSchema
     });
+
+    if (!data.is_resume) {
+      this.logger.warn({ message: 'Document is not a resume', model });
+
+      throw new Error('RESUME_NOT_RECOGNIZED: the document is not a resume — the profile is not changed');
+    }
+
     const now = new Date();
     const skills = normalizeResumeSkills(data, now);
     const languages = normalizeResumeLanguages(data.languages);

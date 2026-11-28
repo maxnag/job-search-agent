@@ -1,4 +1,5 @@
-import type { ResumeImportStatusEnum } from '../enums/resume-import-status.enum.js';
+import type { ResumeImportStatusEnum } from '@job-agent/shared';
+
 import type { IExtractedResume } from './extracted-resume.interface.js';
 
 /**
@@ -11,6 +12,32 @@ export interface IResumeImportRequest {
    * @var {string}
    */
   readonly filePath: string;
+
+  /**
+   * Profile name; created on the first import
+   *
+   * @var {string}
+   */
+  readonly profileName: string;
+}
+
+/**
+ * The content of a resume file to import into a profile
+ */
+export interface IResumeContentImportRequest {
+  /**
+   * File name; its extension picks the parser
+   *
+   * @var {string}
+   */
+  readonly fileName: string;
+
+  /**
+   * Content of the file
+   *
+   * @var {Buffer}
+   */
+  readonly content: Buffer;
 
   /**
    * Profile name; created on the first import

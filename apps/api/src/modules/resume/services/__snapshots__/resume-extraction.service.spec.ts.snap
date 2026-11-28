@@ -4,6 +4,10 @@ exports[`ResumeExtractionService (unit) > keeps the bytes of the prompt (golden 
 "You extract structured facts from a resume. You never assess, score or judge the candidate, and you never count
 years — only names and dates as the resume writes them.
 
+- \`is_resume\` — first tell whether the document is a resume (CV) of one person: it lists the jobs they held with their
+  years, their skills, and what they did in each job. A manual, an article, a vacancy, a letter, a book or any other
+  document is not a resume: answer \`false\` and leave every list empty.
+
 - \`positions\` — every job, in the resume's order:
   - \`title\`, \`company\`;
   - \`start\`, \`end\` as \`YYYY\` or \`YYYY-MM\`; \`end\` is null for a current job; null when the resume gives no date;

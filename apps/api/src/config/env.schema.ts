@@ -1,8 +1,19 @@
+import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
 import { z } from 'zod';
 
 import { JobMailProviderEnum, LLMProviderEnum, LogLevelEnum } from '@job-agent/shared';
 
 import { BrowserChannelEnum } from '../modules/crawler/enums/browser-channel.enum.js';
+
+/**
+ * Root of the repository — `src/config` or `dist/config` of `apps/api` is four levels below it. The API runs in
+ * `apps/api`, the commands in the root: a relative path of the settings is read from here, so both see one folder
+ *
+ * @type {string}
+ */
+const REPOSITORY_ROOT = fileURLToPath(new URL('../../../../', import.meta.url));
 
 /**
  * Treat an empty value (`KEY=` in `.env`) as a missing one
@@ -73,7 +84,12 @@ export const envSchema = z
 
     HEALTH_CHECK_TIMEOUT_MS: positiveInt().default(3000),
 
-    STORAGE_DIR: z.string().min(1).default('storage'),
+    STORAGE_DIR: z
+      .string()
+      .min(1)
+      .default('storage')
+      .transform(dir => resolve(REPOSITORY_ROOT, dir)),
+    RESUME_UPLOAD_MAX_BYTES: positiveInt().default(10485760),
 
     HTTP_USER_AGENT: z.preprocess(emptyToUndefined, z.string().min(1).default(DEFAULT_USER_AGENT)),
     HTTP_TIMEOUT_MS: positiveInt().default(20000),

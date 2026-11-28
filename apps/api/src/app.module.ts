@@ -4,6 +4,7 @@ import { LoggerModule } from 'nestjs-pino';
 
 import { createConfigModule } from './config/config-module.factory.js';
 import { loggerParams } from './config/logger-params.helper.js';
+import { CompaniesAPIModule } from './modules/companies-api/companies-a-p-i.module.js';
 import { DatabaseModule } from './modules/database/database.module.js';
 import { ExtractionModule } from './modules/extraction/extraction.module.js';
 import { HealthModule } from './modules/health/health.module.js';
@@ -12,7 +13,9 @@ import { LLMModule } from './modules/llm/l-l-m.module.js';
 import { NotifyModule } from './modules/notify/notify.module.js';
 import { QueuesModule } from './modules/queues/queues.module.js';
 import { RedisModule } from './modules/redis/redis.module.js';
+import { ResumesAPIModule } from './modules/resumes-api/resumes-a-p-i.module.js';
 import { SearchWorkerModule } from './modules/search/search-worker.module.js';
+import { SourcesAPIModule } from './modules/sources-api/sources-a-p-i.module.js';
 import { VacanciesAPIModule } from './modules/vacancies-api/vacancies-a-p-i.module.js';
 
 /**
@@ -31,7 +34,10 @@ import { VacanciesAPIModule } from './modules/vacancies-api/vacancies-a-p-i.modu
     ExtractionModule,
     JobMailWorkerModule,
     NotifyModule,
-    VacanciesAPIModule
+    VacanciesAPIModule,
+    CompaniesAPIModule,
+    SourcesAPIModule,
+    ResumesAPIModule
   ]
 })
 export class AppModule {}

@@ -307,16 +307,26 @@ describe('DiscoveryOrchestrator (unit)', () => {
       ]);
     });
 
-    it('queues cards for unnotified candidates up to the room left and marks them', async () => {
+    it('queues cards for the boards this run proposed, up to the room left, and marks them', async () => {
       candidates.countOpenCards.mockResolvedValue(7);
       candidates.findUnnotified.mockResolvedValue([candidate({ source_candidate_id: 3 }), candidate({ source_candidate_id: 4 })]);
 
       const summary = await subjectUnderTest.discover(false);
 
-      expect(candidates.findUnnotified).toHaveBeenCalledWith(3);
+      expect(candidates.findUnnotified).toHaveBeenCalledWith(3, [40]);
       expect(events.sourceCandidateProposed.mock.calls).toEqual([[{ sourceCandidateId: 3 }], [{ sourceCandidateId: 4 }]]);
       expect(candidates.markNotified).toHaveBeenCalledWith([3, 4]);
       expect(summary.cards).toBe(2);
+    });
+
+    it('asks for no card of an older board when this run proposed nothing', async () => {
+      listings.fetchBoard.mockResolvedValue({ company: null, positions: [position('Designer')] });
+
+      const summary = await subjectUnderTest.discover(false);
+
+      expect(candidates.findUnnotified).toHaveBeenCalledWith(10, []);
+      expect(events.sourceCandidateProposed).not.toHaveBeenCalled();
+      expect(summary.cards).toBe(0);
     });
 
     it.each([10, 12])('queues no card when %i cards are open', async open => {

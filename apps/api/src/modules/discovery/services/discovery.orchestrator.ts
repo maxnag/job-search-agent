@@ -129,8 +129,8 @@ export class DiscoveryOrchestrator {
   /**
    * One discovery run; a dry run reads the boards and stores nothing. The boards of each applicant tracking system are
    * read one after another, the systems side by side — every site still gets one request at a time. At the end cards
-   * of proposed boards not offered yet are queued, the most matching first, so that at most `DISCOVER_MAX_CARDS` wait
-   * for the owner's decision
+   * of the boards this run proposed are queued, the most matching first, so that at most `DISCOVER_MAX_CARDS` wait
+   * for the owner's decision; the rest are decided in the web UI
    *
    * @param {boolean} dryRun
    * @param {(progress: IDiscoveryProgress) => void} [onProgress] Told after every query and every board
@@ -153,7 +153,10 @@ export class DiscoveryOrchestrator {
     const outcomes = results.flatMap(result => (result.status === 'fulfilled' ? result.value : []));
     const discovered = outcomes.filter(outcome => outcome !== undefined);
     const failed = fresh.length - discovered.length;
-    const cards = dryRun ? 0 : await this.queueCards();
+    const proposed = discovered.flatMap(board =>
+      board.status === SourceCandidateStatusEnum.PROPOSED && board.candidateId !== undefined ? [board.candidateId] : []
+    );
+    const cards = dryRun ? 0 : await this.queueCards(proposed);
     const summary = { queries: queries.length, boards: boards.length, known: boards.length - fresh.length, failed, cards, discovered };
 
     this.logger.log({
@@ -339,19 +342,22 @@ export class DiscoveryOrchestrator {
   }
 
   /**
-   * Queue the cards of the proposed boards not offered yet, the most matching first, up to `DISCOVER_MAX_CARDS` cards
-   * waiting for a decision — the cards still open count, however many runs queued them
+   * Queue the cards of the boards this run proposed, the most matching first, up to `DISCOVER_MAX_CARDS` cards waiting
+   * for a decision — the cards still open count, however many runs queued them. Telegram tells only of what this run
+   * found; the boards proposed before and never offered wait in the web UI
+   *
+   * @param {readonly number[]} proposedIds Candidates this run checked and proposed
    *
    * @returns {Promise<number>} The number of cards queued
    */
-  private async queueCards(): Promise<number> {
+  private async queueCards(proposedIds: readonly number[]): Promise<number> {
     const room = this.configService.get('DISCOVER_MAX_CARDS', { infer: true }) - (await this.sourceCandidateRepository.countOpenCards());
 
     if (room <= 0) {
       return 0;
     }
 
-    const candidates = await this.sourceCandidateRepository.findUnnotified(room);
+    const candidates = await this.sourceCandidateRepository.findUnnotified(room, proposedIds);
 
     for (const candidate of candidates) {
       await this.pipelineEventsService.sourceCandidateProposed({ sourceCandidateId: candidate.source_candidate_id });

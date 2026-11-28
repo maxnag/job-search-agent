@@ -69,6 +69,13 @@ export interface IReportPageVacancy {
   readonly company: string;
 
   /**
+   * Key of the company — its normalized name
+   *
+   * @var {string}
+   */
+  readonly companyKey: string;
+
+  /**
    * City
    *
    * @var {string | null}
@@ -102,6 +109,13 @@ export interface IReportPageVacancy {
    * @var {VacancyStageEnum}
    */
   readonly stage: VacancyStageEnum;
+
+  /**
+   * Why the code screened it out before extraction; null for any other stage
+   *
+   * @var {string | null}
+   */
+  readonly skipReason: string | null;
 
   /**
    * Name of its source

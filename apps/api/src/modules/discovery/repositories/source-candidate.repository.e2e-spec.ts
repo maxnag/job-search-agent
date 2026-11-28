@@ -171,12 +171,14 @@ describe('SourceCandidateRepository (e2e)', () => {
 
       await repository.markNotified([told.source_candidate_id]);
 
-      expect((await repository.findUnnotified(10)).map(row => row.source_candidate_id)).toEqual([
+      const ids = [many, few, alsoFew, told].map(row => row.source_candidate_id);
+
+      expect((await repository.findUnnotified(10, ids)).map(row => row.source_candidate_id)).toEqual([
         many.source_candidate_id,
         few.source_candidate_id,
         alsoFew.source_candidate_id
       ]);
-      expect(await repository.findUnnotified(1)).toHaveLength(1);
+      expect(await repository.findUnnotified(1, ids)).toHaveLength(1);
     });
 
     it('counts as open only the cards sent for candidates still undecided', async () => {

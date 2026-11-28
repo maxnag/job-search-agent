@@ -1,0 +1,111 @@
+import { fireEvent, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { ATSKindEnum, SourceFetchModeEnum } from '@job-agent/shared';
+
+import { addSourceAction } from '@/app/[locale]/sources/actions';
+import { SourceAddErrorEnum } from '@/sources/source-add-error.enum';
+
+import { renderWithProviders } from '../../../test/render';
+import { AddSourceForm } from './add-source-form';
+
+vi.mock('@/app/[locale]/sources/actions', () => ({ addSourceAction: vi.fn() }));
+
+/**
+ * Open the window of the form
+ *
+ * @returns {Promise<void>}
+ */
+async function open(): Promise<void> {
+  renderWithProviders(<AddSourceForm phone={false} />);
+  await userEvent.click(screen.getByRole('button', { name: 'Add a source' }));
+  await screen.findByLabelText(/Link to the career page/);
+}
+
+describe('AddSourceForm', () => {
+  afterEach(() => {
+    vi.mocked(addSourceAction).mockReset();
+  });
+
+  it('says under the link it is missing, before anything is sent', async () => {
+    await open();
+    await userEvent.click(screen.getByRole('button', { name: 'Add' }));
+
+    expect(screen.getByText('Give the link to the career page.')).toBeDefined();
+    expect(addSourceAction).not.toHaveBeenCalled();
+  });
+
+  it('says under the link it is not http(s), and clears it on typing', async () => {
+    await open();
+    await userEvent.type(screen.getByLabelText(/Link to the career page/), 'ftp://careers.example.com');
+    await userEvent.click(screen.getByRole('button', { name: 'Add' }));
+
+    expect(screen.getByText('This is not an http(s) link.')).toBeDefined();
+    await userEvent.type(screen.getByLabelText(/Link to the career page/), 'x');
+    expect(screen.queryByText('This is not an http(s) link.')).toBeNull();
+  });
+
+  it('sends a right link and shows what was added, the link kept in its field', async () => {
+    vi.mocked(addSourceAction).mockResolvedValue({
+      answer: {
+        created: true,
+        scanQueued: true,
+        source: { sourceId: 29, name: 'Example', url: 'https://careers.example.com/jobs', fetchMode: SourceFetchModeEnum.HTML },
+        board: null,
+        positions: null,
+        passing: null,
+        located: null
+      },
+      error: null
+    });
+    await open();
+    await userEvent.type(screen.getByLabelText(/Link to the career page/), 'https://careers.example.com/jobs');
+    await userEvent.click(screen.getByRole('button', { name: 'Add' }));
+
+    expect(await screen.findByText('Added: Example (HTML page)')).toBeDefined();
+    expect(screen.getByText('Its first scan is queued.')).toBeDefined();
+    expect(screen.getByLabelText<HTMLInputElement>(/Link to the career page/).value).toBe('https://careers.example.com/jobs');
+  });
+
+  it('shows why the API refused the link', async () => {
+    vi.mocked(addSourceAction).mockResolvedValue({ answer: null, error: SourceAddErrorEnum.BOARD_UNREADABLE });
+    await open();
+    await userEvent.type(screen.getByLabelText(/Link to the career page/), 'https://jobs.lever.co/nobody');
+    await userEvent.click(screen.getByRole('button', { name: 'Add' }));
+
+    expect(await screen.findByText('The board was not read — nothing added.')).toBeDefined();
+  });
+
+  it('says a name too long under the name', async () => {
+    await open();
+    await userEvent.type(screen.getByLabelText(/Link to the career page/), 'https://careers.example.com');
+    fireEvent.change(screen.getByLabelText('Company'), { target: { value: 'x'.repeat(201) } });
+    await userEvent.click(screen.getByRole('button', { name: 'Add' }));
+
+    expect(screen.getByText('The name is too long — 200 characters at most.')).toBeDefined();
+    expect(addSourceAction).not.toHaveBeenCalled();
+  });
+
+  it('names a link that already is a source, and the positions of a board it read', async () => {
+    vi.mocked(addSourceAction).mockResolvedValue({
+      answer: {
+        created: false,
+        scanQueued: false,
+        source: { sourceId: 3, name: 'Acme', url: 'https://jobs.lever.co/acme', fetchMode: SourceFetchModeEnum.ATS },
+        board: { kind: ATSKindEnum.LEVER, board: 'acme' },
+        positions: 20,
+        passing: 4,
+        located: 18
+      },
+      error: null
+    });
+    await open();
+    await userEvent.type(screen.getByLabelText(/Link to the career page/), 'https://jobs.lever.co/acme');
+    await userEvent.click(screen.getByRole('button', { name: 'Add' }));
+
+    expect(await screen.findByText('Already a source: Acme')).toBeDefined();
+    expect(screen.getByText('20 positions, 4 pass the company and place screening')).toBeDefined();
+    expect(screen.queryByText('Its first scan is queued.')).toBeNull();
+  });
+});

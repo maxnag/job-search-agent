@@ -62,8 +62,9 @@ is dropped before the LLM. The text of a vacancy comes from the posting API; a p
 
 Discovery finds new boards: code builds web search queries from the profiles (Brave Search API,
 `site:<board domain> <country> "<role>"`), keeps only the board each result URL leads to, lists the new boards
-through their APIs and stores what the systems answered in `source_candidates`. A board with fitting positions
-becomes a Telegram card — *Add as a source* or *Ignore*; the owner decides. Search results are never stored.
+through their APIs and stores what the systems answered in `source_candidates`. A board with fitting positions is
+proposed; the owner decides — *Add* or *Ignore* — on the tab *Candidates* of the web, or under the Telegram card that
+a run sends for the boards it found. Search results are never stored.
 `pnpm sources:discover [--dry-run]` runs it by hand; it also runs weekly on `DISCOVER_CRON`.
 
 ### Browser agent for search forms
@@ -112,8 +113,8 @@ The worst finding decides: `fit` / `almost` / `no_fit`, each with its reasons. A
 extracted vacancy without the LLM.
 
 **Telegram cards, on events:** a `fit` or `almost` vacancy at once, with buttons *Interested*, *Skip*, *Applied*;
-a closed or changed vacancy the owner already saw; a stopped source; a company board the discovery found, with
-*Add as a source* / *Ignore*. `no_fit` is never sent. Presses are stored and
+a closed or changed vacancy the owner already saw; a stopped source; a company board the latest discovery run found,
+with *Add as a source* / *Ignore*. `no_fit` is never sent. Presses are stored and
 used to tune the rules; a choice made by a button, in the web UI or through the MCP server is ticked under every
 message of its vacancy (ADR-026). The owner sends the CV themselves.
 

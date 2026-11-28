@@ -1,0 +1,233 @@
+import { type DeepMocked, createMock } from '@golevelup/ts-vitest';
+import { BadRequestException, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
+import { Test, type TestingModule } from '@nestjs/testing';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
+import {
+  ATSKindEnum,
+  SourceCandidateDecisionEnum,
+  SourceCandidateStatusEnum,
+  SourceFetchModeEnum,
+  SourceStatusEnum
+} from '@job-agent/shared';
+
+import { CrawlErrorCodeEnum } from '../../crawler/enums/crawl-error-code.enum.js';
+import { CrawlError } from '../../crawler/errors/crawl.error.js';
+import type { SourceCandidateRowType } from '../../discovery/interfaces/source-candidate-row.interface.js';
+import { SourceCandidateRepository } from '../../discovery/repositories/source-candidate.repository.js';
+import { SourceCandidateService } from '../../discovery/services/source-candidate.service.js';
+import type { SourceRowType } from '../../search/interfaces/source-row.interface.js';
+import { SourceRegistrationService } from '../../search/services/source-registration.service.js';
+import { SourceScanOrchestrator } from '../../search/services/source-scan.orchestrator.js';
+import { SourceListRepository } from '../repositories/source-list.repository.js';
+import { SourcesAPIService } from './sources-a-p-i.service.js';
+
+const SOURCE = {
+  source_id: 29,
+  source_name: 'Example',
+  source_url: 'https://careers.example.com/jobs',
+  source_fetch_mode: SourceFetchModeEnum.HTML
+} as SourceRowType;
+
+describe('SourcesAPIService (unit)', () => {
+  let moduleFixture: TestingModule;
+  let subjectUnderTest: SourcesAPIService;
+  let registration: DeepMocked<SourceRegistrationService>;
+  let scans: DeepMocked<SourceScanOrchestrator>;
+  let decisions: DeepMocked<SourceCandidateService>;
+  let list: DeepMocked<SourceListRepository>;
+  let candidates: DeepMocked<SourceCandidateRepository>;
+
+  beforeEach(async () => {
+    registration = createMock<SourceRegistrationService>();
+    scans = createMock<SourceScanOrchestrator>();
+    decisions = createMock<SourceCandidateService>();
+    list = createMock<SourceListRepository>();
+    candidates = createMock<SourceCandidateRepository>();
+    moduleFixture = await Test.createTestingModule({
+      providers: [
+        SourcesAPIService,
+        { provide: SourceRegistrationService, useValue: registration },
+        { provide: SourceScanOrchestrator, useValue: scans },
+        { provide: SourceCandidateService, useValue: decisions },
+        { provide: SourceListRepository, useValue: list },
+        { provide: SourceCandidateRepository, useValue: candidates }
+      ]
+    }).compile();
+
+    subjectUnderTest = moduleFixture.get(SourcesAPIService);
+  });
+
+  afterEach(async () => {
+    await moduleFixture.close();
+  });
+
+  it('should be defined', () => {
+    expect(subjectUnderTest).toBeDefined();
+  });
+
+  describe('findAll', () => {
+    it('passes the filter on and answers ISO dates, null kept', async () => {
+      list.findAll.mockResolvedValue([
+        {
+          sourceId: 3,
+          name: 'Acme',
+          url: 'https://job-boards.greenhouse.io/acme',
+          fetchMode: SourceFetchModeEnum.ATS,
+          isActive: true,
+          status: SourceStatusEnum.OK,
+          lastScanAt: new Date('2026-11-28T06:00:00Z'),
+          lastError: null,
+          lastVacancyAt: null,
+          vacancies: 16,
+          openVacancies: 12,
+          fit: 2,
+          almost: 3
+        }
+      ]);
+
+      const sources = await subjectUnderTest.findAll({ active: true, countries: ['IL'] });
+
+      expect(list.findAll).toHaveBeenCalledWith({ active: true, countries: ['IL'] });
+      expect(sources[0]).toMatchObject({ lastScanAt: '2026-11-28T06:00:00.000Z', lastVacancyAt: null });
+    });
+  });
+
+  describe('findCandidates', () => {
+    it('gives each candidate the link of its board and the source it became', async () => {
+      list.findCandidates.mockResolvedValue([
+        {
+          sourceCandidateId: 7,
+          atsKind: ATSKindEnum.LEVER,
+          board: 'northwind',
+          company: 'Northwind',
+          status: SourceCandidateStatusEnum.ADDED,
+          positions: 20,
+          matching: 4,
+          unknown: 1,
+          examples: ['Senior Backend Engineer'],
+          checkedAt: new Date('2026-11-27T10:00:00Z'),
+          notifiedAt: null,
+          sourceId: 31,
+          sourceName: 'Northwind'
+        },
+        {
+          sourceCandidateId: 8,
+          atsKind: ATSKindEnum.GREENHOUSE,
+          board: 'contoso',
+          company: 'Contoso',
+          status: SourceCandidateStatusEnum.PROPOSED,
+          positions: 5,
+          matching: 1,
+          unknown: 0,
+          examples: [],
+          checkedAt: new Date('2026-11-27T10:00:00Z'),
+          notifiedAt: new Date('2026-11-27T10:01:00Z'),
+          sourceId: null,
+          sourceName: null
+        }
+      ]);
+
+      const [added, proposed] = await subjectUnderTest.findCandidates(SourceCandidateStatusEnum.PROPOSED);
+
+      expect(list.findCandidates).toHaveBeenCalledWith(SourceCandidateStatusEnum.PROPOSED);
+      expect(added).toMatchObject({ boardURL: 'https://jobs.lever.co/northwind', source: { sourceId: 31, name: 'Northwind' } });
+      expect(proposed).toMatchObject({
+        boardURL: 'https://job-boards.greenhouse.io/contoso',
+        source: null,
+        notifiedAt: '2026-11-27T10:01:00.000Z'
+      });
+    });
+  });
+
+  describe('create', () => {
+    it('queues the first scan of a new source', async () => {
+      registration.add.mockResolvedValue({ source: SOURCE, created: true });
+
+      const answer = await subjectUnderTest.create({ url: SOURCE.source_url, name: 'Example' });
+
+      expect(registration.add).toHaveBeenCalledWith({ url: SOURCE.source_url, name: 'Example' });
+      expect(scans.queueScan).toHaveBeenCalledWith(29);
+      expect(answer).toEqual({
+        created: true,
+        scanQueued: true,
+        source: { sourceId: 29, name: 'Example', url: SOURCE.source_url, fetchMode: SourceFetchModeEnum.HTML },
+        board: null,
+        positions: null,
+        passing: null,
+        located: null
+      });
+    });
+
+    it('queues no scan for a link that already is a source, and answers what a board gave', async () => {
+      registration.add.mockResolvedValue({
+        source: { ...SOURCE, source_fetch_mode: SourceFetchModeEnum.ATS },
+        created: false,
+        board: { kind: ATSKindEnum.LEVER, board: 'northwind' },
+        positions: 20,
+        passing: 4,
+        located: 18
+      });
+
+      const answer = await subjectUnderTest.create({ url: SOURCE.source_url });
+
+      expect(scans.queueScan).not.toHaveBeenCalled();
+      expect(answer).toMatchObject({ created: false, scanQueued: false, positions: 20, passing: 4, located: 18 });
+    });
+
+    it('answers SOURCE_URL_INVALID for a link the registration refuses', async () => {
+      registration.add.mockRejectedValue(new Error('SOURCE_URL_INVALID: mailto:x is not an http(s) link'));
+
+      await expect(subjectUnderTest.create({ url: 'mailto:x' })).rejects.toThrow(BadRequestException);
+    });
+
+    it.each([
+      ['a board not fetched', new CrawlError(CrawlErrorCodeEnum.FETCH_FAILED, 'timeout')],
+      ['a board answer of an unknown shape', new Error('ATS_RESPONSE_INVALID: no jobs')]
+    ])('answers SOURCE_BOARD_UNREADABLE for %s, and adds nothing', async (_case, error) => {
+      registration.add.mockRejectedValue(error);
+
+      await expect(subjectUnderTest.create({ url: 'https://jobs.lever.co/nobody' })).rejects.toMatchObject({
+        response: { code: 'SOURCE_BOARD_UNREADABLE' }
+      });
+      await expect(subjectUnderTest.create({ url: 'https://jobs.lever.co/nobody' })).rejects.toThrow(UnprocessableEntityException);
+      expect(scans.queueScan).not.toHaveBeenCalled();
+    });
+
+    it('passes on any other failure', async () => {
+      registration.add.mockRejectedValue(new Error('database down'));
+
+      await expect(subjectUnderTest.create({ url: SOURCE.source_url })).rejects.toThrow('database down');
+    });
+  });
+
+  describe('decide', () => {
+    it('applies the decision as a card button does and names the source an added board became', async () => {
+      decisions.decide.mockResolvedValue(SourceCandidateStatusEnum.ADDED);
+      candidates.findOne.mockResolvedValue({ source_id: 31 } as SourceCandidateRowType);
+
+      await expect(subjectUnderTest.decide(7, SourceCandidateDecisionEnum.ADD)).resolves.toEqual({
+        status: SourceCandidateStatusEnum.ADDED,
+        sourceId: 31
+      });
+      expect(decisions.decide).toHaveBeenCalledWith(7, SourceCandidateDecisionEnum.ADD);
+    });
+
+    it('answers no source for an ignored board', async () => {
+      decisions.decide.mockResolvedValue(SourceCandidateStatusEnum.IGNORED);
+      candidates.findOne.mockResolvedValue({ source_id: null } as SourceCandidateRowType);
+
+      await expect(subjectUnderTest.decide(7, SourceCandidateDecisionEnum.IGNORE)).resolves.toEqual({
+        status: SourceCandidateStatusEnum.IGNORED,
+        sourceId: null
+      });
+    });
+
+    it('answers SOURCE_CANDIDATE_NOT_FOUND for a candidate that does not exist', async () => {
+      decisions.decide.mockResolvedValue(undefined);
+
+      await expect(subjectUnderTest.decide(99, SourceCandidateDecisionEnum.ADD)).rejects.toThrow(NotFoundException);
+      expect(candidates.findOne).not.toHaveBeenCalled();
+    });
+  });
+});

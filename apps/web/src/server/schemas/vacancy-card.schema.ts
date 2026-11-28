@@ -17,6 +17,7 @@ export const vacancyCardSchema = z.object({
   vacancyId: z.number().int(),
   title: z.string(),
   company: z.string(),
+  companyKey: z.string(),
   city: z.string().nullable(),
   country: z.string().nullable(),
   workMode: z.enum(WorkModeEnum).nullable(),

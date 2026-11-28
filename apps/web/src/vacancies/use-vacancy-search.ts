@@ -4,6 +4,7 @@ import { useTransition } from 'react';
 
 import { usePathname, useRouter } from '@/i18n/navigation';
 
+import type { IVacancySearchDefaults } from './vacancy-search-defaults.interface';
 import { toVacancyQuery } from './vacancy-search.helper';
 import type { VacancySearchType } from './vacancy-search.schema';
 
@@ -31,10 +32,11 @@ interface IVacancySearchControl {
  * The change runs in a transition — the current page stays on screen, dimmed, until the new one is ready
  *
  * @param {VacancySearchType} search The filters of the page shown now
+ * @param {IVacancySearchDefaults} defaults The defaults of the list, left out of the address
  *
  * @returns {IVacancySearchControl}
  */
-export function useVacancySearch(search: VacancySearchType): IVacancySearchControl {
+export function useVacancySearch(search: VacancySearchType, defaults: IVacancySearchDefaults): IVacancySearchControl {
   const router = useRouter();
   const pathname = usePathname();
   const [isPending, startTransition] = useTransition();
@@ -47,7 +49,7 @@ export function useVacancySearch(search: VacancySearchType): IVacancySearchContr
    * @returns {void}
    */
   function update(changes: Partial<VacancySearchType>): void {
-    const query = toVacancyQuery({ ...search, page: 1, ...changes }).toString();
+    const query = toVacancyQuery({ ...search, page: 1, ...changes }, defaults).toString();
 
     startTransition(() => {
       router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });

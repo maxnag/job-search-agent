@@ -2,10 +2,9 @@ import { Injectable, Logger, OnApplicationBootstrap, OnApplicationShutdown } fro
 import { ConfigService } from '@nestjs/config';
 import { Bot, type CallbackQueryContext, type Context, GrammyError, type InlineKeyboard } from 'grammy';
 
-import { SourceCandidateStatusEnum, type VacancyActionKindEnum } from '@job-agent/shared';
+import { type SourceCandidateDecisionEnum, SourceCandidateStatusEnum, type VacancyActionKindEnum } from '@job-agent/shared';
 
 import type { IEnv } from '../../../config/env.schema.js';
-import type { SourceCandidateDecisionEnum } from '../../discovery/enums/source-candidate-decision.enum.js';
 import { SourceCandidateService } from '../../discovery/services/source-candidate.service.js';
 import { PipelineEventsService } from '../../vacancies/services/pipeline-events.service.js';
 import { CANDIDATE_DATA, candidateKeyboard } from '../helpers/source-candidate-card.helper.js';

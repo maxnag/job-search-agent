@@ -10,11 +10,13 @@ export class APIClientError extends Error {
    * @param {APIErrorCodeEnum} code
    * @param {string} message
    * @param {unknown} [cause]
+   * @param {string} [apiCode] The code the API answered an error with — `REQUEST_INVALID`, `SOURCE_URL_INVALID` …
    */
   constructor(
     readonly code: APIErrorCodeEnum,
     message: string,
-    cause?: unknown
+    cause?: unknown,
+    readonly apiCode?: string
   ) {
     super(message, { cause });
     this.name = APIClientError.name;

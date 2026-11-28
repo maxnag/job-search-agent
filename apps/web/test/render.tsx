@@ -2,9 +2,9 @@ import { MantineProvider } from '@mantine/core';
 import { type RenderResult, render } from '@testing-library/react';
 import { type Locale, NextIntlClientProvider } from 'next-intl';
 
-import en from '../messages/en.json';
-import uk from '../messages/uk.json';
 import { formats } from '../src/i18n/formats';
+import en from '../src/i18n/messages/en.json';
+import uk from '../src/i18n/messages/uk.json';
 
 const MESSAGES = { en, uk } as const;
 

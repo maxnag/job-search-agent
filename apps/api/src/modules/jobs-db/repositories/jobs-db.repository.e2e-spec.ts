@@ -87,6 +87,7 @@ describe('JobsDBRepository (e2e)', () => {
         sourceName: 'Northwind careers',
         title: 'Backend Developer',
         company: 'Northwind',
+        companyKey: 'northwind',
         city: 'Haifa',
         country: 'IL',
         workMode: WorkModeEnum.HYBRID,

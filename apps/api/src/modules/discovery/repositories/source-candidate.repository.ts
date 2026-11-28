@@ -51,20 +51,26 @@ export class SourceCandidateRepository {
   }
 
   /**
-   * Proposed candidates whose card was not queued yet, the most matching positions first
+   * Proposed candidates among the given ones whose card was not queued yet, the most matching positions first
    *
    * @param {number} limit
+   * @param {readonly number[]} sourceCandidateIds
    *
    * @returns {Promise<SourceCandidateRowType[]>}
    */
-  async findUnnotified(limit: number): Promise<SourceCandidateRowType[]> {
+  async findUnnotified(limit: number, sourceCandidateIds: readonly number[]): Promise<SourceCandidateRowType[]> {
+    if (sourceCandidateIds.length === 0) {
+      return [];
+    }
+
     return this.databaseService.db
       .select()
       .from(sourceCandidates)
       .where(
         and(
           eq(sourceCandidates.source_candidate_status, SourceCandidateStatusEnum.PROPOSED),
-          isNull(sourceCandidates.source_candidate_notified_at)
+          isNull(sourceCandidates.source_candidate_notified_at),
+          inArray(sourceCandidates.source_candidate_id, [...sourceCandidateIds])
         )
       )
       .orderBy(desc(sourceCandidates.source_candidate_matching), asc(sourceCandidates.source_candidate_id))

@@ -5,10 +5,9 @@ import { Test, type TestingModule } from '@nestjs/testing';
 import { Bot, GrammyError, InlineKeyboard } from 'grammy';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { SourceCandidateStatusEnum, VacancyActionKindEnum } from '@job-agent/shared';
+import { SourceCandidateDecisionEnum, SourceCandidateStatusEnum, VacancyActionKindEnum } from '@job-agent/shared';
 
 import { createConfigMock } from '../../../../test/config-service.mock.js';
-import { SourceCandidateDecisionEnum } from '../../discovery/enums/source-candidate-decision.enum.js';
 import { SourceCandidateService } from '../../discovery/services/source-candidate.service.js';
 import { PipelineEventsService } from '../../vacancies/services/pipeline-events.service.js';
 import { candidateKeyboard } from '../helpers/source-candidate-card.helper.js';

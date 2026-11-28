@@ -1,7 +1,7 @@
 'use client';
 
 import { NavLink } from '@mantine/core';
-import { IconBriefcase, IconBuildingSkyscraper, IconWorldWww } from '@tabler/icons-react';
+import { IconBriefcase, IconBuildingSkyscraper, IconFileCv, IconWorldWww } from '@tabler/icons-react';
 import { useTranslations } from 'next-intl';
 
 import { Link, usePathname } from '@/i18n/navigation';
@@ -9,12 +9,13 @@ import { Link, usePathname } from '@/i18n/navigation';
 /**
  * Sections of the menu: address and dictionary key
  *
- * @type {readonly { href: string, key: 'vacancies' | 'companies' | 'sources', icon: typeof IconBriefcase }[]}
+ * @type {readonly { href: string, key: 'vacancies' | 'companies' | 'sources' | 'resumes', icon: typeof IconBriefcase }[]}
  */
 const SECTIONS = [
   { href: '/vacancies', key: 'vacancies', icon: IconBriefcase },
   { href: '/companies', key: 'companies', icon: IconBuildingSkyscraper },
-  { href: '/sources', key: 'sources', icon: IconWorldWww }
+  { href: '/sources', key: 'sources', icon: IconWorldWww },
+  { href: '/resumes', key: 'resumes', icon: IconFileCv }
 ] as const;
 
 /**

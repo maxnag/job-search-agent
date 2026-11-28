@@ -1,8 +1,8 @@
 import { createFormatter, createTranslator } from 'next-intl';
 import { vi } from 'vitest';
 
-import en from '../messages/en.json';
 import { formats } from '../src/i18n/formats';
+import en from '../src/i18n/messages/en.json';
 
 /**
  * Stand-in for `next-intl/server` in a spec: `getTranslations` gives the real English dictionary under the namespace

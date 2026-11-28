@@ -61,6 +61,13 @@ export interface IVacancyReportFilter {
   readonly company?: string;
 
   /**
+   * Key of the company — its normalized name, matched exactly
+   *
+   * @var {string}
+   */
+  readonly companyKey?: string;
+
+  /**
    * Country of the position is one of these ISO codes
    *
    * @var {readonly string[]}

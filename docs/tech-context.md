@@ -96,7 +96,8 @@ Secrets live in `.env` (gitignored); every key is listed in `.env.example`. The 
 | `OLLAMA_URL` | required when `LLM_PROVIDER=ollama` |
 | `EXTRACT_CONCURRENCY` | `1` for Ollama, more for the cloud |
 | `HEALTH_CHECK_TIMEOUT_MS` | limit of each `/health` check |
-| `STORAGE_DIR` | resume files (`profiles/<profile_id>/resumes/<sha256>.<ext>`), relative to the command's working directory |
+| `STORAGE_DIR` | resume files (`profiles/<profile_id>/resumes/<sha256>.<ext>`), a relative path is read from the repository root (the API and the commands share it) |
+| `RESUME_UPLOAD_MAX_BYTES` | largest resume the web may upload (10 MB); the web refuses a larger file before sending it |
 | `JOB_ATTEMPTS`, `JOB_BACKOFF_MS` | attempts of a failed job and the first pause of its exponential backoff |
 | `HTTP_USER_AGENT`, `HTTP_TIMEOUT_MS` | User-Agent of a regular browser for every crawler request; timeout of an `html` request |
 | `CRAWL_DELAY_MIN_MS`, `CRAWL_DELAY_MAX_MS` | random pause after each request to a site; the minimum must not exceed the maximum |
@@ -127,5 +128,6 @@ Secrets live in `.env` (gitignored); every key is listed in `.env.example`. The 
 | `WEB_HOST`, `WEB_PORT` | address and port of the web UI (`127.0.0.1`, `3001`) |
 | `WEB_API_URL` | the API as the web server sees it — `http://<APP_HOST>:<APP_PORT>`; never sent to the browser |
 | `WEB_API_TIMEOUT_MS` | limit of one request of the web server to the API |
+| `WEB_API_SLOW_TIMEOUT_MS` | limit of the slow requests: adding a source (a board is read), uploading a resume (the LLM reads it), deciding a candidate |
 | `WEB_ALLOWED_DEV_ORIGINS` | addresses besides `127.0.0.1` / `localhost` the dev server is opened by, comma-separated — the IP of the machine with `WEB_HOST=0.0.0.0` |
 | `MCP_MAX_ROWS` | most rows a list tool of an MCP server returns, whatever the client asks (default 50) |

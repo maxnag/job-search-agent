@@ -287,6 +287,28 @@ describe('VacancyReportRepository (e2e)', () => {
       sourceId = (await insertSource(database, { source_name: 'Northwind' })).source_id;
     });
 
+    it('selects one company exactly by its key, whatever the spelling, and gives each row its key and skip reason', async () => {
+      const acme = await insertVacancy(database, sourceId, { vacancy_company: 'Acme Ltd.', vacancy_dedup_key: 'acme|backend developer' });
+      const spelled = await insertVacancy(database, sourceId, {
+        vacancy_company: 'ACME',
+        vacancy_dedup_key: 'acme|frontend developer',
+        vacancy_stage: VacancyStageEnum.SKIPPED,
+        vacancy_skip_reason: 'role design is not searched'
+      });
+
+      await insertVacancy(database, sourceId, { vacancy_company: 'Acmex', vacancy_dedup_key: 'acmex|backend developer' });
+
+      const result = await repository.findPage({ companyKey: 'acme' }, NEWEST);
+
+      expect(result.vacancies.map(vacancy => vacancy.vacancyId).sort((left, right) => left - right)).toEqual(
+        [acme.vacancy_id, spelled.vacancy_id].sort((left, right) => left - right)
+      );
+      expect(result.vacancies.find(vacancy => vacancy.vacancyId === spelled.vacancy_id)).toMatchObject({
+        companyKey: 'acme',
+        skipReason: 'role design is not searched'
+      });
+    });
+
     it('counts every position the filter selects and gives the page asked for, newest first among equals', async () => {
       const ids: number[] = [];
 

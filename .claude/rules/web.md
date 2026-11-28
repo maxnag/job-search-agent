@@ -29,14 +29,18 @@ installed version live in `node_modules/next/dist/docs` — read them before wri
 - [ ] Slow data streams in through `<Suspense>` with a fallback; the frame never waits for the API
 - [ ] A redirect that must answer 3xx lives in `redirects()` of `next.config.ts` — a redirect or `notFound()` after
       streaming has started answers 200
+- [ ] A `loading.tsx` wraps only a list, in a route group (`vacancies/(list)/`); a page that may call `notFound()`
+      (a card, a company, `[...rest]`) has no loading boundary above it, so it answers a real 404
+- [ ] A request that waits for a board or an LLM (adding a source, uploading a resume, deciding a candidate) uses
+      `WEB_API_SLOW_TIMEOUT_MS`; every other request `WEB_API_TIMEOUT_MS`
 
 ## Language and addresses
 
 - [ ] The language is the first segment of every address (`/en/…`, `/uk/…`, next-intl, `localePrefix: 'always'`);
       a link goes through `Link` / `getPathname` of `src/i18n/navigation.ts`, never a bare `next/link` with a
       hand-written prefix
-- [ ] Every visible text is a key in both `messages/en.json` and `messages/uk.json` — never a literal in a component;
-      the keys are typed through `AppConfig` (`src/global.ts`)
+- [ ] Every visible text is a key in both `src/i18n/messages/en.json` and `src/i18n/messages/uk.json` — never a
+      literal in a component; the keys are typed through `AppConfig` (`src/global.ts`)
 - [ ] Filters and the page state that a link should keep live in the query string, never only in component state
 - [ ] Every cookie of the web is named with the `jsa-` prefix (`jsa-locale`, `jsa-filters-open`), a library's cookie
       included where it can be renamed — the projects on `localhost` share the cookies of the host, whatever the port
@@ -52,6 +56,18 @@ installed version live in `node_modules/next/dist/docs` — read them before wri
 - [ ] Imports use the `@/` alias for `src/`; relative imports carry no extension — the web resolves modules as a
       bundler, not as `nodenext`
 - [ ] JSDoc on every component, hook and exported function, as in [code-style.md](code-style.md)
+
+## Lists and forms
+
+- [ ] One list of vacancies for every page — `VacancyList` takes the defaults of its page (`VACANCY_SEARCH_DEFAULTS`,
+      none on a company page); a page never copies the list to change its defaults
+- [ ] A default shared by several lists is one constant — the countries are `DEFAULT_COUNTRIES`
+      (`src/search/default-countries.constants.ts`), never a literal `['IL', 'UA']`
+- [ ] Something new is added from the web through `FormModal`: a button, a window, the form mounted anew on each
+      opening; while it sends, the window does not close and the tab asks before leaving
+- [ ] A form has `noValidate` and one Zod check (`*.validator.ts`) run in the browser before sending and again in the
+      Server Action; an error shows under its field from the dictionary. The form is sent by hand
+      (`startTransition` + the action of `useActionState`), never by `action` — React would clear the fields
 
 ## UI
 

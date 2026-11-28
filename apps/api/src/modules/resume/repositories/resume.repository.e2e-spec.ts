@@ -41,7 +41,7 @@ function resumeRequest(profileId: number, fileHash: string, skills: readonly IRe
     filePath: `profiles/${profileId}/${fileHash}.pdf`,
     text: 'Fictional resume text',
     extracted: {
-      data: { positions: [], claimed_skills: [], languages: [] },
+      data: { is_resume: true, positions: [], claimed_skills: [], languages: [] },
       model: 'test-model',
       experienceYears: 7,
       skills,
@@ -133,6 +133,18 @@ describe('ResumeRepository (e2e)', () => {
 
       await expect(repository.findByHash(profileId, 'hash-1')).resolves.toMatchObject({ resume_id: resumeId });
       await expect(repository.findByHash(otherProfileId, 'hash-1')).resolves.toBeUndefined();
+    });
+  });
+
+  describe('setFilePath', () => {
+    it('records where the file of a version is kept', async () => {
+      const { resumeId } = await repository.createCurrent(resumeRequest(profileId, 'hash-1', [typescript]));
+
+      await repository.setFilePath(resumeId, 'profiles/1/resumes/hash-1.pdf');
+
+      await expect(repository.findByHash(profileId, 'hash-1')).resolves.toMatchObject({
+        resume_file_path: 'profiles/1/resumes/hash-1.pdf'
+      });
     });
   });
 

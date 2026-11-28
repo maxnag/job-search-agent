@@ -6,6 +6,7 @@ import { VacancyMatchVerdictEnum } from '@job-agent/shared';
 
 import type { VacancyCardType } from '@/server/schemas/vacancy-card.schema';
 
+import { AnchorLink } from '../anchor-link';
 import { VacancyActions } from './vacancy-actions';
 import { VERDICT_COLORS } from './verdict-badges';
 
@@ -41,7 +42,9 @@ export async function VacancyCard({ vacancy }: Readonly<IVacancyCardProps>): Pro
       <Stack gap={4}>
         <Title order={2}>{vacancy.title}</Title>
         <Group gap="xs">
-          <Text fw={500}>{vacancy.company}</Text>
+          <AnchorLink href={`/companies/${encodeURIComponent(vacancy.companyKey)}`} fw={500} c="inherit" underline="hover">
+            {vacancy.company}
+          </AnchorLink>
           {place ? <Text c="dimmed">· {place}</Text> : null}
           {vacancy.workMode ? <Badge variant="light">{tEnums(`workMode.${vacancy.workMode}`)}</Badge> : null}
           {vacancy.level ? <Badge variant="light">{tEnums(`level.${vacancy.level}`)}</Badge> : null}

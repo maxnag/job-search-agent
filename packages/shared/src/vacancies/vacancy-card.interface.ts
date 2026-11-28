@@ -168,6 +168,13 @@ export interface IVacancyCard {
   readonly company: string;
 
   /**
+   * Key of the company — its normalized name, the address of its page
+   *
+   * @var {string}
+   */
+  readonly companyKey: string;
+
+  /**
    * City
    *
    * @var {string | null}

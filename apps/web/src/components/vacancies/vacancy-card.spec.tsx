@@ -15,6 +15,7 @@ const CARD: VacancyCardType = {
   vacancyId: 7,
   title: 'Backend Developer',
   company: 'Northwind',
+  companyKey: 'northwind',
   city: 'Haifa',
   country: 'IL',
   workMode: WorkModeEnum.HYBRID,

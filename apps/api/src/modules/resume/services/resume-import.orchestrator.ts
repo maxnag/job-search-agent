@@ -4,8 +4,14 @@ import { basename, extname } from 'node:path';
 
 import { Injectable, Logger } from '@nestjs/common';
 
-import { ResumeImportStatusEnum } from '../enums/resume-import-status.enum.js';
-import { type IResumeImportRequest, type IResumeImportResult } from '../interfaces/resume-import.interface.js';
+import { ResumeImportStatusEnum } from '@job-agent/shared';
+
+import {
+  type IResumeContentImportRequest,
+  type IResumeImportRequest,
+  type IResumeImportResult
+} from '../interfaces/resume-import.interface.js';
+import type { ResumeRowType } from '../interfaces/resume-row.interface.js';
 import { ProfileRepository } from '../repositories/profile.repository.js';
 import { ResumeRepository } from '../repositories/resume.repository.js';
 import { ResumeExtractionService } from './resume-extraction.service.js';
@@ -40,8 +46,7 @@ export class ResumeImportOrchestrator {
   ) {}
 
   /**
-   * Import a resume: the same file again changes nothing, a file seen before becomes current again,
-   * a new file is parsed, extracted by the LLM and stored as the current version
+   * Import a resume file from the disk — the command `cv:import`
    *
    * @param {IResumeImportRequest} request
    *
@@ -53,13 +58,36 @@ export class ResumeImportOrchestrator {
    */
   async processImport(request: IResumeImportRequest): Promise<IResumeImportResult> {
     const fileName = basename(request.filePath);
+
+    this.resumeParserRegistry.findOne(fileName);
+
+    return this.importContent({ fileName, content: await readFile(request.filePath), profileName: request.profileName });
+  }
+
+  /**
+   * Import the content of a resume file — a file read from the disk or uploaded through the web UI: the same file
+   * again changes nothing, a file seen before becomes current again, a new file is parsed, extracted by the LLM and
+   * stored as the current version
+   *
+   * @param {IResumeContentImportRequest} request
+   *
+   * @throws {Error} `RESUME_FORMAT_UNSUPPORTED` if no parser reads the file
+   * @throws {Error} `RESUME_PDF_NO_TEXT` if the PDF is a scan
+   * @throws {Error} `LLM_OUTPUT_SCHEMA_INVALID` if the extraction does not match the schema
+   * @throws {Error} `RESUME_NOT_RECOGNIZED` if the document is not a resume — nothing is stored
+   *
+   * @returns {Promise<IResumeImportResult>}
+   */
+  async importContent(request: IResumeContentImportRequest): Promise<IResumeImportResult> {
+    const { fileName, content } = request;
     const parser = this.resumeParserRegistry.findOne(fileName);
-    const content = await readFile(request.filePath);
     const fileHash = createHash('sha256').update(content).digest('hex');
     const profile = await this.profileRepository.findOne(request.profileName);
     const known = profile ? await this.resumeRepository.findByHash(profile.profile_id, fileHash) : undefined;
 
     if (profile && known) {
+      await this.restoreFile(known, content, extname(fileName).toLowerCase());
+
       return this.reuseVersion(profile.profile_id, request.profileName, known.resume_id, known.resume_is_current);
     }
 
@@ -93,6 +121,30 @@ export class ResumeImportOrchestrator {
     });
 
     return result;
+  }
+
+  /**
+   * Write the file of a known version again when the disk lost it — a database moved to another machine, a cleaned
+   * storage — so the version can be shown again
+   *
+   * @param {ResumeRowType} known
+   * @param {Buffer} content
+   * @param {string} extension
+   *
+   * @returns {Promise<void>}
+   */
+  private async restoreFile(known: ResumeRowType, content: Buffer, extension: string): Promise<void> {
+    if (known.resume_file_path && (await this.resumeStorageService.has(known.resume_file_path))) {
+      return;
+    }
+
+    const filePath = await this.resumeStorageService.save(content, known.profile_id, known.resume_file_hash, extension);
+
+    if (filePath !== known.resume_file_path) {
+      await this.resumeRepository.setFilePath(known.resume_id, filePath);
+    }
+
+    this.logger.log({ message: 'Resume file restored', resumeId: known.resume_id });
   }
 
   /**

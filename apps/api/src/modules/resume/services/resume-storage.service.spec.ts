@@ -46,4 +46,17 @@ describe('ResumeStorageService (unit)', () => {
 
     await expect(readFile(join(storageDir, path), 'utf8')).resolves.toBe('second');
   });
+
+  it('tells a stored file is on the disk', async () => {
+    const path = await subjectUnderTest.save(Buffer.from('resume'), 7, 'abc123', '.pdf');
+
+    await expect(subjectUnderTest.has(path)).resolves.toBe(true);
+  });
+
+  it('tells a file the disk lost is not there, and a folder is no file', async () => {
+    await subjectUnderTest.save(Buffer.from('resume'), 7, 'abc123', '.pdf');
+
+    await expect(subjectUnderTest.has(join('profiles', '7', 'resumes', 'gone.pdf'))).resolves.toBe(false);
+    await expect(subjectUnderTest.has(join('profiles', '7'))).resolves.toBe(false);
+  });
 });

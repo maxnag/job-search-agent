@@ -4,7 +4,7 @@ import { NextIntlClientProvider } from 'next-intl';
 import { renderToString } from 'react-dom/server';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import en from '../../messages/en.json';
+import en from '../i18n/messages/en.json';
 import { ColorSchemeToggle } from './color-scheme-toggle';
 import { ThemeProvider } from './theme-provider';
 
