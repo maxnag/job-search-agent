@@ -629,6 +629,18 @@ list to work through. There is no production: the UI lives on the owner's machin
 - A loading boundary (`loading.tsx`) wraps only a list. A page that may answer 404 — a vacancy, a company, an unknown
   address — has none above it, so it sends nothing before its data and `notFound()` answers a real 404
 
+**Amended with the mini-production on the Mac (2026-11-28):**
+- The API and the web UI run as two launchd services started and stopped **by the owner's command**
+  (`pnpm mac:start` / `mac:stop`), never at login: the plist files are written outside `~/Library/LaunchAgents`. A
+  running service outlives its terminal and launchd brings it back after a crash. pm2 was not taken — one more
+  dependency with a daemon of its own
+- The services get `NODE_ENV=production`, the loopback for `APP_HOST` / `WEB_HOST` and no dev origins from the script,
+  over `.env` (`--env-file` never replaces a variable the process has) — `.env` stays the one of development
+- The phone reaches the web through `tailscale serve` (HTTPS, tailnet only) to `127.0.0.1:<WEB_PORT>`; nothing listens
+  on a network interface. `tailscale serve` keeps the host of the request, so Server Actions pass the origin check of
+  Next with no `allowedOrigins`
+- Setup and the order of an update: `docs/mac-setup.md`
+
 ---
 
 ## ADR-026: A choice is ticked under every Telegram message of its vacancy

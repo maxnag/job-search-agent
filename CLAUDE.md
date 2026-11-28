@@ -95,6 +95,7 @@ pnpm api:dev                           # tsc -b --watch + API with node --watch 
 pnpm api:start                         # build, then the API without watch (the owner's Mac)
 pnpm web:dev                           # the web UI with hot reload at http://127.0.0.1:3001 (needs the running API)
 pnpm web:build && pnpm web:start       # production build of the web UI, then serve it
+pnpm mac:start | mac:stop | mac:status # the mini-production on the Mac: API + web as launchd services, by command (docs/mac-setup.md)
 pnpm mcp:jobs-db                       # build, then the jobs-db MCP server on stdio — Claude Code starts it from .mcp.json
 pnpm build                             # tsc -b over the project references — every package and app
 pnpm api:build                         # the API and the packages it uses, with its prompts
@@ -171,6 +172,7 @@ pnpm-workspace.yaml  workspaces + minimumReleaseAge
 | Goals, architecture, queues | `docs/project-brief.md` |
 | Stack, versions, env vars, host vs Docker | `docs/tech-context.md` |
 | Architecture decisions (ADRs) | `docs/decisions.md` |
+| The Mac: power, Tailscale, start / stop / update | `docs/mac-setup.md` |
 
 ## Related Documentation
 

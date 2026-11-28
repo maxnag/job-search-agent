@@ -1,0 +1,92 @@
+# The owner's Mac: the mini-production
+
+The project runs only on the owner's Mac (ADR-024): the API and the web UI on the host, Postgres, Redis, Loki and
+Grafana in Docker. This page is the order of things to set up once, and how to start, stop and update the
+mini-production. Why it looks like this: ADR-025 in [decisions.md](decisions.md).
+
+## Once
+
+### Power
+
+The queues are long jobs; a Mac asleep in the middle of one loses the lock of BullMQ and the job fails as stalled.
+
+- On the power adapter the Mac never sleeps: `sudo pmset -c sleep 0` (System Settings → Battery → Options →
+  *Prevent automatic sleeping on power adapter when the display is off*); check with `pmset -g custom`
+- A closed lid without an external display still puts it to sleep — a job then stalls at most once and is retried
+
+### Docker, Ollama, browsers
+
+- Docker Desktop is running before the mini-production starts: `docker compose up -d` once, then the containers come
+  back by themselves (`restart: unless-stopped`)
+- Ollama with its models (`ollama pull qwen3:9b && ollama pull qwen3:27b`) when `LLM_PROVIDER=ollama`
+- `npx playwright install chromium` once
+
+### Tailscale
+
+The web UI is opened from the owner's phone and tablet through Tailscale; nothing of the project listens on a network
+interface.
+
+1. Install Tailscale from its site (the standalone app, it brings the `tailscale` command) and sign in
+2. In the admin console of the tailnet: *DNS* → MagicDNS and HTTPS Certificates on
+3. Give the Mac a neutral machine name (*Machines* → the Mac → *Edit machine name*), never a person's name: the name
+   and the tailnet go into the public log of certificates (Certificate Transparency) with the first HTTPS request
+4. Publish the web UI to the tailnet — the setting survives a reboot:
+
+   ```bash
+   tailscale serve --bg http://127.0.0.1:<WEB_PORT>
+   tailscale serve status        # https://<machine>.<tailnet>.ts.net (tailnet only) → the web UI
+   ```
+
+5. Install Tailscale on the phone and sign in with the same account; `tailscale status` on the Mac lists it
+
+- **Never `tailscale funnel`** — it opens the address to the internet
+- After renaming the Mac, set the serve again: `tailscale serve reset`, then step 4
+- Devices of other people in the tailnet need an ACL that gives port 443 of the Mac to the owner's devices only
+- Until the web UI runs, the address answers 502
+
+## Start, stop, status
+
+The API and the web UI run as two launchd services, started only by a command — never at login:
+
+```bash
+pnpm mac:start     # build, then start the services that are not running; refuses when a port is taken (a dev server)
+pnpm mac:stop      # stop both; launchd no longer brings them back
+pnpm mac:status    # running or not, PID, the last exit code, the address and the log of each
+```
+
+- A running service does not depend on a terminal; launchd starts it again 30 s after a crash — the API waiting for
+  Postgres and Redis keeps restarting until they are up
+- The plist files are written on every start to `~/Library/Application Support/job-search-agent/`, not to
+  `~/Library/LaunchAgents`, which macOS loads at login. They run the Node.js of the shell that ran `mac:start` by its
+  absolute path, so a new Node.js version is picked up by the next start
+- Logs: `~/Library/Logs/job-search-agent/{api,web}.log`; each start keeps the previous one as `*.log.1`. The API's
+  lines are in Grafana too
+
+### `.env` stays the one of development
+
+The services get the settings of the mini-production from the script, over `.env` — `--env-file` never replaces a
+variable the process already has:
+
+| Variable | Value |
+|---|---|
+| `NODE_ENV` | `production` |
+| `APP_HOST`, `WEB_HOST` | `127.0.0.1` |
+| `WEB_ALLOWED_DEV_ORIGINS` | empty |
+
+Everything else — the ports, the keys, `WEB_API_URL` — comes from `.env`.
+
+## Update
+
+```bash
+pnpm mac:stop
+git pull
+pnpm install
+pnpm db:migrate
+pnpm mac:start     # builds anew
+```
+
+## Check
+
+- `pnpm mac:status` shows both services running on `127.0.0.1`
+- `https://<machine>.<tailnet>.ts.net` opens the vacancies on the phone, a card button is stored
+- From another device of the tailnet, `http://<tailnet IP of the Mac>:<APP_PORT>` and `:<WEB_PORT>` do not answer
