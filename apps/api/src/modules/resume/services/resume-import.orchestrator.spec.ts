@@ -103,7 +103,12 @@ describe('ResumeImportOrchestrator (unit)', () => {
 
   it('changes nothing and calls no LLM for the current file again', async () => {
     profiles.findOne.mockResolvedValue(PROFILE);
-    resumes.findByHash.mockResolvedValue({ resume_id: 4, resume_is_current: true } as ResumeRowType);
+    resumes.findByHash.mockResolvedValue({
+      resume_id: 4,
+      resume_file_path: `profiles/3/resumes/${HASH}.pdf`,
+      resume_is_current: true
+    } as ResumeRowType);
+    storage.has.mockResolvedValue(true);
 
     await expect(subjectUnderTest.processImport({ filePath, profileName: 'developer' })).resolves.toMatchObject({
       status: ResumeImportStatusEnum.UNCHANGED,
@@ -111,6 +116,55 @@ describe('ResumeImportOrchestrator (unit)', () => {
     });
     expect(extraction.extract).not.toHaveBeenCalled();
     expect(resumes.setCurrent).not.toHaveBeenCalled();
+    expect(storage.save).not.toHaveBeenCalled();
+  });
+
+  it('writes the file of a known version back when the disk lost it, the path kept', async () => {
+    const stored = `profiles/3/resumes/${HASH}.pdf`;
+
+    profiles.findOne.mockResolvedValue(PROFILE);
+    resumes.findByHash.mockResolvedValue({
+      resume_id: 4,
+      profile_id: 3,
+      resume_file_hash: HASH,
+      resume_file_path: stored,
+      resume_is_current: true
+    } as ResumeRowType);
+    storage.has.mockResolvedValue(false);
+    storage.save.mockResolvedValue(stored);
+
+    await subjectUnderTest.processImport({ filePath, profileName: 'developer' });
+
+    expect(storage.has).toHaveBeenCalledWith(stored);
+    expect(storage.save).toHaveBeenCalledWith(Buffer.from(CONTENT), 3, HASH, '.pdf');
+    expect(resumes.setFilePath).not.toHaveBeenCalled();
+    expect(extraction.extract).not.toHaveBeenCalled();
+  });
+
+  it('records the path of a known version stored without its file', async () => {
+    profiles.findOne.mockResolvedValue(PROFILE);
+    resumes.findByHash.mockResolvedValue({
+      resume_id: 4,
+      profile_id: 3,
+      resume_file_hash: HASH,
+      resume_file_path: null,
+      resume_is_current: false
+    } as ResumeRowType);
+    resumes.setCurrent.mockResolvedValue({ resumeId: 4, hiddenSkillKeys: [] });
+
+    await subjectUnderTest.processImport({ filePath, profileName: 'developer' });
+
+    expect(storage.has).not.toHaveBeenCalled();
+    expect(resumes.setFilePath).toHaveBeenCalledWith(4, `profiles/3/resumes/${HASH}.pdf`);
+  });
+
+  it('imports the content of an upload without reading the disk', async () => {
+    profiles.findOne.mockResolvedValue(undefined);
+
+    await expect(
+      subjectUnderTest.importContent({ fileName: 'cv.pdf', content: Buffer.from(CONTENT), profileName: 'developer' })
+    ).resolves.toMatchObject({ status: ResumeImportStatusEnum.CREATED, resumeId: 9 });
+    expect(storage.save).toHaveBeenCalledWith(Buffer.from(CONTENT), 3, HASH, '.pdf');
   });
 
   it('makes an older version current again without the LLM', async () => {

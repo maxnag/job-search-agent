@@ -28,7 +28,7 @@ describe('AppLayout', () => {
     expect(screen.getByText('status of the API')).toBeDefined();
     expect(screen.getByRole('radiogroup', { name: 'Language' })).toBeDefined();
     expect(screen.getByRole('radiogroup', { name: 'Theme' })).toBeDefined();
-    expect(screen.getAllByRole('link').map(link => link.textContent)).toEqual(['Vacancies', 'Companies', 'Sources']);
+    expect(screen.getAllByRole('link').map(link => link.textContent)).toEqual(['Vacancies', 'Companies', 'Sources', 'Resumes']);
     expect(screen.getByText('content of the page')).toBeDefined();
   });
 

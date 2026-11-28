@@ -65,7 +65,8 @@ const PROFILE_ERRORS: ReadonlySet<ResumeUploadErrorEnum> = new Set([
 /**
  * The form inside the window: a PDF and its profile, picked or typed, with the answer of its last send. It is checked
  * in the browser before it is sent and once more by the Server Action; an error shows under its field. The form is
- * sent by hand, not by `action`, so the chosen file and the profile stay whatever the answer
+ * sent by hand, not by `action`, so the chosen file and the profile stay whatever the answer; the chosen file is kept
+ * in state and put into the form on sending
  *
  * @param {IResumeFormProps} props
  *
@@ -76,6 +77,7 @@ function ResumeForm({ profiles, onBusyChange }: Readonly<IResumeFormProps>): Rea
   const tEnums = useTranslations('enums');
   const [{ answer, error: sent }, action, isPending] = useActionState(uploadResumeAction, INITIAL);
   const [checked, setChecked] = useState<readonly ResumeUploadErrorEnum[]>([]);
+  const [file, setFile] = useState<File | null>(null);
   const sentErrors = sent ? [sent] : [];
   const errors = checked.length ? checked : sentErrors;
   const fileError = errors.find(error => FILE_ERRORS.has(error));
@@ -97,6 +99,13 @@ function ResumeForm({ profiles, onBusyChange }: Readonly<IResumeFormProps>): Rea
     event.preventDefault();
 
     const form = new FormData(event.currentTarget);
+
+    form.delete('file');
+
+    if (file) {
+      form.set('file', file);
+    }
+
     const fields = validateResumeForm(form.get('file'), form.get('profile'));
 
     setChecked(Array.isArray(fields) ? fields : []);
@@ -110,14 +119,17 @@ function ResumeForm({ profiles, onBusyChange }: Readonly<IResumeFormProps>): Rea
     <form noValidate onSubmit={submit}>
       <Stack gap="sm">
         <FileInput
-          name="file"
           label={t('file')}
           placeholder={t('filePlaceholder')}
           accept="application/pdf"
           clearable
           withAsterisk
           error={fileError ? t(`errors.${fileError}`) : undefined}
-          onChange={() => setChecked([])}
+          value={file}
+          onChange={chosen => {
+            setFile(chosen);
+            setChecked([]);
+          }}
         />
         <Autocomplete
           name="profile"

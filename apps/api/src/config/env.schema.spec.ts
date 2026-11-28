@@ -1,3 +1,5 @@
+import { fileURLToPath } from 'node:url';
+
 import { describe, expect, it } from 'vitest';
 
 import { LLMProviderEnum } from '@job-agent/shared';
@@ -29,8 +31,16 @@ describe('envSchema', () => {
       APP_PORT: 3000,
       APP_VERSION: 'dev',
       LLM_TIMEOUT_MS: 60000,
-      STORAGE_DIR: 'storage'
+      RESUME_UPLOAD_MAX_BYTES: 10485760
     });
+    expect(env.STORAGE_DIR).toBe(fileURLToPath(new URL('../../../../storage', import.meta.url)));
+  });
+
+  it('reads a relative STORAGE_DIR from the repository root and keeps an absolute one', () => {
+    expect(envSchema.parse({ ...BASE, STORAGE_DIR: 'data/files' }).STORAGE_DIR).toBe(
+      fileURLToPath(new URL('../../../../data/files', import.meta.url))
+    );
+    expect(envSchema.parse({ ...BASE, STORAGE_DIR: '/srv/storage' }).STORAGE_DIR).toBe('/srv/storage');
   });
 
   it('reads numbers from strings', () => {

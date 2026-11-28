@@ -91,6 +91,53 @@ describe('VacancyList', () => {
     expect(within(row).getByText('Interested')).toBeDefined();
   });
 
+  it('explains a skipped row by its reason, or by the stage when it has none', async () => {
+    const skipped = {
+      ...LIST.vacancies[0],
+      vacancyId: 9,
+      title: 'Designer',
+      stage: VacancyStageEnum.SKIPPED,
+      skipReason: 'role design is not searched',
+      workMode: null,
+      level: null,
+      lastAction: null,
+      verdicts: []
+    };
+    const bare = { ...skipped, vacancyId: 10, title: 'Writer', skipReason: null };
+
+    renderWithProviders(
+      <VacancyList
+        list={{ ...LIST, vacancies: [skipped, bare] as VacancyListType['vacancies'] }}
+        options={OPTIONS}
+        search={parseVacancySearch({})}
+        phone={false}
+        filtersOpened={false}
+      />
+    );
+
+    const [first, second] = screen.getAllByText('Skipped by filter').filter(element => element.closest('tbody'));
+
+    await userEvent.hover(first as HTMLElement);
+    expect(await screen.findByText('role design is not searched')).toBeDefined();
+    await userEvent.hover(second as HTMLElement);
+    expect(await screen.findByText(/Screened out by the code/)).toBeDefined();
+  });
+
+  it('links the company of a row to its page', () => {
+    renderList();
+
+    expect(screen.getByRole('link', { name: 'Northwind' }).getAttribute('href')).toBe('/en/companies/northwind');
+  });
+
+  it('leads the cards of a company page back to it and leaves its company unlinked', () => {
+    renderWithProviders(
+      <VacancyList list={LIST} options={OPTIONS} search={parseVacancySearch({})} phone={false} filtersOpened companyKey="northwind" />
+    );
+
+    expect(screen.queryByRole('link', { name: 'Northwind' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Backend Developer' }).getAttribute('href')).toContain('company=northwind');
+  });
+
   it('carries the filters of the list into the link of the card', () => {
     renderList({ query: { country: '', page: '2' } });
 

@@ -41,6 +41,7 @@ describe('ResumeExtractionService (unit)', () => {
     llm.generateBySchema.mockResolvedValue({
       model: 'claude-haiku-5-5',
       data: {
+        is_resume: true,
         positions: [
           {
             title: 'Developer',
@@ -75,6 +76,15 @@ describe('ResumeExtractionService (unit)', () => {
     llm.generateBySchema.mockRejectedValue(new Error('LLM_OUTPUT_SCHEMA_INVALID: the answer is not JSON'));
 
     await expect(subjectUnderTest.extract('resume text')).rejects.toThrow('LLM_OUTPUT_SCHEMA_INVALID');
+  });
+
+  it('refuses a document the LLM tells is not a resume, before anything is counted', async () => {
+    llm.generateBySchema.mockResolvedValue({
+      model: 'claude-haiku-5-5',
+      data: { is_resume: false, positions: [], claimed_skills: [], languages: [] }
+    });
+
+    await expect(subjectUnderTest.extract('a manual of a coffee machine')).rejects.toThrow('RESUME_NOT_RECOGNIZED');
   });
 
   it('keeps the bytes of the prompt (golden snapshot)', async () => {

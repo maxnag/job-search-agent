@@ -1,8 +1,24 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { VacancyActionKindEnum } from '@job-agent/shared';
+import { SourceCandidateDecisionEnum, VacancyActionKindEnum } from '@job-agent/shared';
 
-import { getAPIHealth, getVacancies, getVacancy, getVacancyFilterOptions, recordVacancyAction } from './a-p-i-client';
+import {
+  addSource,
+  decideSourceCandidate,
+  getAPIHealth,
+  getCompanies,
+  getCompany,
+  getResumeFile,
+  getResumeProfiles,
+  getResumes,
+  getSourceCandidates,
+  getSources,
+  getVacancies,
+  getVacancy,
+  getVacancyFilterOptions,
+  recordVacancyAction,
+  uploadResume
+} from './a-p-i-client';
 import { APIErrorCodeEnum } from './a-p-i-error-code.enum';
 import { APIHealthStatusEnum } from './a-p-i-health-status.enum';
 
@@ -116,6 +132,7 @@ describe('the vacancies of the API', () => {
     vacancyId: 7,
     title: 'Backend Developer',
     company: 'Northwind',
+    companyKey: 'northwind',
     city: null,
     country: 'IL',
     workMode: null,
@@ -208,5 +225,119 @@ describe('the vacancies of the API', () => {
     fetchMock.mockResolvedValue(answer(404, {}));
 
     await expect(recordVacancyAction(7, VacancyActionKindEnum.APPLIED)).rejects.toMatchObject({ code: APIErrorCodeEnum.API_NOT_FOUND });
+  });
+});
+
+describe('the companies, sources and resumes of the API', () => {
+  const fetchMock = vi.fn<typeof fetch>();
+  const COMPANY = {
+    companyKey: 'acme',
+    name: 'Acme',
+    vacancies: 1,
+    closed: 0,
+    fit: 1,
+    almost: 0,
+    interested: 0,
+    applied: 0,
+    countries: ['IL'],
+    sources: [{ sourceId: 3, name: 'Acme' }],
+    lastSeenAt: '2026-11-28T06:00:00.000Z'
+  };
+
+  beforeEach(() => {
+    vi.stubGlobal('fetch', fetchMock);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    fetchMock.mockReset();
+  });
+
+  it('reads a page of companies with the query and one company by its encoded key', async () => {
+    fetchMock.mockResolvedValueOnce(answer(200, { total: 1, page: 1, pageSize: 25, companies: [COMPANY] }));
+    fetchMock.mockResolvedValueOnce(answer(200, COMPANY));
+
+    await expect(getCompanies(new URLSearchParams('matched=true'))).resolves.toMatchObject({ total: 1 });
+    await expect(getCompany('check point')).resolves.toEqual(COMPANY);
+    expect(fetchMock.mock.calls[0]?.[0]).toEqual(new URL('http://127.0.0.1:3000/api/companies?matched=true'));
+    expect(fetchMock.mock.calls[1]?.[0]).toEqual(new URL('http://127.0.0.1:3000/api/companies/check%20point'));
+  });
+
+  it('answers nothing for a company the API does not have', async () => {
+    fetchMock.mockResolvedValue(answer(404, { code: 'COMPANY_NOT_FOUND' }));
+
+    await expect(getCompany('nobody')).resolves.toBeUndefined();
+  });
+
+  it('reads the sources and the candidates with their queries', async () => {
+    fetchMock.mockResolvedValueOnce(answer(200, []));
+    fetchMock.mockResolvedValueOnce(answer(200, []));
+
+    await getSources(new URLSearchParams('active=true'));
+    await getSourceCandidates(new URLSearchParams());
+
+    expect(fetchMock.mock.calls[0]?.[0]).toEqual(new URL('http://127.0.0.1:3000/api/sources?active=true'));
+    expect(fetchMock.mock.calls[1]?.[0]).toEqual(new URL('http://127.0.0.1:3000/api/sources/candidates'));
+  });
+
+  it('adds a source and keeps the code the API refused it with', async () => {
+    fetchMock.mockResolvedValue(answer(422, { code: 'SOURCE_BOARD_UNREADABLE', message: 'The board was not read' }));
+
+    await expect(addSource('https://jobs.lever.co/nobody')).rejects.toMatchObject({
+      code: APIErrorCodeEnum.API_ERROR,
+      apiCode: 'SOURCE_BOARD_UNREADABLE'
+    });
+    expect(fetchMock.mock.calls[0]?.[1]?.body).toBe(JSON.stringify({ url: 'https://jobs.lever.co/nobody' }));
+  });
+
+  it('posts a decision about a candidate', async () => {
+    fetchMock.mockResolvedValue(answer(200, { status: 'added', sourceId: 31 }));
+
+    await expect(decideSourceCandidate(7, SourceCandidateDecisionEnum.ADD)).resolves.toEqual({ status: 'added', sourceId: 31 });
+    expect(fetchMock.mock.calls[0]?.[0]).toEqual(new URL('http://127.0.0.1:3000/api/sources/candidates/7/decision'));
+  });
+
+  it('reads the versions and the profiles', async () => {
+    fetchMock.mockResolvedValueOnce(answer(200, []));
+    fetchMock.mockResolvedValueOnce(answer(200, ['developer']));
+
+    await expect(getResumes()).resolves.toEqual([]);
+    await expect(getResumeProfiles()).resolves.toEqual(['developer']);
+  });
+
+  it('uploads a resume as a form with the file and the profile', async () => {
+    fetchMock.mockResolvedValue(
+      answer(201, {
+        status: 'created',
+        profile: 'developer',
+        resumeId: 9,
+        summary: null,
+        verdicts: { fit: 1, almost: 2, no_fit: 3 },
+        notifiable: 0
+      })
+    );
+
+    await uploadResume(new File(['%PDF-1.7'], 'cv.pdf'), 'developer');
+
+    const body = fetchMock.mock.calls[0]?.[1]?.body as FormData;
+
+    expect(body.get('profile')).toBe('developer');
+    expect((body.get('file') as File).name).toBe('cv.pdf');
+  });
+
+  it('passes the PDF of a version on and answers nothing for one without its file', async () => {
+    const pdf = new Response('%PDF-1.7', { status: 200, headers: { 'Content-Type': 'application/pdf' } });
+
+    fetchMock.mockResolvedValueOnce(pdf);
+    fetchMock.mockResolvedValueOnce(answer(404, { code: 'RESUME_FILE_NOT_FOUND' }));
+
+    await expect(getResumeFile(4)).resolves.toBe(pdf);
+    await expect(getResumeFile(5)).resolves.toBeUndefined();
+  });
+
+  it('answers API_UNAVAILABLE when the PDF cannot be asked for', async () => {
+    fetchMock.mockRejectedValue(new TypeError('fetch failed'));
+
+    await expect(getResumeFile(4)).rejects.toMatchObject({ code: APIErrorCodeEnum.API_UNAVAILABLE });
   });
 });

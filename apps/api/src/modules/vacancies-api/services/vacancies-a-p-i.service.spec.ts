@@ -165,6 +165,7 @@ describe('VacanciesAPIService (unit)', () => {
             workMode: WorkModeEnum.HYBRID,
             level: null,
             stage: VacancyStageEnum.EXTRACTED,
+            skipReason: null,
             source: 'Northwind',
             firstSeenAt: '2026-11-20T10:00:00.000Z',
             lastAction: VacancyActionKindEnum.INTERESTED,

@@ -136,6 +136,18 @@ describe('ResumeRepository (e2e)', () => {
     });
   });
 
+  describe('setFilePath', () => {
+    it('records where the file of a version is kept', async () => {
+      const { resumeId } = await repository.createCurrent(resumeRequest(profileId, 'hash-1', [typescript]));
+
+      await repository.setFilePath(resumeId, 'profiles/1/resumes/hash-1.pdf');
+
+      await expect(repository.findByHash(profileId, 'hash-1')).resolves.toMatchObject({
+        resume_file_path: 'profiles/1/resumes/hash-1.pdf'
+      });
+    });
+  });
+
   describe('createCurrent', () => {
     it('stores the first version as current with its skills and languages', async () => {
       const result = await repository.createCurrent(resumeRequest(profileId, 'hash-1', [typescript, nestjs]));

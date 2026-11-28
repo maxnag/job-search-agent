@@ -18,6 +18,24 @@ export const RESUME_MAX_BYTES = 10 * 1024 * 1024;
 const PROFILE_MAX_LENGTH = 100;
 
 /**
+ * A file of a form by its shape — a `File` of the browser, of jsdom or of the server runtime alike; `instanceof` fails
+ * across them
+ *
+ * @param {unknown} value
+ *
+ * @returns {boolean}
+ */
+function isFile(value: unknown): value is File {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    typeof (value as File).name === 'string' &&
+    typeof (value as File).size === 'number' &&
+    typeof (value as File).arrayBuffer === 'function'
+  );
+}
+
+/**
  * Every reason the check can give
  *
  * @type {ReadonlySet<string>}
@@ -29,7 +47,7 @@ const ERROR_CODES: ReadonlySet<string> = new Set(Object.values(ResumeUploadError
  */
 const resumeFormSchema = z.object({
   file: z
-    .instanceof(File, { error: ResumeUploadErrorEnum.FILE_REQUIRED })
+    .custom<File>(isFile, { error: ResumeUploadErrorEnum.FILE_REQUIRED })
     .refine(file => file.size > 0, ResumeUploadErrorEnum.FILE_REQUIRED)
     .refine(file => file.name.toLowerCase().endsWith('.pdf'), ResumeUploadErrorEnum.FILE_INVALID)
     .refine(file => file.size <= RESUME_MAX_BYTES, ResumeUploadErrorEnum.FILE_TOO_LARGE),

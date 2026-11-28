@@ -10,8 +10,8 @@ import {
   WorkModeEnum
 } from '@job-agent/shared';
 
-import { parseVacancySearch, toVacancyAPIQuery, toVacancyQuery } from './vacancy-search.helper';
-import { VACANCY_SEARCH_DEFAULTS } from './vacancy-search.schema';
+import { parseVacancySearch, sourceVacanciesHref, toVacancyAPIQuery, toVacancyQuery } from './vacancy-search.helper';
+import { VACANCY_SEARCH_DEFAULTS, VACANCY_SEARCH_NONE, VACANCY_SEARCH_NOT_FIT } from './vacancy-search.schema';
 
 /**
  * The filters of an address with no query — the defaults
@@ -129,5 +129,42 @@ describe('toVacancyAPIQuery', () => {
 
     expect(query.has('country')).toBe(false);
     expect(query.has('sinceDays')).toBe(false);
+  });
+});
+
+describe('the defaults of a list', () => {
+  it('reads an address of a company page with no defaults at all', () => {
+    const search = parseVacancySearch({}, VACANCY_SEARCH_NONE);
+
+    expect(search).toMatchObject({ stage: [], verdict: [], country: [], level: [], lastAction: [] });
+    expect(search.sinceDays).toBeUndefined();
+  });
+
+  it('leaves the defaults of the list out of its address, whatever they are', () => {
+    const none = parseVacancySearch({}, VACANCY_SEARCH_NONE);
+
+    expect(toVacancyQuery(none, VACANCY_SEARCH_NONE).toString()).toBe('');
+    expect(toVacancyQuery({ ...none, verdict: [VacancyMatchVerdictEnum.FIT] }, VACANCY_SEARCH_NONE).toString()).toBe('verdict=fit');
+  });
+
+  it('makes Not Fit the defaults with any stage and any verdict', () => {
+    expect(VACANCY_SEARCH_NOT_FIT).toEqual({ ...VACANCY_SEARCH_DEFAULTS, stage: [], verdict: [] });
+    expect(toVacancyQuery(parseVacancySearch({}, VACANCY_SEARCH_NOT_FIT)).toString()).toBe('stage=&verdict=');
+  });
+
+  it('sends the key of a company page to the API', () => {
+    expect(toVacancyAPIQuery(parseVacancySearch({}, VACANCY_SEARCH_NONE), 'acme').get('companyKey')).toBe('acme');
+    expect(toVacancyAPIQuery(DEFAULTS).has('companyKey')).toBe(false);
+  });
+});
+
+describe('sourceVacanciesHref', () => {
+  it('opens the vacancies of a source in the default countries, every other default cleared', () => {
+    const href = sourceVacanciesHref(7);
+    const search = parseVacancySearch(new URLSearchParams(href.split('?')[1]));
+
+    expect(href.startsWith('/vacancies?')).toBe(true);
+    expect(search).toMatchObject({ sourceId: 7, country: ['IL', 'UA'], stage: [], verdict: [], level: [], lastAction: [] });
+    expect(search.sinceDays).toBeUndefined();
   });
 });
