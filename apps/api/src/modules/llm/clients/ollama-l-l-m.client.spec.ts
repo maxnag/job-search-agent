@@ -64,6 +64,34 @@ describe('OllamaLLMClient (unit)', () => {
 
       expect(ollama.chat).toHaveBeenCalledWith(expect.objectContaining({ messages: [{ role: 'user', content: 'mail' }] }));
     });
+
+    it('parses an answer that stopped on its own', async () => {
+      settings.findOne.mockResolvedValue({ step: LLMStepEnum.LISTING, model: 'qwen3:27b', params: { num_predict: 8192 } });
+      ollama.chat.mockResolvedValue({ done_reason: 'stop', eval_count: 12, message: { content: '{"title":"Developer"}' } });
+
+      await expect(subjectUnderTest.generateBySchema({ step: LLMStepEnum.LISTING, prompt: 'links', schema })).resolves.toEqual({
+        data: { title: 'Developer' },
+        model: 'qwen3:27b'
+      });
+    });
+
+    it('fails an answer cut by num_predict with its sizes, without parsing it', async () => {
+      settings.findOne.mockResolvedValue({ step: LLMStepEnum.LISTING, model: 'qwen3:27b', params: { num_predict: 8192 } });
+      ollama.chat.mockResolvedValue({ done_reason: 'length', eval_count: 8192, message: { content: `{"title":${' '.repeat(16)}` } });
+
+      await expect(subjectUnderTest.generateBySchema({ step: LLMStepEnum.LISTING, prompt: 'links', schema })).rejects.toThrow(
+        'LLM_OUTPUT_TRUNCATED: listing answer reached num_predict 8192 (8192 tokens, 25 chars, 64% whitespace)'
+      );
+    });
+
+    it('names the context window when the step has no num_predict', async () => {
+      settings.findOne.mockResolvedValue({ step: LLMStepEnum.LISTING, model: 'qwen3:27b', params: {} });
+      ollama.chat.mockResolvedValue({ done_reason: 'length', eval_count: 4096, message: { content: '' } });
+
+      await expect(subjectUnderTest.generateBySchema({ step: LLMStepEnum.LISTING, prompt: 'links', schema })).rejects.toThrow(
+        'LLM_OUTPUT_TRUNCATED: listing answer reached the context window (4096 tokens, 0 chars, 0% whitespace)'
+      );
+    });
   });
 
   describe('checkHealth', () => {
