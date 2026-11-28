@@ -19,6 +19,27 @@ import { LLMClient } from './l-l-m.client.js';
 const DEFAULT_TAG = ':latest';
 
 /**
+ * `done_reason` of an answer cut by `num_predict` (or the context window)
+ *
+ * @type {string}
+ */
+const DONE_REASON_LENGTH = 'length';
+
+/**
+ * Whitespace characters of an answer — a truncated answer made mostly of them is a generation loop
+ *
+ * @type {RegExp}
+ */
+const WHITESPACE = /\s/g;
+
+/**
+ * Multiplier of a share into percent
+ *
+ * @type {number}
+ */
+const PERCENT = 100;
+
+/**
  * LLM port adapter for a local Ollama — structured output through the `format` parameter
  */
 export class OllamaLLMClient extends LLMClient {
@@ -63,6 +84,7 @@ export class OllamaLLMClient extends LLMClient {
    *
    * @template TOutput
    *
+   * @throws {Error} `LLM_OUTPUT_TRUNCATED` if the answer was cut by `num_predict`
    * @throws {Error} `LLM_OUTPUT_SCHEMA_INVALID` if the answer does not match the schema
    *
    * @returns {Promise<ISchemaResult<TOutput>>}
@@ -80,6 +102,18 @@ export class OllamaLLMClient extends LLMClient {
       options,
       stream: false
     });
+
+    if (response.done_reason === DONE_REASON_LENGTH) {
+      const limit = options.num_predict === undefined ? 'the context window' : `num_predict ${options.num_predict}`;
+      const { content } = response.message;
+      const whitespace = content.length - content.replace(WHITESPACE, '').length;
+      const whitespaceShare = content.length === 0 ? 0 : Math.round((whitespace / content.length) * PERCENT);
+
+      throw new Error(
+        `LLM_OUTPUT_TRUNCATED: ${request.step} answer reached ${limit} ` +
+          `(${response.eval_count} tokens, ${content.length} chars, ${whitespaceShare}% whitespace)`
+      );
+    }
 
     return { data: parseSchemaAnswer(request.schema, response.message.content), model: settings.model };
   }
