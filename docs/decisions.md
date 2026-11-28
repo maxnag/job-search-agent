@@ -279,6 +279,20 @@ project's stack). A hidden skill takes no part in matching. The switches follow 
 restored version gets the hidden set of the version that was current, by skill key. The resume stays the source of
 the skills; the switch only decides which of them count.
 
+**Amendment (2026-11-28) — the web and a wrong file:**
+- A resume is uploaded from the web as well as by `cv:import`; both run one import (`importContent`), and the latest
+  upload is the current version. The web takes a PDF only; whatever precedes `%PDF-` in the first 1024 bytes is cut
+  off, as PDF readers do
+- **The LLM tells first whether the document is a resume** (`is_resume`: the jobs of one person with their years, the
+  skills, what was done in each job). A manual, an article or a vacancy fails with `RESUME_NOT_RECOGNIZED` before
+  anything is stored — the current version and the verdicts stay as they were. Deciding the kind of a document is not
+  judging a vacancy (ADR-002)
+- **A job date is `YYYY` or `YYYY-MM`, checked by the schema.** An unread date used to drop the job from the years or
+  stretch it to today without a word; now the import fails with `LLM_OUTPUT_SCHEMA_INVALID` and changes nothing
+- The same file uploaded again writes its file back if the disk lost it (a database moved to another machine), so the
+  version can be opened again. A relative `STORAGE_DIR` is read from the repository root — the API runs in `apps/api`,
+  the commands in the root, and both see one folder
+
 ---
 
 ## ADR-017: Career pages are the input, crawled politely
@@ -442,6 +456,13 @@ such company by hand.
   `sources:add` or a career page source
 - (−) The candidate count may be large; cards come in batches as the owner decides the open ones
 
+**Amendment (2026-11-28) — candidates are decided in the web:** the tab *Candidates* of the web shows every board the
+discovery found, the proposed ones first, with *Add* / *Ignore* — the same decision as the buttons of a card. So the
+cards no longer carry the backlog: a run sends cards only for the boards it found or checked again and proposed, at
+most `DISCOVER_MAX_CARDS` waiting; older proposed boards without a card wait in the web. *Add* creates the `ats`
+source and queues its first scan. The card of a board decided in the web keeps its buttons unticked — the message id
+of a candidate card is not stored
+
 
 ## ADR-022: Job-alert e-mails over IMAP, the kind told from the headers
 
@@ -588,6 +609,25 @@ list to work through. There is no production: the UI lives on the owner's machin
 - The web may listen on the network (`WEB_HOST=0.0.0.0`; `WEB_ALLOWED_DEV_ORIGINS` for the dev server) to be opened
   from a phone in the same network. The API stays on `127.0.0.1`. There is still no login and the buttons write —
   anyone in that network can use them, so it is for a trusted network only; outside it, `tailscale serve`
+
+**Amended with the companies, the sources and the resumes (2026-11-28):**
+- `/api/companies` — the vacancies grouped by company. The key of a company is its normalized name, the part of the
+  dedup key before the separator (`Acme Ltd.` and `ACME` are `acme`): no new column, the same rule as the dedup. A
+  vacancy counts as `fit` when it fits the current resume of some profile, as `almost` when it almost fits some and
+  fits none. A company page is the list of vacancies with its key and no defaults
+- `/api/sources` — the sources with their counts and the discovery candidates (ADR-021 amendment); a career page is
+  added by the same registration as `sources:add`, and its first scan is queued at once
+- `/api/resumes` — the versions, a new upload (ADR-016 amendment) and the PDF of a version, streamed through a route of
+  the web, so the browser still never talks to the API
+- **One way to add from the web:** a button opens a window with a form (`FormModal`). The form is checked by one Zod
+  schema in the browser and again in the Server Action, an error shows under its field; the form is sent by hand so
+  it keeps what was typed. While it is sending the window cannot be closed and the tab asks before leaving
+- Adding a source and uploading a resume wait for the API — a board is read, the LLM reads a resume — under their own
+  limit, `WEB_API_SLOW_TIMEOUT_MS`; there is no queue for them, as they are rare
+- A list default the owner shares across the web — the countries, Israel and Ukraine — is one constant
+  (`DEFAULT_COUNTRIES`): the lists of vacancies and companies start with it, the counts of the sources use it
+- A loading boundary (`loading.tsx`) wraps only a list. A page that may answer 404 — a vacancy, a company, an unknown
+  address — has none above it, so it sends nothing before its data and `notFound()` answers a real 404
 
 ---
 
