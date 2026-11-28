@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.11.0](https://github.com/maxnag/job-search-agent/compare/v0.10.0...v0.11.0) (2026-11-28)
+
+
+### Features
+
+* **web:** companies, sources and resumes in the web ui ([#35](https://github.com/maxnag/job-search-agent/issues/35)) ([df46349](https://github.com/maxnag/job-search-agent/commit/df463491dbd84f365922a6e9313f4d3d5350141e))
+
 ## [0.10.0](https://github.com/maxnag/job-search-agent/compare/v0.9.2...v0.10.0) (2026-11-27)
 
 
