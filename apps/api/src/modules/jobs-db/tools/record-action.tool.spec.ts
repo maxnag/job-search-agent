@@ -16,6 +16,7 @@ const VACANCY: IJobsDBVacancy = {
   sourceName: 'Northwind',
   title: 'Backend Developer',
   company: 'Northwind',
+  companyKey: 'northwind',
   city: null,
   country: null,
   workMode: null,

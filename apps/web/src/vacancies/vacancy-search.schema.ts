@@ -12,6 +12,10 @@ import {
   WorkModeEnum
 } from '@job-agent/shared';
 
+import { DEFAULT_COUNTRIES } from '@/search/default-countries.constants';
+
+import type { IVacancySearchDefaults } from './vacancy-search-defaults.interface';
+
 /**
  * Periods the list offers, in days
  *
@@ -24,14 +28,32 @@ export const VACANCY_PERIODS: readonly number[] = [1, 3, 7, 14, 30];
  * fit or almost fit, not skipped by the owner, found in the last three days. A filter the owner clears is kept in the
  * address as an empty value (`country=`), so "any" stays apart from "the default"
  */
-export const VACANCY_SEARCH_DEFAULTS = {
+export const VACANCY_SEARCH_DEFAULTS: IVacancySearchDefaults = {
   stage: [VacancyStageEnum.LISTED, VacancyStageEnum.EXTRACTED],
   verdict: [VacancyMatchVerdictEnum.FIT, VacancyMatchVerdictEnum.ALMOST],
-  country: ['IL', 'UA'],
+  country: DEFAULT_COUNTRIES,
   level: [SeniorityLevelEnum.SENIOR, SeniorityLevelEnum.STAFF, SeniorityLevelEnum.PRINCIPAL],
   lastAction: [VacancyLastActionEnum.INTERESTED, VacancyLastActionEnum.APPLIED, VacancyLastActionEnum.NONE],
   sinceDays: 3
-} as const;
+};
+
+/**
+ * The set *Not Fit*: the defaults with any stage and any verdict — the positions the code screened out and the ones
+ * that do not fit show up too
+ */
+export const VACANCY_SEARCH_NOT_FIT: IVacancySearchDefaults = { ...VACANCY_SEARCH_DEFAULTS, stage: [], verdict: [] };
+
+/**
+ * No default at all — the list of a company page shows every open vacancy of the company
+ */
+export const VACANCY_SEARCH_NONE: IVacancySearchDefaults = {
+  stage: [],
+  verdict: [],
+  country: [],
+  level: [],
+  lastAction: [],
+  sinceDays: undefined
+};
 
 /**
  * A text of the query: trimmed, an empty one is no filter
@@ -80,49 +102,60 @@ const countryCode = z
   .transform(value => value.toUpperCase());
 
 /**
- * Filters, order and page of the list of vacancies as the address of the page carries them. A wrong value falls back
- * to its default — a hand-edited link never breaks the page
+ * Filters, order and page of a list of vacancies as the address of the page carries them, with the defaults of that
+ * list. A wrong value falls back to its default — a hand-edited link never breaks the page
+ *
+ * @param {IVacancySearchDefaults} defaults
+ *
+ * @returns {z.ZodType}
  */
-export const vacancySearchSchema = z.object({
-  stage: list(z.enum(VacancyStageEnum), VACANCY_SEARCH_DEFAULTS.stage),
-  verdict: list(z.enum(VacancyMatchVerdictEnum), VACANCY_SEARCH_DEFAULTS.verdict),
-  country: list(countryCode, VACANCY_SEARCH_DEFAULTS.country),
-  level: list(z.enum(SeniorityLevelEnum), VACANCY_SEARCH_DEFAULTS.level),
-  sourceId: z.coerce.number().int().positive().optional().catch(undefined),
-  city: text,
-  workMode: z.enum(WorkModeEnum).optional().catch(undefined),
-  lastAction: list(z.enum(VacancyLastActionEnum), VACANCY_SEARCH_DEFAULTS.lastAction),
-  sinceDays: z
-    .string()
-    .optional()
-    .transform(value => {
-      if (value === undefined) {
-        return VACANCY_SEARCH_DEFAULTS.sinceDays;
-      }
+export function createVacancySearchSchema(defaults: IVacancySearchDefaults) {
+  return z.object({
+    stage: list(z.enum(VacancyStageEnum), defaults.stage),
+    verdict: list(z.enum(VacancyMatchVerdictEnum), defaults.verdict),
+    country: list(countryCode, defaults.country),
+    level: list(z.enum(SeniorityLevelEnum), defaults.level),
+    sourceId: z.coerce.number().int().positive().optional().catch(undefined),
+    city: text,
+    workMode: z.enum(WorkModeEnum).optional().catch(undefined),
+    lastAction: list(z.enum(VacancyLastActionEnum), defaults.lastAction),
+    sinceDays: z
+      .string()
+      .optional()
+      .transform(value => {
+        if (value === undefined) {
+          return defaults.sinceDays;
+        }
 
-      const days = +value;
+        const days = +value;
 
-      return VACANCY_PERIODS.includes(days) ? days : undefined;
-    })
-    .catch(VACANCY_SEARCH_DEFAULTS.sinceDays),
-  q: text,
-  reason: text,
-  company: text,
-  closed: z
-    .literal('true')
-    .transform(() => true)
-    .optional()
-    .catch(undefined),
-  sort: z.enum(VacancySortEnum).default(VacancySortEnum.FIRST_SEEN_AT).catch(VacancySortEnum.FIRST_SEEN_AT),
-  order: z.enum(SortOrderEnum).default(SortOrderEnum.DESC).catch(SortOrderEnum.DESC),
-  page: z.coerce.number().int().positive().default(1).catch(1),
-  pageSize: z.coerce
-    .number()
-    .int()
-    .refine(size => VACANCY_PAGE_SIZES.includes(size))
-    .default(DEFAULT_VACANCY_PAGE_SIZE)
-    .catch(DEFAULT_VACANCY_PAGE_SIZE)
-});
+        return VACANCY_PERIODS.includes(days) ? days : undefined;
+      })
+      .catch(defaults.sinceDays),
+    q: text,
+    reason: text,
+    company: text,
+    closed: z
+      .literal('true')
+      .transform(() => true)
+      .optional()
+      .catch(undefined),
+    sort: z.enum(VacancySortEnum).default(VacancySortEnum.FIRST_SEEN_AT).catch(VacancySortEnum.FIRST_SEEN_AT),
+    order: z.enum(SortOrderEnum).default(SortOrderEnum.DESC).catch(SortOrderEnum.DESC),
+    page: z.coerce.number().int().positive().default(1).catch(1),
+    pageSize: z.coerce
+      .number()
+      .int()
+      .refine(size => VACANCY_PAGE_SIZES.includes(size))
+      .default(DEFAULT_VACANCY_PAGE_SIZE)
+      .catch(DEFAULT_VACANCY_PAGE_SIZE)
+  });
+}
+
+/**
+ * Filters, order and page of the list of `/vacancies`
+ */
+export const vacancySearchSchema = createVacancySearchSchema(VACANCY_SEARCH_DEFAULTS);
 
 /**
  * Filters, order and page of the list of vacancies

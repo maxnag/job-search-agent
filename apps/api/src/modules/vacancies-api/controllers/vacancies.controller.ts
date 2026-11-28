@@ -2,7 +2,7 @@ import { Body, Controller, Get, HttpCode, HttpStatus, Param, ParseIntPipe, Post,
 
 import type { IVacancyActionAnswer, IVacancyCard, IVacancyFilterOptions, IVacancyListPage } from '@job-agent/shared';
 
-import { ZodValidationPipe } from '../pipes/zod-validation.pipe.js';
+import { ZodValidationPipe } from '../../../common/pipes/zod-validation.pipe.js';
 import { type VacancyActionBodyType, vacancyActionBodySchema } from '../schemas/vacancy-action-body.schema.js';
 import { type VacancyListQueryType, vacancyListQuerySchema } from '../schemas/vacancy-list-query.schema.js';
 import { VacanciesAPIService } from '../services/vacancies-a-p-i.service.js';

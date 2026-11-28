@@ -1,9 +1,8 @@
 import { InlineKeyboard } from 'grammy';
 
-import { ATSKindEnum, SourceCandidateStatusEnum } from '@job-agent/shared';
+import { ATSKindEnum, SourceCandidateDecisionEnum, SourceCandidateStatusEnum } from '@job-agent/shared';
 
 import { boardURL } from '../../ats/helpers/a-t-s-board.helper.js';
-import { SourceCandidateDecisionEnum } from '../../discovery/enums/source-candidate-decision.enum.js';
 import type { SourceCandidateRowType } from '../../discovery/interfaces/source-candidate-row.interface.js';
 import { VACANCY_FIELD_LIMITS, clipText } from '../../vacancies/helpers/vacancy-fields.helper.js';
 import { escapeHTML } from './vacancy-card.helper.js';

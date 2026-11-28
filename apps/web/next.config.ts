@@ -28,6 +28,15 @@ const allowedDevOrigins = [
 ];
 
 /**
+ * Largest body of a Server Action — a resume upload: `RESUME_UPLOAD_MAX_BYTES` of the API (10 MB by default) and the
+ * rest of the form. A larger file is refused by Next before the action runs. The proxy buffers the body of every page
+ * request up to its own limit, so it gets the same one
+ *
+ * @type {`${number}mb`}
+ */
+const SERVER_ACTION_BODY_LIMIT = '11mb';
+
+/**
  * Next.js settings of the web UI
  *
  * @type {NextConfig}
@@ -41,7 +50,9 @@ const nextConfig: NextConfig = {
     return [{ source: `/:locale(${routing.locales.join('|')})`, destination: '/:locale/vacancies', permanent: false }];
   },
   experimental: {
-    optimizePackageImports: ['@mantine/core', '@mantine/hooks', '@tabler/icons-react']
+    optimizePackageImports: ['@mantine/core', '@mantine/hooks', '@tabler/icons-react'],
+    serverActions: { bodySizeLimit: SERVER_ACTION_BODY_LIMIT },
+    proxyClientMaxBodySize: SERVER_ACTION_BODY_LIMIT
   }
 };
 

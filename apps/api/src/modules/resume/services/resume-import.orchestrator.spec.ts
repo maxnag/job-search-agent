@@ -7,7 +7,8 @@ import { type DeepMocked, createMock } from '@golevelup/ts-vitest';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { ResumeImportStatusEnum } from '../enums/resume-import-status.enum.js';
+import { ResumeImportStatusEnum } from '@job-agent/shared';
+
 import type { IExtractedResume } from '../interfaces/extracted-resume.interface.js';
 import type { ProfileRowType } from '../interfaces/profile-row.interface.js';
 import type { IResumeParser } from '../interfaces/resume-parser.interface.js';
@@ -23,7 +24,7 @@ const CONTENT = 'fictional resume of a developer';
 const HASH = createHash('sha256').update(CONTENT).digest('hex');
 const PROFILE = { profile_id: 3, profile_name: 'developer' } as ProfileRowType;
 const EXTRACTED = {
-  data: { positions: [], claimed_skills: [], languages: [] },
+  data: { is_resume: true, positions: [], claimed_skills: [], languages: [] },
   model: 'm',
   experienceYears: 5,
   skills: [],

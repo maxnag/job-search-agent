@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { LanguageLevelEnum, SkillKindEnum } from '@job-agent/shared';
+import { LanguageLevelEnum, ResumeImportStatusEnum, SkillKindEnum } from '@job-agent/shared';
 
-import { ResumeImportStatusEnum } from '../enums/resume-import-status.enum.js';
 import type { IResumeImportResult } from '../interfaces/resume-import.interface.js';
 import { formatResumeSummary } from './resume-summary.helper.js';
 
@@ -13,7 +12,7 @@ const created: IResumeImportResult = {
   resumeId: 2,
   hiddenSkillKeys: ['java'],
   extracted: {
-    data: { positions: [], claimed_skills: [], languages: [] },
+    data: { is_resume: true, positions: [], claimed_skills: [], languages: [] },
     model: 'claude-haiku-5-5',
     experienceYears: 19.9,
     skills: [

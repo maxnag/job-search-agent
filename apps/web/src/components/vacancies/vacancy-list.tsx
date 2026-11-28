@@ -9,8 +9,10 @@ import type { VacancyFilterOptionsType } from '@/server/schemas/vacancy-filter-o
 import type { VacancyListType } from '@/server/schemas/vacancy-list.schema';
 import { FILTER_PANEL_COOKIE, FILTER_PANEL_COOKIE_MAX_AGE, serializeFilterPanelCookie } from '@/vacancies/filter-panel.cookie';
 import { useVacancySearch } from '@/vacancies/use-vacancy-search';
-import type { VacancySearchType } from '@/vacancies/vacancy-search.schema';
+import type { IVacancySearchDefaults } from '@/vacancies/vacancy-search-defaults.interface';
+import { VACANCY_SEARCH_DEFAULTS, VACANCY_SEARCH_NONE, type VacancySearchType } from '@/vacancies/vacancy-search.schema';
 
+import { VacancyFilterSets } from './vacancy-filter-sets';
 import { VacancyFilters } from './vacancy-filters';
 import { VacancyTable } from './vacancy-table';
 
@@ -67,6 +69,13 @@ interface IVacancyListProps {
    * @var {boolean}
    */
   readonly filtersOpened: boolean;
+
+  /**
+   * The list of one company page — its key: no defaults, no company filter, the cards lead back to the company
+   *
+   * @var {string}
+   */
+  readonly companyKey?: string;
 }
 
 /**
@@ -80,9 +89,10 @@ interface IVacancyListProps {
  *
  * @returns {React.JSX.Element}
  */
-export function VacancyList({ list, options, search, phone, filtersOpened }: Readonly<IVacancyListProps>): React.JSX.Element {
+export function VacancyList({ list, options, search, phone, filtersOpened, companyKey }: Readonly<IVacancyListProps>): React.JSX.Element {
   const t = useTranslations('vacancies.filters');
-  const { isPending, update } = useVacancySearch(search);
+  const defaults: IVacancySearchDefaults = companyKey === undefined ? VACANCY_SEARCH_DEFAULTS : VACANCY_SEARCH_NONE;
+  const { isPending, update } = useVacancySearch(search, defaults);
   const [opened, setOpened] = useState(filtersOpened);
 
   /**
@@ -104,7 +114,7 @@ export function VacancyList({ list, options, search, phone, filtersOpened }: Rea
 
   return (
     <Stack gap="md">
-      <Group>
+      <Group gap="xs">
         <Button
           variant="default"
           size="xs"
@@ -117,11 +127,12 @@ export function VacancyList({ list, options, search, phone, filtersOpened }: Rea
             {countFilters(search)}
           </Badge>
         </Button>
+        <VacancyFilterSets ofCompany={companyKey !== undefined} onChange={update} />
       </Group>
       <Collapse expanded={opened}>
         <VacancyFilters search={search} options={options} compact={phone} onChange={update} />
       </Collapse>
-      <VacancyTable list={list} search={search} fetching={isPending} onChange={update} />
+      <VacancyTable list={list} search={search} defaults={defaults} companyKey={companyKey} fetching={isPending} onChange={update} />
     </Stack>
   );
 }

@@ -133,7 +133,7 @@ export class GetVacancyTool implements IJobsDBTool {
       throw new JobsDBToolError(JobsDBErrorCodeEnum.VACANCY_NOT_FOUND, `There is no vacancy ${vacancyId}`);
     }
 
-    const { sourceName, data, firstSeenAt, lastSeenAt, closedAt, ...fields } = vacancy;
+    const { sourceName, data, firstSeenAt, lastSeenAt, closedAt, companyKey: _companyKey, ...fields } = vacancy;
     const output: z.output<z.ZodObject<typeof OUTPUT>> = {
       vacancy: {
         ...fields,

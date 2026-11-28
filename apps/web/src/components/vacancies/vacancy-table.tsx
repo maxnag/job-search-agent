@@ -1,13 +1,14 @@
 'use client';
 
-import { Anchor, Badge, Text } from '@mantine/core';
+import { Anchor, Badge, Text, Tooltip } from '@mantine/core';
 import { DataTable, type DataTableSortStatus } from 'mantine-datatable';
 import { useFormatter, useTranslations } from 'next-intl';
 
-import { SortOrderEnum, VACANCY_PAGE_SIZES, VacancySortEnum } from '@job-agent/shared';
+import { SortOrderEnum, VACANCY_PAGE_SIZES, VacancySortEnum, VacancyStageEnum } from '@job-agent/shared';
 
 import { Link } from '@/i18n/navigation';
 import type { VacancyListType } from '@/server/schemas/vacancy-list.schema';
+import type { IVacancySearchDefaults } from '@/vacancies/vacancy-search-defaults.interface';
 import { toVacancyQuery } from '@/vacancies/vacancy-search.helper';
 import type { VacancySearchType } from '@/vacancies/vacancy-search.schema';
 
@@ -44,6 +45,20 @@ interface IVacancyTableProps {
   readonly search: VacancySearchType;
 
   /**
+   * Defaults of the list, left out of the link back from a card
+   *
+   * @var {IVacancySearchDefaults}
+   */
+  readonly defaults: IVacancySearchDefaults;
+
+  /**
+   * Key of the company of a company page — its cards lead back there, and the company is not a link
+   *
+   * @var {string}
+   */
+  readonly companyKey?: string;
+
+  /**
    * True while the next page is loading
    *
    * @var {boolean}
@@ -66,11 +81,23 @@ interface IVacancyTableProps {
  *
  * @returns {React.JSX.Element}
  */
-export function VacancyTable({ list, search, fetching, onChange }: Readonly<IVacancyTableProps>): React.JSX.Element {
+export function VacancyTable({ list, search, defaults, companyKey, fetching, onChange }: Readonly<IVacancyTableProps>): React.JSX.Element {
   const t = useTranslations('vacancies.table');
   const tEnums = useTranslations('enums');
+  const tFilters = useTranslations('vacancies.filters');
   const format = useFormatter();
-  const from = toVacancyQuery(search).toString();
+  const back = new URLSearchParams();
+  const from = toVacancyQuery(search, defaults).toString();
+
+  if (from) {
+    back.set('from', from);
+  }
+
+  if (companyKey !== undefined) {
+    back.set('company', companyKey);
+  }
+
+  const cardQuery = back.toString();
   const sortStatus: DataTableSortStatus<VacancyRowType> = {
     columnAccessor: search.sort,
     direction: search.order === SortOrderEnum.ASC ? 'asc' : 'desc'
@@ -112,13 +139,25 @@ export function VacancyTable({ list, search, fetching, onChange }: Readonly<IVac
           render: vacancy => (
             <Anchor
               component={Link}
-              href={from ? `/vacancies/${vacancy.vacancyId}?from=${encodeURIComponent(from)}` : `/vacancies/${vacancy.vacancyId}`}
+              href={cardQuery ? `/vacancies/${vacancy.vacancyId}?${cardQuery}` : `/vacancies/${vacancy.vacancyId}`}
               fw={500}>
               {vacancy.title}
             </Anchor>
           )
         },
-        { accessor: VacancySortEnum.COMPANY, title: t('company'), sortable: true },
+        {
+          accessor: VacancySortEnum.COMPANY,
+          title: t('company'),
+          sortable: true,
+          render: vacancy =>
+            companyKey === undefined ? (
+              <Anchor component={Link} href={`/companies/${encodeURIComponent(vacancy.companyKey)}`} c="inherit" underline="hover">
+                {vacancy.company}
+              </Anchor>
+            ) : (
+              vacancy.company
+            )
+        },
         {
           accessor: 'place',
           title: t('place'),
@@ -137,11 +176,23 @@ export function VacancyTable({ list, search, fetching, onChange }: Readonly<IVac
         {
           accessor: 'stage',
           title: t('stage'),
-          render: vacancy => (
-            <Badge variant="outline" color="gray" size="sm" tt="none">
-              {tEnums(`stage.${vacancy.stage}`)}
-            </Badge>
-          )
+          render: vacancy =>
+            vacancy.stage === VacancyStageEnum.SKIPPED ? (
+              <Tooltip
+                multiline
+                w={320}
+                withArrow
+                events={{ hover: true, focus: true, touch: true }}
+                label={vacancy.skipReason ?? tFilters('stageSkippedHint')}>
+                <Badge variant="outline" color="gray" size="sm" tt="none" style={{ cursor: 'help' }}>
+                  {tEnums(`stage.${vacancy.stage}`)}
+                </Badge>
+              </Tooltip>
+            ) : (
+              <Badge variant="outline" color="gray" size="sm" tt="none">
+                {tEnums(`stage.${vacancy.stage}`)}
+              </Badge>
+            )
         },
         { accessor: 'verdicts', title: t('verdicts'), render: vacancy => <VerdictBadges verdicts={vacancy.verdicts} /> },
         {

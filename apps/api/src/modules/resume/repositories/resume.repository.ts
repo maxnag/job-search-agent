@@ -37,6 +37,18 @@ export class ResumeRepository {
   }
 
   /**
+   * Record where the file of a version is kept
+   *
+   * @param {number} resumeId
+   * @param {string} filePath Path within `STORAGE_DIR`
+   *
+   * @returns {Promise<void>}
+   */
+  async setFilePath(resumeId: number, filePath: string): Promise<void> {
+    await this.databaseService.db.update(resumes).set({ resume_file_path: filePath }).where(eq(resumes.resume_id, resumeId));
+  }
+
+  /**
    * Store a resume version with its skills and languages as the current version of its profile — one transaction
    * over the tables of the resume aggregate: the previous current version is cleared first, so the
    * one-current-per-profile index holds at every statement. Skills the owner hid on the previous current version

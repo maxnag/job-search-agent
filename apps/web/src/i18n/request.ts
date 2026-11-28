@@ -13,7 +13,7 @@ import { routing } from './routing';
 export default getRequestConfig(async ({ locale }) => {
   const requested = locale ?? (await rootParams.locale());
   const current = hasLocale(routing.locales, requested) ? requested : routing.defaultLocale;
-  const messages = (await import(`../../messages/${current}.json`)) as { default: Record<string, unknown> };
+  const messages = (await import(`./messages/${current}.json`)) as { default: Record<string, unknown> };
 
   return { locale: current, messages: messages.default, formats, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone };
 });

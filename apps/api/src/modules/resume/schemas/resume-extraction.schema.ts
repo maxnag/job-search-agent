@@ -15,15 +15,27 @@ function namedSkill() {
 }
 
 /**
- * What the LLM extracts from a resume — names and dates only; years are counted by code
+ * A date of a job as the code counts years from it: `YYYY` or `YYYY-MM`. An answer in any other shape is refused —
+ * an unread date would silently drop the job from the years or stretch it to today
+ *
+ * @returns {z.ZodString}
+ */
+function periodDate(): z.ZodString {
+  return z.string().regex(/^\d{4}(-(0[1-9]|1[0-2]))?$/);
+}
+
+/**
+ * What the LLM extracts from a resume — names and dates only; years are counted by code. `is_resume` comes first: the
+ * LLM tells whether the document is a resume at all before it reads it as one
  */
 export const resumeExtractionSchema = z.object({
+  is_resume: z.boolean(),
   positions: z.array(
     z.object({
       title: z.string().min(1),
       company: z.string().nullable(),
-      start: z.string().nullable(),
-      end: z.string().nullable(),
+      start: periodDate().nullable(),
+      end: periodDate().nullable(),
       skills: z.array(namedSkill())
     })
   ),

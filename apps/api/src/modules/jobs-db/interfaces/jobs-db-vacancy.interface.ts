@@ -42,6 +42,13 @@ export interface IJobsDBVacancy {
   readonly company: string;
 
   /**
+   * Key of the company — its normalized name
+   *
+   * @var {string}
+   */
+  readonly companyKey: string;
+
+  /**
    * City
    *
    * @var {string | null}

@@ -1,7 +1,6 @@
 /**
- * Codes of the errors the REST API of the web UI answers with
+ * Codes of the errors the vacancy routes of the web UI answer with
  */
 export enum VacanciesAPIErrorCodeEnum {
-  REQUEST_INVALID = 'REQUEST_INVALID',
   VACANCY_NOT_FOUND = 'VACANCY_NOT_FOUND'
 }

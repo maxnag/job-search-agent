@@ -1,15 +1,24 @@
 import { DEFAULT_VACANCY_PAGE_SIZE, SortOrderEnum, VacancySortEnum } from '@job-agent/shared';
 
-import { VACANCY_SEARCH_DEFAULTS, type VacancySearchType, vacancySearchSchema } from './vacancy-search.schema';
+import { DEFAULT_COUNTRIES } from '@/search/default-countries.constants';
+
+import type { IVacancySearchDefaults } from './vacancy-search-defaults.interface';
+import { VACANCY_SEARCH_DEFAULTS, VACANCY_SEARCH_NONE, type VacancySearchType, createVacancySearchSchema } from './vacancy-search.schema';
 
 /**
- * Read the filters of the list from the query of the address
+ * Read the filters of a list from the query of the address, with the defaults of that list
  *
  * @param {Record<string, string | string[] | undefined> | URLSearchParams} query
+ * @param {IVacancySearchDefaults} [defaults] Those of `/vacancies` unless given
  *
  * @returns {VacancySearchType}
  */
-export function parseVacancySearch(query: Record<string, string | string[] | undefined> | URLSearchParams): VacancySearchType {
+export function parseVacancySearch(
+  query: Record<string, string | string[] | undefined> | URLSearchParams,
+  defaults: IVacancySearchDefaults = VACANCY_SEARCH_DEFAULTS
+): VacancySearchType {
+  const schema = createVacancySearchSchema(defaults);
+
   if (query instanceof URLSearchParams) {
     const record: Record<string, string | string[]> = {};
 
@@ -19,10 +28,10 @@ export function parseVacancySearch(query: Record<string, string | string[] | und
       record[key] = values.length > 1 ? values : (values[0] ?? '');
     }
 
-    return vacancySearchSchema.parse(record);
+    return schema.parse(record);
   }
 
-  return vacancySearchSchema.parse(query);
+  return schema.parse(query);
 }
 
 /**
@@ -38,21 +47,22 @@ function sameValues(left: readonly string[], right: readonly string[]): boolean 
 }
 
 /**
- * Write the filters of the list as a query of the address. A default value is left out, so a link stays short; a list
+ * Write the filters of a list as a query of the address. A default value is left out, so a link stays short; a list
  * the owner emptied is written as one empty value, so it does not fall back to its default
  *
  * @param {VacancySearchType} search
+ * @param {IVacancySearchDefaults} [defaults] Those of `/vacancies` unless given
  *
  * @returns {URLSearchParams}
  */
-export function toVacancyQuery(search: VacancySearchType): URLSearchParams {
+export function toVacancyQuery(search: VacancySearchType, defaults: IVacancySearchDefaults = VACANCY_SEARCH_DEFAULTS): URLSearchParams {
   const query = new URLSearchParams();
   const lists: [string, readonly string[], readonly string[]][] = [
-    ['stage', search.stage, VACANCY_SEARCH_DEFAULTS.stage],
-    ['verdict', search.verdict, VACANCY_SEARCH_DEFAULTS.verdict],
-    ['country', search.country, VACANCY_SEARCH_DEFAULTS.country],
-    ['level', search.level, VACANCY_SEARCH_DEFAULTS.level],
-    ['lastAction', search.lastAction, VACANCY_SEARCH_DEFAULTS.lastAction]
+    ['stage', search.stage, defaults.stage],
+    ['verdict', search.verdict, defaults.verdict],
+    ['country', search.country, defaults.country],
+    ['level', search.level, defaults.level],
+    ['lastAction', search.lastAction, defaults.lastAction]
   ];
 
   for (const [key, values, defaults] of lists) {
@@ -73,7 +83,7 @@ export function toVacancyQuery(search: VacancySearchType): URLSearchParams {
     ['sourceId', search.sourceId],
     ['city', search.city],
     ['workMode', search.workMode],
-    ['sinceDays', search.sinceDays === VACANCY_SEARCH_DEFAULTS.sinceDays ? undefined : (search.sinceDays ?? '')],
+    ['sinceDays', search.sinceDays === defaults.sinceDays ? undefined : (search.sinceDays ?? '')],
     ['q', search.q],
     ['reason', search.reason],
     ['company', search.company],
@@ -95,13 +105,14 @@ export function toVacancyQuery(search: VacancySearchType): URLSearchParams {
 
 /**
  * Write the filters of the list as the query of the API: every filter in force, the defaults included, and nothing
- * for a filter set to any — the API knows no defaults of the page
+ * for a filter set to any — the API knows no defaults of the page. A company page adds the key of its company
  *
  * @param {VacancySearchType} search
+ * @param {string} [companyKey]
  *
  * @returns {URLSearchParams}
  */
-export function toVacancyAPIQuery(search: VacancySearchType): URLSearchParams {
+export function toVacancyAPIQuery(search: VacancySearchType, companyKey?: string): URLSearchParams {
   const query = new URLSearchParams();
 
   for (const [key, values] of [
@@ -124,6 +135,7 @@ export function toVacancyAPIQuery(search: VacancySearchType): URLSearchParams {
     ['q', search.q],
     ['reason', search.reason],
     ['company', search.company],
+    ['companyKey', companyKey],
     ['closed', search.closed],
     ['sort', search.sort],
     ['order', search.order],
@@ -138,4 +150,18 @@ export function toVacancyAPIQuery(search: VacancySearchType): URLSearchParams {
   }
 
   return query;
+}
+
+/**
+ * Address of the list of vacancies of one source: its open vacancies in the default countries, every other default
+ * of the list written as cleared
+ *
+ * @param {number} sourceId
+ *
+ * @returns {string}
+ */
+export function sourceVacanciesHref(sourceId: number): string {
+  const search = parseVacancySearch({ sourceId: String(sourceId) }, { ...VACANCY_SEARCH_NONE, country: DEFAULT_COUNTRIES });
+
+  return `/vacancies?${toVacancyQuery(search).toString()}`;
 }

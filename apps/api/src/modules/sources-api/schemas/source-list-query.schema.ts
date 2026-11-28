@@ -1,0 +1,20 @@
+import { z } from 'zod';
+
+import { SourceFetchModeEnum, SourceStatusEnum } from '@job-agent/shared';
+
+import { queryList } from '../../../common/helpers/query-list.helper.js';
+
+/**
+ * Query of `GET /api/sources`
+ */
+export const sourceListQuerySchema = z.object({
+  status: z.enum(SourceStatusEnum).optional(),
+  fetchMode: z.enum(SourceFetchModeEnum).optional(),
+  active: z.stringbool().optional(),
+  country: queryList(z.string().trim().length(2))
+});
+
+/**
+ * Parsed query of `GET /api/sources`
+ */
+export type SourceListQueryType = z.output<typeof sourceListQuerySchema>;

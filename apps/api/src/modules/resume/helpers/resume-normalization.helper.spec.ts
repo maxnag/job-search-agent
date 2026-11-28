@@ -8,6 +8,7 @@ import { countExperienceYears, normalizeResumeLanguages, normalizeResumeSkills }
 const NOW = new Date(2026, 10, 15);
 
 const extraction = (overrides: Partial<ResumeExtractionType> = {}): ResumeExtractionType => ({
+  is_resume: true,
   positions: [
     {
       title: 'Senior Developer',

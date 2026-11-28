@@ -24,6 +24,7 @@ const VACANCY: IJobsDBVacancy = {
   sourceName: 'Northwind',
   title: 'Backend Developer',
   company: 'Northwind',
+  companyKey: 'northwind',
   city: 'Haifa',
   country: 'IL',
   workMode: WorkModeEnum.HYBRID,

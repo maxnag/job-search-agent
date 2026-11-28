@@ -1,4 +1,4 @@
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, stat, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 
 import { Injectable } from '@nestjs/common';
@@ -35,5 +35,21 @@ export class ResumeStorageService {
     await writeFile(absolutePath, content);
 
     return relativePath;
+  }
+
+  /**
+   * The file of a version is on the disk
+   *
+   * @param {string} relativePath Path within `STORAGE_DIR`, as `save` returned it
+   *
+   * @returns {Promise<boolean>}
+   */
+  async has(relativePath: string): Promise<boolean> {
+    const absolutePath = resolve(this.configService.get('STORAGE_DIR', { infer: true }), relativePath);
+
+    return stat(absolutePath).then(
+      file => file.isFile(),
+      () => false
+    );
   }
 }

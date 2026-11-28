@@ -41,7 +41,7 @@ function resumeRequest(profileId: number, fileHash: string, skills: readonly IRe
     filePath: `profiles/${profileId}/${fileHash}.pdf`,
     text: 'Fictional resume text',
     extracted: {
-      data: { positions: [], claimed_skills: [], languages: [] },
+      data: { is_resume: true, positions: [], claimed_skills: [], languages: [] },
       model: 'test-model',
       experienceYears: 7,
       skills,

@@ -1,9 +1,9 @@
 import { locale as rootLocale } from 'next/root-params';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import en from '../../messages/en.json';
-import uk from '../../messages/uk.json';
 import { formats } from './formats';
+import en from './messages/en.json';
+import uk from './messages/uk.json';
 import requestConfig from './request';
 
 vi.mock('next-intl/server', () => ({ getRequestConfig: (factory: unknown) => factory }));

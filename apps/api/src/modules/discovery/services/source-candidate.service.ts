@@ -1,11 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
 
-import { SourceCandidateStatusEnum, SourceFetchModeEnum } from '@job-agent/shared';
+import { SourceCandidateDecisionEnum, SourceCandidateStatusEnum, SourceFetchModeEnum } from '@job-agent/shared';
 
 import { boardURL } from '../../ats/helpers/a-t-s-board.helper.js';
 import { SourceRepository } from '../../search/repositories/source.repository.js';
 import { SourceScanOrchestrator } from '../../search/services/source-scan.orchestrator.js';
-import { SourceCandidateDecisionEnum } from '../enums/source-candidate-decision.enum.js';
 import type { SourceCandidateRowType } from '../interfaces/source-candidate-row.interface.js';
 import { SourceCandidateRepository } from '../repositories/source-candidate.repository.js';
 

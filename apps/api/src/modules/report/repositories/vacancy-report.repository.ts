@@ -6,6 +6,7 @@ import { SortOrderEnum, VacancyLastActionEnum, VacancySortEnum, VacancyStageEnum
 
 import { DatabaseService } from '../../database/services/database.service.js';
 import type { IMatchReason } from '../../matching/interfaces/match-reason.interface.js';
+import { companyKey } from '../helpers/company-key.helper.js';
 import type { IVacancyReportFilter } from '../interfaces/vacancy-report-filter.interface.js';
 import type { IVacancyReportPage, IVacancyReportPageRequest } from '../interfaces/vacancy-report-page.interface.js';
 import type { IVacancyReportData } from '../interfaces/vacancy-report.interface.js';
@@ -147,11 +148,13 @@ export class VacancyReportRepository {
           vacancyId: vacancies.vacancy_id,
           title: vacancies.vacancy_title,
           company: vacancies.vacancy_company,
+          companyKey: companyKey(),
           city: vacancies.vacancy_city,
           country: vacancies.vacancy_country,
           workMode: vacancies.vacancy_work_mode,
           level: vacancies.vacancy_level,
           stage: vacancies.vacancy_stage,
+          skipReason: vacancies.vacancy_skip_reason,
           sourceName: sources.source_name,
           firstSeenAt: vacancies.vacancy_first_seen_at,
           lastAction: latestActions.kind
@@ -245,6 +248,7 @@ export class VacancyReportRepository {
           ),
       filter.title === undefined ? undefined : ilike(vacancies.vacancy_title, this.containing(filter.title)),
       filter.company === undefined ? undefined : ilike(vacancies.vacancy_company, this.containing(filter.company)),
+      filter.companyKey === undefined ? undefined : eq(companyKey(), filter.companyKey),
       filter.sinceDays === undefined
         ? undefined
         : gte(vacancies.vacancy_first_seen_at, sql`now() - make_interval(days => ${filter.sinceDays})`)

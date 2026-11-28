@@ -1,4 +1,11 @@
 /**
+ * Separator of the company and the title in the dedup key — no normalized company holds it
+ *
+ * @type {string}
+ */
+export const DEDUP_KEY_SEPARATOR = '|';
+
+/**
  * Legal suffixes that do not tell one company from another
  *
  * @type {ReadonlySet<string>}
@@ -73,5 +80,5 @@ export function normalizeCity(city: string): string {
  * @returns {string}
  */
 export function vacancyDedupKey(company: string, title: string): string {
-  return `${normalizeCompany(company)}|${words(title).join(' ')}`;
+  return `${normalizeCompany(company)}${DEDUP_KEY_SEPARATOR}${words(title).join(' ')}`;
 }

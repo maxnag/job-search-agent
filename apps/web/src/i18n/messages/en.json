@@ -1,0 +1,352 @@
+{
+  "app": {
+    "title": "Job Search Agent",
+    "shortTitle": "Job Agent"
+  },
+  "nav": {
+    "vacancies": "Vacancies",
+    "companies": "Companies",
+    "sources": "Sources",
+    "menu": "Toggle the menu",
+    "resumes": "Resumes"
+  },
+  "pages": {
+    "vacancies": {
+      "title": "Vacancies",
+      "total": "{total, plural, one {# vacancy} other {# vacancies}}"
+    },
+    "companies": {
+      "title": "Companies",
+      "total": "{total, plural, one {# company} other {# companies}}"
+    },
+    "sources": {
+      "title": "Sources"
+    },
+    "vacancy": {
+      "title": "Vacancy"
+    },
+    "resumes": {
+      "title": "Resumes",
+      "description": "The latest upload of a profile is its current version: the vacancies are matched against it. The command pnpm cv:import does the same."
+    }
+  },
+  "locale": {
+    "label": "Language",
+    "en": "English",
+    "uk": "Українська"
+  },
+  "colorScheme": {
+    "label": "Theme",
+    "light": "Light",
+    "dark": "Dark",
+    "auto": "System"
+  },
+  "apiStatus": {
+    "ok": "API: running",
+    "degraded": "API: running, but a database, Redis or the LLM is not",
+    "down": "API: not reachable",
+    "checking": "API: checking…",
+    "short": "API"
+  },
+  "errors": {
+    "title": "Something went wrong",
+    "description": "The page could not be shown. The API may be stopped.",
+    "retry": "Try again",
+    "notFoundTitle": "Page not found",
+    "notFoundDescription": "There is no such page.",
+    "home": "To the vacancies"
+  },
+  "common": {
+    "loading": "Loading…",
+    "formBusy": "Wait for the answer — do not close the window or the tab, or the answer is lost."
+  },
+  "enums": {
+    "stage": {
+      "listed": "Awaiting extraction",
+      "skipped": "Skipped by filter",
+      "extracted": "Extracted",
+      "closed": "Closed"
+    },
+    "verdict": {
+      "fit": "Fit",
+      "almost": "Almost",
+      "no_fit": "No fit"
+    },
+    "workMode": {
+      "onsite": "On site",
+      "hybrid": "Hybrid",
+      "remote": "Remote"
+    },
+    "level": {
+      "intern": "Intern",
+      "junior": "Junior",
+      "middle": "Middle",
+      "senior": "Senior",
+      "staff": "Staff",
+      "principal": "Principal"
+    },
+    "action": {
+      "interested": "Interested",
+      "skipped": "Skip",
+      "applied": "Applied"
+    },
+    "lastAction": {
+      "interested": "Interested",
+      "skipped": "Skipped",
+      "applied": "Applied",
+      "none": "No choice yet"
+    },
+    "hebrew": {
+      "required": "Required",
+      "advantage": "An advantage",
+      "none": "Not needed"
+    },
+    "fetchMode": {
+      "html": "HTML page",
+      "rendered": "JavaScript page",
+      "ats": "ATS board",
+      "job_mail": "Job alerts"
+    },
+    "sourceStatus": {
+      "ok": "OK",
+      "blocked": "Blocked by the site",
+      "blocked_by_robots": "Forbidden by robots.txt"
+    },
+    "candidateStatus": {
+      "proposed": "Proposed",
+      "added": "Added",
+      "ignored": "Ignored",
+      "empty": "Nothing fitting"
+    },
+    "atsKind": {
+      "comeet": "Comeet",
+      "greenhouse": "Greenhouse",
+      "lever": "Lever"
+    },
+    "skillKind": {
+      "programming_language": "Languages",
+      "framework": "Frameworks",
+      "tool": "Tools",
+      "method": "Methods",
+      "domain": "Domains",
+      "certification": "Certifications",
+      "other": "Other"
+    },
+    "languageLevel": {
+      "native": "native",
+      "fluent": "fluent",
+      "professional": "professional",
+      "intermediate": "intermediate",
+      "basic": "basic"
+    }
+  },
+  "vacancies": {
+    "filters": {
+      "search": "Title or company",
+      "searchPlaceholder": "Search…",
+      "stage": "Stage",
+      "verdict": "Verdict",
+      "country": "Country",
+      "city": "City",
+      "workMode": "Work mode",
+      "level": "Level",
+      "source": "Source",
+      "lastAction": "My choice",
+      "period": "Found",
+      "reason": "Reason",
+      "reasonPlaceholder": "Hebrew, years…",
+      "closed": "Show closed",
+      "reset": "Default filters",
+      "any": "Any",
+      "periodDays": "{days, plural, one {Last day} other {Last # days}}",
+      "company": "Company: {company}",
+      "toggle": "Filters",
+      "stageSkippedHint": "Screened out by the code by its title or place before extraction. It has no verdict, so a verdict filter hides it.",
+      "notFit": "Not Fit",
+      "clear": "Clear filters"
+    },
+    "table": {
+      "title": "Title",
+      "company": "Company",
+      "place": "Place",
+      "workMode": "Mode",
+      "level": "Level",
+      "stage": "Stage",
+      "verdicts": "Verdicts",
+      "lastAction": "My choice",
+      "firstSeenAt": "Found",
+      "empty": "No vacancies match the filters",
+      "pagination": "{from}–{to} of {total}",
+      "perPage": "Per page"
+    },
+    "card": {
+      "back": "Back to the list",
+      "original": "Open the original",
+      "atsText": "Text on the company board",
+      "source": "Source",
+      "firstSeenAt": "Found",
+      "lastSeenAt": "Last seen",
+      "closedAt": "Closed",
+      "summary": "Summary",
+      "noExtraction": "Not extracted yet.",
+      "skipReason": "Skipped by the filter: {reason}",
+      "languages": "Programming languages",
+      "required": "required",
+      "frameworks": "Frameworks and tools",
+      "years": "Years required",
+      "hebrew": "Hebrew",
+      "verdicts": "Verdicts",
+      "noVerdicts": "No verdicts against the current resumes.",
+      "cleanFit": "Every rule passed.",
+      "cardSent": "Card sent {at}",
+      "history": "My choices",
+      "noHistory": "No choice made yet.",
+      "notFoundTitle": "Vacancy not found",
+      "notFoundDescription": "There is no vacancy with this number.",
+      "backToCompany": "Back to the company"
+    },
+    "actions": {
+      "label": "My choice",
+      "failed": "The choice was not saved — the API did not answer. Try again."
+    }
+  },
+  "companies": {
+    "filters": {
+      "search": "Company",
+      "searchPlaceholder": "Search…",
+      "country": "Country",
+      "any": "Any",
+      "matched": "Only fit / almost",
+      "closed": "Count closed"
+    },
+    "table": {
+      "name": "Company",
+      "vacancies": "Open",
+      "matched": "Fit / almost",
+      "countries": "Countries",
+      "sources": "Sources",
+      "lastSeenAt": "Last seen",
+      "empty": "No companies match the filters",
+      "pagination": "{from}–{to} of {total}",
+      "perPage": "Per page"
+    },
+    "page": {
+      "open": "{count, plural, one {# open vacancy} other {# open vacancies}}",
+      "closed": "{count} closed",
+      "sources": "Sources",
+      "lastSeenAt": "last seen {date}",
+      "back": "Back to the companies",
+      "notFoundTitle": "Company not found",
+      "notFoundDescription": "No vacancy has this company."
+    }
+  },
+  "sources": {
+    "tabs": {
+      "sources": "Sources",
+      "candidates": "Candidates"
+    },
+    "filters": {
+      "status": "Status",
+      "fetchMode": "Kind",
+      "active": "Switched on",
+      "any": "Any"
+    },
+    "table": {
+      "name": "Source",
+      "fetchMode": "Kind",
+      "active": "Switched on",
+      "on": "On",
+      "off": "Off",
+      "status": "Status",
+      "open": "Open",
+      "matched": "Fit / almost",
+      "lastScanAt": "Last scan",
+      "lastVacancyAt": "Newest vacancy",
+      "empty": "No sources match the filters",
+      "countriesHint": "Open vacancies in the countries: {countries}"
+    },
+    "candidates": {
+      "company": "Company",
+      "ats": "ATS",
+      "board": "Board",
+      "status": "Status",
+      "positions": "Positions",
+      "matching": "Fitting",
+      "unknown": "Place unknown",
+      "examples": "Examples",
+      "more": "More",
+      "less": "Less",
+      "notifiedAt": "Card sent",
+      "checkedAt": "Checked",
+      "empty": "No boards found yet",
+      "pagination": "{from}–{to} of {total}",
+      "perPage": "Per page",
+      "add": "Add",
+      "ignore": "Ignore",
+      "failed": "Not saved. The API may be stopped."
+    },
+    "add": {
+      "open": "Add a source",
+      "title": "Add a career page",
+      "url": "Link to the career page",
+      "name": "Company",
+      "nameHint": "Optional — the host of the page by default",
+      "atsHint": "ATS boards are found by the discovery — see the Candidates tab.",
+      "submit": "Add",
+      "added": "Added: {name} ({mode})",
+      "exists": "Already a source: {name}",
+      "board": "{positions} positions, {passing} pass the company and place screening",
+      "scanQueued": "Its first scan is queued.",
+      "errors": {
+        "urlInvalid": "This is not an http(s) link.",
+        "boardUnreadable": "The board was not read — nothing added.",
+        "failed": "The source was not added. The API may be stopped.",
+        "urlRequired": "Give the link to the career page.",
+        "nameTooLong": "The name is too long — 200 characters at most."
+      }
+    }
+  },
+  "resumes": {
+    "upload": {
+      "file": "Resume (PDF)",
+      "filePlaceholder": "Choose a file",
+      "profile": "Profile",
+      "profileHint": "Pick one or type a new name — a new profile is created",
+      "submit": "Upload",
+      "pending": "The LLM reads the resume and the vacancies are matched again — this may take a minute.",
+      "errors": {
+        "fileInvalid": "A PDF file is needed.",
+        "noText": "The PDF has no text — scanned resumes are not supported.",
+        "extractionFailed": "The LLM did not read the resume. Try again later.",
+        "failed": "The resume was not uploaded. The API may be stopped.",
+        "fileRequired": "Choose the resume file.",
+        "fileTooLarge": "The file is larger than 10 MB.",
+        "profileRequired": "Give the profile a name.",
+        "profileTooLong": "The name is too long — 100 characters at most.",
+        "notResume": "This does not look like a resume — the profile is not changed."
+      },
+      "status": {
+        "created": "Profile {profile}: a new version, now current",
+        "unchanged": "Profile {profile}: this file is the current version already",
+        "restored": "Profile {profile}: this file was uploaded before — its version is current again"
+      },
+      "experience": "Experience: {years} years",
+      "languages": "Languages",
+      "matched": "Vacancies matched again: fit {fit}, almost {almost}, no fit {noFit}.",
+      "notifiable": "{count, plural, =0 {No new Telegram cards.} one {# new Telegram card.} other {# new Telegram cards.}}",
+      "skillCount": "{kind}: {count}",
+      "language": "{code} ({level})",
+      "open": "Upload a resume",
+      "title": "Upload a resume"
+    },
+    "table": {
+      "profile": "Profile",
+      "fileName": "File",
+      "uploadedAt": "Uploaded",
+      "experience": "Years of experience",
+      "model": "LLM",
+      "current": "Current",
+      "empty": "No resume uploaded yet"
+    }
+  }
+}

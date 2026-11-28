@@ -2,12 +2,11 @@ import { type DeepMocked, createMock } from '@golevelup/ts-vitest';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { ATSKindEnum, SourceCandidateStatusEnum, SourceFetchModeEnum } from '@job-agent/shared';
+import { ATSKindEnum, SourceCandidateDecisionEnum, SourceCandidateStatusEnum, SourceFetchModeEnum } from '@job-agent/shared';
 
 import type { SourceRowType } from '../../search/interfaces/source-row.interface.js';
 import { SourceRepository } from '../../search/repositories/source.repository.js';
 import { SourceScanOrchestrator } from '../../search/services/source-scan.orchestrator.js';
-import { SourceCandidateDecisionEnum } from '../enums/source-candidate-decision.enum.js';
 import type { SourceCandidateRowType } from '../interfaces/source-candidate-row.interface.js';
 import { SourceCandidateRepository } from '../repositories/source-candidate.repository.js';
 import { SourceCandidateService } from './source-candidate.service.js';

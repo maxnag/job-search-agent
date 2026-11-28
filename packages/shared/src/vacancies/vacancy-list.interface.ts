@@ -56,6 +56,13 @@ export interface IVacancyListItem {
   readonly company: string;
 
   /**
+   * Key of the company — its normalized name, the address of its page
+   *
+   * @var {string}
+   */
+  readonly companyKey: string;
+
+  /**
    * City
    *
    * @var {string | null}
@@ -89,6 +96,13 @@ export interface IVacancyListItem {
    * @var {VacancyStageEnum}
    */
   readonly stage: VacancyStageEnum;
+
+  /**
+   * Why the code screened it out before extraction; null for any other stage
+   *
+   * @var {string | null}
+   */
+  readonly skipReason: string | null;
 
   /**
    * Name of its source

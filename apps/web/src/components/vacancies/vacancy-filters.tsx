@@ -1,22 +1,21 @@
 'use client';
 
-import { Badge, Button, CloseButton, Group, MultiSelect, Select, SimpleGrid, Switch, TextInput } from '@mantine/core';
-import { useDebouncedCallback } from '@mantine/hooks';
-import { IconFilterOff, IconSearch } from '@tabler/icons-react';
+import { Badge, CloseButton, Group, MultiSelect, Pill, Select, SimpleGrid, Switch, Text, Tooltip } from '@mantine/core';
 import { useTranslations } from 'next-intl';
-import { useState } from 'react';
 
 import { SeniorityLevelEnum, VacancyLastActionEnum, VacancyMatchVerdictEnum, VacancyStageEnum, WorkModeEnum } from '@job-agent/shared';
 
+import { DebouncedText } from '@/components/debounced-text';
+import { DEFAULT_COUNTRIES } from '@/search/default-countries.constants';
 import type { VacancyFilterOptionsType } from '@/server/schemas/vacancy-filter-options.schema';
-import { VACANCY_PERIODS, VACANCY_SEARCH_DEFAULTS, type VacancySearchType } from '@/vacancies/vacancy-search.schema';
+import { VACANCY_PERIODS, type VacancySearchType } from '@/vacancies/vacancy-search.schema';
 
 /**
- * Pause after the last key press before a text filter is applied, in milliseconds
+ * A hint shows on hover, on focus and on a tap — a phone has no hover
  *
- * @type {number}
+ * @type {{ hover: boolean, focus: boolean, touch: boolean }}
  */
-const TEXT_DELAY_MS = 400;
+const TOOLTIP_EVENTS = { hover: true, focus: true, touch: true };
 
 /**
  * Entries of the city select: `IL, Tel Aviv` — the country first, so the list reads grouped by country. The value is
@@ -74,81 +73,6 @@ interface IVacancyFiltersProps {
 }
 
 /**
- * Props of a text filter
- */
-interface IDebouncedTextProps {
-  /**
-   * Size of the field
-   *
-   * @var {'xs' | 'sm'}
-   */
-  readonly size: 'xs' | 'sm';
-
-  /**
-   * Label
-   *
-   * @var {string}
-   */
-  readonly label: string;
-
-  /**
-   * Hint inside the empty field
-   *
-   * @var {string}
-   */
-  readonly placeholder: string;
-
-  /**
-   * The value in the address
-   *
-   * @var {string | undefined}
-   */
-  readonly value: string | undefined;
-
-  /**
-   * Apply a new value; undefined clears the filter
-   *
-   * @var {(value: string | undefined) => void}
-   */
-  readonly onApply: (value: string | undefined) => void;
-}
-
-/**
- * A text filter that applies itself a moment after the owner stops typing. It keeps its own text while typing and
- * takes the value of the address again when the address changes from elsewhere — a reset, the back button
- *
- * @param {IDebouncedTextProps} props
- *
- * @returns {React.JSX.Element}
- */
-function DebouncedText({ size, label, placeholder, value, onApply }: Readonly<IDebouncedTextProps>): React.JSX.Element {
-  const [text, setText] = useState(value ?? '');
-  const [applied, setApplied] = useState(value);
-  const apply = useDebouncedCallback((next: string) => {
-    onApply(next.trim() || undefined);
-  }, TEXT_DELAY_MS);
-
-  if (applied !== value) {
-    setApplied(value);
-    setText(value ?? '');
-  }
-
-  return (
-    <TextInput
-      size={size}
-      label={label}
-      placeholder={placeholder}
-      value={text}
-      leftSection={<IconSearch size={16} />}
-      onChange={event => {
-        setText(event.currentTarget.value);
-        apply(event.currentTarget.value);
-      }}
-    />
-  );
-}
-
-/**
  * Filters of the list of vacancies. Every change goes to the address — the filters live there, not here; the
  * component only shows them and reports what the owner changed
  *
@@ -175,6 +99,30 @@ export function VacancyFilters({ search, options, compact, onChange }: Readonly<
         data={Object.values(VacancyStageEnum).map(value => ({ value, label: tEnums(`stage.${value}`) }))}
         value={search.stage}
         onChange={values => onChange({ stage: values })}
+        renderOption={({ option }) =>
+          option.value === VacancyStageEnum.SKIPPED ? (
+            <Tooltip multiline w={280} withArrow label={t('stageSkippedHint')} events={TOOLTIP_EVENTS}>
+              <Text size={size} w="100%" style={{ cursor: 'help' }}>
+                {option.label}
+              </Text>
+            </Tooltip>
+          ) : (
+            option.label
+          )
+        }
+        renderPill={({ option, onRemove }) =>
+          option.value === VacancyStageEnum.SKIPPED ? (
+            <Tooltip multiline w={280} withArrow label={t('stageSkippedHint')} events={TOOLTIP_EVENTS}>
+              <Pill size={size} withRemoveButton onRemove={onRemove} style={{ cursor: 'help' }}>
+                {option.label}
+              </Pill>
+            </Tooltip>
+          ) : (
+            <Pill size={size} withRemoveButton onRemove={onRemove}>
+              {option.label}
+            </Pill>
+          )
+        }
         clearable
       />
       <MultiSelect
@@ -199,7 +147,7 @@ export function VacancyFilters({ search, options, compact, onChange }: Readonly<
         size={size}
         label={t('country')}
         placeholder={search.country.length ? undefined : any}
-        data={[...new Set([...VACANCY_SEARCH_DEFAULTS.country, ...options.countries, ...search.country])]}
+        data={[...new Set([...DEFAULT_COUNTRIES, ...options.countries, ...search.country])]}
         value={search.country}
         onChange={country => onChange({ country })}
         clearable
@@ -277,29 +225,6 @@ export function VacancyFilters({ search, options, compact, onChange }: Readonly<
             {t('company', { company: search.company })}
           </Badge>
         ) : null}
-        <Button
-          size={size}
-          variant="subtle"
-          leftSection={<IconFilterOff size={16} />}
-          onClick={() =>
-            onChange({
-              stage: [...VACANCY_SEARCH_DEFAULTS.stage],
-              verdict: [...VACANCY_SEARCH_DEFAULTS.verdict],
-              country: [...VACANCY_SEARCH_DEFAULTS.country],
-              level: [...VACANCY_SEARCH_DEFAULTS.level],
-              sinceDays: VACANCY_SEARCH_DEFAULTS.sinceDays,
-              sourceId: undefined,
-              city: undefined,
-              workMode: undefined,
-              lastAction: [...VACANCY_SEARCH_DEFAULTS.lastAction],
-              q: undefined,
-              reason: undefined,
-              company: undefined,
-              closed: undefined
-            })
-          }>
-          {t('reset')}
-        </Button>
       </Group>
     </SimpleGrid>
   );

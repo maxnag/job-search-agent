@@ -1,0 +1,352 @@
+{
+  "app": {
+    "title": "Job Search Agent",
+    "shortTitle": "Job Agent"
+  },
+  "nav": {
+    "vacancies": "Вакансії",
+    "companies": "Компанії",
+    "sources": "Джерела",
+    "menu": "Показати або сховати меню",
+    "resumes": "Резюме"
+  },
+  "pages": {
+    "vacancies": {
+      "title": "Вакансії",
+      "total": "{total, plural, one {# вакансія} few {# вакансії} many {# вакансій} other {# вакансії}}"
+    },
+    "companies": {
+      "title": "Компанії",
+      "total": "{total, plural, one {# компанія} few {# компанії} many {# компаній} other {# компанії}}"
+    },
+    "sources": {
+      "title": "Джерела"
+    },
+    "vacancy": {
+      "title": "Вакансія"
+    },
+    "resumes": {
+      "title": "Резюме",
+      "description": "Останнє завантаження профілю — його поточна версія: вакансії зіставляються з нею. Те саме робить команда pnpm cv:import."
+    }
+  },
+  "locale": {
+    "label": "Мова",
+    "en": "English",
+    "uk": "Українська"
+  },
+  "colorScheme": {
+    "label": "Тема",
+    "light": "Світла",
+    "dark": "Темна",
+    "auto": "Системна"
+  },
+  "apiStatus": {
+    "ok": "API: працює",
+    "degraded": "API: працює, але база, Redis або LLM — ні",
+    "down": "API: недоступний",
+    "checking": "API: перевірка…",
+    "short": "API"
+  },
+  "errors": {
+    "title": "Щось пішло не так",
+    "description": "Сторінку не вдалося показати. Можливо, API зупинено.",
+    "retry": "Спробувати ще раз",
+    "notFoundTitle": "Сторінку не знайдено",
+    "notFoundDescription": "Такої сторінки немає.",
+    "home": "До вакансій"
+  },
+  "common": {
+    "loading": "Завантаження…",
+    "formBusy": "Дочекайтеся відповіді — не закривайте вікно чи вкладку, інакше відповідь загубиться."
+  },
+  "enums": {
+    "stage": {
+      "listed": "Очікує розбору",
+      "skipped": "Відсіяна фільтром",
+      "extracted": "Розібрана",
+      "closed": "Закрита"
+    },
+    "verdict": {
+      "fit": "Підходить",
+      "almost": "Майже",
+      "no_fit": "Не підходить"
+    },
+    "workMode": {
+      "onsite": "В офісі",
+      "hybrid": "Гібрид",
+      "remote": "Віддалено"
+    },
+    "level": {
+      "intern": "Стажер",
+      "junior": "Junior",
+      "middle": "Middle",
+      "senior": "Senior",
+      "staff": "Staff",
+      "principal": "Principal"
+    },
+    "action": {
+      "interested": "Цікаво",
+      "skipped": "Пропустити",
+      "applied": "Відгукнувся"
+    },
+    "lastAction": {
+      "interested": "Цікаво",
+      "skipped": "Пропущено",
+      "applied": "Відгукнувся",
+      "none": "Ще без вибору"
+    },
+    "hebrew": {
+      "required": "Потрібен",
+      "advantage": "Перевага",
+      "none": "Не потрібен"
+    },
+    "fetchMode": {
+      "html": "HTML-сторінка",
+      "rendered": "Сторінка з JavaScript",
+      "ats": "Дошка ATS",
+      "job_mail": "Розсилки вакансій"
+    },
+    "sourceStatus": {
+      "ok": "Гаразд",
+      "blocked": "Заблоковано сайтом",
+      "blocked_by_robots": "Заборонено robots.txt"
+    },
+    "candidateStatus": {
+      "proposed": "Запропоновано",
+      "added": "Додано",
+      "ignored": "Відхилено",
+      "empty": "Нічого не підходить"
+    },
+    "atsKind": {
+      "comeet": "Comeet",
+      "greenhouse": "Greenhouse",
+      "lever": "Lever"
+    },
+    "skillKind": {
+      "programming_language": "Мови",
+      "framework": "Фреймворки",
+      "tool": "Інструменти",
+      "method": "Методи",
+      "domain": "Галузі",
+      "certification": "Сертифікати",
+      "other": "Інше"
+    },
+    "languageLevel": {
+      "native": "рідна",
+      "fluent": "вільно",
+      "professional": "професійний",
+      "intermediate": "середній",
+      "basic": "базовий"
+    }
+  },
+  "vacancies": {
+    "filters": {
+      "search": "Назва або компанія",
+      "searchPlaceholder": "Пошук…",
+      "stage": "Стадія",
+      "verdict": "Вердикт",
+      "country": "Країна",
+      "city": "Місто",
+      "workMode": "Формат роботи",
+      "level": "Рівень",
+      "source": "Джерело",
+      "lastAction": "Мій вибір",
+      "period": "Знайдено",
+      "reason": "Причина",
+      "reasonPlaceholder": "іврит, роки…",
+      "closed": "Показати закриті",
+      "reset": "Фільтри за замовчуванням",
+      "any": "Будь-яке",
+      "periodDays": "{days, plural, one {Останній # день} few {Останні # дні} many {Останні # днів} other {Останні # дня}}",
+      "company": "Компанія: {company}",
+      "toggle": "Фільтри",
+      "stageSkippedHint": "Відсіяна кодом за назвою або місцем ще до розбору. Вердикту в неї немає, тож фільтр «Вердикт» її ховає.",
+      "notFit": "Не підходять",
+      "clear": "Скинути фільтри"
+    },
+    "table": {
+      "title": "Назва",
+      "company": "Компанія",
+      "place": "Місце",
+      "workMode": "Формат",
+      "level": "Рівень",
+      "stage": "Стадія",
+      "verdicts": "Вердикти",
+      "lastAction": "Мій вибір",
+      "firstSeenAt": "Знайдено",
+      "empty": "Жодна вакансія не відповідає фільтрам",
+      "pagination": "{from}–{to} з {total}",
+      "perPage": "На сторінці"
+    },
+    "card": {
+      "back": "Назад до списку",
+      "original": "Відкрити оригінал",
+      "atsText": "Текст на сайті компанії",
+      "source": "Джерело",
+      "firstSeenAt": "Знайдено",
+      "lastSeenAt": "Востаннє бачили",
+      "closedAt": "Закрито",
+      "summary": "Коротко",
+      "noExtraction": "Ще не розібрано.",
+      "skipReason": "Відсіяна фільтром: {reason}",
+      "languages": "Мови програмування",
+      "required": "обов'язково",
+      "frameworks": "Фреймворки та інструменти",
+      "years": "Потрібно років досвіду",
+      "hebrew": "Іврит",
+      "verdicts": "Вердикти",
+      "noVerdicts": "Немає вердиктів щодо поточних резюме.",
+      "cleanFit": "Усі правила пройдено.",
+      "cardSent": "Картку надіслано {at}",
+      "history": "Мої рішення",
+      "noHistory": "Рішень ще немає.",
+      "notFoundTitle": "Вакансію не знайдено",
+      "notFoundDescription": "Вакансії з таким номером немає.",
+      "backToCompany": "Назад до компанії"
+    },
+    "actions": {
+      "label": "Мій вибір",
+      "failed": "Вибір не збережено — API не відповів. Спробуйте ще раз."
+    }
+  },
+  "companies": {
+    "filters": {
+      "search": "Компанія",
+      "searchPlaceholder": "Пошук…",
+      "country": "Країна",
+      "any": "Будь-яка",
+      "matched": "Лише fit / almost",
+      "closed": "Рахувати закриті"
+    },
+    "table": {
+      "name": "Компанія",
+      "vacancies": "Відкриті",
+      "matched": "Fit / almost",
+      "countries": "Країни",
+      "sources": "Джерела",
+      "lastSeenAt": "Востаннє",
+      "empty": "Жодна компанія не відповідає фільтрам",
+      "pagination": "{from}–{to} з {total}",
+      "perPage": "На сторінці"
+    },
+    "page": {
+      "open": "{count, plural, one {# відкрита вакансія} few {# відкриті вакансії} many {# відкритих вакансій} other {# відкритої вакансії}}",
+      "closed": "закритих: {count}",
+      "sources": "Джерела",
+      "lastSeenAt": "востаннє {date}",
+      "back": "Назад до компаній",
+      "notFoundTitle": "Компанію не знайдено",
+      "notFoundDescription": "Жодна вакансія не має цієї компанії."
+    }
+  },
+  "sources": {
+    "tabs": {
+      "sources": "Джерела",
+      "candidates": "Кандидати"
+    },
+    "filters": {
+      "status": "Стан",
+      "fetchMode": "Вид",
+      "active": "Увімкнено",
+      "any": "Будь-який"
+    },
+    "table": {
+      "name": "Джерело",
+      "fetchMode": "Вид",
+      "active": "Увімкнено",
+      "on": "Так",
+      "off": "Ні",
+      "status": "Стан",
+      "open": "Відкриті",
+      "matched": "Fit / almost",
+      "lastScanAt": "Останній скан",
+      "lastVacancyAt": "Найновіша вакансія",
+      "empty": "Жодне джерело не відповідає фільтрам",
+      "countriesHint": "Відкриті вакансії в країнах: {countries}"
+    },
+    "candidates": {
+      "company": "Компанія",
+      "ats": "ATS",
+      "board": "Дошка",
+      "status": "Стан",
+      "positions": "Позицій",
+      "matching": "Підходять",
+      "unknown": "Місце невідоме",
+      "examples": "Приклади",
+      "more": "Більше",
+      "less": "Менше",
+      "notifiedAt": "Картку надіслано",
+      "checkedAt": "Перевірено",
+      "empty": "Дошок ще не знайдено",
+      "pagination": "{from}–{to} з {total}",
+      "perPage": "На сторінці",
+      "add": "Додати",
+      "ignore": "Ігнорувати",
+      "failed": "Не збережено. Можливо, API зупинено."
+    },
+    "add": {
+      "open": "Додати джерело",
+      "title": "Додати кар’єрну сторінку",
+      "url": "Посилання на кар’єрну сторінку",
+      "name": "Компанія",
+      "nameHint": "Необов’язково — за замовчуванням хост сторінки",
+      "atsHint": "Дошки ATS знаходить discovery — див. вкладку «Кандидати».",
+      "submit": "Додати",
+      "added": "Додано: {name} ({mode})",
+      "exists": "Вже є джерелом: {name}",
+      "board": "Позицій: {positions}, пройшли відсів за компанією і місцем: {passing}",
+      "scanQueued": "Перший скан поставлено в чергу.",
+      "errors": {
+        "urlInvalid": "Це не посилання http(s).",
+        "boardUnreadable": "Дошку не прочитано — нічого не додано.",
+        "failed": "Джерело не додано. Можливо, API зупинено.",
+        "urlRequired": "Вкажіть посилання на кар’єрну сторінку.",
+        "nameTooLong": "Назва задовга — щонайбільше 200 символів."
+      }
+    }
+  },
+  "resumes": {
+    "upload": {
+      "file": "Резюме (PDF)",
+      "filePlaceholder": "Оберіть файл",
+      "profile": "Профіль",
+      "profileHint": "Оберіть або введіть нову назву — буде створено новий профіль",
+      "submit": "Завантажити",
+      "pending": "LLM читає резюме, вакансії зіставляються наново — це може тривати хвилину.",
+      "errors": {
+        "fileInvalid": "Потрібен файл PDF.",
+        "noText": "У PDF немає тексту — скановані резюме не підтримуються.",
+        "extractionFailed": "LLM не прочитала резюме. Спробуйте пізніше.",
+        "failed": "Резюме не завантажено. Можливо, API зупинено.",
+        "fileRequired": "Оберіть файл резюме.",
+        "fileTooLarge": "Файл більший за 10 МБ.",
+        "profileRequired": "Вкажіть назву профілю.",
+        "profileTooLong": "Назва задовга — щонайбільше 100 символів.",
+        "notResume": "Це не схоже на резюме — профіль не змінено."
+      },
+      "status": {
+        "created": "Профіль {profile}: нова версія, тепер поточна",
+        "unchanged": "Профіль {profile}: цей файл уже є поточною версією",
+        "restored": "Профіль {profile}: цей файл уже завантажувався — його версія знову поточна"
+      },
+      "experience": "Стаж: {years} р.",
+      "languages": "Мови",
+      "matched": "Вакансії зіставлено наново: fit {fit}, almost {almost}, no fit {noFit}.",
+      "notifiable": "{count, plural, =0 {Нових карток у Telegram немає.} one {# нова картка в Telegram.} few {# нові картки в Telegram.} many {# нових карток у Telegram.} other {# нової картки в Telegram.}}",
+      "skillCount": "{kind}: {count}",
+      "language": "{code} ({level})",
+      "open": "Завантажити резюме",
+      "title": "Завантажити резюме"
+    },
+    "table": {
+      "profile": "Профіль",
+      "fileName": "Файл",
+      "uploadedAt": "Завантажено",
+      "experience": "Років стажу",
+      "model": "LLM",
+      "current": "Поточна",
+      "empty": "Резюме ще не завантажено"
+    }
+  }
+}

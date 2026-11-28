@@ -2,12 +2,24 @@ import { connection } from 'next/server';
 import 'server-only';
 import { z } from 'zod';
 
-import type { VacancyActionKindEnum } from '@job-agent/shared';
+import type { SourceCandidateDecisionEnum, VacancyActionKindEnum } from '@job-agent/shared';
 
 import { APIClientError } from './a-p-i-client.error';
 import { APIErrorCodeEnum } from './a-p-i-error-code.enum';
 import { APIHealthStatusEnum } from './a-p-i-health-status.enum';
 import { webEnv } from './env';
+import { type CompanyListType, companyListSchema } from './schemas/company-list.schema';
+import { type CompanyType, companySchema } from './schemas/company.schema';
+import { type ResumeProfilesType, resumeProfilesSchema } from './schemas/resume-profiles.schema';
+import { type ResumeUploadAnswerType, resumeUploadAnswerSchema } from './schemas/resume-upload-answer.schema';
+import { type ResumeVersionListType, resumeVersionListSchema } from './schemas/resume-version-list.schema';
+import { type SourceAddAnswerType, sourceAddAnswerSchema } from './schemas/source-add-answer.schema';
+import {
+  type SourceCandidateDecisionAnswerType,
+  sourceCandidateDecisionAnswerSchema
+} from './schemas/source-candidate-decision-answer.schema';
+import { type SourceCandidateListType, sourceCandidateListSchema } from './schemas/source-candidate-list.schema';
+import { type SourceListType, sourceListSchema } from './schemas/source-list.schema';
 import { type VacancyActionAnswerType, vacancyActionAnswerSchema } from './schemas/vacancy-action-answer.schema';
 import { type VacancyCardType, vacancyCardSchema } from './schemas/vacancy-card.schema';
 import { type VacancyFilterOptionsType, vacancyFilterOptionsSchema } from './schemas/vacancy-filter-options.schema';
@@ -46,11 +58,18 @@ interface IRequestOptions {
   readonly method?: 'GET' | 'POST';
 
   /**
-   * Body, sent as JSON
+   * Body, sent as JSON — or as `multipart/form-data` when it is a form
    *
    * @var {unknown}
    */
   readonly body?: unknown;
+
+  /**
+   * Limit of the request in milliseconds; `WEB_API_TIMEOUT_MS` unless given
+   *
+   * @var {number}
+   */
+  readonly timeoutMs?: number;
 
   /**
    * Statuses besides 2xx whose body is still an answer
@@ -58,6 +77,30 @@ interface IRequestOptions {
    * @var {readonly number[]}
    */
   readonly acceptedStatuses?: readonly number[];
+}
+
+/**
+ * The code of an error answer of the API — `{ code, message }` — if it has one
+ */
+const errorAnswerSchema = z.object({ code: z.string() });
+
+/**
+ * The body of a request as `fetch` sends it: a form as it is, anything else as JSON
+ *
+ * @param {unknown} body
+ *
+ * @returns {RequestInit}
+ */
+function bodyOf(body: unknown): RequestInit {
+  if (body === undefined) {
+    return {};
+  }
+
+  if (body instanceof FormData) {
+    return { body };
+  }
+
+  return { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) };
 }
 
 /**
@@ -74,15 +117,15 @@ interface IRequestOptions {
  * @returns {Promise<TAnswer>}
  */
 async function requestJSON<TAnswer>(path: string, schema: z.ZodType<TAnswer>, options: IRequestOptions = {}): Promise<TAnswer> {
-  const { method = 'GET', body, acceptedStatuses = [] } = options;
+  const { method = 'GET', body, acceptedStatuses = [], timeoutMs = webEnv.WEB_API_TIMEOUT_MS } = options;
   let response: Response;
 
   try {
     response = await fetch(new URL(path, webEnv.WEB_API_URL), {
       method,
       cache: 'no-store',
-      signal: AbortSignal.timeout(webEnv.WEB_API_TIMEOUT_MS),
-      ...(body === undefined ? {} : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+      signal: AbortSignal.timeout(timeoutMs),
+      ...bodyOf(body)
     });
   } catch (error) {
     if (error instanceof DOMException && error.name === 'TimeoutError') {
@@ -97,7 +140,14 @@ async function requestJSON<TAnswer>(path: string, schema: z.ZodType<TAnswer>, op
   }
 
   if (!response.ok && !acceptedStatuses.includes(response.status)) {
-    throw new APIClientError(APIErrorCodeEnum.API_ERROR, `The API answered ${path} with ${response.status}`);
+    const answer = errorAnswerSchema.safeParse(await response.json().catch(() => undefined));
+
+    throw new APIClientError(
+      APIErrorCodeEnum.API_ERROR,
+      `The API answered ${path} with ${response.status}`,
+      undefined,
+      answer.success ? answer.data.code : undefined
+    );
   }
 
   const parsed = schema.safeParse(await response.json().catch(() => undefined));
@@ -199,4 +249,201 @@ export async function getVacancy(vacancyId: number): Promise<VacancyCardType | u
  */
 export async function recordVacancyAction(vacancyId: number, kind: VacancyActionKindEnum): Promise<VacancyActionAnswerType> {
   return requestJSON(`/api/vacancies/${vacancyId}/actions`, vacancyActionAnswerSchema, { method: 'POST', body: { kind } });
+}
+
+/**
+ * One page of the companies the query selects; the query carries the names of the API
+ *
+ * @param {URLSearchParams} query
+ *
+ * @throws {APIClientError} If the API fails or answers in an unknown shape
+ *
+ * @returns {Promise<CompanyListType>}
+ */
+export async function getCompanies(query: URLSearchParams): Promise<CompanyListType> {
+  await connection();
+
+  const search = query.toString();
+
+  return requestJSON(search ? `/api/companies?${search}` : '/api/companies', companyListSchema);
+}
+
+/**
+ * One company by its key; undefined when no vacancy has it
+ *
+ * @param {string} companyKey
+ *
+ * @throws {APIClientError} If the API fails or answers in an unknown shape
+ *
+ * @returns {Promise<CompanyType | undefined>}
+ */
+export async function getCompany(companyKey: string): Promise<CompanyType | undefined> {
+  await connection();
+
+  try {
+    return await requestJSON(`/api/companies/${encodeURIComponent(companyKey)}`, companySchema);
+  } catch (error) {
+    if (error instanceof APIClientError && error.code === APIErrorCodeEnum.API_NOT_FOUND) {
+      return undefined;
+    }
+
+    throw error;
+  }
+}
+
+/**
+ * Every source the query selects
+ *
+ * @param {URLSearchParams} query
+ *
+ * @throws {APIClientError} If the API fails or answers in an unknown shape
+ *
+ * @returns {Promise<SourceListType>}
+ */
+export async function getSources(query: URLSearchParams): Promise<SourceListType> {
+  await connection();
+
+  const search = query.toString();
+
+  return requestJSON(search ? `/api/sources?${search}` : '/api/sources', sourceListSchema);
+}
+
+/**
+ * The company boards the discovery found
+ *
+ * @param {URLSearchParams} query
+ *
+ * @throws {APIClientError} If the API fails or answers in an unknown shape
+ *
+ * @returns {Promise<SourceCandidateListType>}
+ */
+export async function getSourceCandidates(query: URLSearchParams): Promise<SourceCandidateListType> {
+  await connection();
+
+  const search = query.toString();
+
+  return requestJSON(search ? `/api/sources/candidates?${search}` : '/api/sources/candidates', sourceCandidateListSchema);
+}
+
+/**
+ * Add a career page by its link; a board is read once, so the request may take seconds
+ *
+ * @param {string} url
+ * @param {string} [name]
+ *
+ * @throws {APIClientError} If the API refuses the link (`apiCode` says why), fails or answers in an unknown shape
+ *
+ * @returns {Promise<SourceAddAnswerType>}
+ */
+export async function addSource(url: string, name?: string): Promise<SourceAddAnswerType> {
+  return requestJSON('/api/sources', sourceAddAnswerSchema, {
+    method: 'POST',
+    body: { url, name },
+    timeoutMs: webEnv.WEB_API_SLOW_TIMEOUT_MS
+  });
+}
+
+/**
+ * Every uploaded resume version, the latest first
+ *
+ * @throws {APIClientError} If the API fails or answers in an unknown shape
+ *
+ * @returns {Promise<ResumeVersionListType>}
+ */
+export async function getResumes(): Promise<ResumeVersionListType> {
+  await connection();
+
+  return requestJSON('/api/resumes', resumeVersionListSchema);
+}
+
+/**
+ * Names of the profiles
+ *
+ * @throws {APIClientError} If the API fails or answers in an unknown shape
+ *
+ * @returns {Promise<ResumeProfilesType>}
+ */
+export async function getResumeProfiles(): Promise<ResumeProfilesType> {
+  await connection();
+
+  return requestJSON('/api/resumes/profiles', resumeProfilesSchema);
+}
+
+/**
+ * Upload a resume into a profile; the answer comes once the LLM read it and the vacancies are matched again
+ *
+ * @param {File} file
+ * @param {string} profile
+ *
+ * @throws {APIClientError} If the API refuses the file (`apiCode` says why), fails or answers in an unknown shape
+ *
+ * @returns {Promise<ResumeUploadAnswerType>}
+ */
+export async function uploadResume(file: File, profile: string): Promise<ResumeUploadAnswerType> {
+  const form = new FormData();
+
+  form.set('profile', profile);
+  form.set('file', file, file.name);
+
+  return requestJSON('/api/resumes', resumeUploadAnswerSchema, { method: 'POST', body: form, timeoutMs: webEnv.WEB_API_SLOW_TIMEOUT_MS });
+}
+
+/**
+ * The PDF of a resume version as the API streams it — its body and headers go to the browser as they are; undefined
+ * when the version or its file is not there
+ *
+ * @param {number} resumeId
+ *
+ * @throws {APIClientError} `API_UNAVAILABLE`, `API_TIMEOUT` or `API_ERROR`
+ *
+ * @returns {Promise<Response | undefined>}
+ */
+export async function getResumeFile(resumeId: number): Promise<Response | undefined> {
+  await connection();
+
+  let response: Response;
+
+  try {
+    response = await fetch(new URL(`/api/resumes/${resumeId}/file`, webEnv.WEB_API_URL), {
+      cache: 'no-store',
+      signal: AbortSignal.timeout(webEnv.WEB_API_TIMEOUT_MS)
+    });
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'TimeoutError') {
+      throw new APIClientError(APIErrorCodeEnum.API_TIMEOUT, 'The API did not send the resume file in time', error);
+    }
+
+    throw new APIClientError(APIErrorCodeEnum.API_UNAVAILABLE, 'The API is not reachable for the resume file', error);
+  }
+
+  if (response.status === NOT_FOUND) {
+    return undefined;
+  }
+
+  if (!response.ok) {
+    throw new APIClientError(APIErrorCodeEnum.API_ERROR, `The API answered the resume file with ${response.status}`);
+  }
+
+  return response;
+}
+
+/**
+ * Decide about a discovery candidate — add its board as a source, which reads it and queues its scan, or ignore it
+ *
+ * @param {number} sourceCandidateId
+ * @param {SourceCandidateDecisionEnum} decision
+ *
+ * @throws {APIClientError} If the API fails, has no such candidate or answers in an unknown shape
+ *
+ * @returns {Promise<SourceCandidateDecisionAnswerType>}
+ */
+export async function decideSourceCandidate(
+  sourceCandidateId: number,
+  decision: SourceCandidateDecisionEnum
+): Promise<SourceCandidateDecisionAnswerType> {
+  return requestJSON(`/api/sources/candidates/${sourceCandidateId}/decision`, sourceCandidateDecisionAnswerSchema, {
+    method: 'POST',
+    body: { decision },
+    timeoutMs: webEnv.WEB_API_SLOW_TIMEOUT_MS
+  });
 }

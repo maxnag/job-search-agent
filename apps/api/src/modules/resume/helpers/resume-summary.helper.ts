@@ -1,6 +1,5 @@
-import { SkillKindEnum } from '@job-agent/shared';
+import { ResumeImportStatusEnum, SkillKindEnum } from '@job-agent/shared';
 
-import { ResumeImportStatusEnum } from '../enums/resume-import-status.enum.js';
 import type { IResumeSkill } from '../interfaces/extracted-resume.interface.js';
 import { type IResumeImportResult } from '../interfaces/resume-import.interface.js';
 

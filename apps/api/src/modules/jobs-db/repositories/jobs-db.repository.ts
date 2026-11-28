@@ -7,6 +7,7 @@ import { type SourceCandidateStatusEnum, VacancyStageEnum } from '@job-agent/sha
 import { DatabaseService } from '../../database/services/database.service.js';
 import type { SourceCandidateRowType } from '../../discovery/interfaces/source-candidate-row.interface.js';
 import type { IMatchReason } from '../../matching/interfaces/match-reason.interface.js';
+import { companyKey } from '../../report/helpers/company-key.helper.js';
 import type { IJobsDBApplication, IJobsDBApplicationFilter } from '../interfaces/jobs-db-application.interface.js';
 import type { IJobsDBPipelineCounts } from '../interfaces/jobs-db-pipeline.interface.js';
 import type { IJobsDBSource, IJobsDBSourceFilter } from '../interfaces/jobs-db-source.interface.js';
@@ -36,6 +37,7 @@ export class JobsDBRepository {
         sourceName: sources.source_name,
         title: vacancies.vacancy_title,
         company: vacancies.vacancy_company,
+        companyKey: companyKey(),
         city: vacancies.vacancy_city,
         country: vacancies.vacancy_country,
         workMode: vacancies.vacancy_work_mode,
