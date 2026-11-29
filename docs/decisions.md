@@ -355,6 +355,20 @@ that the screening drops nothing they need.
 - (+) The LLM cannot invent or redirect a URL — it can only pick a link the page has
 - (−) A title that hides its role ("Hero #3") is classified by guess; the report is the safeguard
 
+**Amendment (2026-11-29):** a scan gives the `listing` step only what it has not read. A vacancy of the same source
+the LLM read before (`vacancy_listing_read_at`, matched by URL — on a board under the same title) takes its reading
+from the database; a match by the dedup key of another source never does. A link of a career page the LLM did not
+take for a posting is stored in `listing_links` with the hash of its text and the text around it, and is left out
+while the hash is the same, for at most `LISTING_LINK_FORGET_DAYS`; a link gone from a whole listing is forgotten. An
+answer that names no posting at all may be a failure of the model, so its new links are not stored. A board position
+the LLM did not return is no longer dropped: the board lists only postings, so it stays a vacancy without a role
+family and a level, and its page is extracted. A position dropped by code before the LLM keeps no reading, so a
+change of the preferences sends it to the LLM. Screening by code still runs on every scan.
+- (+) An unchanged listing costs no LLM call — on the Mac the GPU stays idle through a scan wave
+- (+) A vacancy the LLM missed is missed for at most `LISTING_LINK_FORGET_DAYS`, a board position never
+- (−) A "General application" of a board now goes to extraction; a lone new link of a page that is not a posting goes
+  to the LLM on every scan
+
 ---
 
 ## ADR-019: Notifications on events, not a digest

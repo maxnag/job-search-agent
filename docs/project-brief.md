@@ -40,7 +40,9 @@ scrolled while new links appear). The crawler is polite (ADR-017): `robots.txt` 
 with a random pause, a regular browser User-Agent; 403, 429 or a captcha stops the source and the owner is told.
 
 1. **Listing:** cheerio reduces the page to numbered links with the text around them; the LLM (`listing` step) picks the
-   vacancies by number and reads title, place, role family and level from the title
+   vacancies by number and reads title, place, role family and level from the title. Only new links reach it: a
+   vacancy of the source read before comes from the database, a link it did not take for a posting is left out while
+   its text stays the same, for at most `LISTING_LINK_FORGET_DAYS` (ADR-018 amendment)
 2. **Screening by code** against the preferences of every profile: role family, lowest level, country, work mode,
    excluded cities and companies. A position nobody wants is kept as `skipped` with the reason (ADR-018)
 3. **Extraction** of the rest, then matching and a Telegram card on each event (ADR-019)
@@ -58,7 +60,8 @@ filtered by source, stage, verdict, reason, place and age, or as a summary per s
 A board on Comeet, Greenhouse or Lever is a source of mode `ats` (ADR-021). Its positions come from the system's
 public API in one request, through the same polite crawler with a shorter pause for an API. The `listing` step reads
 only the titles; country, city and work mode come from the system, and a position in a country no profile searches
-is dropped before the LLM. The text of a vacancy comes from the posting API; a posting that is gone closes it.
+is dropped before the LLM. A position read before under the same title takes its role family and level from the
+database; one the LLM did not return stays a vacancy without them — the board lists only postings. The text of a vacancy comes from the posting API; a posting that is gone closes it.
 
 Discovery finds new boards: code builds web search queries from the profiles (Brave Search API,
 `site:<board domain> <country> "<role>"`), keeps only the board each result URL leads to, lists the new boards
