@@ -21,6 +21,7 @@ export default defineConfig({
           include: ['{apps,packages}/*/src/**/*.spec.ts'],
           exclude: ['apps/web/**', '**/node_modules/**'],
           environment: 'node',
+          setupFiles: ['apps/api/test/setup.ts'],
           env
         }
       },
