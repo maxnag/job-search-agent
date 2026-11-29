@@ -18,7 +18,7 @@ The queues are long jobs; a Mac asleep in the middle of one loses the lock of Bu
 
 - Docker Desktop is running before the mini-production starts: `docker compose up -d` once, then the containers come
   back by themselves (`restart: unless-stopped`)
-- Ollama with its models (`ollama pull qwen3:9b && ollama pull qwen3:27b`) when `LLM_PROVIDER=ollama`
+- Ollama with its models (`ollama pull qwen3.8:27b-mlx`) when `LLM_PROVIDER=ollama`
 - `npx playwright install chromium` once
 
 ### Tailscale

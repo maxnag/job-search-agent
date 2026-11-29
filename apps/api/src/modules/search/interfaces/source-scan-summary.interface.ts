@@ -34,11 +34,25 @@ export interface ISourceScanSummary {
   readonly links: number;
 
   /**
-   * Positions the LLM found among them
+   * Positions among them — found by the LLM or taken from the database
    *
    * @var {number}
    */
   readonly positions: number;
+
+  /**
+   * Positions taken from the database instead of the LLM
+   *
+   * @var {number}
+   */
+  readonly reused: number;
+
+  /**
+   * Links not given to the LLM — known not to be job postings
+   *
+   * @var {number}
+   */
+  readonly ignored: number;
 
   /**
    * New vacancies

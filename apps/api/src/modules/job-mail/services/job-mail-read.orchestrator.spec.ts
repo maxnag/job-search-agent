@@ -150,7 +150,7 @@ describe('JobMailReadOrchestrator (unit)', () => {
     jobMailMessages.findKnownKeys.mockResolvedValue(new Set());
     triage.classify.mockImplementation(jobMails => Promise.resolve(jobMails.map(() => JobMailKindEnum.JOB_ALERT)));
     sources.findByURL.mockResolvedValue(SOURCE);
-    listing.classify.mockResolvedValue([BACKEND, QA]);
+    listing.classify.mockResolvedValue({ positions: [BACKEND, QA], notPostings: [] });
     preferences.findAll.mockResolvedValue([
       { name: 'developer', preferences: { role_families: [RoleFamilyEnum.BACKEND], places: [], excluded_companies: [] } }
     ]);

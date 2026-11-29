@@ -105,13 +105,14 @@ export class OllamaLLMClient extends LLMClient {
 
     if (response.done_reason === DONE_REASON_LENGTH) {
       const limit = options.num_predict === undefined ? 'the context window' : `num_predict ${options.num_predict}`;
-      const { content } = response.message;
+      const { content, thinking } = response.message;
       const whitespace = content.length - content.replace(WHITESPACE, '').length;
       const whitespaceShare = content.length === 0 ? 0 : Math.round((whitespace / content.length) * PERCENT);
 
       throw new Error(
         `LLM_OUTPUT_TRUNCATED: ${request.step} answer reached ${limit} ` +
-          `(${response.eval_count} tokens, ${content.length} chars, ${whitespaceShare}% whitespace)`
+          `(${response.eval_count} tokens, ${content.length} chars, ${whitespaceShare}% whitespace, ` +
+          `${thinking?.length ?? 0} thinking chars)`
       );
     }
 

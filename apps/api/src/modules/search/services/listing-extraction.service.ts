@@ -9,11 +9,14 @@ import type { IEnv } from '../../../config/env.schema.js';
 import { LLMClient } from '../../llm/clients/l-l-m.client.js';
 import { fenceUntrusted } from '../../llm/helpers/untrusted-text.helper.js';
 import { VACANCY_FIELD_LIMITS, clipNullable, clipText } from '../../vacancies/helpers/vacancy-fields.helper.js';
+import { listingLink, storedPosition, withoutKnownNotPostings } from '../helpers/listing-memory.helper.js';
 import { renderLinkCandidates } from '../helpers/listing-page.helper.js';
 import type { ILinkCandidate } from '../interfaces/link-candidate.interface.js';
 import type { IListedPosition } from '../interfaces/listed-position.interface.js';
+import type { IListingClassification } from '../interfaces/listing-classification.interface.js';
 import type { IListingExtraction } from '../interfaces/listing-extraction.interface.js';
 import type { IListingLinks } from '../interfaces/listing-links.interface.js';
+import type { IListingMemory } from '../interfaces/listing-memory.interface.js';
 import { vacancyListingSchema } from '../schemas/vacancy-listing.schema.js';
 
 /**
@@ -54,29 +57,50 @@ export class ListingExtractionService {
   ) {}
 
   /**
-   * Positions of a listing read page after page, with the gaps that kept part of it out of sight; a listing without
-   * links costs no LLM call
+   * Positions of a listing read page after page, with the gaps that kept part of it out of sight. A link of a vacancy
+   * of the source the LLM has read is taken from the database, a link it did not take for a posting and that has not
+   * changed is left out; only the rest goes to the LLM — none left, no call. An answer that names no posting at all
+   * may be a failure, so its new links are not stored as not postings and go to the LLM again on the next scan
    *
    * @param {IListingLinks} listing
    * @param {string} sourceName Company of the positions the listing does not name a company for
+   * @param {IListingMemory} memory
    *
    * @throws {Error} `LLM_OUTPUT_SCHEMA_INVALID` if the answer does not match the schema
    *
    * @returns {Promise<IListingExtraction>}
    */
-  async extract(listing: IListingLinks, sourceName: string): Promise<IListingExtraction> {
+  async extract(listing: IListingLinks, sourceName: string, memory: IListingMemory): Promise<IListingExtraction> {
     const { pages, candidates, gaps } = listing;
+    const reused = candidates.flatMap(candidate => {
+      const vacancy = memory.vacancies.get(candidate.url);
 
-    if (candidates.length === 0) {
-      return { pages, links: 0, positions: [], gaps };
-    }
+      return vacancy ? [storedPosition(vacancy)] : [];
+    });
+    const { ignored, rest } = withoutKnownNotPostings(
+      candidates.filter(candidate => !memory.vacancies.has(candidate.url)),
+      memory.notPostings
+    );
+    const classification = await this.classify(listing.url, rest, sourceName);
+    const notPostings = classification.notPostings.map(listingLink);
+    const answered = rest.length === 0 || classification.positions.length > 0;
 
-    return { pages, links: candidates.length, positions: await this.classify(listing.url, candidates, sourceName), gaps };
+    this.logger.debug({ message: 'Listing read', links: candidates.length, reused: reused.length, ignored: ignored.length, answered });
+
+    return {
+      pages,
+      links: candidates.length,
+      positions: [...reused, ...classification.positions],
+      reused: reused.length,
+      ignoredURLs: ignored.map(link => link.url),
+      notPostings: answered ? notPostings : notPostings.filter(link => memory.staleNotPostings.get(link.url) === link.hash),
+      gaps
+    };
   }
 
   /**
-   * The links that are vacancies, classified by the LLM — at most `LISTING_BATCH_SIZE` links per call, so the answer
-   * fits the output limit even when every link is a posting; no link, no call
+   * The links that are vacancies, classified by the LLM, and the ones that are not — at most `LISTING_BATCH_SIZE`
+   * links per call, so the answer fits the output limit even when every link is a posting; no link, no call
    *
    * @param {string} pageURL Address of the listing the links come from
    * @param {readonly ILinkCandidate[]} candidates
@@ -85,9 +109,14 @@ export class ListingExtractionService {
    *
    * @throws {Error} `LLM_OUTPUT_SCHEMA_INVALID` if an answer does not match the schema
    *
-   * @returns {Promise<IListedPosition[]>}
+   * @returns {Promise<IListingClassification>}
    */
-  async classify(pageURL: string, candidates: readonly ILinkCandidate[], sourceName: string, withURLs = true): Promise<IListedPosition[]> {
+  async classify(
+    pageURL: string,
+    candidates: readonly ILinkCandidate[],
+    sourceName: string,
+    withURLs = true
+  ): Promise<IListingClassification> {
     const chunkSize = this.configService.get('LISTING_BATCH_SIZE', { infer: true });
     const byURL = new Map<string, IListedPosition>();
 
@@ -101,7 +130,7 @@ export class ListingExtractionService {
       }
     }
 
-    return [...byURL.values()];
+    return { positions: [...byURL.values()], notPostings: candidates.filter(candidate => !byURL.has(candidate.url)) };
   }
 
   /**
@@ -129,6 +158,7 @@ export class ListingExtractionService {
       schema: vacancyListingSchema
     });
     const byURL = new Map<string, IListedPosition>();
+    const listingReadAt = new Date();
     let unknownLinks = 0;
 
     for (const position of data.positions) {
@@ -152,7 +182,8 @@ export class ListingExtractionService {
         city: clipNullable(position.city, VACANCY_FIELD_LIMITS.city),
         workMode: position.work_mode,
         roleFamily: position.role_family,
-        level: position.level
+        level: position.level,
+        listingReadAt
       });
     }
 

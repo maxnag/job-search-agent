@@ -20,6 +20,8 @@ const SUMMARY = {
   pages: 1,
   links: 3,
   positions: 2,
+  reused: 0,
+  ignored: 0,
   created: 2,
   skipped: 1,
   closed: 0,

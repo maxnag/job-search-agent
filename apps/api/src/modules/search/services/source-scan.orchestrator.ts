@@ -17,10 +17,12 @@ import { SourceScanOutcomeEnum } from '../enums/source-scan-outcome.enum.js';
 import { listingSkipReason } from '../helpers/listing-filter.helper.js';
 import { planListingScan } from '../helpers/listing-scan.helper.js';
 import type { IListingExtraction } from '../interfaces/listing-extraction.interface.js';
+import type { IListingMemory } from '../interfaces/listing-memory.interface.js';
 import type { IProfilePreferencesEntry } from '../interfaces/profile-preferences-entry.interface.js';
 import type { IScanSourceJob } from '../interfaces/scan-source-job.interface.js';
 import type { SourceRowType } from '../interfaces/source-row.interface.js';
 import type { ISourceScanSummary } from '../interfaces/source-scan-summary.interface.js';
+import { ListingLinkRepository } from '../repositories/listing-link.repository.js';
 import { SourceRepository } from '../repositories/source.repository.js';
 import { ATSListingService } from './a-t-s-listing.service.js';
 import { ListingExtractionService } from './listing-extraction.service.js';
@@ -70,6 +72,13 @@ const MINUTE_MS = 60_000;
 const HOUR_MS = 3_600_000;
 
 /**
+ * Milliseconds in a day
+ *
+ * @type {number}
+ */
+const DAY_MS = 86_400_000;
+
+/**
  * Scans the career pages: fetch the listing politely — its pages, or the positions of an applicant tracking system
  * board — let the LLM pick and classify the positions, drop the ones no profile searches for by code, write the
  * vacancies, queue the new ones for extraction, tell the owner about the vacancies they heard of that are gone
@@ -91,6 +100,7 @@ export class SourceScanOrchestrator {
    * @param {PipelineEventsService} pipelineEventsService
    * @param {SourceRepository} sourceRepository
    * @param {VacancyRepository} vacancyRepository
+   * @param {ListingLinkRepository} listingLinkRepository
    * @param {Queue} searchQueue
    * @param {ConfigService<IEnv, true>} configService
    */
@@ -102,6 +112,7 @@ export class SourceScanOrchestrator {
     private readonly pipelineEventsService: PipelineEventsService,
     private readonly sourceRepository: SourceRepository,
     private readonly vacancyRepository: VacancyRepository,
+    private readonly listingLinkRepository: ListingLinkRepository,
     @InjectQueue('search') private readonly searchQueue: Queue,
     private readonly configService: ConfigService<IEnv, true>
   ) {}
@@ -180,7 +191,17 @@ export class SourceScanOrchestrator {
         return this.summary(source.source_id, SourceScanOutcomeEnum.BLOCKED);
       }
 
-      return this.processListing(source, async profiles => this.atsListingService.classify(source, board, profiles));
+      return this.processListing(source, async profiles =>
+        this.atsListingService.classify(
+          source,
+          board,
+          profiles,
+          await this.listingMemory(
+            source.source_id,
+            board.positions.map(position => position.url)
+          )
+        )
+      );
     }
 
     const listing = await this.fetchListing(source, async () => this.listingPagesService.read(source.source_url, source.source_fetch_mode));
@@ -189,7 +210,64 @@ export class SourceScanOrchestrator {
       return this.summary(source.source_id, SourceScanOutcomeEnum.BLOCKED);
     }
 
-    return this.processListing(source, async () => this.listingExtractionService.extract(listing, source.source_name));
+    return this.processListing(source, async () =>
+      this.listingExtractionService.extract(
+        listing,
+        source.source_name,
+        await this.listingMemory(
+          source.source_id,
+          listing.candidates.map(candidate => candidate.url)
+        )
+      )
+    );
+  }
+
+  /**
+   * What earlier scans of a source read of the links of its listing: its vacancies the LLM has read and its links the
+   * LLM did not take for postings — within the last `LISTING_LINK_FORGET_DAYS`, and longer ago
+   *
+   * @param {number} sourceId
+   * @param {readonly string[]} urls Links of the listing
+   *
+   * @returns {Promise<IListingMemory>}
+   */
+  private async listingMemory(sourceId: number, urls: readonly string[]): Promise<IListingMemory> {
+    const [vacancies, links] = await Promise.all([
+      this.vacancyRepository.findListedBySource(sourceId, urls),
+      this.listingLinkRepository.findBySource(sourceId)
+    ]);
+    const readAfter = Date.now() - this.configService.get('LISTING_LINK_FORGET_DAYS', { infer: true }) * DAY_MS;
+    const hashes = (isFresh: boolean): Map<string, string> =>
+      new Map(links.filter(link => link.readAt.getTime() > readAfter === isFresh).map(link => [link.url, link.hash]));
+
+    return {
+      vacancies: new Map(vacancies.map(vacancy => [vacancy.url, vacancy])),
+      notPostings: hashes(true),
+      staleNotPostings: hashes(false)
+    };
+  }
+
+  /**
+   * Store the links of a listing that are not job postings; a listing seen whole forgets the ones gone from it, an
+   * empty one forgets nothing. A failure costs only an LLM reading of the links on the next scan, so it is logged and
+   * the scan goes on
+   *
+   * @param {number} sourceId
+   * @param {IListingExtraction} listing
+   *
+   * @returns {Promise<void>}
+   */
+  private async rememberNotPostings(sourceId: number, listing: IListingExtraction): Promise<void> {
+    try {
+      await this.listingLinkRepository.replaceForSource(
+        sourceId,
+        listing.notPostings,
+        listing.ignoredURLs,
+        listing.gaps.length === 0 && listing.links > 0
+      );
+    } catch (error) {
+      this.logger.warn({ message: 'Links that are not postings not stored', sourceId, reason: (error as Error).message });
+    }
   }
 
   /**
@@ -286,6 +364,7 @@ export class SourceScanOrchestrator {
     const written = [...result.created, ...result.updated];
     const extractIds = written.filter(vacancy => vacancy.stage === VacancyStageEnum.LISTED).map(vacancy => vacancy.vacancyId);
 
+    await this.rememberNotPostings(source.source_id, listing);
     await this.pipelineEventsService.queueExtraction([...extractIds, ...plan.recheckIds]);
     await this.pipelineEventsService.vacanciesClosed(result.closedIds);
     await this.sourceRepository.markScanned(source.source_id);
@@ -312,6 +391,8 @@ export class SourceScanOrchestrator {
       pages: listing.pages,
       links: listing.links,
       positions: positions.length,
+      reused: listing.reused,
+      ignored: listing.ignoredURLs.length,
       created: result.created.length,
       skipped: written.filter(vacancy => vacancy.stage === VacancyStageEnum.SKIPPED).length,
       closed: result.closedIds.length,
@@ -333,6 +414,19 @@ export class SourceScanOrchestrator {
    * @returns {ISourceScanSummary}
    */
   private summary(sourceId: number, outcome: SourceScanOutcomeEnum): ISourceScanSummary {
-    return { sourceId, outcome, pages: 0, links: 0, positions: 0, created: 0, skipped: 0, closed: 0, queued: 0, gaps: [] };
+    return {
+      sourceId,
+      outcome,
+      pages: 0,
+      links: 0,
+      positions: 0,
+      reused: 0,
+      ignored: 0,
+      created: 0,
+      skipped: 0,
+      closed: 0,
+      queued: 0,
+      gaps: []
+    };
   }
 }

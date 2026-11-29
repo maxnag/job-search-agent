@@ -109,6 +109,7 @@ Secrets live in `.env` (gitignored); every key is listed in `.env.example`. The 
 | `SEARCH_INTERVAL_HOURS`, `SEARCH_JITTER_MINUTES` | how often sources are scanned and the random shift of each |
 | `LISTING_MAX_PAGES` | most pages of a paginated listing read per scan, each after the crawl pause; a list left unread past it is incomplete |
 | `LISTING_MAX_LINKS` | most links of a listing — all its pages together — sent to the LLM; once the links fill it no next page is loaded, and the listing is incomplete |
+| `LISTING_LINK_FORGET_DAYS` | a link of a career page the LLM did not take for a posting is left out of the LLM while its text stays the same, for at most this long |
 | `VACANCY_RECHECK_HOURS` | an extracted vacancy still listed, or not seen on an incomplete listing, is read again at most this often |
 | `VACANCY_TEXT_MAX_CHARS` | most characters of a vacancy page sent to the LLM |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | the owner's bot (`<bot id>:<secret>` from @BotFather) and the chat of the cards; both or neither — without them nothing is sent |

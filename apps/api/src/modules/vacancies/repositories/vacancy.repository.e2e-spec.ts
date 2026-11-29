@@ -96,6 +96,39 @@ describe('VacancyRepository (e2e)', () => {
     expect((await repository.findOpenBySource(sourceId)).map(row => row.vacancy_id)).toEqual([open.vacancy_id]);
   });
 
+  it('finds the vacancies of a source read at the listing step by URL, at any stage', async () => {
+    const readAt = new Date('2026-11-28T10:00:00Z');
+    const listed = await insertVacancy(database, sourceId, { vacancy_listing_read_at: readAt, vacancy_level: null });
+    const closed = await insertVacancy(database, sourceId, { vacancy_listing_read_at: readAt, vacancy_stage: VacancyStageEnum.CLOSED });
+    const unread = await insertVacancy(database, sourceId);
+    const notRequested = await insertVacancy(database, sourceId, { vacancy_listing_read_at: readAt });
+    const other = await insertVacancy(database, (await insertSource(database)).source_id, { vacancy_listing_read_at: readAt });
+
+    const found = await repository.findListedBySource(sourceId, [
+      listed.vacancy_url,
+      closed.vacancy_url,
+      unread.vacancy_url,
+      other.vacancy_url
+    ]);
+
+    expect(found.map(vacancy => vacancy.url).toSorted((a, b) => a.localeCompare(b))).toEqual(
+      [listed.vacancy_url, closed.vacancy_url].toSorted((a, b) => a.localeCompare(b))
+    );
+    expect(found.find(vacancy => vacancy.url === listed.vacancy_url)).toEqual({
+      url: listed.vacancy_url,
+      title: listed.vacancy_title,
+      company: listed.vacancy_company,
+      country: listed.vacancy_country,
+      city: listed.vacancy_city,
+      workMode: listed.vacancy_work_mode,
+      roleFamily: listed.vacancy_role_family,
+      level: null,
+      listingReadAt: readAt
+    });
+    expect(found.some(vacancy => vacancy.url === notRequested.vacancy_url)).toBe(false);
+    await expect(repository.findListedBySource(sourceId, [])).resolves.toEqual([]);
+  });
+
   describe('applyScan', () => {
     it('inserts, updates and closes in one go, returning what it wrote', async () => {
       const known = await insertVacancy(database, sourceId);

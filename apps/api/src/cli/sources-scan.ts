@@ -66,6 +66,8 @@ function summaryLine(summary: ISourceScanSummary): string {
     `${summary.pages} pages`,
     `${summary.links} links`,
     `${summary.positions} positions`,
+    `${summary.reused} reused`,
+    `${summary.ignored} ignored`,
     paint('bold', `${summary.created} new`),
     `${summary.skipped} skipped`,
     `${summary.closed} closed`,
