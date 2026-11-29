@@ -4,14 +4,7 @@ import type { FrameLocator, Locator, Page } from 'playwright';
 import { ATSKindEnum, ApplyFormFieldEnum } from '@job-agent/shared';
 
 import { attachFile, fillReport, fillText, selectSuggestion, settle } from '../helpers/form-field.helper.js';
-import type { IFormFillInput, IFormFillReport, IFormFiller } from '../interfaces/form-filler.interface.js';
-
-/**
- * How long a field with suggestions may take to show them
- *
- * @type {number}
- */
-const SUGGESTION_TIMEOUT_MS = 5000;
+import type { IFormFillInput, IFormFillLimits, IFormFillReport, IFormFiller } from '../interfaces/form-filler.interface.js';
 
 /**
  * Text fields a question of the company is answered in
@@ -47,18 +40,18 @@ export class GreenhouseFormFiller implements IFormFiller {
    *
    * @param {Page} page
    * @param {IFormFillInput} input
-   * @param {number} timeoutMs
+   * @param {IFormFillLimits} limits
    *
    * @throws {Error} A Playwright `TimeoutError` if the form does not appear within the limit
    *
    * @returns {Promise<IFormFillReport>}
    */
-  async fill(page: Page, input: IFormFillInput, timeoutMs: number): Promise<IFormFillReport> {
+  async fill(page: Page, input: IFormFillInput, limits: IFormFillLimits): Promise<IFormFillReport> {
     const root = await this.form(page);
     const firstName = root.locator('#first_name');
 
-    await firstName.waitFor({ state: 'visible', timeout: timeoutMs });
-    await settle(page);
+    await firstName.waitFor({ state: 'visible', timeout: limits.formMs });
+    await settle(page, limits.settleMs);
     await firstName.scrollIntoViewIfNeeded();
 
     const suggestions = root.getByRole('option');
@@ -67,12 +60,9 @@ export class GreenhouseFormFiller implements IFormFiller {
       [ApplyFormFieldEnum.FIRST_NAME, await fillText(firstName, input.firstName)],
       [ApplyFormFieldEnum.LAST_NAME, await fillText(root.locator('#last_name'), input.lastName)],
       [ApplyFormFieldEnum.EMAIL, await fillText(root.locator('#email'), input.email)],
-      [ApplyFormFieldEnum.COUNTRY, await selectSuggestion(root.locator('#country'), suggestions, input.country, SUGGESTION_TIMEOUT_MS)],
+      [ApplyFormFieldEnum.COUNTRY, await selectSuggestion(root.locator('#country'), suggestions, input.country, limits.suggestionMs)],
       [ApplyFormFieldEnum.PHONE, await fillText(root.locator('#phone'), input.phone)],
-      [
-        ApplyFormFieldEnum.CITY,
-        await selectSuggestion(root.locator('#candidate-location'), suggestions, input.city, SUGGESTION_TIMEOUT_MS)
-      ],
+      [ApplyFormFieldEnum.CITY, await selectSuggestion(root.locator('#candidate-location'), suggestions, input.city, limits.suggestionMs)],
       [ApplyFormFieldEnum.RESUME, await attachFile(root.locator('input#resume[type="file"]'), input.resume)],
       [ApplyFormFieldEnum.LINKEDIN, await fillText(this.question(root, /linkedin/i), input.linkedin)],
       [ApplyFormFieldEnum.GITHUB, await fillText(this.question(root, /github/i), input.github)]

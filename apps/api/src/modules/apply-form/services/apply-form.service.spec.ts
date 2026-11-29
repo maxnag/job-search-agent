@@ -189,7 +189,7 @@ describe('ApplyFormService (unit)', () => {
           country: 'Israel',
           resume: { name: 'olena-kovalenko.pdf', mimeType: 'application/pdf', buffer: RESUME_BYTES }
         }),
-        TIMEOUT_MS
+        expect.objectContaining({ formMs: TIMEOUT_MS })
       );
       expect(findEmbeddedForm).not.toHaveBeenCalled();
     });

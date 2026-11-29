@@ -3,7 +3,14 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { ApplyFormFieldEnum } from '@job-agent/shared';
 
-import { ApplyFormPagesHarness, FORM_INPUT, RESUME_BYTES, sha256, submitForm } from '../../../../test/apply-form-pages.harness.js';
+import {
+  ApplyFormPagesHarness,
+  FORM_INPUT,
+  RESUME_BYTES,
+  TEST_LIMITS,
+  sha256,
+  submitForm
+} from '../../../../test/apply-form-pages.harness.js';
 import { LEVER_FORM, PLAIN_CAREER_PAGE } from '../../../../test/apply-form-pages.js';
 import { LeverFormFiller } from './lever-form.filler.js';
 
@@ -11,9 +18,7 @@ const FORM_URL = 'https://jobs.lever.co/Contoso/1c2d3e4f/apply';
 
 const PAGES = { [FORM_URL]: LEVER_FORM };
 
-const TIMEOUT_MS = 10_000;
-
-describe('LeverFormFiller', { timeout: 30_000 }, () => {
+describe('LeverFormFiller', { timeout: 15_000 }, () => {
   const harness = new ApplyFormPagesHarness();
   const subjectUnderTest = new LeverFormFiller();
 
@@ -32,7 +37,7 @@ describe('LeverFormFiller', { timeout: 30_000 }, () => {
   it('attaches the resume first, types the contacts over what Lever read from it, and the form sends the resume byte for byte', async () => {
     const page = await harness.open(PAGES, FORM_URL);
 
-    await expect(subjectUnderTest.fill(page, FORM_INPUT, TIMEOUT_MS)).resolves.toEqual({
+    await expect(subjectUnderTest.fill(page, FORM_INPUT, TEST_LIMITS)).resolves.toEqual({
       filled: [
         ApplyFormFieldEnum.RESUME,
         ApplyFormFieldEnum.FULL_NAME,
@@ -66,7 +71,7 @@ describe('LeverFormFiller', { timeout: 30_000 }, () => {
   it('counts a city Lever suggests nothing for as not filled, and skips what the resume does not have', async () => {
     const page = await harness.open(PAGES, FORM_URL);
 
-    await expect(subjectUnderTest.fill(page, { ...FORM_INPUT, city: 'Atlantis', github: null }, TIMEOUT_MS)).resolves.toMatchObject({
+    await expect(subjectUnderTest.fill(page, { ...FORM_INPUT, city: 'Atlantis', github: null }, TEST_LIMITS)).resolves.toMatchObject({
       missing: [ApplyFormFieldEnum.CITY]
     });
     await expect(page.locator('input[name="urls[GitHub]"]').inputValue()).resolves.toBe('');
@@ -75,6 +80,6 @@ describe('LeverFormFiller', { timeout: 30_000 }, () => {
   it('times out on a page without the form', async () => {
     const page = await harness.open({ [FORM_URL]: PLAIN_CAREER_PAGE }, FORM_URL);
 
-    await expect(subjectUnderTest.fill(page, FORM_INPUT, 300)).rejects.toThrow(errors.TimeoutError);
+    await expect(subjectUnderTest.fill(page, FORM_INPUT, { ...TEST_LIMITS, formMs: 300 })).rejects.toThrow(errors.TimeoutError);
   });
 });

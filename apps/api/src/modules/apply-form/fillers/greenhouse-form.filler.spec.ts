@@ -3,7 +3,14 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { ApplyFormFieldEnum } from '@job-agent/shared';
 
-import { ApplyFormPagesHarness, FORM_INPUT, RESUME_BYTES, sha256, submitForm } from '../../../../test/apply-form-pages.harness.js';
+import {
+  ApplyFormPagesHarness,
+  FORM_INPUT,
+  RESUME_BYTES,
+  TEST_LIMITS,
+  sha256,
+  submitForm
+} from '../../../../test/apply-form-pages.harness.js';
 import {
   GREENHOUSE_APP_SCRIPT,
   GREENHOUSE_EMBED_URL,
@@ -17,15 +24,13 @@ const POSTING_URL = 'https://job-boards.greenhouse.io/northwind/jobs/4012345';
 
 const CAREER_URL = 'https://careers.northwind.example/jobs/backend-developer';
 
-const TIMEOUT_MS = 10_000;
-
 const APP_SCRIPTS = {
   'https://job-boards.greenhouse.io/app.js': GREENHOUSE_APP_SCRIPT
 };
 
 const APP_DELAYS_MS = { 'https://job-boards.greenhouse.io/app.js': 300 };
 
-describe('GreenhouseFormFiller', { timeout: 30_000 }, () => {
+describe('GreenhouseFormFiller', { timeout: 15_000 }, () => {
   const harness = new ApplyFormPagesHarness();
   const subjectUnderTest = new GreenhouseFormFiller();
 
@@ -48,7 +53,7 @@ describe('GreenhouseFormFiller', { timeout: 30_000 }, () => {
       APP_DELAYS_MS
     );
 
-    await expect(subjectUnderTest.fill(page, FORM_INPUT, TIMEOUT_MS)).resolves.toEqual({
+    await expect(subjectUnderTest.fill(page, FORM_INPUT, TEST_LIMITS)).resolves.toEqual({
       filled: [
         ApplyFormFieldEnum.FIRST_NAME,
         ApplyFormFieldEnum.LAST_NAME,
@@ -95,7 +100,7 @@ describe('GreenhouseFormFiller', { timeout: 30_000 }, () => {
       APP_DELAYS_MS
     );
 
-    const report = await subjectUnderTest.fill(page, FORM_INPUT, TIMEOUT_MS);
+    const report = await subjectUnderTest.fill(page, FORM_INPUT, TEST_LIMITS);
 
     expect(report.missing).toEqual([]);
     await expect(page.frameLocator('#grnhse_iframe').locator('#email').inputValue()).resolves.toBe('olena@example.com');
@@ -107,7 +112,7 @@ describe('GreenhouseFormFiller', { timeout: 30_000 }, () => {
       POSTING_URL
     );
 
-    await expect(subjectUnderTest.fill(page, { ...FORM_INPUT, linkedin: null, phone: null, country: null }, TIMEOUT_MS)).resolves.toEqual({
+    await expect(subjectUnderTest.fill(page, { ...FORM_INPUT, linkedin: null, phone: null, country: null }, TEST_LIMITS)).resolves.toEqual({
       filled: [
         ApplyFormFieldEnum.FIRST_NAME,
         ApplyFormFieldEnum.LAST_NAME,
@@ -123,7 +128,7 @@ describe('GreenhouseFormFiller', { timeout: 30_000 }, () => {
   it('counts a city the form suggests nothing for as not filled', async () => {
     const page = await harness.open({ 'https://job-boards.greenhouse.io/northwind/jobs/4012345': greenhouseForm() }, POSTING_URL);
 
-    const report = await subjectUnderTest.fill(page, { ...FORM_INPUT, city: 'Atlantis' }, TIMEOUT_MS);
+    const report = await subjectUnderTest.fill(page, { ...FORM_INPUT, city: 'Atlantis' }, TEST_LIMITS);
 
     expect(report.missing).toEqual([ApplyFormFieldEnum.CITY]);
   });
@@ -131,6 +136,6 @@ describe('GreenhouseFormFiller', { timeout: 30_000 }, () => {
   it('times out on a page without the form', async () => {
     const page = await harness.open({ [CAREER_URL]: PLAIN_CAREER_PAGE }, CAREER_URL);
 
-    await expect(subjectUnderTest.fill(page, FORM_INPUT, 300)).rejects.toThrow(errors.TimeoutError);
+    await expect(subjectUnderTest.fill(page, FORM_INPUT, { ...TEST_LIMITS, formMs: 300 })).rejects.toThrow(errors.TimeoutError);
   });
 });

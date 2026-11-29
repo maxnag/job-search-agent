@@ -3,7 +3,7 @@ import { setTimeout } from 'node:timers/promises';
 
 import { type Browser, type BrowserContext, type Locator, type Page, type Route, chromium } from 'playwright';
 
-import type { IFormFillInput } from '../src/modules/apply-form/interfaces/form-filler.interface.js';
+import type { IFormFillInput, IFormFillLimits } from '../src/modules/apply-form/interfaces/form-filler.interface.js';
 import type { IReceivedFile, IReceivedForm } from './received-form.interface.js';
 
 /**
@@ -37,6 +37,13 @@ export const FORM_INPUT: IFormFillInput = {
   github: 'https://github.com/olena-example',
   resume: { name: 'olena-kovalenko.pdf', mimeType: 'application/pdf', buffer: RESUME_BYTES }
 };
+
+/**
+ * Short limits of the specs: the fixture pages answer at once, and a wait that runs out runs out quickly
+ *
+ * @type {IFormFillLimits}
+ */
+export const TEST_LIMITS: IFormFillLimits = { formMs: 10_000, settleMs: 2000, suggestionMs: 500, resumeReadMs: 2000 };
 
 /**
  * SHA-256 of bytes, in hex

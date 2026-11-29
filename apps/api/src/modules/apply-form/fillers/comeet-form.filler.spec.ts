@@ -3,15 +3,20 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { ApplyFormFieldEnum } from '@job-agent/shared';
 
-import { ApplyFormPagesHarness, FORM_INPUT, RESUME_BYTES, sha256, submitForm } from '../../../../test/apply-form-pages.harness.js';
+import {
+  ApplyFormPagesHarness,
+  FORM_INPUT,
+  RESUME_BYTES,
+  TEST_LIMITS,
+  sha256,
+  submitForm
+} from '../../../../test/apply-form-pages.harness.js';
 import { COMEET_FORM, COMEET_FRAME_URL, COMEET_POSITION, PLAIN_CAREER_PAGE, careerPage } from '../../../../test/apply-form-pages.js';
 import { ComeetFormFiller } from './comeet-form.filler.js';
 
 const POSITION_URL = 'https://www.comeet.com/jobs/fabrikam/A1.00B/position/C2.D41';
 
 const CAREER_URL = 'https://careers.fabrikam.example/jobs/backend-developer';
-
-const TIMEOUT_MS = 10_000;
 
 const FILLED = [
   ApplyFormFieldEnum.FIRST_NAME,
@@ -21,7 +26,7 @@ const FILLED = [
   ApplyFormFieldEnum.RESUME
 ];
 
-describe('ComeetFormFiller', { timeout: 30_000 }, () => {
+describe('ComeetFormFiller', { timeout: 15_000 }, () => {
   const harness = new ApplyFormPagesHarness();
   const subjectUnderTest = new ComeetFormFiller();
 
@@ -40,7 +45,7 @@ describe('ComeetFormFiller', { timeout: 30_000 }, () => {
   it('opens the form with "Apply for this job", fills it in, and the form sends the resume byte for byte', async () => {
     const page = await harness.open({ [POSITION_URL]: COMEET_POSITION, [COMEET_FRAME_URL]: COMEET_FORM }, POSITION_URL);
 
-    await expect(subjectUnderTest.fill(page, FORM_INPUT, TIMEOUT_MS)).resolves.toEqual({ filled: FILLED, missing: [] });
+    await expect(subjectUnderTest.fill(page, FORM_INPUT, TEST_LIMITS)).resolves.toEqual({ filled: FILLED, missing: [] });
 
     await submitForm(page.frameLocator('iframe').locator('form'));
 
@@ -64,7 +69,7 @@ describe('ComeetFormFiller', { timeout: 30_000 }, () => {
       CAREER_URL
     );
 
-    await expect(subjectUnderTest.fill(page, { ...FORM_INPUT, phone: null }, TIMEOUT_MS)).resolves.toEqual({
+    await expect(subjectUnderTest.fill(page, { ...FORM_INPUT, phone: null }, TEST_LIMITS)).resolves.toEqual({
       filled: FILLED.filter(field => field !== ApplyFormFieldEnum.PHONE),
       missing: []
     });
@@ -73,6 +78,6 @@ describe('ComeetFormFiller', { timeout: 30_000 }, () => {
   it('times out on a page with neither the form nor the button', async () => {
     const page = await harness.open({ [CAREER_URL]: PLAIN_CAREER_PAGE }, CAREER_URL);
 
-    await expect(subjectUnderTest.fill(page, FORM_INPUT, 300)).rejects.toThrow(errors.TimeoutError);
+    await expect(subjectUnderTest.fill(page, FORM_INPUT, { ...TEST_LIMITS, formMs: 300 })).rejects.toThrow(errors.TimeoutError);
   });
 });

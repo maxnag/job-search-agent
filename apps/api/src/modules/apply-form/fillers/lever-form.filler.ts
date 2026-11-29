@@ -4,21 +4,7 @@ import { type Page, errors } from 'playwright';
 import { ATSKindEnum, ApplyFormFieldEnum } from '@job-agent/shared';
 
 import { attachFile, fillReport, fillText, selectSuggestion, settle } from '../helpers/form-field.helper.js';
-import type { IFormFillInput, IFormFillReport, IFormFiller } from '../interfaces/form-filler.interface.js';
-
-/**
- * How long Lever may read an attached resume — it fills the fields itself from it
- *
- * @type {number}
- */
-const RESUME_PARSE_WAIT_MS = 8000;
-
-/**
- * How long the location field may take to suggest places
- *
- * @type {number}
- */
-const SUGGESTION_TIMEOUT_MS = 5000;
+import type { IFormFillInput, IFormFillLimits, IFormFillReport, IFormFiller } from '../interfaces/form-filler.interface.js';
 
 /**
  * The name field is filled in — the sign that Lever has read the resume
@@ -45,22 +31,22 @@ export class LeverFormFiller implements IFormFiller {
    *
    * @param {Page} page
    * @param {IFormFillInput} input
-   * @param {number} timeoutMs
+   * @param {IFormFillLimits} limits
    *
    * @throws {Error} A Playwright `TimeoutError` if the form does not appear within the limit
    *
    * @returns {Promise<IFormFillReport>}
    */
-  async fill(page: Page, input: IFormFillInput, timeoutMs: number): Promise<IFormFillReport> {
+  async fill(page: Page, input: IFormFillInput, limits: IFormFillLimits): Promise<IFormFillReport> {
     const name = page.locator('input[name="name"]');
 
-    await name.waitFor({ state: 'visible', timeout: timeoutMs });
-    await settle(page);
+    await name.waitFor({ state: 'visible', timeout: limits.formMs });
+    await settle(page, limits.settleMs);
 
     const resume = await attachFile(page.locator('input[name="resume"]'), input.resume);
 
     if (resume) {
-      await this.waitForResumeRead(page);
+      await this.waitForResumeRead(page, limits.resumeReadMs);
     }
 
     return fillReport([
@@ -70,12 +56,7 @@ export class LeverFormFiller implements IFormFiller {
       [ApplyFormFieldEnum.PHONE, await fillText(page.locator('input[name="phone"]'), input.phone)],
       [
         ApplyFormFieldEnum.CITY,
-        await selectSuggestion(
-          page.locator('input[name="location"]'),
-          page.locator('.dropdown-location'),
-          input.city,
-          SUGGESTION_TIMEOUT_MS
-        )
+        await selectSuggestion(page.locator('input[name="location"]'), page.locator('.dropdown-location'), input.city, limits.suggestionMs)
       ],
       [ApplyFormFieldEnum.LINKEDIN, await fillText(page.locator('input[name="urls[LinkedIn]"]'), input.linkedin)],
       [ApplyFormFieldEnum.GITHUB, await fillText(page.locator('input[name="urls[GitHub]"]'), input.github)]
@@ -87,12 +68,13 @@ export class LeverFormFiller implements IFormFiller {
    * the name empty
    *
    * @param {Page} page
+   * @param {number} maxMs
    *
    * @returns {Promise<void>}
    */
-  private async waitForResumeRead(page: Page): Promise<void> {
+  private async waitForResumeRead(page: Page, maxMs: number): Promise<void> {
     try {
-      await page.waitForFunction(NAME_FILLED, undefined, { timeout: RESUME_PARSE_WAIT_MS });
+      await page.waitForFunction(NAME_FILLED, undefined, { timeout: maxMs });
     } catch (error) {
       if (!(error instanceof errors.TimeoutError)) {
         throw error;

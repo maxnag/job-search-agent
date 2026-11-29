@@ -4,7 +4,7 @@ import type { Page } from 'playwright';
 import { ATSKindEnum, ApplyFormFieldEnum } from '@job-agent/shared';
 
 import { attachFile, fillReport, fillText, settle } from '../helpers/form-field.helper.js';
-import type { IFormFillInput, IFormFillReport, IFormFiller } from '../interfaces/form-filler.interface.js';
+import type { IFormFillInput, IFormFillLimits, IFormFillReport, IFormFiller } from '../interfaces/form-filler.interface.js';
 
 /**
  * The frame of the application form — Comeet loads it under the description, with a token the page gives it
@@ -39,19 +39,19 @@ export class ComeetFormFiller implements IFormFiller {
    *
    * @param {Page} page
    * @param {IFormFillInput} input
-   * @param {number} timeoutMs
+   * @param {IFormFillLimits} limits
    *
    * @throws {Error} A Playwright `TimeoutError` if the form does not appear within the limit
    *
    * @returns {Promise<IFormFillReport>}
    */
-  async fill(page: Page, input: IFormFillInput, timeoutMs: number): Promise<IFormFillReport> {
-    const deadline = Date.now() + timeoutMs;
+  async fill(page: Page, input: IFormFillInput, limits: IFormFillLimits): Promise<IFormFillReport> {
+    const deadline = Date.now() + limits.formMs;
     const button = page.getByRole('button', { name: APPLY_BUTTON }).first();
     const frame = page.locator(FORM_FRAME).first();
 
-    await frame.or(button).first().waitFor({ state: 'attached', timeout: timeoutMs });
-    await settle(page);
+    await frame.or(button).first().waitFor({ state: 'attached', timeout: limits.formMs });
+    await settle(page, limits.settleMs);
 
     if ((await frame.count()) === 0) {
       await button.click();

@@ -12,23 +12,18 @@ import type { IFormFillFile, IFormFillReport } from '../interfaces/form-filler.i
 const TYPE_DELAY_MS = 60;
 
 /**
- * Longest wait for a form page to go quiet — a page that keeps polling never does
- *
- * @type {number}
- */
-const SETTLE_MAX_MS = 10000;
-
-/**
- * Wait until the page stops loading, no longer than its limit. A form drawn on the server is taken over by its script
- * a moment later, and what was typed before that is wiped — the fields are filled in only after it
+ * Wait until the page stops loading, no longer than the limit — a page that keeps polling never does. A form drawn on
+ * the server is taken over by its script a moment later, and what was typed before that is wiped — the fields are
+ * filled in only after it
  *
  * @param {Page} page
+ * @param {number} maxMs
  *
  * @returns {Promise<void>}
  */
-export async function settle(page: Page): Promise<void> {
+export async function settle(page: Page, maxMs: number): Promise<void> {
   try {
-    await page.waitForLoadState('networkidle', { timeout: SETTLE_MAX_MS });
+    await page.waitForLoadState('networkidle', { timeout: maxMs });
   } catch (error) {
     if (!(error instanceof errors.TimeoutError)) {
       throw error;

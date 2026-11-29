@@ -117,15 +117,15 @@ describe('form fields', { timeout: 30_000 }, () => {
     it('waits until the page stops loading', async () => {
       const page = await harness.open({ [URL]: FORM, 'https://forms.example.com/slow.js': '' }, URL);
 
-      await expect(settle(page)).resolves.toBeUndefined();
+      await expect(settle(page, 2000)).resolves.toBeUndefined();
     });
 
-    it('gives up on a page that keeps polling, after its limit', { timeout: 20_000 }, async () => {
+    it('gives up on a page that keeps polling, after its limit', async () => {
       const page = await harness.open({ [URL]: POLLING, 'https://forms.example.com/poll': '' }, URL);
       const started = Date.now();
 
-      await expect(settle(page)).resolves.toBeUndefined();
-      expect(Date.now() - started).toBeGreaterThanOrEqual(9000);
+      await expect(settle(page, 500)).resolves.toBeUndefined();
+      expect(Date.now() - started).toBeGreaterThanOrEqual(500);
     });
 
     it('fails when the page is gone', async () => {
@@ -133,7 +133,7 @@ describe('form fields', { timeout: 30_000 }, () => {
 
       await page.close();
 
-      await expect(settle(page)).rejects.not.toBeInstanceOf(errors.TimeoutError);
+      await expect(settle(page, 2000)).rejects.not.toBeInstanceOf(errors.TimeoutError);
     });
   });
 });

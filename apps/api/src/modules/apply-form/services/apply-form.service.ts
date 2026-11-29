@@ -21,6 +21,7 @@ import { ApplyFormErrorCodeEnum } from '../enums/apply-form-error-code.enum.js';
 import { applyFormTarget } from '../helpers/apply-form-target.helper.js';
 import { findEmbeddedForm } from '../helpers/embedded-form.helper.js';
 import { formFillInput } from '../helpers/form-fill-input.helper.js';
+import { formFillLimits } from '../helpers/form-fill-limits.helper.js';
 import type { IFormFillFile } from '../interfaces/form-filler.interface.js';
 import { ApplyFormRepository } from '../repositories/apply-form.repository.js';
 import { ApplyBrowserService } from './apply-browser.service.js';
@@ -129,7 +130,7 @@ export class ApplyFormService {
 
         const kind = target.kind ?? (await findEmbeddedForm(page, timeoutMs));
 
-        return { ats: kind, report: await this.formFillerRegistry.findOne(kind).fill(page, input, timeoutMs) };
+        return { ats: kind, report: await this.formFillerRegistry.findOne(kind).fill(page, input, formFillLimits(timeoutMs)) };
       } catch (error) {
         this.logger.warn({ message: 'Apply form not found', vacancyId, ats: target.kind, reason: (error as Error).message });
 

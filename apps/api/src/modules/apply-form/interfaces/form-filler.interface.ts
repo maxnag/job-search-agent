@@ -124,6 +124,39 @@ export interface IFormFillReport {
 }
 
 /**
+ * How long a filler waits for what a form does, in milliseconds
+ */
+export interface IFormFillLimits {
+  /**
+   * The form to appear
+   *
+   * @var {number}
+   */
+  readonly formMs: number;
+
+  /**
+   * The page to go quiet — a page that keeps polling never does
+   *
+   * @var {number}
+   */
+  readonly settleMs: number;
+
+  /**
+   * A field with suggestions to show them
+   *
+   * @var {number}
+   */
+  readonly suggestionMs: number;
+
+  /**
+   * The board to read an attached resume and fill the fields itself
+   *
+   * @var {number}
+   */
+  readonly resumeReadMs: number;
+}
+
+/**
  * Fills in the application form of one applicant tracking system, by the known markup of its fields — never sends it
  */
 export interface IFormFiller {
@@ -139,11 +172,11 @@ export interface IFormFiller {
    *
    * @param {Page} page The page of the form, already open
    * @param {IFormFillInput} input
-   * @param {number} timeoutMs How long the form may take to appear
+   * @param {IFormFillLimits} limits
    *
    * @throws {Error} A Playwright `TimeoutError` if the form does not appear within the limit
    *
    * @returns {Promise<IFormFillReport>}
    */
-  fill(page: Page, input: IFormFillInput, timeoutMs: number): Promise<IFormFillReport>;
+  fill(page: Page, input: IFormFillInput, limits: IFormFillLimits): Promise<IFormFillReport>;
 }
