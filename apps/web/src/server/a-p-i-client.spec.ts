@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { SourceCandidateDecisionEnum, VacancyActionKindEnum } from '@job-agent/shared';
+import { ApplicationChannelEnum, SourceCandidateDecisionEnum, VacancyActionKindEnum } from '@job-agent/shared';
 
 import {
   addSource,
@@ -147,7 +147,9 @@ describe('the vacancies of the API', () => {
     closedAt: null,
     extraction: null,
     matches: [],
-    actions: []
+    actions: [],
+    application: null,
+    apply: { url: 'https://careers.example.com/jobs/7', channel: 'form', profiles: [] }
   };
 
   beforeEach(() => {
@@ -209,22 +211,28 @@ describe('the vacancies of the API', () => {
   });
 
   it('posts a choice as JSON', async () => {
-    fetchMock.mockResolvedValue(answer(200, { kind: 'applied', recorded: true }));
+    fetchMock.mockResolvedValue(answer(200, { kind: 'applied', recorded: true, applicationId: 12 }));
 
-    await expect(recordVacancyAction(7, VacancyActionKindEnum.APPLIED)).resolves.toEqual({ kind: 'applied', recorded: true });
+    await expect(recordVacancyAction(7, { kind: VacancyActionKindEnum.APPLIED, channel: ApplicationChannelEnum.EMAIL })).resolves.toEqual({
+      kind: 'applied',
+      recorded: true,
+      applicationId: 12
+    });
 
     const [url, init] = fetchMock.mock.calls[0] ?? [];
 
     expect(url).toEqual(new URL('http://127.0.0.1:3000/api/vacancies/7/actions'));
     expect(init?.method).toBe('POST');
-    expect(init?.body).toBe(JSON.stringify({ kind: 'applied' }));
+    expect(init?.body).toBe(JSON.stringify({ kind: 'applied', channel: 'email' }));
     expect(new Headers(init?.headers).get('content-type')).toBe('application/json');
   });
 
   it('answers API_NOT_FOUND for a choice about a vacancy the API does not have', async () => {
     fetchMock.mockResolvedValue(answer(404, {}));
 
-    await expect(recordVacancyAction(7, VacancyActionKindEnum.APPLIED)).rejects.toMatchObject({ code: APIErrorCodeEnum.API_NOT_FOUND });
+    await expect(recordVacancyAction(7, { kind: VacancyActionKindEnum.APPLIED })).rejects.toMatchObject({
+      code: APIErrorCodeEnum.API_NOT_FOUND
+    });
   });
 });
 

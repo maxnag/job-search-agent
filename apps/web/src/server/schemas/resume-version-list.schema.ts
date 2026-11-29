@@ -13,7 +13,8 @@ export const resumeVersionListSchema = z.array(
     uploadedAt: z.string(),
     isCurrent: z.boolean(),
     experienceYears: z.number().nullable(),
-    model: z.string()
+    model: z.string(),
+    hasContacts: z.boolean()
   }) satisfies z.ZodType<IResumeVersion>
 );
 

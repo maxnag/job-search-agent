@@ -16,7 +16,8 @@ describe('ResumeTable', () => {
             uploadedAt: '2026-11-28T07:00:00.000Z',
             isCurrent: true,
             experienceYears: 12.5,
-            model: 'claude-haiku-5-5'
+            model: 'claude-haiku-5-5',
+            hasContacts: true
           },
           {
             resumeId: 4,
@@ -25,7 +26,8 @@ describe('ResumeTable', () => {
             uploadedAt: '2026-11-23T09:00:00.000Z',
             isCurrent: false,
             experienceYears: null,
-            model: 'claude-haiku-5-5'
+            model: 'claude-haiku-5-5',
+            hasContacts: true
           }
         ]}
       />

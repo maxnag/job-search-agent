@@ -4,9 +4,11 @@ import { getFormatter, getTranslations } from 'next-intl/server';
 
 import { VacancyMatchVerdictEnum } from '@job-agent/shared';
 
+import { isPhone } from '@/server/device';
 import type { VacancyCardType } from '@/server/schemas/vacancy-card.schema';
 
 import { AnchorLink } from '../anchor-link';
+import { ApplyPanel } from './apply-panel';
 import { VacancyActions } from './vacancy-actions';
 import { VERDICT_COLORS } from './verdict-badges';
 
@@ -23,15 +25,20 @@ interface IVacancyCardProps {
 }
 
 /**
- * Everything known about a vacancy: where and what, the extraction, the verdicts with the findings of the rules, the
- * owner's choices and the buttons. The text of the page comes from an LLM and the web — it is shown as text only
+ * Everything known about a vacancy: where and what, the buttons, the panel to apply with, the extraction, the verdicts
+ * with the findings of the rules and the owner's choices. The text of the page comes from an LLM and the web — it is shown as text only
  *
  * @param {IVacancyCardProps} props
  *
  * @returns {Promise<React.JSX.Element>}
  */
 export async function VacancyCard({ vacancy }: Readonly<IVacancyCardProps>): Promise<React.JSX.Element> {
-  const [t, tEnums, format] = await Promise.all([getTranslations('vacancies.card'), getTranslations('enums'), getFormatter()]);
+  const [t, tEnums, format, phone] = await Promise.all([
+    getTranslations('vacancies.card'),
+    getTranslations('enums'),
+    getFormatter(),
+    isPhone()
+  ]);
   const date = (value: string): string => format.dateTime(new Date(value), 'dateTime');
   const place = [vacancy.country, vacancy.city].filter(Boolean).join(', ');
   const { extraction } = vacancy;
@@ -72,7 +79,16 @@ export async function VacancyCard({ vacancy }: Readonly<IVacancyCardProps>): Pro
         </Text>
       </Stack>
 
-      <VacancyActions vacancyId={vacancy.vacancyId} current={lastAction} />
+      <VacancyActions
+        vacancyId={vacancy.vacancyId}
+        current={lastAction}
+        hasApplication={vacancy.application !== null}
+        profiles={vacancy.apply.profiles.map(({ profileId, profile }) => ({ profileId, profile }))}
+        suggested={vacancy.apply.channel}
+        phone={phone}
+      />
+
+      <ApplyPanel apply={vacancy.apply} application={vacancy.application} />
 
       <SimpleGrid cols={{ base: 1, md: 2 }} spacing="md">
         <Card withBorder padding="md">

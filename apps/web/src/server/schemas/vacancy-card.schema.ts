@@ -1,6 +1,8 @@
 import { z } from 'zod';
 
 import {
+  ApplicationChannelEnum,
+  ApplicationStatusEnum,
   HebrewRequirementEnum,
   type IVacancyCard,
   SeniorityLevelEnum,
@@ -9,6 +11,8 @@ import {
   VacancyStageEnum,
   WorkModeEnum
 } from '@job-agent/shared';
+
+import { resumeContactsSchema } from './resume-contacts.schema';
 
 /**
  * Answer of `GET /api/vacancies/:id` — a vacancy with everything known about it
@@ -47,7 +51,29 @@ export const vacancyCardSchema = z.object({
       notifiedAt: z.string().nullable()
     })
   ),
-  actions: z.array(z.object({ kind: z.enum(VacancyActionKindEnum), at: z.string() }))
+  actions: z.array(z.object({ kind: z.enum(VacancyActionKindEnum), at: z.string() })),
+  application: z
+    .object({
+      applicationId: z.number().int(),
+      status: z.enum(ApplicationStatusEnum),
+      channel: z.enum(ApplicationChannelEnum).nullable(),
+      appliedAt: z.string()
+    })
+    .nullable(),
+  apply: z.object({
+    url: z.string(),
+    channel: z.enum(ApplicationChannelEnum),
+    profiles: z.array(
+      z.object({
+        profileId: z.number().int(),
+        profile: z.string(),
+        verdict: z.enum(VacancyMatchVerdictEnum),
+        resumeId: z.number().int(),
+        fileName: z.string(),
+        contacts: resumeContactsSchema.nullable()
+      })
+    )
+  })
 }) satisfies z.ZodType<IVacancyCard>;
 
 /**

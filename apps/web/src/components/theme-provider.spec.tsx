@@ -17,7 +17,7 @@ import { ThemeProvider } from './theme-provider';
  */
 function themed(colorScheme: 'light' | 'dark' | 'auto'): React.JSX.Element {
   return (
-    <ThemeProvider colorScheme={colorScheme}>
+    <ThemeProvider colorScheme={colorScheme} locale="en">
       <NextIntlClientProvider locale="en" messages={en}>
         <ColorSchemeToggle />
       </NextIntlClientProvider>

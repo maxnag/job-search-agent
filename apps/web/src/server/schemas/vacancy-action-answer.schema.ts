@@ -7,7 +7,8 @@ import { type IVacancyActionAnswer, VacancyActionKindEnum } from '@job-agent/sha
  */
 export const vacancyActionAnswerSchema = z.object({
   kind: z.enum(VacancyActionKindEnum),
-  recorded: z.boolean()
+  recorded: z.boolean(),
+  applicationId: z.number().int().nullable()
 }) satisfies z.ZodType<IVacancyActionAnswer>;
 
 /**
