@@ -88,7 +88,7 @@ export async function VacancyCard({ vacancy }: Readonly<IVacancyCardProps>): Pro
         phone={phone}
       />
 
-      <ApplyPanel apply={vacancy.apply} application={vacancy.application} />
+      <ApplyPanel vacancyId={vacancy.vacancyId} phone={phone} apply={vacancy.apply} application={vacancy.application} />
 
       <SimpleGrid cols={{ base: 1, md: 2 }} spacing="md">
         <Card withBorder padding="md">

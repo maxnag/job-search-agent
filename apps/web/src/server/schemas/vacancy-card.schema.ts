@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import {
+  ATSKindEnum,
   ApplicationChannelEnum,
   ApplicationStatusEnum,
   HebrewRequirementEnum,
@@ -72,7 +73,8 @@ export const vacancyCardSchema = z.object({
         fileName: z.string(),
         contacts: resumeContactsSchema.nullable()
       })
-    )
+    ),
+    autofill: z.object({ ats: z.enum(ATSKindEnum).nullable() }).nullable()
   })
 }) satisfies z.ZodType<IVacancyCard>;
 
