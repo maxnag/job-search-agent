@@ -10,6 +10,7 @@ export default defineConfig({
   test: {
     include: ['{apps,packages}/*/src/**/*.e2e-spec.ts'],
     environment: 'node',
+    setupFiles: ['apps/api/test/setup.ts'],
     fileParallelism: false,
     env: {
       NODE_ENV: 'test',

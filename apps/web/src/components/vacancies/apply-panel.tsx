@@ -1,12 +1,16 @@
 'use client';
 
-import { ActionIcon, Anchor, Button, Card, CopyButton, Group, SegmentedControl, Stack, Text, Title, Tooltip } from '@mantine/core';
-import { IconCheck, IconCopy, IconExternalLink, IconFileTypePdf } from '@tabler/icons-react';
+import { ActionIcon, Alert, Anchor, Button, Card, CopyButton, Group, SegmentedControl, Stack, Text, Title, Tooltip } from '@mantine/core';
+import { IconCheck, IconCopy, IconExternalLink, IconFileTypePdf, IconForms } from '@tabler/icons-react';
 import { useTranslations } from 'next-intl';
-import { useState } from 'react';
+import { startTransition, useActionState, useState } from 'react';
 
+import type { ApplyFormFieldEnum } from '@job-agent/shared';
+
+import { fillApplyFormAction } from '@/app/[locale]/vacancies/actions';
 import type { ResumeContactsType } from '@/server/schemas/resume-contacts.schema';
 import type { VacancyCardType } from '@/server/schemas/vacancy-card.schema';
+import type { IApplyFormState } from '@/vacancies/apply-form-state.interface';
 
 import { AnchorLink } from '../anchor-link';
 import { ApplicationStatusBadge } from '../applications/application-status-badge';
@@ -19,9 +23,30 @@ import { ApplicationStatusBadge } from '../applications/application-status-badge
 const COPIED_TIMEOUT_MS = 1500;
 
 /**
+ * The panel before the form was asked to be filled in
+ *
+ * @type {IApplyFormState}
+ */
+const INITIAL_FILL: IApplyFormState = { answer: null, error: null };
+
+/**
  * Props of the panel to apply with
  */
 interface IApplyPanelProps {
+  /**
+   * Vacancy id
+   *
+   * @var {number}
+   */
+  readonly vacancyId: number;
+
+  /**
+   * The page is open on a phone — the form opens on the screen of the machine of the API, so there is no button
+   *
+   * @var {boolean}
+   */
+  readonly phone: boolean;
+
   /**
    * Where to apply and the profiles that fit
    *
@@ -66,6 +91,90 @@ interface IContactListProps {
    * @var {ResumeContactsType}
    */
   readonly contacts: ResumeContactsType;
+}
+
+/**
+ * Props of the button that fills in the form
+ */
+interface IFillFormButtonProps {
+  /**
+   * Vacancy id
+   *
+   * @var {number}
+   */
+  readonly vacancyId: number;
+
+  /**
+   * Profile whose resume fills the form
+   *
+   * @var {number}
+   */
+  readonly profileId: number;
+
+  /**
+   * The resume version has contacts to fill the form with
+   *
+   * @var {boolean}
+   */
+  readonly hasContacts: boolean;
+}
+
+/**
+ * The button that asks the API to open the application form in the browser of its machine and fill it in from the
+ * resume of the profile, and what came of it: the fields filled and not found, or why it failed. The form is sent by
+ * the owner
+ *
+ * @param {IFillFormButtonProps} props
+ *
+ * @returns {React.JSX.Element}
+ */
+function FillFormButton({ vacancyId, profileId, hasContacts }: Readonly<IFillFormButtonProps>): React.JSX.Element {
+  const t = useTranslations('vacancies.apply.fill');
+  const [{ answer, error }, action, isPending] = useActionState(fillApplyFormAction, INITIAL_FILL);
+  const fields = (list: readonly ApplyFormFieldEnum[]): string => list.map(field => t(`fields.${field}`)).join(', ');
+
+  const fill = (): void => {
+    const form = new FormData();
+
+    form.set('vacancyId', String(vacancyId));
+    form.set('profileId', String(profileId));
+    startTransition(() => action(form));
+  };
+
+  return (
+    <Stack gap="xs">
+      <Tooltip label={t('noContacts')} disabled={hasContacts} withArrow>
+        <Button
+          variant="filled"
+          w="fit-content"
+          leftSection={<IconForms size={16} />}
+          onClick={fill}
+          loading={isPending}
+          disabled={!hasContacts}>
+          {t('button')}
+        </Button>
+      </Tooltip>
+      {isPending ? (
+        <Text size="sm" c="dimmed">
+          {t('pending')}
+        </Text>
+      ) : null}
+      {!isPending && answer ? (
+        <Alert color={answer.missing.length > 0 ? 'yellow' : 'teal'} title={t('done')}>
+          <Stack gap={4}>
+            {answer.filled.length > 0 ? <Text size="sm">{t('filled', { fields: fields(answer.filled) })}</Text> : null}
+            {answer.missing.length > 0 ? <Text size="sm">{t('missing', { fields: fields(answer.missing) })}</Text> : null}
+            <Text size="sm">{t('hint')}</Text>
+          </Stack>
+        </Alert>
+      ) : null}
+      {!isPending && error ? (
+        <Alert color="red" title={t('failed')}>
+          <Text size="sm">{t(`errors.${error}`)}</Text>
+        </Alert>
+      ) : null}
+    </Stack>
+  );
 }
 
 /**
@@ -129,14 +238,15 @@ function ContactList({ contacts }: Readonly<IContactListProps>): React.JSX.Eleme
 
 /**
  * What the owner needs to apply: the page to apply on, the contacts of the resume of a fitting profile to copy into its
- * form, the PDF of that resume; with an application open — its status and a link to it. The application is sent by the
- * owner — the panel only prepares. A client component: copying is a browser API (Clipboard)
+ * form, the PDF of that resume; for a form of Greenhouse, Lever or Comeet — a button that fills it in in the browser of
+ * the machine of the API (not on a phone); with an application open — its status and a link to it. The application is
+ * sent by the owner — the panel only prepares. A client component: copying is a browser API (Clipboard)
  *
  * @param {IApplyPanelProps} props
  *
  * @returns {React.JSX.Element}
  */
-export function ApplyPanel({ apply, application }: Readonly<IApplyPanelProps>): React.JSX.Element {
+export function ApplyPanel({ vacancyId, phone, apply, application }: Readonly<IApplyPanelProps>): React.JSX.Element {
   const t = useTranslations('vacancies.apply');
   const [profileId, setProfileId] = useState(apply.profiles[0] ? String(apply.profiles[0].profileId) : '');
   const profile = apply.profiles.find(item => String(item.profileId) === profileId) ?? apply.profiles[0];
@@ -171,6 +281,14 @@ export function ApplyPanel({ apply, application }: Readonly<IApplyPanelProps>): 
             onChange={setProfileId}
             data={apply.profiles.map(item => ({ value: String(item.profileId), label: item.profile }))}
             w="fit-content"
+          />
+        ) : null}
+        {profile && apply.autofill && !phone ? (
+          <FillFormButton
+            key={profile.profileId}
+            vacancyId={vacancyId}
+            profileId={profile.profileId}
+            hasContacts={profile.contacts !== null}
           />
         ) : null}
         {profile ? (

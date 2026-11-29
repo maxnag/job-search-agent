@@ -3,7 +3,7 @@
   "title": "Job Search Agent: logs",
   "description": "Logs of the API. Paste a request id to follow one request; a level filter narrows the stream.",
   "tags": ["job-agent"],
-  "timezone": "browser",
+  "timezone": "",
   "schemaVersion": 41,
   "refresh": "10s",
   "time": { "from": "now-1h", "to": "now" },

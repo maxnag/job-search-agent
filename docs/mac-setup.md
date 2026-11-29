@@ -20,6 +20,8 @@ The queues are long jobs; a Mac asleep in the middle of one loses the lock of Bu
   back by themselves (`restart: unless-stopped`)
 - Ollama with its models (`ollama pull qwen3.8:27b-mlx`) when `LLM_PROVIDER=ollama`
 - `npx playwright install chromium` once
+- Filling in ATS forms (ADR-028): `APPLY_BROWSER_ENABLED=true` and `APPLY_BROWSER_CHANNEL=chrome` in `.env` — the
+  window opens on the screen of the Mac with its own profile in `APPLY_BROWSER_PROFILE_DIR`
 
 ### Tailscale
 

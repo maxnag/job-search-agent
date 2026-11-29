@@ -64,7 +64,7 @@ ranges, the lockfile holds the versions below. Peer compatibility was checked by
 
 | On the host (Mac; Linux for now) | In Docker (`docker compose up -d`) |
 |---|---|
-| NestJS, the Next.js web UI, MCP servers, Playwright (`npx playwright install chromium`; on a Linux Playwright has no build for — the system Chrome through `RENDER_BROWSER_CHANNEL=chrome`), Ollama (Mac) | PostgreSQL + pgvector, Redis, Loki, Grafana |
+| NestJS, the Next.js web UI, MCP servers, Playwright (`npx playwright install chromium` — the unit tests of the form fillers need it too; on a Linux Playwright has no build for — the system Chrome through `RENDER_BROWSER_CHANNEL=chrome`), the visible browser of the forms (Mac), Ollama (Mac) | PostgreSQL + pgvector, Redis, Loki, Grafana |
 
 Ollama runs on the host because Docker on macOS has no access to Metal; NestJS reaches it at `OLLAMA_URL`.
 Every container port is bound to `127.0.0.1` only; Loki and Grafana run without authentication for that reason.
@@ -82,7 +82,7 @@ Secrets live in `.env` (gitignored); every key is listed in `.env.example`. The 
 | `APP_HOST` | address the API listens on; `127.0.0.1` — nothing outside the machine reaches it |
 | `APP_PORT` | HTTP port of the API |
 | `APP_VERSION` | version reported by `/health` and in the logs; `dev` when not set |
-| `TZ` | time zone of the app process and of every container (`Asia/Jerusalem` / `Europe/Kyiv`); Postgres also gets it as `timezone`, so dates in the database show in local time |
+| `TZ` | time zone of the app process and of every container (`Asia/Jerusalem` / `Europe/Kyiv`); Postgres also gets it as `timezone`, so dates in the database show in local time, and Grafana as its default time zone |
 | `LOG_LEVEL` | `trace` … `fatal`, default `info` |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | OTLP endpoint of Loki (`http://localhost:3100/otlp`; its port follows `LOKI_PORT`); empty — stdout only |
 | `LOKI_PORT`, `GRAFANA_PORT` | host ports of Loki and Grafana |
@@ -106,6 +106,10 @@ Secrets live in `.env` (gitignored); every key is listed in `.env.example`. The 
 | `ROBOTS_CACHE_TTL_MS` | how long a site's `robots.txt` is trusted before it is read again |
 | `RENDER_BROWSER_CHANNEL` | empty — Playwright's own browser; `chrome` \| `chrome-beta` \| `msedge` — one installed in the system |
 | `RENDER_MAX_SCROLLS`, `RENDER_TIMEOUT_MS`, `RENDER_SCROLL_WAIT_MS` | limits of a `rendered` page: scrolls, whole page, wait for new links after a scroll |
+| `APPLY_BROWSER_ENABLED` | `true` only on the machine with a screen — the button *Fill in the form* opens a visible browser there (ADR-028); `false` — no button, the API answers `409` |
+| `APPLY_BROWSER_CHANNEL` | browser of the forms: empty — Playwright's own; `chrome` on the Mac — the system Chrome |
+| `APPLY_BROWSER_PROFILE_DIR` | persistent profile of that browser — cookies, a solved captcha; a relative path is read from the repository root (`storage/apply-browser`) |
+| `APPLY_FILL_TIMEOUT_MS` | wait for a form to appear before `APPLY_FORM_NOT_FOUND`; stays below `WEB_API_SLOW_TIMEOUT_MS`, the web waits for the whole fill |
 | `SEARCH_INTERVAL_HOURS`, `SEARCH_JITTER_MINUTES` | how often sources are scanned and the random shift of each |
 | `LISTING_MAX_PAGES` | most pages of a paginated listing read per scan, each after the crawl pause; a list left unread past it is incomplete |
 | `LISTING_MAX_LINKS` | most links of a listing — all its pages together — sent to the LLM; once the links fill it no next page is loaded, and the listing is incomplete |

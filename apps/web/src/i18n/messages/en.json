@@ -243,7 +243,38 @@
       "copy": "Copy",
       "copied": "Copied",
       "noContacts": "This resume version has no contacts yet — upload the same file again on the Resumes page and they appear.",
-      "noProfile": "No profile fits this vacancy — there are no contacts to offer."
+      "noProfile": "No profile fits this vacancy — there are no contacts to offer.",
+      "fill": {
+        "button": "Fill in the form",
+        "pending": "Opening the form in the browser on the computer and filling it in…",
+        "noContacts": "This resume version has no contacts — upload the same file again on the Resumes page",
+        "done": "The form is filled in — it is open in the browser on the computer",
+        "filled": "Filled in: {fields}",
+        "missing": "Not found in the form: {fields}",
+        "hint": "Check the form, answer the company's own questions, solve the captcha and send it yourself — then press Applied.",
+        "failed": "The form was not filled in",
+        "fields": {
+          "first_name": "first name",
+          "last_name": "last name",
+          "full_name": "name",
+          "email": "e-mail",
+          "phone": "phone",
+          "country": "country",
+          "city": "city",
+          "linkedin": "LinkedIn",
+          "github": "GitHub",
+          "resume": "resume"
+        },
+        "errors": {
+          "disabled": "Filling in forms is off on the computer of the API (APPLY_BROWSER_ENABLED).",
+          "unsupported": "This vacancy came from an e-mail and has no copy on a Greenhouse, Lever or Comeet board — open it and apply by hand.",
+          "noResume": "The profile has no resume file — upload the resume again.",
+          "noContacts": "This resume version has no contacts — upload the same file again on the Resumes page.",
+          "browserFailed": "The browser did not start on the computer — see the API log.",
+          "formNotFound": "The form did not appear — the position may be closed, or the page has no form of Comeet or Greenhouse. The tab stays open.",
+          "failed": "Something went wrong — try again."
+        }
+      }
     }
   },
   "companies": {

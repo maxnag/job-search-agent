@@ -1,10 +1,19 @@
 import { type DeepMocked, createMock } from '@golevelup/ts-vitest';
-import { NotFoundException } from '@nestjs/common';
+import { BadGatewayException, NotFoundException } from '@nestjs/common';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { type IVacancyCard, type IVacancyListPage, SortOrderEnum, VacancyActionKindEnum, VacancySortEnum } from '@job-agent/shared';
+import {
+  ATSKindEnum,
+  ApplyFormFieldEnum,
+  type IVacancyCard,
+  type IVacancyListPage,
+  SortOrderEnum,
+  VacancyActionKindEnum,
+  VacancySortEnum
+} from '@job-agent/shared';
 
+import { ApplyFormService } from '../../apply-form/services/apply-form.service.js';
 import { VacanciesAPIService } from '../services/vacancies-a-p-i.service.js';
 import { VacanciesController } from './vacancies.controller.js';
 
@@ -12,12 +21,17 @@ describe('VacanciesController (unit)', () => {
   let moduleFixture: TestingModule;
   let subjectUnderTest: VacanciesController;
   let service: DeepMocked<VacanciesAPIService>;
+  let applyForm: DeepMocked<ApplyFormService>;
 
   beforeEach(async () => {
     service = createMock<VacanciesAPIService>();
+    applyForm = createMock<ApplyFormService>();
     moduleFixture = await Test.createTestingModule({
       controllers: [VacanciesController],
-      providers: [{ provide: VacanciesAPIService, useValue: service }]
+      providers: [
+        { provide: VacanciesAPIService, useValue: service },
+        { provide: ApplyFormService, useValue: applyForm }
+      ]
     }).compile();
 
     subjectUnderTest = moduleFixture.get(VacanciesController);
@@ -76,5 +90,20 @@ describe('VacanciesController (unit)', () => {
     service.recordAction.mockRejectedValue(new NotFoundException());
 
     await expect(subjectUnderTest.recordAction(7, { kind: VacancyActionKindEnum.APPLIED })).rejects.toThrow(NotFoundException);
+  });
+
+  it('fills in the form of a vacancy from the resume of a profile', async () => {
+    const answer = { ats: ATSKindEnum.GREENHOUSE, filled: [ApplyFormFieldEnum.EMAIL], missing: [ApplyFormFieldEnum.GITHUB] };
+
+    applyForm.fill.mockResolvedValue(answer);
+
+    await expect(subjectUnderTest.fillApplyForm(7, { profileId: 3 })).resolves.toBe(answer);
+    expect(applyForm.fill).toHaveBeenCalledWith(7, 3);
+  });
+
+  it('passes a form that did not appear on', async () => {
+    applyForm.fill.mockRejectedValue(new BadGatewayException());
+
+    await expect(subjectUnderTest.fillApplyForm(7, { profileId: 3 })).rejects.toThrow(BadGatewayException);
   });
 });

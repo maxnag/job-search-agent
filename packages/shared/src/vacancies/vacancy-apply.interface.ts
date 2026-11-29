@@ -1,6 +1,7 @@
 import type { ApplicationChannelEnum } from '../applications/application-channel.enum.js';
 import type { ApplicationStatusEnum } from '../applications/application-status.enum.js';
 import type { IResumeContacts } from '../resumes/resume-contacts.interface.js';
+import type { ATSKindEnum } from '../sources/a-t-s-kind.enum.js';
 import type { VacancyMatchVerdictEnum } from './vacancy-match-verdict.enum.js';
 
 /**
@@ -51,6 +52,19 @@ export interface IVacancyApplyProfile {
 }
 
 /**
+ * The application form the agent can fill in the browser on the owner's machine
+ */
+export interface IVacancyApplyAutofill {
+  /**
+   * The applicant tracking system of the form; null — a career page of the company, the form embedded in it is looked
+   * for when the page opens
+   *
+   * @var {ATSKindEnum | null}
+   */
+  readonly ats: ATSKindEnum | null;
+}
+
+/**
  * What the owner needs to apply: the page to apply on and the profiles that fit, best first
  */
 export interface IVacancyApply {
@@ -69,11 +83,19 @@ export interface IVacancyApply {
   readonly channel: ApplicationChannelEnum;
 
   /**
-   * Profiles that fit, best verdict first
+   * Profiles that fit, the best verdict first
    *
    * @var {readonly IVacancyApplyProfile[]}
    */
   readonly profiles: readonly IVacancyApplyProfile[];
+
+  /**
+   * The form the agent can fill in; null — a vacancy from an e-mail with no copy on a known board, or filling is off on
+   * this machine
+   *
+   * @var {IVacancyApplyAutofill | null}
+   */
+  readonly autofill: IVacancyApplyAutofill | null;
 }
 
 /**

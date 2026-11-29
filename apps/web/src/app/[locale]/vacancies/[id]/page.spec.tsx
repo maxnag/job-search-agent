@@ -18,10 +18,10 @@ const CARD = { vacancyId: 7, title: 'Backend Developer', company: 'Northwind' } 
  * @param {string} id
  * @param {Record<string, string>} [query]
  *
- * @returns {never}
+ * @returns {PageProps<'/[locale]/vacancies/[id]'>}
  */
-function propsFor(id: string, query: Record<string, string> = {}): never {
-  return { params: Promise.resolve({ locale: 'en', id }), searchParams: Promise.resolve(query) } as never;
+function propsFor(id: string, query: Record<string, string> = {}): PageProps<'/[locale]/vacancies/[id]'> {
+  return { params: Promise.resolve({ locale: 'en', id }), searchParams: Promise.resolve(query) };
 }
 
 /**

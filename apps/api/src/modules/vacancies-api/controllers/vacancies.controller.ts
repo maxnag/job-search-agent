@@ -1,8 +1,10 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Param, ParseIntPipe, Post, Query } from '@nestjs/common';
 
-import type { IVacancyActionAnswer, IVacancyCard, IVacancyFilterOptions, IVacancyListPage } from '@job-agent/shared';
+import type { IApplyFormAnswer, IVacancyActionAnswer, IVacancyCard, IVacancyFilterOptions, IVacancyListPage } from '@job-agent/shared';
 
 import { ZodValidationPipe } from '../../../common/pipes/zod-validation.pipe.js';
+import { ApplyFormService } from '../../apply-form/services/apply-form.service.js';
+import { type ApplyFormBodyType, applyFormBodySchema } from '../schemas/apply-form-body.schema.js';
 import { type VacancyActionBodyType, vacancyActionBodySchema } from '../schemas/vacancy-action-body.schema.js';
 import { type VacancyListQueryType, vacancyListQuerySchema } from '../schemas/vacancy-list-query.schema.js';
 import { VacanciesAPIService } from '../services/vacancies-a-p-i.service.js';
@@ -14,8 +16,12 @@ import { VacanciesAPIService } from '../services/vacancies-a-p-i.service.js';
 export class VacanciesController {
   /**
    * @param {VacanciesAPIService} vacanciesAPIService
+   * @param {ApplyFormService} applyFormService
    */
-  constructor(private readonly vacanciesAPIService: VacanciesAPIService) {}
+  constructor(
+    private readonly vacanciesAPIService: VacanciesAPIService,
+    private readonly applyFormService: ApplyFormService
+  ) {}
 
   /**
    * One page of the vacancies the filter selects
@@ -73,5 +79,30 @@ export class VacanciesController {
     @Body(new ZodValidationPipe(vacancyActionBodySchema)) body: VacancyActionBodyType
   ): Promise<IVacancyActionAnswer> {
     return this.vacanciesAPIService.recordAction(vacancyId, body);
+  }
+
+  /**
+   * Open the application form of a vacancy in the browser on this machine and fill it in from the current resume of a
+   * profile — never sent: the owner checks it and sends it
+   *
+   * @param {number} vacancyId
+   * @param {ApplyFormBodyType} body
+   *
+   * @throws {BadRequestException} `REQUEST_INVALID` for a wrong profile id
+   * @throws {ConflictException} `APPLY_BROWSER_DISABLED` if filling is off on this machine
+   * @throws {NotFoundException} `VACANCY_NOT_FOUND`, `APPLY_RESUME_NOT_FOUND`
+   * @throws {UnprocessableEntityException} `APPLY_FORM_UNSUPPORTED`, `APPLY_NO_CONTACTS`
+   * @throws {ServiceUnavailableException} `APPLY_BROWSER_FAILED` if the browser does not start
+   * @throws {BadGatewayException} `APPLY_FORM_NOT_FOUND` if the form does not appear
+   *
+   * @returns {Promise<IApplyFormAnswer>}
+   */
+  @Post(':id/apply-form')
+  @HttpCode(HttpStatus.OK)
+  async fillApplyForm(
+    @Param('id', ParseIntPipe) vacancyId: number,
+    @Body(new ZodValidationPipe(applyFormBodySchema)) body: ApplyFormBodyType
+  ): Promise<IApplyFormAnswer> {
+    return this.applyFormService.fill(vacancyId, body.profileId);
   }
 }

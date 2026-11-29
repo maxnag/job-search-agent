@@ -1,5 +1,5 @@
 import { stat } from 'node:fs/promises';
-import { basename, relative, resolve } from 'node:path';
+import { basename } from 'node:path';
 
 import {
   BadGatewayException,
@@ -16,6 +16,7 @@ import { type IResumeUploadAnswer, type IResumeUploadSummary, type IResumeVersio
 
 import type { IEnv } from '../../../config/env.schema.js';
 import { VacancyMatchingService } from '../../matching/services/vacancy-matching.service.js';
+import { storagePath } from '../../resume/helpers/storage-path.helper.js';
 import type { IResumeImportResult } from '../../resume/interfaces/resume-import.interface.js';
 import { ResumeImportOrchestrator } from '../../resume/services/resume-import.orchestrator.js';
 import { ResumesAPIErrorCodeEnum } from '../enums/resumes-a-p-i-error-code.enum.js';
@@ -105,10 +106,8 @@ export class ResumesAPIService {
    */
   async findFile(resumeId: number): Promise<IResumeFile> {
     const stored = await this.resumeListRepository.findFile(resumeId);
-    const storageDir = resolve(this.configService.get('STORAGE_DIR', { infer: true }));
-    const path = stored ? resolve(storageDir, stored.filePath) : undefined;
-    const inside = path !== undefined && !relative(storageDir, path).startsWith('..');
-    const size = inside
+    const path = stored ? storagePath(this.configService.get('STORAGE_DIR', { infer: true }), stored.filePath) : undefined;
+    const size = path
       ? await stat(path).then(
           file => (file.isFile() ? file.size : undefined),
           () => undefined

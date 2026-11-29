@@ -1,8 +1,10 @@
 import { connection } from 'next/server';
 import 'server-only';
 
-import type { IVacancyActionRequest } from '@job-agent/shared';
+import type { IApplyFormRequest, IVacancyActionRequest } from '@job-agent/shared';
 
+import { webEnv } from '../env';
+import { type ApplyFormAnswerType, applyFormAnswerSchema } from '../schemas/apply-form-answer.schema';
 import { type VacancyActionAnswerType, vacancyActionAnswerSchema } from '../schemas/vacancy-action-answer.schema';
 import { type VacancyCardType, vacancyCardSchema } from '../schemas/vacancy-card.schema';
 import { type VacancyFilterOptionsType, vacancyFilterOptionsSchema } from '../schemas/vacancy-filter-options.schema';
@@ -70,5 +72,23 @@ export const vacanciesAPI = {
    * @returns {Promise<VacancyActionAnswerType>}
    */
   recordAction: async (vacancyId: number, request: IVacancyActionRequest): Promise<VacancyActionAnswerType> =>
-    requestJSON(`/api/vacancies/${vacancyId}/actions`, vacancyActionAnswerSchema, { method: 'POST', body: request })
+    requestJSON(`/api/vacancies/${vacancyId}/actions`, vacancyActionAnswerSchema, { method: 'POST', body: request }),
+
+  /**
+   * Ask the API to open the application form of a vacancy in the browser of its machine and fill it in from the current
+   * resume of a profile — waits while the form loads
+   *
+   * @param {number} vacancyId
+   * @param {IApplyFormRequest} request
+   *
+   * @throws {APIClientError} If the API refuses (`apiCode` says why), fails or answers in an unknown shape
+   *
+   * @returns {Promise<ApplyFormAnswerType>}
+   */
+  fillApplyForm: async (vacancyId: number, request: IApplyFormRequest): Promise<ApplyFormAnswerType> =>
+    requestJSON(`/api/vacancies/${vacancyId}/apply-form`, applyFormAnswerSchema, {
+      method: 'POST',
+      body: request,
+      timeoutMs: webEnv.WEB_API_SLOW_TIMEOUT_MS
+    })
 };
