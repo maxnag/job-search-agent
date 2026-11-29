@@ -1,11 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { ApplicationChannelEnum, SourceCandidateDecisionEnum, VacancyActionKindEnum } from '@job-agent/shared';
+import { ApplicationChannelEnum, ApplicationStatusEnum, SourceCandidateDecisionEnum, VacancyActionKindEnum } from '@job-agent/shared';
 
 import {
+  addApplicationEvent,
   addSource,
   decideSourceCandidate,
   getAPIHealth,
+  getApplication,
+  getApplications,
   getCompanies,
   getCompany,
   getResumeFile,
@@ -17,6 +20,7 @@ import {
   getVacancy,
   getVacancyFilterOptions,
   recordVacancyAction,
+  setApplicationChannel,
   uploadResume
 } from './a-p-i-client';
 import { APIErrorCodeEnum } from './a-p-i-error-code.enum';
@@ -347,5 +351,106 @@ describe('the companies, sources and resumes of the API', () => {
     fetchMock.mockRejectedValue(new TypeError('fetch failed'));
 
     await expect(getResumeFile(4)).rejects.toMatchObject({ code: APIErrorCodeEnum.API_UNAVAILABLE });
+  });
+});
+
+describe('the applications of the API', () => {
+  const fetchMock = vi.fn<typeof fetch>();
+  const CARD = {
+    applicationId: 12,
+    status: 'interview',
+    channel: null,
+    appliedAt: '2026-11-20T09:00:00.000Z',
+    statusAt: '2026-11-25',
+    vacancy: {
+      vacancyId: 7,
+      title: 'Backend Developer',
+      company: 'Northwind',
+      companyKey: 'northwind',
+      city: null,
+      country: 'IL',
+      stage: 'extracted',
+      applyURL: 'https://careers.example.com/jobs/7'
+    },
+    resume: null,
+    events: [{ applicationEventId: 1, status: 'applied', at: '2026-11-20', note: null }]
+  };
+  const PAGE = { total: 0, page: 1, pageSize: 25, applications: [] };
+
+  beforeEach(() => {
+    vi.stubGlobal('fetch', fetchMock);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    fetchMock.mockReset();
+  });
+
+  it('asks for a page of the list with the query as given, none when there is none', async () => {
+    fetchMock.mockImplementation(() => Promise.resolve(answer(200, PAGE)));
+
+    await expect(getApplications(new URLSearchParams('status=offer&channel=none'))).resolves.toEqual(PAGE);
+    await getApplications(new URLSearchParams());
+
+    expect(fetchMock.mock.calls[0]?.[0]).toEqual(new URL('http://127.0.0.1:3000/api/applications?status=offer&channel=none'));
+    expect(fetchMock.mock.calls[1]?.[0]).toEqual(new URL('http://127.0.0.1:3000/api/applications'));
+  });
+
+  it('refuses a page of an unknown shape', async () => {
+    fetchMock.mockResolvedValue(answer(200, { total: 'many' }));
+
+    await expect(getApplications(new URLSearchParams())).rejects.toMatchObject({ code: APIErrorCodeEnum.API_INVALID_ANSWER });
+  });
+
+  it('reads a card, none for an application the API does not have, and passes another failure on', async () => {
+    fetchMock.mockResolvedValueOnce(answer(200, CARD));
+    fetchMock.mockResolvedValueOnce(answer(404, { code: 'APPLICATION_NOT_FOUND' }));
+    fetchMock.mockResolvedValueOnce(answer(500, {}));
+
+    await expect(getApplication(12)).resolves.toEqual(CARD);
+    await expect(getApplication(12)).resolves.toBeUndefined();
+    await expect(getApplication(12)).rejects.toMatchObject({ code: APIErrorCodeEnum.API_ERROR });
+    expect(fetchMock.mock.calls[0]?.[0]).toEqual(new URL('http://127.0.0.1:3000/api/applications/12'));
+  });
+
+  it('posts a status as JSON and answers the card', async () => {
+    fetchMock.mockResolvedValue(answer(201, CARD));
+
+    await expect(addApplicationEvent(12, { status: ApplicationStatusEnum.INTERVIEW, at: '2026-11-25', note: 'call' })).resolves.toEqual(
+      CARD
+    );
+
+    const [url, init] = fetchMock.mock.calls[0] ?? [];
+
+    expect(url).toEqual(new URL('http://127.0.0.1:3000/api/applications/12/events'));
+    expect(init?.method).toBe('POST');
+    expect(init?.body).toBe(JSON.stringify({ status: 'interview', at: '2026-11-25', note: 'call' }));
+  });
+
+  it('answers API_ERROR with the code of the API for a status it refuses', async () => {
+    fetchMock.mockResolvedValue(answer(400, { code: 'VALIDATION_FAILED' }));
+
+    await expect(addApplicationEvent(12, { status: ApplicationStatusEnum.OFFER, at: '2026-11-30' })).rejects.toMatchObject({
+      code: APIErrorCodeEnum.API_ERROR,
+      apiCode: 'VALIDATION_FAILED'
+    });
+  });
+
+  it('patches the channel and answers the card', async () => {
+    fetchMock.mockResolvedValue(answer(200, { ...CARD, channel: 'email' }));
+
+    await expect(setApplicationChannel(12, ApplicationChannelEnum.EMAIL)).resolves.toMatchObject({ channel: 'email' });
+
+    const [url, init] = fetchMock.mock.calls[0] ?? [];
+
+    expect(url).toEqual(new URL('http://127.0.0.1:3000/api/applications/12'));
+    expect(init?.method).toBe('PATCH');
+    expect(init?.body).toBe(JSON.stringify({ channel: 'email' }));
+  });
+
+  it('answers API_NOT_FOUND for a channel of an application the API does not have', async () => {
+    fetchMock.mockResolvedValue(answer(404, {}));
+
+    await expect(setApplicationChannel(12, ApplicationChannelEnum.EMAIL)).rejects.toMatchObject({ code: APIErrorCodeEnum.API_NOT_FOUND });
   });
 });

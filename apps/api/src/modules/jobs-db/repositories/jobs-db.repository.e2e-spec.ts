@@ -2,9 +2,19 @@ import { Test, type TestingModule } from '@nestjs/testing';
 import { type AnyColumn, type SQL, eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
-import { sourceCandidates, truncateTables, vacancies, vacancyActions, vacancyMatches } from '@job-agent/db';
+import {
+  applicationEvents,
+  applications,
+  sourceCandidates,
+  truncateTables,
+  vacancies,
+  vacancyActions,
+  vacancyMatches
+} from '@job-agent/db';
 import {
   ATSKindEnum,
+  ApplicationChannelEnum,
+  ApplicationStatusEnum,
   SourceCandidateStatusEnum,
   SourceFetchModeEnum,
   SourceStatusEnum,
@@ -194,6 +204,41 @@ describe('JobsDBRepository (e2e)', () => {
 
       expect(inWeek.map(row => row.vacancyId)).toEqual([recent.vacancy_id]);
       expect(inMonth.map(row => row.vacancyId)).toEqual([recent.vacancy_id, old.vacancy_id]);
+    });
+
+    it('carries the status and the channel of the application, none for a vacancy without one', async () => {
+      const source = await insertSource(database);
+      const withApplication = await insertVacancy(database, source.source_id);
+      const without = await insertVacancy(database, source.source_id);
+
+      await insertAction(database, withApplication.vacancy_id, VacancyActionKindEnum.APPLIED);
+      await insertAction(database, without.vacancy_id, VacancyActionKindEnum.APPLIED);
+
+      const [application] = await database.db
+        .insert(applications)
+        .values({
+          vacancy_id: withApplication.vacancy_id,
+          application_channel: ApplicationChannelEnum.LINKEDIN,
+          application_status: ApplicationStatusEnum.INTERVIEW,
+          application_applied_at: new Date('2026-11-20T09:00:00Z'),
+          application_status_at: '2026-11-25'
+        })
+        .returning();
+
+      await database.db.insert(applicationEvents).values({
+        application_id: application?.application_id ?? 0,
+        application_event_status: ApplicationStatusEnum.INTERVIEW,
+        application_event_at: '2026-11-25'
+      });
+
+      const rows = await repository.findApplications({ kind: VacancyActionKindEnum.APPLIED });
+
+      expect(rows.find(row => row.vacancyId === withApplication.vacancy_id)).toMatchObject({
+        status: ApplicationStatusEnum.INTERVIEW,
+        channel: ApplicationChannelEnum.LINKEDIN,
+        statusAt: '2026-11-25'
+      });
+      expect(rows.find(row => row.vacancyId === without.vacancy_id)).toMatchObject({ status: null, channel: null, statusAt: null });
     });
   });
 

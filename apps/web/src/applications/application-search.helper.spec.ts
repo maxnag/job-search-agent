@@ -1,0 +1,126 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  APPLICATION_NO_CHANNEL,
+  ApplicationChannelEnum,
+  ApplicationSortEnum,
+  ApplicationStatusEnum,
+  SortOrderEnum
+} from '@job-agent/shared';
+
+import { parseApplicationSearch, toApplicationAPIQuery, toApplicationQuery } from './application-search.helper';
+
+const DEFAULTS = parseApplicationSearch({});
+
+describe('parseApplicationSearch', () => {
+  it('gives the applications still under way in Israel and Ukraine, the latest change first, without filters', () => {
+    expect(DEFAULTS).toEqual({
+      q: undefined,
+      status: [
+        ApplicationStatusEnum.APPLIED,
+        ApplicationStatusEnum.RESPONDED,
+        ApplicationStatusEnum.INTERVIEW,
+        ApplicationStatusEnum.OFFER
+      ],
+      channel: [],
+      country: ['IL', 'UA'],
+      sinceDays: undefined,
+      sort: ApplicationSortEnum.STATUS_AT,
+      order: SortOrderEnum.DESC,
+      page: 1,
+      pageSize: 25
+    });
+  });
+
+  it('reads an empty list as "any", apart from the default', () => {
+    expect(parseApplicationSearch({ status: '', country: '' })).toMatchObject({ status: [], country: [] });
+  });
+
+  it('reads the lists of the address, the countries in capitals, unknown values dropped', () => {
+    expect(
+      parseApplicationSearch({
+        status: [ApplicationStatusEnum.REJECTED, 'ghosted'],
+        channel: [ApplicationChannelEnum.EMAIL, APPLICATION_NO_CHANNEL, 'ats'],
+        country: [' il ', 'Israel', 'de']
+      })
+    ).toMatchObject({
+      status: [ApplicationStatusEnum.REJECTED],
+      channel: [ApplicationChannelEnum.EMAIL, APPLICATION_NO_CHANNEL],
+      country: ['IL', 'DE']
+    });
+  });
+
+  it('reads URLSearchParams like a query object, one value of a list as a list', () => {
+    expect(parseApplicationSearch(new URLSearchParams('status=offer&country=UA&q=north&sinceDays=30&page=2'))).toMatchObject({
+      status: [ApplicationStatusEnum.OFFER],
+      country: ['UA'],
+      channel: [],
+      q: 'north',
+      sinceDays: 30,
+      page: 2
+    });
+  });
+
+  it.each([
+    ['a period the filter does not offer', { sinceDays: '14' }, { sinceDays: undefined }],
+    ['a page that is no number', { page: 'two' }, { page: 1 }],
+    ['a page size the list does not offer', { pageSize: '30' }, { pageSize: 25 }],
+    ['an unknown sort', { sort: 'title' }, { sort: ApplicationSortEnum.STATUS_AT }],
+    ['a blank search', { q: '   ' }, { q: undefined }]
+  ])('falls back to the default for %s', (_case, query, expected) => {
+    expect(parseApplicationSearch(query)).toMatchObject(expected);
+  });
+});
+
+describe('toApplicationQuery', () => {
+  it('writes nothing for the defaults', () => {
+    expect(toApplicationQuery(DEFAULTS).toString()).toBe('');
+  });
+
+  it('writes the defaults in another order as no change', () => {
+    expect(toApplicationQuery({ ...DEFAULTS, country: ['UA', 'IL'] }).toString()).toBe('');
+  });
+
+  it('writes an emptied list as "any", so it stays apart from the default', () => {
+    expect(toApplicationQuery({ ...DEFAULTS, status: [], country: [] }).toString()).toBe('status=&country=');
+  });
+
+  it('writes what differs from the defaults', () => {
+    expect(
+      toApplicationQuery({
+        ...DEFAULTS,
+        q: 'north',
+        status: [ApplicationStatusEnum.REJECTED],
+        channel: [APPLICATION_NO_CHANNEL],
+        country: ['IL'],
+        sinceDays: 30,
+        sort: ApplicationSortEnum.COMPANY,
+        order: SortOrderEnum.ASC,
+        page: 3,
+        pageSize: 50
+      }).toString()
+    ).toBe('status=rejected&channel=none&country=IL&q=north&sinceDays=30&sort=company&order=asc&page=3&pageSize=50');
+  });
+
+  it('reads back what it wrote', () => {
+    const search = { ...DEFAULTS, status: [], channel: [ApplicationChannelEnum.FORM], country: ['UA'], sinceDays: 7 };
+
+    expect(parseApplicationSearch(toApplicationQuery(search))).toEqual(search);
+  });
+});
+
+describe('toApplicationAPIQuery', () => {
+  it('sends every filter in force, the defaults included, and no empty list', () => {
+    expect(toApplicationAPIQuery({ ...DEFAULTS, status: [] }).toString()).toBe(
+      'country=IL&country=UA&sort=statusAt&order=desc&page=1&pageSize=25'
+    );
+  });
+
+  it('sends the search and the period', () => {
+    expect(toApplicationAPIQuery({ ...DEFAULTS, q: 'north', sinceDays: 7, channel: [APPLICATION_NO_CHANNEL] }).toString()).toContain(
+      'channel=none'
+    );
+    expect(toApplicationAPIQuery({ ...DEFAULTS, q: 'north', sinceDays: 7 }).get('q')).toBe('north');
+    expect(toApplicationAPIQuery({ ...DEFAULTS, q: 'north', sinceDays: 7 }).get('sinceDays')).toBe('7');
+  });
+});

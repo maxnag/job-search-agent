@@ -50,6 +50,25 @@ describe('ResumeListRepository (e2e)', () => {
     await expect(repository.findProfileNames()).resolves.toEqual(['designer', 'developer']);
   });
 
+  it('tells which versions keep contacts', async () => {
+    const { profileId, resumeId: withContacts } = await insertProfileWithResume(database, 'developer');
+    const without = await insertResume(database, profileId, { isCurrent: false });
+
+    await database.db
+      .update(resumes)
+      .set({
+        resume_data: {
+          contacts: { name: null, email: 'olena@example.com', phone: null, city: null, linkedin: null, github: null, links: [] }
+        }
+      })
+      .where(eq(resumes.resume_id, withContacts));
+
+    const versions = await repository.findVersions();
+
+    expect(versions.find(version => version.resumeId === withContacts)?.hasContacts).toBe(true);
+    expect(versions.find(version => version.resumeId === without)?.hasContacts).toBe(false);
+  });
+
   it('finds the file of a version, and nothing for a version stored without it or an unknown one', async () => {
     const { profileId, resumeId } = await insertProfileWithResume(database, 'developer');
     const withoutFile = await insertResume(database, profileId, { isCurrent: false });

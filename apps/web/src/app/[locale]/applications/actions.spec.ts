@@ -1,0 +1,119 @@
+import { revalidatePath } from 'next/cache';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { ApplicationChannelEnum, ApplicationStatusEnum } from '@job-agent/shared';
+
+import { ApplicationEventErrorEnum } from '@/applications/application-event-error.enum';
+import { addApplicationEvent, setApplicationChannel } from '@/server/a-p-i-client';
+import { APIClientError } from '@/server/a-p-i-client.error';
+import { APIErrorCodeEnum } from '@/server/a-p-i-error-code.enum';
+
+import { addEventAction, setChannelAction } from './actions';
+
+vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
+vi.mock('@/server/a-p-i-client', () => ({ addApplicationEvent: vi.fn(), setApplicationChannel: vi.fn() }));
+
+/**
+ * A form with the given fields
+ *
+ * @param {Record<string, string>} fields
+ *
+ * @returns {FormData}
+ */
+function form(fields: Record<string, string>): FormData {
+  const data = new FormData();
+
+  for (const [name, value] of Object.entries(fields)) {
+    data.set(name, value);
+  }
+
+  return data;
+}
+
+describe('applications actions', () => {
+  const BEFORE = { errors: {}, saved: 2 };
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 10, 29, 12));
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    vi.mocked(addApplicationEvent).mockReset();
+    vi.mocked(setApplicationChannel).mockReset();
+    vi.mocked(revalidatePath).mockReset();
+  });
+
+  describe('addEventAction', () => {
+    it('sends the status to the API, counts one more saved and renders the applications and the vacancies anew', async () => {
+      await expect(
+        addEventAction(BEFORE, form({ applicationId: '12', status: 'interview', at: '2026-11-25', note: ' call ' }))
+      ).resolves.toEqual({ errors: {}, saved: 3 });
+      expect(addApplicationEvent).toHaveBeenCalledWith(12, { status: ApplicationStatusEnum.INTERVIEW, at: '2026-11-25', note: 'call' });
+      expect(revalidatePath).toHaveBeenCalledWith('/[locale]/applications', 'layout');
+      expect(revalidatePath).toHaveBeenCalledWith('/[locale]/vacancies', 'layout');
+    });
+
+    it('checks the form again and sends nothing it would refuse', async () => {
+      await expect(addEventAction(BEFORE, form({ applicationId: '12', status: 'offer', at: '2026-11-30' }))).resolves.toEqual({
+        errors: { at: ApplicationEventErrorEnum.DAY_IN_FUTURE },
+        saved: 2
+      });
+      expect(addApplicationEvent).not.toHaveBeenCalled();
+    });
+
+    it('fails the form for an application that is no number', async () => {
+      await expect(addEventAction(BEFORE, form({ applicationId: 'x', status: 'offer', at: '2026-11-25' }))).resolves.toEqual({
+        errors: { form: ApplicationEventErrorEnum.FAILED },
+        saved: 2
+      });
+    });
+
+    it('says the status was not saved when the API fails', async () => {
+      vi.mocked(addApplicationEvent).mockRejectedValue(new APIClientError(APIErrorCodeEnum.API_UNAVAILABLE, 'down'));
+
+      await expect(addEventAction(BEFORE, form({ applicationId: '12', status: 'offer', at: '2026-11-25' }))).resolves.toEqual({
+        errors: { form: ApplicationEventErrorEnum.FAILED },
+        saved: 2
+      });
+      expect(revalidatePath).not.toHaveBeenCalled();
+    });
+
+    it('does not swallow an error that is not about the API', async () => {
+      vi.mocked(addApplicationEvent).mockRejectedValue(new RangeError('bug'));
+
+      await expect(addEventAction(BEFORE, form({ applicationId: '12', status: 'offer', at: '2026-11-25' }))).rejects.toThrow(RangeError);
+    });
+  });
+
+  describe('setChannelAction', () => {
+    it('sends the channel and answers no failure', async () => {
+      await expect(setChannelAction(true, form({ applicationId: '12', channel: 'email' }))).resolves.toBe(false);
+      expect(setApplicationChannel).toHaveBeenCalledWith(12, ApplicationChannelEnum.EMAIL);
+      expect(revalidatePath).toHaveBeenCalledWith('/[locale]/applications', 'layout');
+    });
+
+    it.each([
+      ['an unknown channel', { applicationId: '12', channel: 'ats' }],
+      ['an application that is no number', { applicationId: 'x', channel: 'email' }]
+    ])('fails without a request for %s', async (_case, fields) => {
+      await expect(setChannelAction(false, form(fields))).resolves.toBe(true);
+      expect(setApplicationChannel).not.toHaveBeenCalled();
+    });
+
+    it('fails when the API fails', async () => {
+      vi.mocked(setApplicationChannel).mockRejectedValue(new APIClientError(APIErrorCodeEnum.API_ERROR, 'boom'));
+
+      await expect(setChannelAction(false, form({ applicationId: '12', channel: 'email' }))).resolves.toBe(true);
+    });
+
+    it('does not swallow an error that is not about the API', async () => {
+      vi.mocked(setApplicationChannel).mockRejectedValue(new RangeError('bug'));
+
+      await expect(setChannelAction(false, form({ applicationId: '12', channel: 'email' }))).rejects.toThrow(RangeError);
+    });
+  });
+});

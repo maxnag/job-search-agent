@@ -1,0 +1,104 @@
+import { type DeepMocked, createMock } from '@golevelup/ts-vitest';
+import { Test, type TestingModule } from '@nestjs/testing';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { ApplicationChannelEnum, VacancyMatchVerdictEnum } from '@job-agent/shared';
+
+import type { IFittingResume } from '../interfaces/application-resume.interface.js';
+import { ApplicationRepository } from '../repositories/application.repository.js';
+import { ApplicationService } from './application.service.js';
+
+/**
+ * A resume whose verdict against the vacancy fits
+ *
+ * @param {number} resumeId
+ * @param {VacancyMatchVerdictEnum} verdict
+ *
+ * @returns {IFittingResume}
+ */
+function fitting(resumeId: number, verdict: VacancyMatchVerdictEnum): IFittingResume {
+  return { profileId: resumeId, profile: `profile ${resumeId}`, verdict, resumeId, fileName: 'cv.pdf', data: {} };
+}
+
+describe('ApplicationService (unit)', () => {
+  let moduleFixture: TestingModule;
+  let subjectUnderTest: ApplicationService;
+  let repository: DeepMocked<ApplicationRepository>;
+
+  beforeEach(async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 10, 29, 9));
+    repository = createMock<ApplicationRepository>();
+    repository.create.mockResolvedValue({ applicationId: 12, created: true });
+    repository.findFittingResumes.mockResolvedValue([]);
+    moduleFixture = await Test.createTestingModule({
+      providers: [ApplicationService, { provide: ApplicationRepository, useValue: repository }]
+    }).compile();
+
+    subjectUnderTest = moduleFixture.get(ApplicationService);
+  });
+
+  afterEach(async () => {
+    vi.useRealTimers();
+    await moduleFixture.close();
+  });
+
+  it('should be defined', () => {
+    expect(subjectUnderTest).toBeDefined();
+  });
+
+  it('opens the application with the best fitting resume, the channel told and the local day', async () => {
+    repository.findFittingResumes.mockResolvedValue([fitting(5, VacancyMatchVerdictEnum.FIT), fitting(6, VacancyMatchVerdictEnum.ALMOST)]);
+
+    await expect(subjectUnderTest.open(7, { channel: ApplicationChannelEnum.LINKEDIN })).resolves.toEqual({
+      applicationId: 12,
+      created: true
+    });
+    expect(repository.findFittingResumes).toHaveBeenCalledWith(7);
+    expect(repository.create).toHaveBeenCalledWith({
+      vacancyId: 7,
+      resumeId: 5,
+      channel: ApplicationChannelEnum.LINKEDIN,
+      today: '2026-11-29'
+    });
+  });
+
+  it('opens it with the current resume of the profile the owner named, the fitting ones not asked', async () => {
+    repository.findCurrentResumeId.mockResolvedValue(9);
+
+    await subjectUnderTest.open(7, { profileId: 2 });
+
+    expect(repository.findCurrentResumeId).toHaveBeenCalledWith(2);
+    expect(repository.findFittingResumes).not.toHaveBeenCalled();
+    expect(repository.create).toHaveBeenCalledWith(expect.objectContaining({ resumeId: 9, channel: null }));
+  });
+
+  it('opens it without a resume when the named profile has none', async () => {
+    repository.findCurrentResumeId.mockResolvedValue(undefined);
+
+    await subjectUnderTest.open(7, { profileId: 2 });
+
+    expect(repository.create).toHaveBeenCalledWith(expect.objectContaining({ resumeId: null }));
+  });
+
+  it('opens it without a resume and a channel when nothing fits and nothing is told', async () => {
+    await subjectUnderTest.open(7);
+
+    expect(repository.create).toHaveBeenCalledWith({ vacancyId: 7, resumeId: null, channel: null, today: '2026-11-29' });
+  });
+
+  it('answers the application already open as it is', async () => {
+    repository.create.mockResolvedValue({ applicationId: 12, created: false });
+
+    await expect(subjectUnderTest.open(7, { channel: ApplicationChannelEnum.EMAIL })).resolves.toEqual({
+      applicationId: 12,
+      created: false
+    });
+  });
+
+  it('passes a failed write on', async () => {
+    repository.create.mockRejectedValue(new Error('APPLICATION_NOT_FOUND'));
+
+    await expect(subjectUnderTest.open(7)).rejects.toThrow('APPLICATION_NOT_FOUND');
+  });
+});
