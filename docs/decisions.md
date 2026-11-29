@@ -726,10 +726,47 @@ and needs the contacts of the resume at hand while doing it.
   (`fit` before `almost`, the latest uploaded); none when no profile fits. Deleting a resume version keeps the
   application
 - **The panel *Apply* of a vacancy** shows the page to apply on (the copy on the company board when the page is never
-  opened), the contacts of each fitting resume with a copy button, and its PDF. Nothing is filled in or sent for the
-  owner
+  opened), the contacts of each fitting resume with a copy button, and its PDF. Nothing is sent for the owner; a form
+  of Greenhouse, Lever or Comeet can be filled in by a button of the panel (ADR-028)
 
 **Consequences:**
 - (+) One place for the state of every application; MCP answers it too (`list_applications` carries the status)
-- (+) The owner applies with everything at hand, by hand — no site is driven on their behalf yet
+- (+) The owner applies with everything at hand; the form is sent by hand even when the agent filled it in
 - (−) A status the owner forgets to enter is not known; the recruiters' e-mails are not read for it
+
+## ADR-028: Filling in ATS forms — a visible browser, code without an LLM, a stop before Submit
+
+**Status:** Accepted
+
+**Context:** Most fitting vacancies are applied to through a form of Greenhouse, Lever or Comeet — on the board itself
+or in a frame of the company's career page. The fields are the same every time (name, e-mail, phone, city, links,
+resume), and typing them over and over is the slow part of applying. Sending an application in the owner's name, or
+deciding which questions to answer, is not the agent's job (ADR-002).
+
+**Decision:**
+- **A button *Fill in the form* in the panel *Apply*** for a vacancy whose form the agent knows: a posting on a
+  Greenhouse, Lever or Comeet board (an `ats` source, or a copy of an e-mail vacancy on a board), or a career page of
+  an `html` / `rendered` source — the page is opened as is and a Comeet or Greenhouse frame in it is found. Not on a
+  phone: the window opens on the screen of the machine of the API. A vacancy from an e-mail with no copy on a board
+  has no button — its links are LinkedIn, Glassdoor or job sites (ADR-003)
+- **Code fills, never an LLM:** one filler per board with its selectors by `id`, `name` or label. The name, e-mail,
+  phone, the country (told by the phone code) and the city where the form suggests places, LinkedIn, GitHub, and the
+  PDF of the current resume of the chosen profile under its own file name. A field that is not found is skipped and
+  reported; the company's own questions, a cover letter, salary and work permit stay empty. **A personal website is
+  never filled** — the other links of a resume are often projects from its experience, not the owner's site
+- **A visible browser with its own persistent profile** (`APPLY_BROWSER_PROFILE_DIR`): cookies and a solved captcha
+  stay between applications, apart from the crawler. One window, a tab per form, one form at a time; a window the
+  owner closed is opened again by the next press. No stealth: the automation is not hidden, a captcha is not solved
+  or bypassed
+- **It stops before Submit:** the API answers what was filled and what was not found, the owner checks the form,
+  answers the rest, sends it and presses *Applied*. Nothing is written to the database
+- **On by machine:** `APPLY_BROWSER_ENABLED` is `true` only on the owner's Mac; off, the card has no button and the API
+  answers `409 APPLY_BROWSER_DISABLED`. A form that does not appear in `APPLY_FILL_TIMEOUT_MS` answers
+  `APPLY_FORM_NOT_FOUND` and its tab stays open. A log line carries the field names only, never a value or a path
+
+**Consequences:**
+- (+) An application on a board takes a check and a press instead of retyping the resume
+- (+) The owner still sees and sends every application; a changed form only leaves its fields unfilled
+- (−) The selectors follow the markup of the boards — a redesign needs a change of a filler
+- (−) Only on the machine with a screen; from the phone the owner copies the contacts as before
+

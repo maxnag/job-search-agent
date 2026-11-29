@@ -120,7 +120,9 @@ a closed or changed vacancy the owner already saw; a stopped source; a company b
 with *Add as a source* / *Ignore*. `no_fit` is never sent. Presses are stored and
 used to tune the rules; a choice made by a button, in the web UI or through the MCP server is ticked under every
 message of its vacancy (ADR-026). The owner sends the CV themselves; *Applied* from any channel opens an application,
-whose status — a reply, an interview, an offer, a refusal — the owner keeps in the web (ADR-027).
+whose status — a reply, an interview, an offer, a refusal — the owner keeps in the web (ADR-027). On the Mac, a form
+of Greenhouse, Lever or Comeet — on its board or in a frame of a career page — is filled in by code in a visible
+browser from the chosen resume; the owner checks it and sends it (ADR-028).
 
 ### Queues (BullMQ)
 
