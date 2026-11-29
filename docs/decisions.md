@@ -293,6 +293,11 @@ the skills; the switch only decides which of them count.
   version can be opened again. A relative `STORAGE_DIR` is read from the repository root — the API runs in `apps/api`,
   the commands in the root, and both see one folder
 
+**Amendment (2026-11-29) — contacts:** a version keeps the contacts of the resume in `resume_data.contacts`: the
+e-mail, the phone, LinkedIn, GitHub and the other links are found by code in the text, the name and the city are read
+by the LLM. A version read before contacts were kept gets them on the next upload of the same file — the stored text
+is read again and only the contacts of the answer are kept; a failure leaves the version without them
+
 ---
 
 ## ADR-017: Career pages are the input, crawled politely
@@ -539,6 +544,9 @@ cannot import the application, so servers inside `packages/mcp` would duplicate 
   already a vacancy, and no secret or `llm_settings` row, is ever returned
 - **The same database role** as the API; the write is limited by code
 
+**Amendment (2026-11-29):** `record_action` with `applied` opens the application of the vacancy (ADR-027);
+`list_applications` carries its status, channel and day of the status — read-only, statuses change only in the web
+
 **Consequences:**
 - (+) One filter for the command and the tool; the queries are the API's own, covered by its e2e tests
 - (+) The owner's questions need no SQL and no new UI; a choice made in a conversation counts like a button
@@ -641,6 +649,13 @@ list to work through. There is no production: the UI lives on the owner's machin
   Next with no `allowedOrigins`
 - Setup and the order of an update: `docs/mac-setup.md`
 
+**Amended with the applications (2026-11-29):**
+- `/api/applications` — the list (search by company or title, status, channel with «not told», country, period), the
+  card with its history, a new status (`POST …/events`), the channel (`PATCH`). The list starts with the applications
+  under way in `DEFAULT_COUNTRIES`, the latest change first
+- The filters of every list fold behind one button (`FilterPanel`) and share the cookie of the fold, per kind of device
+- A day is picked with `@mantine/dates` (`dayjs`), the first day of the week Monday, the language of the address
+
 ---
 
 ## ADR-026: A choice is ticked under every Telegram message of its vacancy
@@ -670,3 +685,37 @@ with the buttons: its card and the notice of a change. The id of a sent message 
 - (+) A failure of Telegram loses nothing — the choice stays unsynced until a sweep shows it
 - (−) A choice made through the MCP server reaches Telegram only with the next sweep (`NOTIFY_SWEEP_MINUTES`)
 - (−) One more table to keep in step with the messages the bot sends
+
+---
+
+## ADR-027: An application opens with Applied from any channel; its status is the owner's, in the web
+
+**Status:** Accepted
+
+**Context:** *Applied* was one more choice in `vacancy_actions`: nothing told what came after it — a reply, an
+interview, a refusal — nor how the application went or with which resume. The owner applies by hand on many sites
+and needs the contacts of the resume at hand while doing it.
+
+**Decision:**
+- **`applications`: one per vacancy**, opened by *Applied* from any channel — a card button, the web UI, the
+  `record_action` tool — with the status `applied` and its first event. A repeat, or *Applied* after *Skip*, leaves
+  an open application as it is. The choices made before the table were carried over once by the migration
+- **The history is `application_events`** (status, day, note); the current status is the latest by day, then by
+  order of entry — a status entered later for an earlier day does not replace the current one. A day, never a
+  moment: the owner knows the day of a call, not its hour. Statuses (`responded`, `interview`, `offer`, `rejected`,
+  `withdrawn`) are set **only in the web**, never by Telegram or MCP
+- **The channel is optional:** `form` (a form on the company site or its ATS board), `linkedin`, `platform` (an
+  account on a job site), `email`. The web window of *Applied* chooses the channel code expects from the host of the
+  page to apply on — LinkedIn, a known job site, else a form — and the owner confirms it, changes it or says «do not
+  remember». The suggestion is a default for a field, not a judgement of the vacancy (ADR-002)
+- **The resume of an application** is the current resume of the profile the owner named, else the best fitting one
+  (`fit` before `almost`, the latest uploaded); none when no profile fits. Deleting a resume version keeps the
+  application
+- **The panel *Apply* of a vacancy** shows the page to apply on (the copy on the company board when the page is never
+  opened), the contacts of each fitting resume with a copy button, and its PDF. Nothing is filled in or sent for the
+  owner
+
+**Consequences:**
+- (+) One place for the state of every application; MCP answers it too (`list_applications` carries the status)
+- (+) The owner applies with everything at hand, by hand — no site is driven on their behalf yet
+- (−) A status the owner forgets to enter is not known; the recruiters' e-mails are not read for it

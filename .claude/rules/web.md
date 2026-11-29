@@ -63,6 +63,8 @@ installed version live in `node_modules/next/dist/docs` — read them before wri
       none on a company page); a page never copies the list to change its defaults
 - [ ] A default shared by several lists is one constant — the countries are `DEFAULT_COUNTRIES`
       (`src/search/default-countries.constants.ts`), never a literal `['IL', 'UA']`
+- [ ] The filters of a list fold behind `FilterPanel` (`components/filter-panel.tsx`) — one cookie `jsa-filters-open`
+      for every list, per kind of device; a list never writes the cookie itself
 - [ ] Something new is added from the web through `FormModal`: a button, a window, the form mounted anew on each
       opening; while it sends, the window does not close and the tab asks before leaving
 - [ ] A form has `noValidate` and one Zod check (`*.validator.ts`) run in the browser before sending and again in the

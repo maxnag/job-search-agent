@@ -116,7 +116,8 @@ extracted vacancy without the LLM.
 a closed or changed vacancy the owner already saw; a stopped source; a company board the latest discovery run found,
 with *Add as a source* / *Ignore*. `no_fit` is never sent. Presses are stored and
 used to tune the rules; a choice made by a button, in the web UI or through the MCP server is ticked under every
-message of its vacancy (ADR-026). The owner sends the CV themselves.
+message of its vacancy (ADR-026). The owner sends the CV themselves; *Applied* from any channel opens an application,
+whose status — a reply, an interview, an offer, a refusal — the owner keeps in the web (ADR-027).
 
 ### Queues (BullMQ)
 
