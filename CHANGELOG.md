@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.14.0](https://github.com/maxnag/job-search-agent/compare/v0.13.2...v0.14.0) (2026-11-29)
+
+
+### Features
+
+* fill in ATS application forms from the web ([#47](https://github.com/maxnag/job-search-agent/issues/47)) ([26f5b34](https://github.com/maxnag/job-search-agent/commit/26f5b347d6c6ec2514e81de8d3306cf57c6e6bcb))
+
 ## [0.13.2](https://github.com/maxnag/job-search-agent/compare/v0.13.1...v0.13.2) (2026-11-29)
 
 
