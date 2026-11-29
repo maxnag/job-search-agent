@@ -5,13 +5,26 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createConfigMock } from '../../../../test/config-service.mock.js';
 import { RedisService } from './redis.service.js';
 
-const redis = vi.hoisted(() => ({ ping: vi.fn(), quit: vi.fn(), on: vi.fn(), options: vi.fn() }));
+const redis = vi.hoisted(() => ({ ping: vi.fn(), quit: vi.fn(), disconnect: vi.fn(), on: vi.fn(), options: vi.fn(), status: 'ready' }));
 
 vi.mock('ioredis', () => ({
   Redis: class {
     ping = redis.ping;
     quit = redis.quit;
+    disconnect = redis.disconnect;
     on = redis.on;
+
+    /**
+     *
+     */
+    /**
+     * Status of the fake connection
+     *
+     * @returns {string}
+     */
+    get status(): string {
+      return redis.status;
+    }
 
     constructor(options: unknown) {
       redis.options(options);
@@ -59,9 +72,31 @@ describe('RedisService (unit)', () => {
     expect(() => handler(new Error('ECONNREFUSED'))).not.toThrow();
   });
 
-  it('quits on shutdown', async () => {
+  it('tells whether Redis answers on the connection', () => {
+    redis.status = 'ready';
+
+    expect(subjectUnderTest.isConnected()).toBe(true);
+
+    redis.status = 'reconnecting';
+
+    expect(subjectUnderTest.isConnected()).toBe(false);
+  });
+
+  it('quits on shutdown while Redis is connected', async () => {
+    redis.status = 'ready';
+
     await subjectUnderTest.onApplicationShutdown();
 
     expect(redis.quit).toHaveBeenCalled();
+    expect(redis.disconnect).not.toHaveBeenCalled();
+  });
+
+  it.each(['reconnecting', 'connecting', 'end'])('drops a connection that is %s on shutdown instead of waiting for it', async status => {
+    redis.status = status;
+
+    await subjectUnderTest.onApplicationShutdown();
+
+    expect(redis.disconnect).toHaveBeenCalled();
+    expect(redis.quit).not.toHaveBeenCalled();
   });
 });

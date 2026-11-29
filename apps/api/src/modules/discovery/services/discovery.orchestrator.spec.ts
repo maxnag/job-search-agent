@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ATSKindEnum, RoleFamilyEnum, SourceCandidateStatusEnum, WorkModeEnum } from '@job-agent/shared';
 
 import { createConfigMock } from '../../../../test/config-service.mock.js';
+import type { IATSBoard } from '../../ats/interfaces/a-t-s-board.interface.js';
 import type { IATSListing, IATSPosition } from '../../ats/interfaces/a-t-s-client.interface.js';
 import type { IProfilePreferencesEntry } from '../../search/interfaces/profile-preferences-entry.interface.js';
 import type { SourceRowType } from '../../search/interfaces/source-row.interface.js';
@@ -111,6 +112,9 @@ describe('DiscoveryOrchestrator (unit)', () => {
     listings.passingPositions.mockImplementation((listing: IATSListing) =>
       listing.positions.filter(item => item.title.includes('Backend'))
     );
+    listings.passingRoles.mockImplementation(async (_board: IATSBoard, listing: IATSListing) =>
+      Promise.resolve(listing.positions.filter(item => item.title.includes('Backend')))
+    );
     moduleFixture = await Test.createTestingModule({
       providers: [
         DiscoveryOrchestrator,
@@ -203,6 +207,47 @@ describe('DiscoveryOrchestrator (unit)', () => {
         expect.objectContaining({ company: 'northwind', matching: 0, status: SourceCandidateStatusEnum.EMPTY })
       );
       expect(candidates.upsert).toHaveBeenCalledWith(expect.objectContaining({ source_candidate_examples: [] }));
+    });
+
+    it('counts only the positions whose role the profiles want, read from the titles that pass by place', async () => {
+      listings.fetchBoard.mockResolvedValue({
+        company: 'Northwind',
+        positions: [position('Backend Engineer'), position('Backend Sales Manager'), position('Designer')]
+      });
+      listings.passingRoles.mockImplementation(async (_board: IATSBoard, listing: IATSListing) =>
+        Promise.resolve(listing.positions.filter(item => item.title === 'Backend Engineer'))
+      );
+
+      await subjectUnderTest.discover(false);
+
+      expect(listings.passingRoles).toHaveBeenCalledWith(
+        { kind: ATSKindEnum.GREENHOUSE, board: 'northwind' },
+        expect.objectContaining({ company: 'Northwind' }),
+        'Northwind',
+        expect.any(Array)
+      );
+      expect(candidates.upsert).toHaveBeenCalledWith(
+        expect.objectContaining({ source_candidate_matching: 1, source_candidate_examples: ['Backend Engineer — Haifa'] })
+      );
+    });
+
+    it('counts a board by place only when the LLM fails to read its roles, and warns', async () => {
+      const warnSpy = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+
+      listings.fetchBoard.mockResolvedValue({ company: 'Northwind', positions: [position('Backend Engineer'), position('Backend Sales')] });
+      listings.passingRoles.mockRejectedValue(new Error('LLM_OUTPUT_SCHEMA_INVALID: the answer does not match the schema'));
+
+      await subjectUnderTest.discover(false);
+
+      expect(candidates.upsert).toHaveBeenCalledWith(
+        expect.objectContaining({ source_candidate_status: SourceCandidateStatusEnum.PROPOSED, source_candidate_matching: 2 })
+      );
+      expect(warnSpy).toHaveBeenCalledWith({
+        message: 'Board roles not read, counted by place only',
+        kind: ATSKindEnum.GREENHOUSE,
+        board: 'northwind',
+        reason: 'LLM_OUTPUT_SCHEMA_INVALID: the answer does not match the schema'
+      });
     });
 
     it('stores nothing and queues no card on a dry run', async () => {

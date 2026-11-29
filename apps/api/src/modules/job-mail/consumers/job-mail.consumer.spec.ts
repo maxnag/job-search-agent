@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { JobNameEnum } from '@job-agent/shared';
 
+import { RedisService } from '../../redis/services/redis.service.js';
 import { PipelineEventsService } from '../../vacancies/services/pipeline-events.service.js';
 import type { IJobMailReadSummary } from '../interfaces/job-mail-read-summary.interface.js';
 import { JobMailReadOrchestrator } from '../services/job-mail-read.orchestrator.js';
@@ -55,7 +56,8 @@ describe('JobMailConsumer (unit)', () => {
         JobMailConsumer,
         { provide: JobMailReadOrchestrator, useValue: orchestrator },
         { provide: PipelineEventsService, useValue: events },
-        { provide: JobMailScheduler, useValue: scheduler }
+        { provide: JobMailScheduler, useValue: scheduler },
+        { provide: RedisService, useValue: createMock<RedisService>() }
       ]
     }).compile();
 

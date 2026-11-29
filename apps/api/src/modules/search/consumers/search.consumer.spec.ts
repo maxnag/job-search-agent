@@ -9,6 +9,7 @@ import { JobNameEnum } from '@job-agent/shared';
 import { CrawlErrorCodeEnum } from '../../crawler/enums/crawl-error-code.enum.js';
 import { CrawlError } from '../../crawler/errors/crawl.error.js';
 import { DiscoveryOrchestrator } from '../../discovery/services/discovery.orchestrator.js';
+import { RedisService } from '../../redis/services/redis.service.js';
 import { SourceScanOutcomeEnum } from '../enums/source-scan-outcome.enum.js';
 import type { IScanSourceJob } from '../interfaces/scan-source-job.interface.js';
 import { SourceScanOrchestrator } from '../services/source-scan.orchestrator.js';
@@ -59,7 +60,8 @@ describe('SearchConsumer (unit)', () => {
       providers: [
         SearchConsumer,
         { provide: SourceScanOrchestrator, useValue: orchestrator },
-        { provide: DiscoveryOrchestrator, useValue: discovery }
+        { provide: DiscoveryOrchestrator, useValue: discovery },
+        { provide: RedisService, useValue: createMock<RedisService>() }
       ]
     }).compile();
 

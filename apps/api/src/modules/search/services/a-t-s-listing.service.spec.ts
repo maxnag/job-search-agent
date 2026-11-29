@@ -8,6 +8,7 @@ import { ATSKindEnum, RoleFamilyEnum, SeniorityLevelEnum, SourceFetchModeEnum, W
 import type { IATSClient, IATSListing, IATSPosition } from '../../ats/interfaces/a-t-s-client.interface.js';
 import { ATSClientRegistry } from '../../ats/services/a-t-s-client.registry.js';
 import type { IListedVacancy } from '../../vacancies/interfaces/listed-vacancy.interface.js';
+import type { IListedPosition } from '../interfaces/listed-position.interface.js';
 import type { IListingMemory } from '../interfaces/listing-memory.interface.js';
 import type { IProfilePreferencesEntry } from '../interfaces/profile-preferences-entry.interface.js';
 import type { SourceRowType } from '../interfaces/source-row.interface.js';
@@ -167,6 +168,82 @@ describe('ATSListingService (unit)', () => {
 
     it('drops every position without profiles', () => {
       expect(subjectUnderTest.countPassing(listing, 'Northwind', [])).toBe(0);
+    });
+  });
+
+  describe('passingRoles', () => {
+    const BOARD = { kind: ATSKindEnum.GREENHOUSE, board: 'northwind' };
+
+    /**
+     * The reading the LLM gives of a position
+     *
+     * @param {IATSPosition} item
+     * @param {RoleFamilyEnum} roleFamily
+     *
+     * @returns {IListedPosition}
+     */
+    function reading(item: IATSPosition, roleFamily: RoleFamilyEnum): IListedPosition {
+      return {
+        url: item.url,
+        title: item.title,
+        company: 'Northwind',
+        country: null,
+        city: null,
+        workMode: null,
+        roleFamily,
+        level: SeniorityLevelEnum.SENIOR
+      };
+    }
+
+    it('lets the LLM read the roles of the positions that pass by place only, and keeps the wanted roles', async () => {
+      const backend = position('1');
+      const sales = position('2', { title: 'Sales Manager' });
+      const abroad = position('3', { country: 'US' });
+
+      listingExtraction.classify.mockResolvedValue({
+        positions: [reading(backend, RoleFamilyEnum.BACKEND), reading(sales, RoleFamilyEnum.OTHER)],
+        notPostings: []
+      });
+
+      const passing = await subjectUnderTest.passingRoles(
+        BOARD,
+        { company: 'Northwind', positions: [backend, sales, abroad] },
+        'Northwind',
+        [PROFILE]
+      );
+
+      expect(passing.map(item => item.externalId)).toEqual(['1']);
+      expect(listingExtraction.classify).toHaveBeenCalledWith(
+        'https://job-boards.greenhouse.io/northwind',
+        [expect.objectContaining({ url: backend.url }), expect.objectContaining({ url: sales.url })],
+        'Northwind',
+        false
+      );
+    });
+
+    it('keeps a position the LLM gave no reading for — its role is unknown, as in a scan', async () => {
+      listingExtraction.classify.mockResolvedValue({ positions: [], notPostings: [] });
+
+      await expect(
+        subjectUnderTest.passingRoles(BOARD, { company: 'Northwind', positions: [position('1')] }, 'Northwind', [PROFILE])
+      ).resolves.toHaveLength(1);
+    });
+
+    it('asks the LLM nothing when no position passes by place', async () => {
+      await expect(
+        subjectUnderTest.passingRoles(BOARD, { company: 'Northwind', positions: [position('1', { country: 'US' })] }, 'Northwind', [
+          PROFILE
+        ])
+      ).resolves.toEqual([]);
+      expect(listingExtraction.classify).not.toHaveBeenCalled();
+    });
+
+    it('passes an LLM failure on', async () => {
+      listingExtraction.classify.mockRejectedValue(new Error('LLM_OUTPUT_SCHEMA_INVALID: the answer does not match the schema'));
+
+      await expect(
+        subjectUnderTest.passingRoles(BOARD, { company: 'Northwind', positions: [position('1')] }, 'Northwind', [PROFILE])
+      ).rejects.toThrow('LLM_OUTPUT_SCHEMA_INVALID');
     });
   });
 

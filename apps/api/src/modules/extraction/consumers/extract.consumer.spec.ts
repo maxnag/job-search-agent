@@ -10,6 +10,7 @@ import { JobNameEnum } from '@job-agent/shared';
 import { createConfigMock } from '../../../../test/config-service.mock.js';
 import { CrawlErrorCodeEnum } from '../../crawler/enums/crawl-error-code.enum.js';
 import { CrawlError } from '../../crawler/errors/crawl.error.js';
+import { RedisService } from '../../redis/services/redis.service.js';
 import type { IVacancyJob } from '../../vacancies/interfaces/vacancy-job.interface.js';
 import { VacancyExtractionOutcomeEnum } from '../enums/vacancy-extraction-outcome.enum.js';
 import { VacancyExtractionOrchestrator } from '../services/vacancy-extraction.orchestrator.js';
@@ -43,7 +44,8 @@ describe('ExtractConsumer (unit)', () => {
       providers: [
         ExtractConsumer,
         { provide: VacancyExtractionOrchestrator, useValue: orchestrator },
-        { provide: ConfigService, useValue: createConfigMock({ EXTRACT_CONCURRENCY: 2 }) }
+        { provide: ConfigService, useValue: createConfigMock({ EXTRACT_CONCURRENCY: 2 }) },
+        { provide: RedisService, useValue: createMock<RedisService>() }
       ]
     }).compile();
 

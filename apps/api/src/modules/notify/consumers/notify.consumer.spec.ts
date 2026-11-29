@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { JobNameEnum } from '@job-agent/shared';
 
+import { RedisService } from '../../redis/services/redis.service.js';
 import { NotificationService } from '../services/notification.service.js';
 import { NotifyConsumer } from './notify.consumer.js';
 
@@ -46,7 +47,11 @@ describe('NotifyConsumer (unit)', () => {
   beforeEach(async () => {
     notifications = createMock<NotificationService>();
     moduleFixture = await Test.createTestingModule({
-      providers: [NotifyConsumer, { provide: NotificationService, useValue: notifications }]
+      providers: [
+        NotifyConsumer,
+        { provide: NotificationService, useValue: notifications },
+        { provide: RedisService, useValue: createMock<RedisService>() }
+      ]
     }).compile();
 
     subjectUnderTest = moduleFixture.get(NotifyConsumer);
