@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.13.2](https://github.com/maxnag/job-search-agent/compare/v0.13.1...v0.13.2) (2026-11-29)
+
+
+### Refactoring
+
+* **web:** split the api client by section ([#45](https://github.com/maxnag/job-search-agent/issues/45)) ([fd2066a](https://github.com/maxnag/job-search-agent/commit/fd2066a7ddfe20e05d616d8129d4b9de65ab9472))
+
 ## [0.13.1](https://github.com/maxnag/job-search-agent/compare/v0.13.0...v0.13.1) (2026-11-29)
 
 
