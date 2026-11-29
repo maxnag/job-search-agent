@@ -1,11 +1,13 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, type OnApplicationShutdown } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { Agent, type Response, fetch } from 'undici';
 
 import { SourceFetchModeEnum } from '@job-agent/shared';
 
 import type { IEnv } from '../../../config/env.schema.js';
 import { CrawlErrorCodeEnum } from '../enums/crawl-error-code.enum.js';
 import { CrawlError } from '../errors/crawl.error.js';
+import { publicLookup } from '../helpers/public-lookup.helper.js';
 import type { IFetchedPage } from '../interfaces/fetched-page.interface.js';
 import type { IPageFetcher } from '../interfaces/page-fetcher.interface.js';
 import { AddressGuardService } from '../services/address-guard.service.js';
@@ -49,13 +51,21 @@ const WEB_PROTOCOLS: ReadonlySet<string> = new Set(['http:', 'https:']);
  * Loads a page with one plain request — for lists already present in the HTML; also reads robots.txt
  */
 @Injectable()
-export class HTMLPageFetcher implements IPageFetcher {
+export class HTMLPageFetcher implements IPageFetcher, OnApplicationShutdown {
   /**
    * The mode it serves
    *
    * @var {SourceFetchModeEnum}
    */
   readonly mode = SourceFetchModeEnum.HTML;
+
+  /**
+   * Connections of the requests: each host is resolved once, for the connection itself, and a private address is
+   * refused there
+   *
+   * @var {Agent}
+   */
+  private readonly agent = new Agent({ connect: { lookup: publicLookup } });
 
   /**
    * @param {AddressGuardService} addressGuardService
@@ -111,18 +121,37 @@ export class HTMLPageFetcher implements IPageFetcher {
    * @param {URL} url
    * @param {AbortSignal} signal
    *
+   * @throws {CrawlError} `PRIVATE_ADDRESS` if the host resolves to a private address when it is connected to
+   * @throws {Error} On a network failure or the timeout
+   *
    * @returns {Promise<Response>}
    */
   private async request(url: URL, signal: AbortSignal): Promise<Response> {
-    return fetch(url, {
-      headers: {
-        'user-agent': this.configService.get('HTTP_USER_AGENT', { infer: true }),
-        accept: ACCEPT,
-        'accept-language': ACCEPT_LANGUAGE
-      },
-      redirect: 'manual',
-      signal
-    });
+    try {
+      return await fetch(url, {
+        dispatcher: this.agent,
+        headers: {
+          'user-agent': this.configService.get('HTTP_USER_AGENT', { infer: true }),
+          accept: ACCEPT,
+          'accept-language': ACCEPT_LANGUAGE
+        },
+        redirect: 'manual',
+        signal
+      });
+    } catch (error) {
+      const cause = (error as Error).cause;
+
+      throw cause instanceof CrawlError ? cause : error;
+    }
+  }
+
+  /**
+   * Close the connections
+   *
+   * @returns {Promise<void>}
+   */
+  async onApplicationShutdown(): Promise<void> {
+    await this.agent.close();
   }
 
   /**
