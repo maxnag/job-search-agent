@@ -14,6 +14,7 @@ import {
 import { applyURL } from '../../applications/helpers/apply-url.helper.js';
 import { suggestChannel } from '../../applications/helpers/suggest-channel.helper.js';
 import { ApplicationRepository } from '../../applications/repositories/application.repository.js';
+import { ApplyFormService } from '../../apply-form/services/apply-form.service.js';
 import { JobsDBRepository } from '../../jobs-db/repositories/jobs-db.repository.js';
 import { readVacancyData } from '../../matching/helpers/vacancy-data.helper.js';
 import { VacancyActionService } from '../../notify/services/vacancy-action.service.js';
@@ -33,6 +34,7 @@ export class VacanciesAPIService {
   /**
    * @param {VacancyActionService} vacancyActionService
    * @param {PipelineEventsService} pipelineEventsService
+   * @param {ApplyFormService} applyFormService
    * @param {ApplicationRepository} applicationRepository
    * @param {VacancyReportRepository} vacancyReportRepository
    * @param {JobsDBRepository} jobsDBRepository
@@ -41,6 +43,7 @@ export class VacanciesAPIService {
   constructor(
     private readonly vacancyActionService: VacancyActionService,
     private readonly pipelineEventsService: PipelineEventsService,
+    private readonly applyFormService: ApplyFormService,
     private readonly applicationRepository: ApplicationRepository,
     private readonly vacancyReportRepository: VacancyReportRepository,
     private readonly jobsDBRepository: JobsDBRepository,
@@ -117,12 +120,13 @@ export class VacanciesAPIService {
    * @returns {Promise<IVacancyCard>}
    */
   async findOne(vacancyId: number): Promise<IVacancyCard> {
-    const [vacancy, matches, actions, application, apply] = await Promise.all([
+    const [vacancy, matches, actions, application, apply, autofill] = await Promise.all([
       this.jobsDBRepository.findVacancy(vacancyId),
       this.jobsDBRepository.findVacancyMatches(vacancyId),
       this.jobsDBRepository.findVacancyActions(vacancyId),
       this.application(vacancyId),
-      this.applyProfiles(vacancyId)
+      this.applyProfiles(vacancyId),
+      this.applyFormService.findAutofill(vacancyId)
     ]);
 
     if (!vacancy) {
@@ -158,7 +162,8 @@ export class VacanciesAPIService {
       apply: {
         url: applyURL(vacancy.url, vacancy.textURL),
         channel: suggestChannel(applyURL(vacancy.url, vacancy.textURL)),
-        profiles: apply
+        profiles: apply,
+        autofill
       }
     };
   }

@@ -104,6 +104,15 @@ export const envSchema = z
     RENDER_TIMEOUT_MS: positiveInt().default(60000),
     RENDER_SCROLL_WAIT_MS: positiveInt().default(2500),
 
+    APPLY_BROWSER_ENABLED: z.preprocess(emptyToUndefined, z.stringbool().default(false)),
+    APPLY_BROWSER_CHANNEL: z.preprocess(emptyToUndefined, z.enum(BrowserChannelEnum).optional()),
+    APPLY_BROWSER_PROFILE_DIR: z
+      .string()
+      .min(1)
+      .default('storage/apply-browser')
+      .transform(dir => resolve(REPOSITORY_ROOT, dir)),
+    APPLY_FILL_TIMEOUT_MS: positiveInt().default(30000),
+
     SEARCH_INTERVAL_HOURS: positiveInt().default(3),
     SEARCH_JITTER_MINUTES: z.coerce.number().int().nonnegative().default(30),
     LISTING_MAX_PAGES: positiveInt().default(10),
