@@ -1,5 +1,5 @@
-import { getResumeFile } from '@/server/a-p-i-client';
 import { APIClientError } from '@/server/a-p-i-client.error';
+import { resumesAPI } from '@/server/api/resumes.a-p-i';
 
 /**
  * Headers of the answer of the API passed on to the browser — the type, the size and the name to show
@@ -27,7 +27,7 @@ export async function GET(_request: Request, context: RouteContext<'/api/resume-
   }
 
   try {
-    const file = await getResumeFile(+id);
+    const file = await resumesAPI.file(+id);
 
     if (!file) {
       return new Response(null, { status: 404 });

@@ -8,8 +8,8 @@ import { ApplicationChannelEnum } from '@job-agent/shared';
 import { ApplicationEventErrorEnum } from '@/applications/application-event-error.enum';
 import { localToday, validateApplicationEventForm } from '@/applications/application-event-form.validator';
 import type { IApplicationEventState } from '@/applications/application-event-state.interface';
-import { addApplicationEvent, setApplicationChannel } from '@/server/a-p-i-client';
 import { APIClientError } from '@/server/a-p-i-client.error';
+import { applicationsAPI } from '@/server/api/applications.a-p-i';
 
 /**
  * Id of the application as the form sends it
@@ -50,7 +50,7 @@ export async function addEventAction(previous: IApplicationEventState, form: For
   }
 
   try {
-    await addApplicationEvent(applicationId.data, checked.fields);
+    await applicationsAPI.addEvent(applicationId.data, checked.fields);
     revalidateApplications();
 
     return { errors: {}, saved: previous.saved + 1 };
@@ -89,7 +89,7 @@ export async function setChannelAction(_previous: boolean, form: FormData): Prom
   }
 
   try {
-    await setApplicationChannel(applicationId.data, channel.data);
+    await applicationsAPI.setChannel(applicationId.data, channel.data);
     revalidateApplications();
 
     return false;

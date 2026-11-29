@@ -5,8 +5,8 @@ import { z } from 'zod';
 
 import { SourceCandidateDecisionEnum } from '@job-agent/shared';
 
-import { addSource, decideSourceCandidate } from '@/server/a-p-i-client';
 import { APIClientError } from '@/server/a-p-i-client.error';
+import { sourcesAPI } from '@/server/api/sources.a-p-i';
 import { SourceAddErrorEnum } from '@/sources/source-add-error.enum';
 import type { ISourceAddState } from '@/sources/source-add-state.interface';
 import { validateSourceForm } from '@/sources/source-form.validator';
@@ -41,7 +41,7 @@ export async function addSourceAction(_previous: ISourceAddState, form: FormData
   }
 
   try {
-    const answer = await addSource(fields.url, fields.name);
+    const answer = await sourcesAPI.add(fields.url, fields.name);
 
     revalidatePath('/[locale]/sources', 'page');
 
@@ -84,7 +84,7 @@ export async function decideCandidateAction(sourceCandidateId: number, decision:
   }
 
   try {
-    await decideSourceCandidate(fields.data.sourceCandidateId, fields.data.decision);
+    await sourcesAPI.decideCandidate(fields.data.sourceCandidateId, fields.data.decision);
     revalidatePath('/[locale]/sources', 'page');
 
     return true;

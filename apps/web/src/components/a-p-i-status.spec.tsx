@@ -1,14 +1,14 @@
 import { screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
-import { getAPIHealth } from '@/server/a-p-i-client';
 import { APIHealthStatusEnum } from '@/server/a-p-i-health-status.enum';
+import { healthAPI } from '@/server/api/health.a-p-i';
 
 import { renderWithProviders } from '../../test/render';
 import { APIStatus, APIStatusFallback } from './a-p-i-status';
 
 vi.mock('next-intl/server', () => import('../../test/next-intl-server.mock'));
-vi.mock('@/server/a-p-i-client', () => ({ getAPIHealth: vi.fn() }));
+vi.mock('@/server/api/health.a-p-i', () => ({ healthAPI: { status: vi.fn() } }));
 
 describe('APIStatus', () => {
   it.each([
@@ -16,7 +16,7 @@ describe('APIStatus', () => {
     [APIHealthStatusEnum.DEGRADED, 'API: running, but a database, Redis or the LLM is not', 'yellow'],
     [APIHealthStatusEnum.DOWN, 'API: not reachable', 'red']
   ])('shows %s as its text in its colour', async (status, text, color) => {
-    vi.mocked(getAPIHealth).mockResolvedValue(status);
+    vi.mocked(healthAPI.status).mockResolvedValue(status);
 
     renderWithProviders(await APIStatus({}));
 
@@ -38,7 +38,7 @@ describe('APIStatusFallback', () => {
 
 describe('APIStatus on a phone', () => {
   it('shows only the word API, the state in its colour and in the title', async () => {
-    vi.mocked(getAPIHealth).mockResolvedValue(APIHealthStatusEnum.DOWN);
+    vi.mocked(healthAPI.status).mockResolvedValue(APIHealthStatusEnum.DOWN);
 
     renderWithProviders(await APIStatus({ compact: true }));
 

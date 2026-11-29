@@ -1,14 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { SourcesView } from '@/components/sources/sources-view';
-import { getSourceCandidates, getSources } from '@/server/a-p-i-client';
+import { sourcesAPI } from '@/server/api/sources.a-p-i';
 import { isPhone } from '@/server/device';
 
 import SourcesPage, { generateMetadata } from './page';
 
 vi.mock('next-intl/server', () => import('../../../../test/next-intl-server.mock'));
 vi.mock('@/server/device', () => ({ isPhone: vi.fn() }));
-vi.mock('@/server/a-p-i-client', () => ({ getSources: vi.fn(), getSourceCandidates: vi.fn() }));
+vi.mock('@/server/api/sources.a-p-i', () => ({ sourcesAPI: { list: vi.fn(), candidates: vi.fn() } }));
 
 /**
  * Render the page for an address
@@ -18,8 +18,8 @@ vi.mock('@/server/a-p-i-client', () => ({ getSources: vi.fn(), getSourceCandidat
  * @returns {Promise<React.JSX.Element>}
  */
 async function renderPage(query: Record<string, string>): Promise<React.JSX.Element> {
-  vi.mocked(getSources).mockResolvedValue([]);
-  vi.mocked(getSourceCandidates).mockResolvedValue([]);
+  vi.mocked(sourcesAPI.list).mockResolvedValue([]);
+  vi.mocked(sourcesAPI.candidates).mockResolvedValue([]);
   vi.mocked(isPhone).mockResolvedValue(false);
 
   return SourcesPage({ params: Promise.resolve({ locale: 'en' }), searchParams: Promise.resolve(query) });
@@ -40,8 +40,8 @@ function viewProps(page: React.JSX.Element): Record<string, unknown> {
 
 describe('SourcesPage', () => {
   afterEach(() => {
-    vi.mocked(getSources).mockReset();
-    vi.mocked(getSourceCandidates).mockReset();
+    vi.mocked(sourcesAPI.list).mockReset();
+    vi.mocked(sourcesAPI.candidates).mockReset();
   });
 
   it('names the tab after the section', async () => {
@@ -50,25 +50,25 @@ describe('SourcesPage', () => {
 
   it('reads only the switched-on sources, counted in the default countries, on the first tab', async () => {
     const props = viewProps(await renderPage({}));
-    const query = vi.mocked(getSources).mock.calls[0]?.[0];
+    const query = vi.mocked(sourcesAPI.list).mock.calls[0]?.[0];
 
     expect(query?.get('active')).toBe('true');
     expect(query?.getAll('country')).toEqual(['IL', 'UA']);
-    expect(getSourceCandidates).not.toHaveBeenCalled();
+    expect(sourcesAPI.candidates).not.toHaveBeenCalled();
     expect(props.search).toMatchObject({ tab: 'sources', active: true });
   });
 
   it('reads only the proposed candidates on the tab of candidates', async () => {
     const props = viewProps(await renderPage({ tab: 'candidates' }));
 
-    expect(getSources).not.toHaveBeenCalled();
-    expect(vi.mocked(getSourceCandidates).mock.calls[0]?.[0].get('status')).toBe('proposed');
+    expect(sourcesAPI.list).not.toHaveBeenCalled();
+    expect(vi.mocked(sourcesAPI.candidates).mock.calls[0]?.[0].get('status')).toBe('proposed');
     expect(props.search).toMatchObject({ tab: 'candidates', candidateStatus: 'proposed' });
   });
 
   it('reads every source and candidate when the address clears the filters', async () => {
     await renderPage({ tab: 'candidates', candidateStatus: '' });
 
-    expect(vi.mocked(getSourceCandidates).mock.calls[0]?.[0].has('status')).toBe(false);
+    expect(vi.mocked(sourcesAPI.candidates).mock.calls[0]?.[0].has('status')).toBe(false);
   });
 });

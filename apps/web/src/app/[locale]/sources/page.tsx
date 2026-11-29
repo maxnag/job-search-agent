@@ -3,7 +3,7 @@ import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 
 import { SourcesView } from '@/components/sources/sources-view';
-import { getSourceCandidates, getSources } from '@/server/a-p-i-client';
+import { sourcesAPI } from '@/server/api/sources.a-p-i';
 import { isPhone } from '@/server/device';
 import { parseSourceSearch, toCandidateAPIQuery, toSourceAPIQuery } from '@/sources/source-search.helper';
 import { SourceTabEnum } from '@/sources/source-tab.enum';
@@ -32,8 +32,8 @@ export default async function SourcesPage({ searchParams }: Readonly<PageProps<'
   const onSources = search.tab === SourceTabEnum.SOURCES;
   const [t, sources, candidates, phone] = await Promise.all([
     getTranslations('pages.sources'),
-    onSources ? getSources(toSourceAPIQuery(search)) : Promise.resolve([]),
-    onSources ? Promise.resolve([]) : getSourceCandidates(toCandidateAPIQuery(search)),
+    onSources ? sourcesAPI.list(toSourceAPIQuery(search)) : Promise.resolve([]),
+    onSources ? Promise.resolve([]) : sourcesAPI.candidates(toCandidateAPIQuery(search)),
     isPhone()
   ]);
 

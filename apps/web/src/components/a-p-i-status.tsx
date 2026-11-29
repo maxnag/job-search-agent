@@ -1,8 +1,8 @@
 import { Badge } from '@mantine/core';
 import { getTranslations } from 'next-intl/server';
 
-import { getAPIHealth } from '@/server/a-p-i-client';
 import { APIHealthStatusEnum } from '@/server/a-p-i-health-status.enum';
+import { healthAPI } from '@/server/api/health.a-p-i';
 
 /**
  * Colour of the badge for each state of the API
@@ -47,7 +47,7 @@ interface IAPIStatusProps {
  * @returns {Promise<React.JSX.Element>}
  */
 export async function APIStatus({ compact = false }: Readonly<IAPIStatusProps>): Promise<React.JSX.Element> {
-  const [status, t] = await Promise.all([getAPIHealth(), getTranslations('apiStatus')]);
+  const [status, t] = await Promise.all([healthAPI.status(), getTranslations('apiStatus')]);
 
   return (
     <Badge color={COLORS[status]} variant="light" title={t(LABELS[status])}>

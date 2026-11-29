@@ -12,7 +12,7 @@ import { ApplicationChannelSelect } from '@/components/applications/application-
 import { ApplicationHistory } from '@/components/applications/application-history';
 import { ApplicationStatusBadge } from '@/components/applications/application-status-badge';
 import { ButtonLink } from '@/components/button-link';
-import { getApplication } from '@/server/a-p-i-client';
+import { applicationsAPI } from '@/server/api/applications.a-p-i';
 
 /**
  * The application id of the address; undefined for anything but a positive whole number
@@ -34,7 +34,7 @@ function applicationIdOf(id: string): number | undefined {
  */
 export async function generateMetadata({ params }: PageProps<'/[locale]/applications/[id]'>): Promise<Metadata> {
   const applicationId = applicationIdOf((await params).id);
-  const application = applicationId === undefined ? undefined : await getApplication(applicationId).catch(() => undefined);
+  const application = applicationId === undefined ? undefined : await applicationsAPI.get(applicationId).catch(() => undefined);
   const t = await getTranslations('pages.application');
 
   if (application) {
@@ -58,7 +58,7 @@ export default async function ApplicationPage({
 }: Readonly<PageProps<'/[locale]/applications/[id]'>>): Promise<React.JSX.Element> {
   const [{ id }, query] = await Promise.all([params, searchParams]);
   const applicationId = applicationIdOf(id);
-  const application = applicationId === undefined ? undefined : await getApplication(applicationId);
+  const application = applicationId === undefined ? undefined : await applicationsAPI.get(applicationId);
 
   if (!application) {
     notFound();

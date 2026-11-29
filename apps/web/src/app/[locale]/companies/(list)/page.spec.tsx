@@ -1,14 +1,16 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { CompanyList } from '@/components/companies/company-list';
-import { getCompanies, getVacancyFilterOptions } from '@/server/a-p-i-client';
+import { companiesAPI } from '@/server/api/companies.a-p-i';
+import { vacanciesAPI } from '@/server/api/vacancies.a-p-i';
 import { isPhone } from '@/server/device';
 
 import CompaniesPage, { generateMetadata } from './page';
 
 vi.mock('next-intl/server', () => import('../../../../../test/next-intl-server.mock'));
 vi.mock('@/server/device', () => ({ isPhone: vi.fn() }));
-vi.mock('@/server/a-p-i-client', () => ({ getCompanies: vi.fn(), getVacancyFilterOptions: vi.fn() }));
+vi.mock('@/server/api/companies.a-p-i', () => ({ companiesAPI: { list: vi.fn() } }));
+vi.mock('@/server/api/vacancies.a-p-i', () => ({ vacanciesAPI: { filterOptions: vi.fn() } }));
 
 const LIST = { total: 2, page: 1, pageSize: 25, companies: [] };
 const OPTIONS = { sources: [], countries: ['IL', 'GB'], cities: [] };
@@ -21,8 +23,8 @@ const OPTIONS = { sources: [], countries: ['IL', 'GB'], cities: [] };
  * @returns {Promise<React.JSX.Element>}
  */
 async function renderPage(query: Record<string, string>): Promise<React.JSX.Element> {
-  vi.mocked(getCompanies).mockResolvedValue(LIST);
-  vi.mocked(getVacancyFilterOptions).mockResolvedValue(OPTIONS);
+  vi.mocked(companiesAPI.list).mockResolvedValue(LIST);
+  vi.mocked(vacanciesAPI.filterOptions).mockResolvedValue(OPTIONS);
   vi.mocked(isPhone).mockResolvedValue(false);
 
   return CompaniesPage({ params: Promise.resolve({ locale: 'en' }), searchParams: Promise.resolve(query) });
@@ -43,7 +45,7 @@ function listProps(page: React.JSX.Element): Record<string, unknown> {
 
 describe('CompaniesPage', () => {
   afterEach(() => {
-    vi.mocked(getCompanies).mockReset();
+    vi.mocked(companiesAPI.list).mockReset();
   });
 
   it('names the tab after the section', async () => {
@@ -53,7 +55,7 @@ describe('CompaniesPage', () => {
   it('asks the API for the fitting companies of the default countries when the address names no filter', async () => {
     await renderPage({});
 
-    const query = vi.mocked(getCompanies).mock.calls[0]?.[0];
+    const query = vi.mocked(companiesAPI.list).mock.calls[0]?.[0];
 
     expect(query?.get('matched')).toBe('true');
     expect(query?.getAll('country')).toEqual(['IL', 'UA']);
@@ -63,7 +65,7 @@ describe('CompaniesPage', () => {
   it('asks for every company and country when the address clears them', async () => {
     await renderPage({ matched: 'false', country: '' });
 
-    const query = vi.mocked(getCompanies).mock.calls[0]?.[0];
+    const query = vi.mocked(companiesAPI.list).mock.calls[0]?.[0];
 
     expect(query?.get('matched')).toBe('false');
     expect(query?.has('country')).toBe(false);

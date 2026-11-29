@@ -4,7 +4,7 @@ import { getTranslations } from 'next-intl/server';
 import { cookies } from 'next/headers';
 
 import { VacancyList } from '@/components/vacancies/vacancy-list';
-import { getVacancies, getVacancyFilterOptions } from '@/server/a-p-i-client';
+import { vacanciesAPI } from '@/server/api/vacancies.a-p-i';
 import { isPhone } from '@/server/device';
 import { FILTER_PANEL_COOKIE, parseFilterPanelCookie } from '@/vacancies/filter-panel.cookie';
 import { parseVacancySearch, toVacancyAPIQuery } from '@/vacancies/vacancy-search.helper';
@@ -33,8 +33,8 @@ export default async function VacanciesPage({ searchParams }: Readonly<PageProps
   const search = parseVacancySearch(await searchParams);
   const [t, list, options, phone, jar] = await Promise.all([
     getTranslations('pages.vacancies'),
-    getVacancies(toVacancyAPIQuery(search)),
-    getVacancyFilterOptions(),
+    vacanciesAPI.list(toVacancyAPIQuery(search)),
+    vacanciesAPI.filterOptions(),
     isPhone(),
     cookies()
   ]);

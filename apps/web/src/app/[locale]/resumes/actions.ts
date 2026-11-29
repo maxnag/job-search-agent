@@ -5,8 +5,8 @@ import { revalidatePath } from 'next/cache';
 import { validateResumeForm } from '@/resumes/resume-form.validator';
 import { ResumeUploadErrorEnum } from '@/resumes/resume-upload-error.enum';
 import type { IResumeUploadState } from '@/resumes/resume-upload-state.interface';
-import { uploadResume } from '@/server/a-p-i-client';
 import { APIClientError } from '@/server/a-p-i-client.error';
+import { resumesAPI } from '@/server/api/resumes.a-p-i';
 
 /**
  * Codes the API refuses an upload with, and what the form says
@@ -41,7 +41,7 @@ export async function uploadResumeAction(_previous: IResumeUploadState, form: Fo
   }
 
   try {
-    const answer = await uploadResume(fields.file, fields.profile);
+    const answer = await resumesAPI.upload(fields.file, fields.profile);
 
     revalidatePath('/[locale]', 'layout');
 

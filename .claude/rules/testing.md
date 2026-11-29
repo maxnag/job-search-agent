@@ -136,7 +136,8 @@ pnpm test apps/api/src/modules/resume/helpers/experience.helper.spec.ts   # one 
       stays real, so "not found" is checked by the thrown `NEXT_HTTP_ERROR_FALLBACK;404`
 - [ ] A server component or `generateMetadata` gets `vi.mock('next-intl/server', () => import('…/test/next-intl-server.mock'))`
       — `getTranslations` with the real English dictionary; an async server component is awaited and its element rendered
-- [ ] The API is never called: `fetch` is stubbed with `vi.stubGlobal`, or `@/server/a-p-i-client` is mocked
+- [ ] The API is never called: `fetch` is stubbed with `vi.stubGlobal`, or the module of the section is mocked —
+      `vi.mock('@/server/api/vacancies.a-p-i', () => ({ vacanciesAPI: { list: vi.fn() } }))`
 - [ ] `window.location` cannot be spied on in jsdom — a full page load is checked through what builds its address
 
 ## Tests that pin a rule

@@ -11,7 +11,8 @@ import { ButtonLink } from '@/components/button-link';
 import { CompanyHeader } from '@/components/companies/company-header';
 import { TableSkeleton } from '@/components/table-skeleton';
 import { VacancyList } from '@/components/vacancies/vacancy-list';
-import { getCompany, getVacancies, getVacancyFilterOptions } from '@/server/a-p-i-client';
+import { companiesAPI } from '@/server/api/companies.a-p-i';
+import { vacanciesAPI } from '@/server/api/vacancies.a-p-i';
 import { isPhone } from '@/server/device';
 import { FILTER_PANEL_COOKIE, parseFilterPanelCookie } from '@/vacancies/filter-panel.cookie';
 import { parseVacancySearch, toVacancyAPIQuery } from '@/vacancies/vacancy-search.helper';
@@ -25,7 +26,7 @@ import { VACANCY_SEARCH_NONE } from '@/vacancies/vacancy-search.schema';
  * @returns {Promise<Metadata>}
  */
 export async function generateMetadata({ params }: PageProps<'/[locale]/companies/[key]'>): Promise<Metadata> {
-  const company = await getCompany((await params).key).catch(() => undefined);
+  const company = await companiesAPI.get((await params).key).catch(() => undefined);
 
   if (company) {
     return { title: company.name };
@@ -66,8 +67,8 @@ interface ICompanyVacanciesProps {
 async function CompanyVacancies({ companyKey, query }: Readonly<ICompanyVacanciesProps>): Promise<React.JSX.Element> {
   const search = parseVacancySearch(query, VACANCY_SEARCH_NONE);
   const [list, options, phone, jar] = await Promise.all([
-    getVacancies(toVacancyAPIQuery(search, companyKey)),
-    getVacancyFilterOptions(),
+    vacanciesAPI.list(toVacancyAPIQuery(search, companyKey)),
+    vacanciesAPI.filterOptions(),
     isPhone(),
     cookies()
   ]);
@@ -90,7 +91,7 @@ export default async function CompanyPage({
   searchParams
 }: Readonly<PageProps<'/[locale]/companies/[key]'>>): Promise<React.JSX.Element> {
   const [{ key }, query] = await Promise.all([params, searchParams]);
-  const company = await getCompany(key);
+  const company = await companiesAPI.get(key);
 
   if (!company) {
     notFound();
