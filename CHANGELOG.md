@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.15.0](https://github.com/maxnag/job-search-agent/compare/v0.14.0...v0.15.0) (2026-11-29)
+
+
+### Features
+
+* pick the fetch mode by code, close SIGTERM and DNS rebinding gaps, flowcharts ([#49](https://github.com/maxnag/job-search-agent/issues/49)) ([9a6ebac](https://github.com/maxnag/job-search-agent/commit/9a6ebac1a36b8c5ea65a23b341adfcb968c22af4))
+
 ## [0.14.0](https://github.com/maxnag/job-search-agent/compare/v0.13.2...v0.14.0) (2026-11-29)
 
 
