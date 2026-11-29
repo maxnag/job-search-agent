@@ -112,6 +112,18 @@ export class SourceRepository {
   }
 
   /**
+   * Change how the pages of a source are fetched
+   *
+   * @param {number} sourceId
+   * @param {SourceFetchModeEnum} mode
+   *
+   * @returns {Promise<void>}
+   */
+  async setFetchMode(sourceId: number, mode: SourceFetchModeEnum): Promise<void> {
+    await this.databaseService.db.update(sources).set({ source_fetch_mode: mode }).where(eq(sources.source_id, sourceId));
+  }
+
+  /**
    * A scan failed; a status is given when the crawler stops the source until the owner resets it
    *
    * @param {number} sourceId
