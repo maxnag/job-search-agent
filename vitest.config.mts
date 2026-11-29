@@ -32,6 +32,7 @@ export default defineConfig({
           root: resolve(import.meta.dirname, 'apps/web'),
           include: ['src/**/*.spec.{ts,tsx}', '*.spec.ts'],
           environment: 'jsdom',
+          pool: 'vmThreads',
           setupFiles: ['test/setup.ts'],
           server: { deps: { inline: ['next-intl'] } },
           env
