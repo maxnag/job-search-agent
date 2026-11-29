@@ -324,7 +324,7 @@ describe('TelegramService (unit)', () => {
     it('records the action, ticks the button and confirms', async () => {
       const context = await press(-1001234567890, 'action:7:interested');
 
-      expect(actions.record).toHaveBeenCalledWith(7, VacancyActionKindEnum.INTERESTED, 555);
+      expect(actions.record).toHaveBeenCalledWith(7, VacancyActionKindEnum.INTERESTED, { messageId: 555 });
       expect(editedLabels(context)).toEqual(['✓ Interested', 'Skip', 'Applied']);
       expect(context.answerCallbackQuery).toHaveBeenCalledWith({ text: 'Saved' });
     });
@@ -367,7 +367,7 @@ describe('TelegramService (unit)', () => {
         current: actionKeyboard(7, VacancyActionKindEnum.INTERESTED)
       });
 
-      expect(actions.record).toHaveBeenCalledWith(7, VacancyActionKindEnum.INTERESTED, 555);
+      expect(actions.record).toHaveBeenCalledWith(7, VacancyActionKindEnum.INTERESTED, { messageId: 555 });
       expect(context.editMessageReplyMarkup).not.toHaveBeenCalled();
       expect(context.answerCallbackQuery).toHaveBeenCalledWith({ text: 'Saved' });
     });

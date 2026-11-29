@@ -1,0 +1,183 @@
+import { fireEvent, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { ApplicationChannelEnum, ApplicationStatusEnum, VacancyStageEnum } from '@job-agent/shared';
+
+import { parseApplicationSearch } from '@/applications/application-search.helper';
+import type { ApplicationListType } from '@/server/schemas/application-list.schema';
+
+import { renderWithProviders } from '../../../test/render';
+import { ApplicationList } from './application-list';
+
+const replace = vi.fn();
+
+vi.mock('@/i18n/navigation', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/i18n/navigation')>()),
+  useRouter: () => ({ replace }),
+  usePathname: () => '/applications'
+}));
+
+const LIST: ApplicationListType = {
+  total: 1,
+  page: 1,
+  pageSize: 25,
+  applications: [
+    {
+      applicationId: 12,
+      vacancyId: 7,
+      title: 'Backend Developer',
+      company: 'Northwind',
+      companyKey: 'northwind',
+      country: 'IL',
+      stage: VacancyStageEnum.EXTRACTED,
+      status: ApplicationStatusEnum.INTERVIEW,
+      channel: ApplicationChannelEnum.LINKEDIN,
+      appliedAt: '2026-11-20T09:00:00.000Z',
+      statusAt: '2026-11-25'
+    }
+  ]
+};
+
+/**
+ * Render the list for an address
+ *
+ * @param {{ query?: Record<string, string>, filtersOpened?: boolean, countries?: string[] }} [options]
+ * @param options.query
+ * @param options.filtersOpened
+ * @param options.countries
+ *
+ * @returns {void}
+ */
+function renderList(options: { query?: Record<string, string>; filtersOpened?: boolean; countries?: string[] } = {}): void {
+  renderWithProviders(
+    <ApplicationList
+      list={LIST}
+      search={parseApplicationSearch(options.query ?? {})}
+      countries={options.countries ?? ['IL', 'DE']}
+      phone={false}
+      filtersOpened={options.filtersOpened ?? true}
+    />
+  );
+}
+
+/**
+ * The field of a filter with its label
+ *
+ * @param {string} label
+ *
+ * @returns {HTMLElement}
+ */
+function field(label: string): HTMLElement {
+  return screen.getByRole('combobox', { name: label });
+}
+
+/**
+ * The values picked in a multi-select, as its pills show them
+ *
+ * @param {string} label
+ *
+ * @returns {string[]}
+ */
+function picked(label: string): string[] {
+  const wrapper = field(label).closest('[class*="InputWrapper-root"]') as HTMLElement;
+
+  return [...wrapper.querySelectorAll('[class*="Pill-label"]')].map(pill => pill.textContent ?? '');
+}
+
+/**
+ * The options of the list a field opens
+ *
+ * @param {HTMLElement} input
+ *
+ * @returns {HTMLElement}
+ */
+function listbox(input: HTMLElement): HTMLElement {
+  return document.getElementById(input.getAttribute('aria-controls') ?? '') as HTMLElement;
+}
+
+describe('ApplicationList', () => {
+  afterEach(() => {
+    replace.mockReset();
+    document.cookie = 'jsa-filters-open=; path=/; max-age=0';
+  });
+
+  it('shows the filters with the defaults — the statuses under way, Israel and Ukraine — and the table', () => {
+    renderList();
+
+    expect(picked('Status')).toEqual(['Applied', 'Responded', 'Interview', 'Offer']);
+    expect(picked('Country')).toEqual(['IL', 'UA']);
+    expect(screen.getByRole('button', { name: /^Filters/ }).textContent).toBe('Filters2');
+    expect(screen.getByRole('link', { name: 'Backend Developer' })).toBeDefined();
+  });
+
+  it('counts each filter in force', () => {
+    renderList({ query: { q: 'north', channel: 'none', sinceDays: '30', status: '', country: '' } });
+
+    expect(screen.getByRole('button', { name: /^Filters/ }).textContent).toBe('Filters3');
+  });
+
+  it('starts folded when the owner left it so', () => {
+    renderList({ filtersOpened: false });
+
+    expect(screen.getByRole('button', { name: /^Filters/ }).getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('offers the default countries, the countries of the vacancies and those of the address, once each', async () => {
+    renderList({ query: { country: 'PL' } });
+
+    await userEvent.click(field('Country'));
+
+    expect(
+      within(listbox(field('Country')))
+        .getAllByRole('option', { hidden: true })
+        .map(option => option.textContent)
+    ).toEqual(['IL', 'UA', 'DE', 'PL']);
+  });
+
+  it('puts a channel into the address, the first page again', async () => {
+    renderList({ query: { page: '3' } });
+
+    await userEvent.click(field('Channel'));
+    fireEvent.click(within(listbox(field('Channel'))).getByRole('option', { name: 'Not told', hidden: true }));
+
+    expect(replace).toHaveBeenLastCalledWith('/applications?channel=none', { scroll: false });
+  });
+
+  it('writes an emptied country filter as "any"', () => {
+    renderList();
+
+    const wrapper = field('Country').closest('[class*="InputWrapper-root"]') as HTMLElement;
+
+    fireEvent.click([...wrapper.querySelectorAll('button')].at(-1) as HTMLElement);
+
+    expect(replace).toHaveBeenLastCalledWith('/applications?country=', { scroll: false });
+  });
+
+  it('puts the search into the address a moment after the typing stops', async () => {
+    renderList();
+
+    await userEvent.type(screen.getByLabelText('Company or title'), 'north');
+
+    await vi.waitFor(() => expect(replace).toHaveBeenLastCalledWith('/applications?q=north', { scroll: false }));
+  });
+
+  it('puts a status taken out into the address', () => {
+    renderList();
+
+    const wrapper = field('Status').closest('[class*="InputWrapper-root"]') as HTMLElement;
+
+    fireEvent.click(wrapper.querySelector('button') as HTMLElement);
+
+    expect(replace).toHaveBeenLastCalledWith('/applications?status=responded&status=interview&status=offer', { scroll: false });
+  });
+
+  it('puts a period into the address', async () => {
+    renderList();
+
+    await userEvent.click(field('Sent'));
+    fireEvent.click(within(listbox(field('Sent'))).getByRole('option', { name: 'last 30 days', hidden: true }));
+
+    expect(replace).toHaveBeenLastCalledWith('/applications?sinceDays=30', { scroll: false });
+  });
+});

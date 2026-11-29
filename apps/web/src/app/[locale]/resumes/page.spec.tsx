@@ -43,7 +43,8 @@ describe('ResumesPage', () => {
         uploadedAt: '2026-11-28T07:00:00.000Z',
         isCurrent: true,
         experienceYears: 12.5,
-        model: 'claude-haiku-5-5'
+        model: 'claude-haiku-5-5',
+        hasContacts: true
       }
     ];
 

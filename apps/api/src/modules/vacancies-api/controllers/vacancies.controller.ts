@@ -56,12 +56,12 @@ export class VacanciesController {
   }
 
   /**
-   * Store the owner's choice about a vacancy, as a button under its Telegram card does
+   * Store the owner's choice about a vacancy, as a button under its Telegram card does; `applied` opens its application
    *
    * @param {number} vacancyId
    * @param {VacancyActionBodyType} body
    *
-   * @throws {BadRequestException} `REQUEST_INVALID` for an unknown choice
+   * @throws {BadRequestException} `REQUEST_INVALID` for an unknown choice, or a channel or a profile without `applied`
    * @throws {NotFoundException} `VACANCY_NOT_FOUND` if there is no such vacancy
    *
    * @returns {Promise<IVacancyActionAnswer>}
@@ -72,6 +72,6 @@ export class VacanciesController {
     @Param('id', ParseIntPipe) vacancyId: number,
     @Body(new ZodValidationPipe(vacancyActionBodySchema)) body: VacancyActionBodyType
   ): Promise<IVacancyActionAnswer> {
-    return this.vacanciesAPIService.recordAction(vacancyId, body.kind);
+    return this.vacanciesAPIService.recordAction(vacancyId, body);
   }
 }

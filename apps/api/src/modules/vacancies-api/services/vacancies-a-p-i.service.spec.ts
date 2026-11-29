@@ -4,6 +4,8 @@ import { Test, type TestingModule } from '@nestjs/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import {
+  ApplicationChannelEnum,
+  ApplicationStatusEnum,
   HebrewRequirementEnum,
   SortOrderEnum,
   VacancyActionKindEnum,
@@ -13,6 +15,8 @@ import {
   WorkModeEnum
 } from '@job-agent/shared';
 
+import type { IApplicationRow } from '../../applications/interfaces/application-filter.interface.js';
+import { ApplicationRepository } from '../../applications/repositories/application.repository.js';
 import type { IJobsDBVacancy } from '../../jobs-db/interfaces/jobs-db-vacancy.interface.js';
 import { JobsDBRepository } from '../../jobs-db/repositories/jobs-db.repository.js';
 import { MatchRuleEnum } from '../../matching/enums/match-rule.enum.js';
@@ -23,6 +27,26 @@ import { VacancyFilterOptionsRepository } from '../repositories/vacancy-filter-o
 import { VacanciesAPIService } from './vacancies-a-p-i.service.js';
 
 const FIRST_SEEN = new Date('2026-11-20T10:00:00Z');
+
+const CONTACTS = {
+  name: 'Olena Kovalenko',
+  email: 'olena@example.com',
+  phone: '+972 50 123 4567',
+  city: 'Haifa',
+  linkedin: null,
+  github: null,
+  links: []
+};
+
+const APPLICATION = {
+  applicationId: 12,
+  vacancyId: 7,
+  status: ApplicationStatusEnum.INTERVIEW,
+  channel: ApplicationChannelEnum.FORM,
+  appliedAt: new Date('2026-11-21T09:00:00Z'),
+  statusAt: '2026-11-25',
+  resumeId: 5
+} as IApplicationRow;
 
 const VACANCY: IJobsDBVacancy = {
   vacancyId: 7,
@@ -61,8 +85,12 @@ describe('VacanciesAPIService (unit)', () => {
   let report: DeepMocked<VacancyReportRepository>;
   let jobsDB: DeepMocked<JobsDBRepository>;
   let options: DeepMocked<VacancyFilterOptionsRepository>;
+  let applications: DeepMocked<ApplicationRepository>;
 
   beforeEach(async () => {
+    applications = createMock<ApplicationRepository>();
+    applications.findByVacancy.mockResolvedValue(undefined);
+    applications.findFittingResumes.mockResolvedValue([]);
     actions = createMock<VacancyActionService>();
     events = createMock<PipelineEventsService>();
     report = createMock<VacancyReportRepository>();
@@ -75,7 +103,8 @@ describe('VacanciesAPIService (unit)', () => {
         { provide: PipelineEventsService, useValue: events },
         { provide: VacancyReportRepository, useValue: report },
         { provide: JobsDBRepository, useValue: jobsDB },
-        { provide: VacancyFilterOptionsRepository, useValue: options }
+        { provide: VacancyFilterOptionsRepository, useValue: options },
+        { provide: ApplicationRepository, useValue: applications }
       ]
     }).compile();
 
@@ -254,6 +283,80 @@ describe('VacanciesAPIService (unit)', () => {
       ]);
       expect(card.actions).toEqual([{ kind: VacancyActionKindEnum.APPLIED, at: '2026-11-20T10:00:00.000Z' }]);
       expect(card).toMatchObject({ source: 'Northwind', closedAt: null, firstSeenAt: '2026-11-20T10:00:00.000Z' });
+      expect(card.application).toBeNull();
+      expect(card.apply).toEqual({ url: 'https://careers.example.com/jobs/7', channel: ApplicationChannelEnum.FORM, profiles: [] });
+    });
+
+    it('shows the application of the vacancy in short', async () => {
+      jobsDB.findVacancy.mockResolvedValue(VACANCY);
+      jobsDB.findVacancyMatches.mockResolvedValue([]);
+      jobsDB.findVacancyActions.mockResolvedValue([]);
+      applications.findByVacancy.mockResolvedValue(APPLICATION);
+
+      await expect(subjectUnderTest.findOne(7)).resolves.toMatchObject({
+        application: {
+          applicationId: 12,
+          status: ApplicationStatusEnum.INTERVIEW,
+          channel: ApplicationChannelEnum.FORM,
+          appliedAt: '2026-11-21T09:00:00.000Z'
+        }
+      });
+    });
+
+    it('offers the profiles that fit with the contacts of their resumes; none for a resume read before contacts', async () => {
+      jobsDB.findVacancy.mockResolvedValue(VACANCY);
+      jobsDB.findVacancyMatches.mockResolvedValue([]);
+      jobsDB.findVacancyActions.mockResolvedValue([]);
+      applications.findFittingResumes.mockResolvedValue([
+        {
+          profileId: 1,
+          profile: 'developer',
+          verdict: VacancyMatchVerdictEnum.FIT,
+          resumeId: 5,
+          fileName: 'cv.pdf',
+          data: { is_resume: true, contacts: CONTACTS }
+        },
+        {
+          profileId: 2,
+          profile: 'lead',
+          verdict: VacancyMatchVerdictEnum.ALMOST,
+          resumeId: 6,
+          fileName: 'lead.pdf',
+          data: { is_resume: true }
+        }
+      ]);
+
+      const card = await subjectUnderTest.findOne(7);
+
+      expect(applications.findFittingResumes).toHaveBeenCalledWith(7);
+      expect(card.apply.profiles).toEqual([
+        { profileId: 1, profile: 'developer', verdict: VacancyMatchVerdictEnum.FIT, resumeId: 5, fileName: 'cv.pdf', contacts: CONTACTS },
+        { profileId: 2, profile: 'lead', verdict: VacancyMatchVerdictEnum.ALMOST, resumeId: 6, fileName: 'lead.pdf', contacts: null }
+      ]);
+    });
+
+    it.each([
+      [
+        'the page of the position when the page is opened',
+        'https://www.linkedin.com/jobs/view/1',
+        null,
+        'https://www.linkedin.com/jobs/view/1',
+        ApplicationChannelEnum.LINKEDIN
+      ],
+      [
+        'the copy on the board when the page is never opened',
+        'https://www.linkedin.com/jobs/view/1',
+        'https://boards.example.com/northwind/1',
+        'https://boards.example.com/northwind/1',
+        ApplicationChannelEnum.FORM
+      ],
+      ['a job site', 'https://www.drushim.co.il/job/1', null, 'https://www.drushim.co.il/job/1', ApplicationChannelEnum.PLATFORM]
+    ])('applies on %s and suggests its channel', async (_case, url, textURL, applyAt, channel) => {
+      jobsDB.findVacancy.mockResolvedValue({ ...VACANCY, url, textURL });
+      jobsDB.findVacancyMatches.mockResolvedValue([]);
+      jobsDB.findVacancyActions.mockResolvedValue([]);
+
+      await expect(subjectUnderTest.findOne(7)).resolves.toMatchObject({ apply: { url: applyAt, channel } });
     });
 
     it('gives a vacancy that was never extracted no extraction', async () => {
@@ -274,15 +377,27 @@ describe('VacanciesAPIService (unit)', () => {
   });
 
   describe('recordAction', () => {
+    it('answers no application for a choice that opens none', async () => {
+      jobsDB.findVacancy.mockResolvedValue(VACANCY);
+      actions.record.mockResolvedValue(true);
+
+      await expect(subjectUnderTest.recordAction(7, { kind: VacancyActionKindEnum.SKIPPED })).resolves.toEqual({
+        kind: VacancyActionKindEnum.SKIPPED,
+        recorded: true,
+        applicationId: null
+      });
+    });
+
     it('stores a new choice and queues the tick under its Telegram messages', async () => {
       jobsDB.findVacancy.mockResolvedValue(VACANCY);
       actions.record.mockResolvedValue(true);
 
-      await expect(subjectUnderTest.recordAction(7, VacancyActionKindEnum.APPLIED)).resolves.toEqual({
-        kind: VacancyActionKindEnum.APPLIED,
-        recorded: true
-      });
-      expect(actions.record).toHaveBeenCalledWith(7, VacancyActionKindEnum.APPLIED);
+      applications.findByVacancy.mockResolvedValue(APPLICATION);
+
+      await expect(
+        subjectUnderTest.recordAction(7, { kind: VacancyActionKindEnum.APPLIED, channel: ApplicationChannelEnum.FORM, profileId: 1 })
+      ).resolves.toEqual({ kind: VacancyActionKindEnum.APPLIED, recorded: true, applicationId: 12 });
+      expect(actions.record).toHaveBeenCalledWith(7, VacancyActionKindEnum.APPLIED, { channel: ApplicationChannelEnum.FORM, profileId: 1 });
       expect(events.vacancyActionRecorded).toHaveBeenCalledWith(7);
     });
 
@@ -290,9 +405,12 @@ describe('VacanciesAPIService (unit)', () => {
       jobsDB.findVacancy.mockResolvedValue(VACANCY);
       actions.record.mockResolvedValue(false);
 
-      await expect(subjectUnderTest.recordAction(7, VacancyActionKindEnum.APPLIED)).resolves.toEqual({
+      applications.findByVacancy.mockResolvedValue(APPLICATION);
+
+      await expect(subjectUnderTest.recordAction(7, { kind: VacancyActionKindEnum.APPLIED })).resolves.toEqual({
         kind: VacancyActionKindEnum.APPLIED,
-        recorded: false
+        recorded: false,
+        applicationId: 12
       });
       expect(events.vacancyActionRecorded).not.toHaveBeenCalled();
     });
@@ -300,7 +418,7 @@ describe('VacanciesAPIService (unit)', () => {
     it('stores nothing for a vacancy that does not exist', async () => {
       jobsDB.findVacancy.mockResolvedValue(undefined);
 
-      await expect(subjectUnderTest.recordAction(7, VacancyActionKindEnum.APPLIED)).rejects.toThrow(NotFoundException);
+      await expect(subjectUnderTest.recordAction(7, { kind: VacancyActionKindEnum.APPLIED })).rejects.toThrow(NotFoundException);
       expect(actions.record).not.toHaveBeenCalled();
     });
   });

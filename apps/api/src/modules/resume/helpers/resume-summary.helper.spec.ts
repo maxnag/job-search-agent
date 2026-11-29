@@ -12,7 +12,7 @@ const created: IResumeImportResult = {
   resumeId: 2,
   hiddenSkillKeys: ['java'],
   extracted: {
-    data: { is_resume: true, positions: [], claimed_skills: [], languages: [] },
+    data: { is_resume: true, name: null, city: null, positions: [], claimed_skills: [], languages: [] },
     model: 'claude-haiku-5-5',
     experienceYears: 19.9,
     skills: [
@@ -20,7 +20,8 @@ const created: IResumeImportResult = {
       { key: 'java', name: 'Java', kind: SkillKindEnum.PROGRAMMING_LANGUAGE, years: 7.9, isUnknown: false, isClaimed: false },
       { key: 'oncology', name: 'Oncology', kind: SkillKindEnum.DOMAIN, years: null, isUnknown: true, isClaimed: false }
     ],
-    languages: [{ code: 'en', level: LanguageLevelEnum.FLUENT }]
+    languages: [{ code: 'en', level: LanguageLevelEnum.FLUENT }],
+    contacts: { name: null, email: null, phone: null, city: null, linkedin: null, github: null, links: [] }
   }
 };
 

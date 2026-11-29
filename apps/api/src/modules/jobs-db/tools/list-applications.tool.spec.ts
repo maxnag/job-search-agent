@@ -3,7 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { VacancyActionKindEnum, VacancyStageEnum } from '@job-agent/shared';
+import { ApplicationChannelEnum, ApplicationStatusEnum, VacancyActionKindEnum, VacancyStageEnum } from '@job-agent/shared';
 
 import { createConfigMock } from '../../../../test/config-service.mock.js';
 import { type IRegisteredJobsDBTool, registerJobsDBTool } from '../../../../test/jobs-db-tool.harness.js';
@@ -31,6 +31,9 @@ function application(vacancyId: number, changes: Partial<IJobsDBApplication> = {
     closedAt: null,
     url: `https://careers.example.com/jobs/${vacancyId}`,
     at: new Date('2026-11-22T08:00:00.000Z'),
+    status: null,
+    channel: null,
+    statusAt: null,
     ...changes
   };
 }
@@ -97,10 +100,30 @@ describe('ListApplicationsTool (unit)', () => {
           stage: VacancyStageEnum.CLOSED,
           closedAt: '2026-11-25T08:00:00.000Z',
           url: 'https://careers.example.com/jobs/7',
-          at: '2026-11-22T08:00:00.000Z'
+          at: '2026-11-22T08:00:00.000Z',
+          status: null,
+          channel: null,
+          statusAt: null
         }
       ]
     });
+  });
+
+  it('shows the status and the channel of the application of an applied vacancy', async () => {
+    repository.findApplications.mockResolvedValue([
+      application(7, { status: ApplicationStatusEnum.INTERVIEW, channel: ApplicationChannelEnum.LINKEDIN, statusAt: '2026-11-26' })
+    ]);
+
+    const answer = await tool.call();
+
+    expect(answer.data.applications).toEqual([
+      expect.objectContaining({
+        vacancyId: 7,
+        status: ApplicationStatusEnum.INTERVIEW,
+        channel: ApplicationChannelEnum.LINKEDIN,
+        statusAt: '2026-11-26'
+      })
+    ]);
   });
 
   it('keeps the rows in the order of the repository, capped by the server, the total kept', async () => {

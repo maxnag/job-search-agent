@@ -2,12 +2,19 @@ import { connection } from 'next/server';
 import 'server-only';
 import { z } from 'zod';
 
-import type { SourceCandidateDecisionEnum, VacancyActionKindEnum } from '@job-agent/shared';
+import type {
+  ApplicationChannelEnum,
+  IApplicationEventRequest,
+  IVacancyActionRequest,
+  SourceCandidateDecisionEnum
+} from '@job-agent/shared';
 
 import { APIClientError } from './a-p-i-client.error';
 import { APIErrorCodeEnum } from './a-p-i-error-code.enum';
 import { APIHealthStatusEnum } from './a-p-i-health-status.enum';
 import { webEnv } from './env';
+import { type ApplicationCardType, applicationCardSchema } from './schemas/application-card.schema';
+import { type ApplicationListType, applicationListSchema } from './schemas/application-list.schema';
 import { type CompanyListType, companyListSchema } from './schemas/company-list.schema';
 import { type CompanyType, companySchema } from './schemas/company.schema';
 import { type ResumeProfilesType, resumeProfilesSchema } from './schemas/resume-profiles.schema';
@@ -53,9 +60,9 @@ interface IRequestOptions {
   /**
    * HTTP method; GET unless given
    *
-   * @var {'GET' | 'POST'}
+   * @var {'GET' | 'POST' | 'PATCH'}
    */
-  readonly method?: 'GET' | 'POST';
+  readonly method?: 'GET' | 'POST' | 'PATCH';
 
   /**
    * Body, sent as JSON — or as `multipart/form-data` when it is a form
@@ -238,17 +245,85 @@ export async function getVacancy(vacancyId: number): Promise<VacancyCardType | u
 }
 
 /**
- * Send the owner's choice about a vacancy to the API
+ * Send the owner's choice about a vacancy to the API; `applied` may carry the channel and the profile of the application
  *
  * @param {number} vacancyId
- * @param {VacancyActionKindEnum} kind
+ * @param {IVacancyActionRequest} request
  *
  * @throws {APIClientError} If the API fails, has no such vacancy or answers in an unknown shape
  *
  * @returns {Promise<VacancyActionAnswerType>}
  */
-export async function recordVacancyAction(vacancyId: number, kind: VacancyActionKindEnum): Promise<VacancyActionAnswerType> {
-  return requestJSON(`/api/vacancies/${vacancyId}/actions`, vacancyActionAnswerSchema, { method: 'POST', body: { kind } });
+export async function recordVacancyAction(vacancyId: number, request: IVacancyActionRequest): Promise<VacancyActionAnswerType> {
+  return requestJSON(`/api/vacancies/${vacancyId}/actions`, vacancyActionAnswerSchema, { method: 'POST', body: request });
+}
+
+/**
+ * One page of the applications the query selects; the query carries the names of the API
+ *
+ * @param {URLSearchParams} query
+ *
+ * @throws {APIClientError} If the API fails or answers in an unknown shape
+ *
+ * @returns {Promise<ApplicationListType>}
+ */
+export async function getApplications(query: URLSearchParams): Promise<ApplicationListType> {
+  await connection();
+
+  const search = query.toString();
+
+  return requestJSON(search ? `/api/applications?${search}` : '/api/applications', applicationListSchema);
+}
+
+/**
+ * An application with its history; undefined when the API has no such application
+ *
+ * @param {number} applicationId
+ *
+ * @throws {APIClientError} If the API fails or answers in an unknown shape
+ *
+ * @returns {Promise<ApplicationCardType | undefined>}
+ */
+export async function getApplication(applicationId: number): Promise<ApplicationCardType | undefined> {
+  await connection();
+
+  try {
+    return await requestJSON(`/api/applications/${applicationId}`, applicationCardSchema);
+  } catch (error) {
+    if (error instanceof APIClientError && error.code === APIErrorCodeEnum.API_NOT_FOUND) {
+      return undefined;
+    }
+
+    throw error;
+  }
+}
+
+/**
+ * Add a status to the history of an application
+ *
+ * @param {number} applicationId
+ * @param {IApplicationEventRequest} event
+ *
+ * @throws {APIClientError} If the API fails, has no such application or answers in an unknown shape
+ *
+ * @returns {Promise<ApplicationCardType>}
+ */
+export async function addApplicationEvent(applicationId: number, event: IApplicationEventRequest): Promise<ApplicationCardType> {
+  return requestJSON(`/api/applications/${applicationId}/events`, applicationCardSchema, { method: 'POST', body: event });
+}
+
+/**
+ * Set how an application was sent
+ *
+ * @param {number} applicationId
+ * @param {ApplicationChannelEnum} channel
+ *
+ * @throws {APIClientError} If the API fails, has no such application or answers in an unknown shape
+ *
+ * @returns {Promise<ApplicationCardType>}
+ */
+export async function setApplicationChannel(applicationId: number, channel: ApplicationChannelEnum): Promise<ApplicationCardType> {
+  return requestJSON(`/api/applications/${applicationId}`, applicationCardSchema, { method: 'PATCH', body: { channel } });
 }
 
 /**

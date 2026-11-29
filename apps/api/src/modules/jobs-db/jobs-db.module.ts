@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 
+import { ApplicationsModule } from '../applications/applications.module.js';
 import { NotificationRepository } from '../notify/repositories/notification.repository.js';
 import { VacancyActionService } from '../notify/services/vacancy-action.service.js';
 import { ReportModule } from '../report/report.module.js';
@@ -18,7 +19,7 @@ import { RecordActionTool } from './tools/record-action.tool.js';
  * imported with the notify module, which would bring the queues and Redis
  */
 @Module({
-  imports: [ReportModule],
+  imports: [ApplicationsModule, ReportModule],
   providers: [
     JobsDBRepository,
     NotificationRepository,

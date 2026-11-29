@@ -12,6 +12,16 @@ import type { IResumeSkill } from '../interfaces/extracted-resume.interface.js';
 import { ProfileRepository } from './profile.repository.js';
 import { ResumeRepository } from './resume.repository.js';
 
+const CONTACTS = {
+  name: 'Olena Kovalenko',
+  email: 'olena@example.com',
+  phone: '+972 50 123 4567',
+  city: 'Haifa',
+  linkedin: null,
+  github: null,
+  links: []
+};
+
 /**
  * A dictionary skill of the resume fixtures
  *
@@ -41,11 +51,12 @@ function resumeRequest(profileId: number, fileHash: string, skills: readonly IRe
     filePath: `profiles/${profileId}/${fileHash}.pdf`,
     text: 'Fictional resume text',
     extracted: {
-      data: { is_resume: true, positions: [], claimed_skills: [], languages: [] },
+      data: { is_resume: true, name: null, city: null, positions: [], claimed_skills: [], languages: [] },
       model: 'test-model',
       experienceYears: 7,
       skills,
-      languages: [{ code: 'en', level: LanguageLevelEnum.FLUENT }]
+      languages: [{ code: 'en', level: LanguageLevelEnum.FLUENT }],
+      contacts: CONTACTS
     }
   };
 }
@@ -148,7 +159,30 @@ describe('ResumeRepository (e2e)', () => {
     });
   });
 
+  describe('setContacts', () => {
+    it('adds the contacts to the stored extraction, the rest of it kept', async () => {
+      const { resumeId } = await repository.createCurrent(resumeRequest(profileId, 'hash-1', [typescript]));
+      const known = await repository.findByHash(profileId, 'hash-1');
+      const { contacts: _contacts, ...withoutContacts } = known?.resume_data ?? {};
+
+      await databaseService.db.update(resumes).set({ resume_data: withoutContacts }).where(eq(resumes.resume_id, resumeId));
+      await repository.setContacts(resumeId, { ...CONTACTS, city: 'Tel Aviv' });
+
+      await expect(repository.findByHash(profileId, 'hash-1')).resolves.toMatchObject({
+        resume_data: { is_resume: true, positions: [], contacts: { ...CONTACTS, city: 'Tel Aviv' } }
+      });
+    });
+  });
+
   describe('createCurrent', () => {
+    it('stores the contacts with the extraction', async () => {
+      await repository.createCurrent(resumeRequest(profileId, 'hash-1', [typescript]));
+
+      await expect(repository.findByHash(profileId, 'hash-1')).resolves.toMatchObject({
+        resume_data: { is_resume: true, contacts: CONTACTS }
+      });
+    });
+
     it('stores the first version as current with its skills and languages', async () => {
       const result = await repository.createCurrent(resumeRequest(profileId, 'hash-1', [typescript, nestjs]));
       const skills = await databaseService.db.select().from(resumeSkills).where(eq(resumeSkills.resume_id, result.resumeId));

@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 
 import { type DatabaseExecutor, resumeLanguages, resumeSkills, resumes } from '@job-agent/db';
+import type { IResumeContacts } from '@job-agent/shared';
 
 import { DatabaseService } from '../../database/services/database.service.js';
 import type { ICreateResumeRequest } from '../interfaces/create-resume.interface.js';
@@ -49,6 +50,21 @@ export class ResumeRepository {
   }
 
   /**
+   * Add the contacts to the extraction of a version read before contacts were kept
+   *
+   * @param {number} resumeId
+   * @param {IResumeContacts} contacts
+   *
+   * @returns {Promise<void>}
+   */
+  async setContacts(resumeId: number, contacts: IResumeContacts): Promise<void> {
+    await this.databaseService.db
+      .update(resumes)
+      .set({ resume_data: sql`${resumes.resume_data} || jsonb_build_object('contacts', ${JSON.stringify(contacts)}::jsonb)` })
+      .where(eq(resumes.resume_id, resumeId));
+  }
+
+  /**
    * Store a resume version with its skills and languages as the current version of its profile — one transaction
    * over the tables of the resume aggregate: the previous current version is cleared first, so the
    * one-current-per-profile index holds at every statement. Skills the owner hid on the previous current version
@@ -76,7 +92,7 @@ export class ResumeRepository {
           resume_file_hash: request.fileHash,
           resume_file_path: request.filePath,
           resume_text: request.text,
-          resume_data: extracted.data,
+          resume_data: { ...extracted.data, contacts: extracted.contacts },
           resume_experience_years: extracted.experienceYears,
           resume_llm_model: extracted.model,
           resume_is_current: true

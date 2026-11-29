@@ -1,7 +1,15 @@
 import { screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
-import { HebrewRequirementEnum, VacancyActionKindEnum, VacancyMatchVerdictEnum, VacancyStageEnum, WorkModeEnum } from '@job-agent/shared';
+import {
+  ApplicationChannelEnum,
+  ApplicationStatusEnum,
+  HebrewRequirementEnum,
+  VacancyActionKindEnum,
+  VacancyMatchVerdictEnum,
+  VacancyStageEnum,
+  WorkModeEnum
+} from '@job-agent/shared';
 
 import type { VacancyCardType } from '@/server/schemas/vacancy-card.schema';
 
@@ -10,6 +18,7 @@ import { VacancyCard } from './vacancy-card';
 
 vi.mock('next-intl/server', () => import('../../../test/next-intl-server.mock'));
 vi.mock('@/app/[locale]/vacancies/actions', () => ({ recordAction: vi.fn() }));
+vi.mock('@/server/device', () => ({ isPhone: vi.fn(() => Promise.resolve(false)) }));
 
 const CARD: VacancyCardType = {
   vacancyId: 7,
@@ -52,7 +61,22 @@ const CARD: VacancyCardType = {
   actions: [
     { kind: VacancyActionKindEnum.SKIPPED, at: '2026-11-20T19:00:00.000Z' },
     { kind: VacancyActionKindEnum.INTERESTED, at: '2026-11-21T10:00:00.000Z' }
-  ]
+  ],
+  application: null,
+  apply: {
+    url: 'https://boards.example.com/northwind/7',
+    channel: ApplicationChannelEnum.FORM,
+    profiles: [
+      {
+        profileId: 1,
+        profile: 'developer',
+        verdict: VacancyMatchVerdictEnum.ALMOST,
+        resumeId: 5,
+        fileName: 'cv.pdf',
+        contacts: null
+      }
+    ]
+  }
 };
 
 describe('VacancyCard', () => {
@@ -97,5 +121,26 @@ describe('VacancyCard', () => {
     expect(screen.getByText('No verdicts against the current resumes.')).toBeDefined();
     expect(screen.getByText('No choice made yet.')).toBeDefined();
     expect(screen.queryByRole('link', { name: /Text on the company board/ })).toBeNull();
+  });
+
+  it('shows the panel to apply with the page to apply on', async () => {
+    renderWithProviders(await VacancyCard({ vacancy: CARD }));
+
+    expect(screen.getByRole('heading', { name: 'Apply' })).toBeDefined();
+    expect(screen.getByRole('link', { name: /Open the vacancy to apply/ }).getAttribute('href')).toBe(CARD.apply.url);
+  });
+
+  it('presses applied without the window once the application is open', async () => {
+    renderWithProviders(
+      await VacancyCard({
+        vacancy: {
+          ...CARD,
+          application: { applicationId: 12, status: ApplicationStatusEnum.APPLIED, channel: null, appliedAt: '2026-11-21T10:00:00.000Z' }
+        }
+      })
+    );
+
+    expect(screen.getByRole('button', { name: 'Applied' }).getAttribute('type')).toBe('submit');
+    expect(screen.getByRole('link', { name: 'Open the application' }).getAttribute('href')).toBe('/en/applications/12');
   });
 });

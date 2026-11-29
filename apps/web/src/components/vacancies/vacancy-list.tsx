@@ -1,13 +1,11 @@
 'use client';
 
-import { Badge, Button, Collapse, Group, Stack } from '@mantine/core';
-import { IconAdjustmentsHorizontal, IconChevronDown, IconChevronUp } from '@tabler/icons-react';
+import { Stack } from '@mantine/core';
 import { useTranslations } from 'next-intl';
-import { useState } from 'react';
 
+import { FilterPanel } from '@/components/filter-panel';
 import type { VacancyFilterOptionsType } from '@/server/schemas/vacancy-filter-options.schema';
 import type { VacancyListType } from '@/server/schemas/vacancy-list.schema';
-import { FILTER_PANEL_COOKIE, FILTER_PANEL_COOKIE_MAX_AGE, serializeFilterPanelCookie } from '@/vacancies/filter-panel.cookie';
 import { useVacancySearch } from '@/vacancies/use-vacancy-search';
 import type { IVacancySearchDefaults } from '@/vacancies/vacancy-search-defaults.interface';
 import { VACANCY_SEARCH_DEFAULTS, VACANCY_SEARCH_NONE, type VacancySearchType } from '@/vacancies/vacancy-search.schema';
@@ -93,45 +91,17 @@ export function VacancyList({ list, options, search, phone, filtersOpened, compa
   const t = useTranslations('vacancies.filters');
   const defaults: IVacancySearchDefaults = companyKey === undefined ? VACANCY_SEARCH_DEFAULTS : VACANCY_SEARCH_NONE;
   const { isPending, update } = useVacancySearch(search, defaults);
-  const [opened, setOpened] = useState(filtersOpened);
-
-  /**
-   * Fold or unfold the filters and remember it for this kind of device, the other kept
-   *
-   * @returns {void}
-   */
-  function toggle(): void {
-    const next = !opened;
-    const current = document.cookie
-      .split('; ')
-      .find(entry => entry.startsWith(`${FILTER_PANEL_COOKIE}=`))
-      ?.slice(FILTER_PANEL_COOKIE.length + 1);
-    const value = serializeFilterPanelCookie(current, phone ? 'phone' : 'desktop', next);
-
-    setOpened(next);
-    document.cookie = `${FILTER_PANEL_COOKIE}=${value}; path=/; max-age=${FILTER_PANEL_COOKIE_MAX_AGE}; samesite=lax`;
-  }
 
   return (
     <Stack gap="md">
-      <Group gap="xs">
-        <Button
-          variant="default"
-          size="xs"
-          leftSection={<IconAdjustmentsHorizontal size={16} />}
-          rightSection={opened ? <IconChevronUp size={14} /> : <IconChevronDown size={14} />}
-          onClick={toggle}
-          aria-expanded={opened}>
-          {t('toggle')}
-          <Badge size="sm" circle ml={6}>
-            {countFilters(search)}
-          </Badge>
-        </Button>
-        <VacancyFilterSets ofCompany={companyKey !== undefined} onChange={update} />
-      </Group>
-      <Collapse expanded={opened}>
+      <FilterPanel
+        label={t('toggle')}
+        count={countFilters(search)}
+        phone={phone}
+        initiallyOpened={filtersOpened}
+        aside={<VacancyFilterSets ofCompany={companyKey !== undefined} onChange={update} />}>
         <VacancyFilters search={search} options={options} compact={phone} onChange={update} />
-      </Collapse>
+      </FilterPanel>
       <VacancyTable list={list} search={search} defaults={defaults} companyKey={companyKey} fetching={isPending} onChange={update} />
     </Stack>
   );

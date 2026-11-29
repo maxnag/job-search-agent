@@ -6,6 +6,7 @@ import { Injectable, Logger } from '@nestjs/common';
 
 import { ResumeImportStatusEnum } from '@job-agent/shared';
 
+import { readResumeContacts } from '../helpers/resume-contacts.helper.js';
 import {
   type IResumeContentImportRequest,
   type IResumeImportRequest,
@@ -87,6 +88,7 @@ export class ResumeImportOrchestrator {
 
     if (profile && known) {
       await this.restoreFile(known, content, extname(fileName).toLowerCase());
+      await this.restoreContacts(known);
 
       return this.reuseVersion(profile.profile_id, request.profileName, known.resume_id, known.resume_is_current);
     }
@@ -145,6 +147,34 @@ export class ResumeImportOrchestrator {
     }
 
     this.logger.log({ message: 'Resume file restored', resumeId: known.resume_id });
+  }
+
+  /**
+   * Add the contacts to a known version read before contacts were kept: e-mail, phone and links from its stored text by
+   * code, name and city from the LLM, which reads the text again — only those two fields of its answer are kept. A
+   * failed extraction leaves the version without contacts, to be tried at the next upload of the file
+   *
+   * @param {ResumeRowType} known
+   *
+   * @returns {Promise<void>}
+   */
+  private async restoreContacts(known: ResumeRowType): Promise<void> {
+    if (readResumeContacts(known.resume_data)) {
+      return;
+    }
+
+    try {
+      const { contacts } = await this.resumeExtractionService.extract(known.resume_text);
+
+      await this.resumeRepository.setContacts(known.resume_id, contacts);
+      this.logger.log({ message: 'Resume contacts restored', resumeId: known.resume_id });
+    } catch (error) {
+      this.logger.warn({
+        message: 'Resume contacts not restored',
+        resumeId: known.resume_id,
+        error: error instanceof Error ? error.message : String(error)
+      });
+    }
   }
 
   /**

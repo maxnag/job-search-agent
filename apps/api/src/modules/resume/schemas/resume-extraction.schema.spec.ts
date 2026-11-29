@@ -13,6 +13,8 @@ import { resumeExtractionSchema } from './resume-extraction.schema.js';
 function answer(start: string | null, end: string | null): Record<string, unknown> {
   return {
     is_resume: true,
+    name: 'Olena Kovalenko',
+    city: 'Haifa',
     positions: [{ title: 'Backend Developer', company: 'Northwind', start, end, skills: [] }],
     claimed_skills: [],
     languages: []
@@ -37,6 +39,25 @@ describe('resumeExtractionSchema', () => {
     ['a single-digit month', '2019-3', null]
   ])('refuses a job with %s', (_case, start, end) => {
     expect(resumeExtractionSchema.safeParse(answer(start, end)).success).toBe(false);
+  });
+
+  it('takes a resume whose header gives no name or city', () => {
+    expect(resumeExtractionSchema.safeParse({ ...answer(null, null), name: null, city: null }).success).toBe(true);
+  });
+
+  it('trims the name and the city', () => {
+    const parsed = resumeExtractionSchema.parse({ ...answer(null, null), name: '  Olena Kovalenko ', city: ' Haifa  ' });
+
+    expect(parsed.name).toBe('Olena Kovalenko');
+    expect(parsed.city).toBe('Haifa');
+  });
+
+  it.each([
+    ['a blank name', { name: '   ' }],
+    ['a blank city', { city: '' }],
+    ['no name at all', { name: undefined }]
+  ])('refuses %s', (_case, changes) => {
+    expect(resumeExtractionSchema.safeParse({ ...answer(null, null), ...changes }).success).toBe(false);
   });
 
   it('needs the answer whether the document is a resume', () => {

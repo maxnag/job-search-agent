@@ -23,7 +23,8 @@ ranges, the lockfile holds the versions below. Peer compatibility was checked by
 | Command line | `util.parseArgs` of Node as a lexer; `parseCLI` builds the parsing, help and "Did you mean" from one `ICLISpec` | — | host |
 | Agent tools | `@modelcontextprotocol/sdk`, stdio | 1.32.2 | host |
 | Web UI | Next.js (App Router), React | 16.4.6, 19.3.1 | host |
-| Web components | Mantine (`core`, `hooks`), Tabler icons | 9.8.1, 3.52.0 | host |
+| Web components | Mantine (`core`, `hooks`), Tabler icons | 9.8.2, 3.52.0 | host |
+| Web dates | `@mantine/dates` + `dayjs` (date picker) | 9.8.2, 1.11.23 | host |
 | Web table | `mantine-datatable` (pagination, sorting) | 9.8.1 | host |
 | Web languages | `next-intl` (language in the address) | 4.15.3 | host |
 | Logs | `nestjs-pino`, `pino`, `pino-opentelemetry-transport` | 5.3.1, 10.4.0, 4.0.2 | host |

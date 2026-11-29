@@ -5,6 +5,7 @@
   },
   "nav": {
     "vacancies": "Vacancies",
+    "applications": "Applications",
     "companies": "Companies",
     "sources": "Sources",
     "menu": "Toggle the menu",
@@ -28,6 +29,13 @@
     "resumes": {
       "title": "Resumes",
       "description": "The latest upload of a profile is its current version: the vacancies are matched against it. The command pnpm cv:import does the same."
+    },
+    "applications": {
+      "title": "Applications",
+      "total": "{total, plural, one {# application} other {# applications}}"
+    },
+    "application": {
+      "title": "Application"
     }
   },
   "locale": {
@@ -138,6 +146,20 @@
       "professional": "professional",
       "intermediate": "intermediate",
       "basic": "basic"
+    },
+    "applicationStatus": {
+      "applied": "Applied",
+      "responded": "Responded",
+      "interview": "Interview",
+      "offer": "Offer",
+      "rejected": "Rejected",
+      "withdrawn": "Withdrawn"
+    },
+    "channel": {
+      "form": "Form on the site",
+      "linkedin": "LinkedIn",
+      "platform": "Job platform",
+      "email": "E-mail"
     }
   },
   "vacancies": {
@@ -208,6 +230,20 @@
     "actions": {
       "label": "My choice",
       "failed": "The choice was not saved — the API did not answer. Try again."
+    },
+    "apply": {
+      "title": "Apply",
+      "open": "Open the vacancy to apply",
+      "openApplication": "Open the application",
+      "name": "Name",
+      "email": "E-mail",
+      "phone": "Phone",
+      "city": "City",
+      "link": "Link",
+      "copy": "Copy",
+      "copied": "Copied",
+      "noContacts": "This resume version has no contacts yet — upload the same file again on the Resumes page and they appear.",
+      "noProfile": "No profile fits this vacancy — there are no contacts to offer."
     }
   },
   "companies": {
@@ -347,6 +383,82 @@
       "model": "LLM",
       "current": "Current",
       "empty": "No resume uploaded yet"
+    }
+  },
+  "applications": {
+    "applied": {
+      "title": "Applied",
+      "hint": "How did you send the application? The likely way for this vacancy is already chosen — change it if it went otherwise.",
+      "channel": "Channel",
+      "untold": "I don’t remember",
+      "hints": {
+        "form": "You pressed Apply on the vacancy page and filled in the form — on the company site or its job board",
+        "linkedin": "Easy Apply or an application inside LinkedIn",
+        "platform": "Through your account on a job site: Workday, AllJobs, Drushim, Djinni, DOU…",
+        "email": "You sent your CV by e-mail to the recruiter or the company",
+        "untold": "Leave the channel empty — you can set it later on the application page"
+      },
+      "profile": "Resume of the profile",
+      "cancel": "Cancel",
+      "save": "Save"
+    },
+    "filters": {
+      "toggle": "Filters",
+      "search": "Company or title",
+      "searchPlaceholder": "Search…",
+      "status": "Status",
+      "channel": "Channel",
+      "country": "Country",
+      "period": "Sent",
+      "any": "Any",
+      "anyTime": "Any time",
+      "noChannel": "Not told",
+      "days": "last {days} days"
+    },
+    "table": {
+      "title": "Vacancy",
+      "company": "Company",
+      "status": "Status",
+      "channel": "Channel",
+      "appliedAt": "Sent",
+      "statusAt": "Status since",
+      "days": "Days",
+      "closed": "Closed",
+      "noChannel": "not told",
+      "empty": "No applications match the filters",
+      "pagination": "{from}–{to} of {total}",
+      "perPage": "Per page"
+    },
+    "card": {
+      "back": "Back to the applications",
+      "vacancy": "Vacancy card",
+      "original": "Open the vacancy page",
+      "closed": "Closed",
+      "appliedAt": "Sent",
+      "channel": "Channel",
+      "channelUntold": "Not told — choose",
+      "channelFailed": "The channel was not saved",
+      "resume": "Resume",
+      "noResume": "No profile fitted when it was sent",
+      "notFoundTitle": "Application not found",
+      "notFoundDescription": "There is no such application."
+    },
+    "history": {
+      "title": "History",
+      "add": "New status",
+      "status": "Status",
+      "day": "Day",
+      "note": "Note",
+      "notePlaceholder": "Who, what was said, the next step…",
+      "save": "Add",
+      "saving": "saving…",
+      "errors": {
+        "statusRequired": "Choose a status",
+        "dayInvalid": "Choose a day",
+        "dayInFuture": "The day cannot be after today",
+        "noteTooLong": "At most {max} characters",
+        "failed": "The status was not saved — try again"
+      }
     }
   }
 }

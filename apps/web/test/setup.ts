@@ -58,6 +58,14 @@ window.HTMLElement.prototype.scrollIntoView = vi.fn();
 
 window.HTMLElement.prototype.scrollTo = vi.fn();
 
+/**
+ * jsdom has no font loading API — an autosized textarea of Mantine listens to it
+ */
+Object.defineProperty(document, 'fonts', {
+  configurable: true,
+  value: { addEventListener: vi.fn(), removeEventListener: vi.fn() }
+});
+
 afterEach(() => {
   cleanup();
 });

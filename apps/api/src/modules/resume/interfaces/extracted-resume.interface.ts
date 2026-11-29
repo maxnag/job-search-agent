@@ -1,4 +1,4 @@
-import type { LanguageLevelEnum, SkillKindEnum } from '@job-agent/shared';
+import type { IResumeContacts, LanguageLevelEnum, SkillKindEnum } from '@job-agent/shared';
 
 import type { ResumeExtractionType } from '../schemas/resume-extraction.schema.js';
 
@@ -106,4 +106,11 @@ export interface IExtractedResume {
    * @var {readonly IResumeLanguage[]}
    */
   readonly languages: readonly IResumeLanguage[];
+
+  /**
+   * Contacts: e-mail, phone and links found by code in the text, name and city read by the LLM
+   *
+   * @var {IResumeContacts}
+   */
+  readonly contacts: IResumeContacts;
 }

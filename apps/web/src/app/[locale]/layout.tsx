@@ -1,5 +1,6 @@
 import { ColorSchemeScript, mantineHtmlProps } from '@mantine/core';
 import '@mantine/core/styles.css';
+import '@mantine/dates/styles.css';
 import 'mantine-datatable/styles.css';
 import type { Metadata } from 'next';
 import { NextIntlClientProvider, hasLocale } from 'next-intl';
@@ -60,7 +61,7 @@ export default async function LocaleLayout({ children, params }: LayoutProps<'/[
         <ColorSchemeScript defaultColorScheme={colorScheme} localStorageKey={COLOR_SCHEME_COOKIE} />
       </head>
       <body>
-        <ThemeProvider colorScheme={colorScheme}>
+        <ThemeProvider colorScheme={colorScheme} locale={locale}>
           <NextIntlClientProvider>
             <AppLayout
               phone={phone}

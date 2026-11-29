@@ -1,3 +1,5 @@
+export * from './application-events.table.js';
+export * from './applications.table.js';
 export * from './job-mail-messages.table.js';
 export * from './llm-settings.table.js';
 export * from './profiles.table.js';

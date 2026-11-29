@@ -42,6 +42,8 @@ describe('ResumeExtractionService (unit)', () => {
       model: 'claude-haiku-5-5',
       data: {
         is_resume: true,
+        name: 'Olena Kovalenko',
+        city: 'Haifa',
         positions: [
           {
             title: 'Developer',
@@ -56,12 +58,12 @@ describe('ResumeExtractionService (unit)', () => {
       }
     });
 
-    const extracted = await subjectUnderTest.extract('resume text');
+    const extracted = await subjectUnderTest.extract('resume text\nolena@example.com · +972 50 123 4567');
 
     expect(llm.generateBySchema).toHaveBeenCalledWith({
       step: LLMStepEnum.RESUME,
       system: await readFile(PROMPT_URL, 'utf8'),
-      prompt: 'resume text',
+      prompt: 'resume text\nolena@example.com · +972 50 123 4567',
       schema: resumeExtractionSchema
     });
     expect(extracted).toMatchObject({
@@ -70,6 +72,15 @@ describe('ResumeExtractionService (unit)', () => {
       languages: [{ code: 'en', level: LanguageLevelEnum.FLUENT }]
     });
     expect(extracted.skills.map(skill => skill.key)).toEqual(['typescript', 'javascript']);
+    expect(extracted.contacts).toEqual({
+      name: 'Olena Kovalenko',
+      city: 'Haifa',
+      email: 'olena@example.com',
+      phone: '+972 50 123 4567',
+      linkedin: null,
+      github: null,
+      links: []
+    });
   });
 
   it('passes on the error of the LLM', async () => {
@@ -81,7 +92,7 @@ describe('ResumeExtractionService (unit)', () => {
   it('refuses a document the LLM tells is not a resume, before anything is counted', async () => {
     llm.generateBySchema.mockResolvedValue({
       model: 'claude-haiku-5-5',
-      data: { is_resume: false, positions: [], claimed_skills: [], languages: [] }
+      data: { is_resume: false, name: null, city: null, positions: [], claimed_skills: [], languages: [] }
     });
 
     await expect(subjectUnderTest.extract('a manual of a coffee machine')).rejects.toThrow('RESUME_NOT_RECOGNIZED');

@@ -1,0 +1,344 @@
+import { Test, type TestingModule } from '@nestjs/testing';
+import { eq, sql } from 'drizzle-orm';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+
+import { applicationEvents, applications, profiles, resumes, truncateTables } from '@job-agent/db';
+import {
+  ApplicationChannelEnum,
+  ApplicationSortEnum,
+  ApplicationStatusEnum,
+  SortOrderEnum,
+  VacancyMatchVerdictEnum,
+  VacancyStageEnum
+} from '@job-agent/shared';
+
+import { testDatabaseProvider } from '../../../../test/test-database.provider.js';
+import {
+  PIPELINE_TABLES,
+  insertMatch,
+  insertProfileWithResume,
+  insertResume,
+  insertSource,
+  insertVacancy
+} from '../../../../test/vacancy-fixtures.js';
+import { DatabaseService } from '../../database/services/database.service.js';
+import type { IApplicationFilter } from '../interfaces/application-filter.interface.js';
+import { ApplicationRepository } from './application.repository.js';
+
+const PAGE = { page: 1, pageSize: 25, sort: ApplicationSortEnum.STATUS_AT, order: SortOrderEnum.DESC };
+
+describe('ApplicationRepository (e2e)', () => {
+  let moduleFixture: TestingModule;
+  let repository: ApplicationRepository;
+  let database: DatabaseService;
+  let sourceId: number;
+
+  beforeAll(async () => {
+    moduleFixture = await Test.createTestingModule({ providers: [ApplicationRepository, testDatabaseProvider()] }).compile();
+
+    repository = moduleFixture.get(ApplicationRepository);
+    database = moduleFixture.get(DatabaseService);
+  });
+
+  beforeEach(async () => {
+    await truncateTables(database.db, PIPELINE_TABLES);
+
+    sourceId = (await insertSource(database)).source_id;
+  });
+
+  afterAll(async () => {
+    await moduleFixture.close();
+  });
+
+  /**
+   * A vacancy with its application opened on the given day
+   *
+   * @param {Parameters<typeof insertVacancy>[2]} [values]
+   * @param {ApplicationChannelEnum | null} [channel]
+   * @param {string} [today]
+   *
+   * @returns {Promise<{ vacancyId: number, applicationId: number }>}
+   */
+  async function applied(
+    values: Parameters<typeof insertVacancy>[2] = {},
+    channel: ApplicationChannelEnum | null = null,
+    today = '2026-11-20'
+  ): Promise<{ vacancyId: number; applicationId: number }> {
+    const vacancyId = (await insertVacancy(database, sourceId, values)).vacancy_id;
+    const { applicationId } = await repository.create({ vacancyId, resumeId: null, channel, today });
+
+    return { vacancyId, applicationId };
+  }
+
+  /**
+   * Vacancy ids of a page of the list
+   *
+   * @param {IApplicationFilter} filter
+   * @param {Partial<typeof PAGE>} [request]
+   *
+   * @returns {Promise<number[]>}
+   */
+  async function listed(filter: IApplicationFilter, request: Partial<typeof PAGE> = {}): Promise<number[]> {
+    const page = await repository.findPage(filter, { ...PAGE, ...request });
+
+    return page.applications.map(row => row.vacancyId);
+  }
+
+  describe('create', () => {
+    it('opens the application with its first applied event of the day', async () => {
+      const vacancyId = (await insertVacancy(database, sourceId)).vacancy_id;
+      const { resumeId } = await insertProfileWithResume(database, 'developer');
+
+      const opened = await repository.create({ vacancyId, resumeId, channel: ApplicationChannelEnum.LINKEDIN, today: '2026-11-20' });
+
+      expect(opened.created).toBe(true);
+      await expect(repository.findOne(opened.applicationId)).resolves.toMatchObject({
+        vacancyId,
+        resumeId,
+        status: ApplicationStatusEnum.APPLIED,
+        channel: ApplicationChannelEnum.LINKEDIN,
+        statusAt: '2026-11-20'
+      });
+      await expect(repository.findEvents(opened.applicationId)).resolves.toMatchObject([
+        { status: ApplicationStatusEnum.APPLIED, at: '2026-11-20', note: null }
+      ]);
+    });
+
+    it('opens one application per vacancy: a second applied answers the first, unchanged, without an event', async () => {
+      const { vacancyId, applicationId } = await applied({}, ApplicationChannelEnum.FORM);
+
+      await expect(
+        repository.create({ vacancyId, resumeId: null, channel: ApplicationChannelEnum.EMAIL, today: '2026-11-25' })
+      ).resolves.toEqual({
+        applicationId,
+        created: false
+      });
+      await expect(repository.findOne(applicationId)).resolves.toMatchObject({
+        channel: ApplicationChannelEnum.FORM,
+        statusAt: '2026-11-20'
+      });
+      await expect(repository.findEvents(applicationId)).resolves.toHaveLength(1);
+    });
+
+    it('opens both of two applied pressed at once — one application, no error', async () => {
+      const vacancyId = (await insertVacancy(database, sourceId)).vacancy_id;
+      const request = { vacancyId, resumeId: null, channel: null, today: '2026-11-20' };
+
+      const [first, second] = await Promise.all([repository.create(request), repository.create(request)]);
+
+      expect(first.applicationId).toBe(second.applicationId);
+      expect([first.created, second.created].filter(Boolean)).toHaveLength(1);
+      await expect(database.db.select().from(applications)).resolves.toHaveLength(1);
+    });
+  });
+
+  describe('findByVacancy', () => {
+    it('finds the application of the vacancy, none for a vacancy without one', async () => {
+      const { vacancyId, applicationId } = await applied();
+      const other = (await insertVacancy(database, sourceId)).vacancy_id;
+
+      await expect(repository.findByVacancy(vacancyId)).resolves.toMatchObject({ applicationId });
+      await expect(repository.findByVacancy(other)).resolves.toBeUndefined();
+    });
+  });
+
+  describe('createEvent', () => {
+    it('makes the latest status by day the current one', async () => {
+      const { applicationId } = await applied();
+
+      await expect(
+        repository.createEvent({
+          applicationId,
+          status: ApplicationStatusEnum.INTERVIEW,
+          at: '2026-11-25',
+          note: 'call with the team lead'
+        })
+      ).resolves.toBe(true);
+
+      await expect(repository.findOne(applicationId)).resolves.toMatchObject({
+        status: ApplicationStatusEnum.INTERVIEW,
+        statusAt: '2026-11-25'
+      });
+    });
+
+    it('keeps the current status when a status of an earlier day is added, the history in the order of the days', async () => {
+      const { applicationId } = await applied();
+
+      await repository.createEvent({ applicationId, status: ApplicationStatusEnum.INTERVIEW, at: '2026-11-25', note: null });
+      await repository.createEvent({ applicationId, status: ApplicationStatusEnum.RESPONDED, at: '2026-11-22', note: null });
+
+      await expect(repository.findOne(applicationId)).resolves.toMatchObject({
+        status: ApplicationStatusEnum.INTERVIEW,
+        statusAt: '2026-11-25'
+      });
+      expect((await repository.findEvents(applicationId)).map(event => event.status)).toEqual([
+        ApplicationStatusEnum.APPLIED,
+        ApplicationStatusEnum.RESPONDED,
+        ApplicationStatusEnum.INTERVIEW
+      ]);
+    });
+
+    it('makes the later of two statuses of one day the current one', async () => {
+      const { applicationId } = await applied();
+
+      await repository.createEvent({ applicationId, status: ApplicationStatusEnum.INTERVIEW, at: '2026-11-25', note: null });
+      await repository.createEvent({ applicationId, status: ApplicationStatusEnum.REJECTED, at: '2026-11-25', note: null });
+
+      await expect(repository.findOne(applicationId)).resolves.toMatchObject({ status: ApplicationStatusEnum.REJECTED });
+    });
+
+    it('makes a status set on the day of applied the current one', async () => {
+      const { applicationId } = await applied();
+
+      await repository.createEvent({ applicationId, status: ApplicationStatusEnum.WITHDRAWN, at: '2026-11-20', note: null });
+
+      await expect(repository.findOne(applicationId)).resolves.toMatchObject({ status: ApplicationStatusEnum.WITHDRAWN });
+    });
+
+    it('stores nothing for an application that does not exist', async () => {
+      await expect(
+        repository.createEvent({ applicationId: 999_999, status: ApplicationStatusEnum.OFFER, at: '2026-11-25', note: null })
+      ).resolves.toBe(false);
+      await expect(database.db.select().from(applicationEvents)).resolves.toEqual([]);
+    });
+  });
+
+  describe('updateChannel', () => {
+    it('changes the channel; nothing for an application that does not exist', async () => {
+      const { applicationId } = await applied();
+
+      await expect(repository.updateChannel(applicationId, ApplicationChannelEnum.EMAIL)).resolves.toBe(true);
+      await expect(repository.findOne(applicationId)).resolves.toMatchObject({ channel: ApplicationChannelEnum.EMAIL });
+      await expect(repository.updateChannel(999_999, ApplicationChannelEnum.EMAIL)).resolves.toBe(false);
+    });
+  });
+
+  describe('findPage', () => {
+    it('finds by a part of the company or of the title, ignoring case, the wildcards taken literally', async () => {
+      const north = await applied({ vacancy_company: 'Northwind' });
+      const title = await applied({ vacancy_company: 'Contoso', vacancy_title: 'Senior NORTH Engineer' });
+
+      await applied({ vacancy_company: 'Fabrikam' });
+      await applied({ vacancy_company: '100% Remote' });
+
+      expect((await listed({ query: 'north' })).sort((left, right) => left - right)).toEqual(
+        [north.vacancyId, title.vacancyId].sort((left, right) => left - right)
+      );
+      await expect(listed({ query: '_' })).resolves.toEqual([]);
+      await expect(listed({ query: '0%' })).resolves.toHaveLength(1);
+    });
+
+    it('filters by the status, the country (any case) and the period of applied', async () => {
+      const interview = await applied({ vacancy_country: 'IL' });
+      const old = await applied({ vacancy_country: 'UA' });
+
+      await repository.createEvent({
+        applicationId: interview.applicationId,
+        status: ApplicationStatusEnum.INTERVIEW,
+        at: '2026-11-25',
+        note: null
+      });
+      await database.db
+        .update(applications)
+        .set({ application_applied_at: sql`now() - interval '40 days'` })
+        .where(eq(applications.application_id, old.applicationId));
+
+      await expect(listed({ statuses: [ApplicationStatusEnum.INTERVIEW] })).resolves.toEqual([interview.vacancyId]);
+      await expect(listed({ countries: ['ua'] })).resolves.toEqual([old.vacancyId]);
+      await expect(listed({ sinceDays: 30 })).resolves.toEqual([interview.vacancyId]);
+    });
+
+    it('filters by the channel, «no channel» alone or with the channels', async () => {
+      const form = await applied({}, ApplicationChannelEnum.FORM);
+      const email = await applied({}, ApplicationChannelEnum.EMAIL);
+      const untold = await applied({}, null);
+
+      await expect(listed({ channels: [ApplicationChannelEnum.FORM] })).resolves.toEqual([form.vacancyId]);
+      await expect(listed({ noChannel: true })).resolves.toEqual([untold.vacancyId]);
+      expect((await listed({ channels: [ApplicationChannelEnum.EMAIL], noChannel: true })).sort((left, right) => left - right)).toEqual(
+        [email.vacancyId, untold.vacancyId].sort((left, right) => left - right)
+      );
+      await expect(listed({})).resolves.toHaveLength(3);
+    });
+
+    it('sorts by the day of the status, of applied or by the company, and pages with the total of all', async () => {
+      const first = await applied({ vacancy_company: 'beta' }, null, '2026-11-10');
+      const second = await applied({ vacancy_company: 'Alpha' }, null, '2026-11-15');
+      const third = await applied({ vacancy_company: 'gamma' }, null, '2026-11-20');
+
+      await expect(listed({})).resolves.toEqual([third.vacancyId, second.vacancyId, first.vacancyId]);
+      await expect(listed({}, { sort: ApplicationSortEnum.COMPANY, order: SortOrderEnum.ASC })).resolves.toEqual([
+        second.vacancyId,
+        first.vacancyId,
+        third.vacancyId
+      ]);
+      await expect(listed({}, { sort: ApplicationSortEnum.APPLIED_AT, order: SortOrderEnum.ASC })).resolves.toEqual([
+        first.vacancyId,
+        second.vacancyId,
+        third.vacancyId
+      ]);
+
+      const page = await repository.findPage({}, { ...PAGE, page: 2, pageSize: 2 });
+
+      expect(page.total).toBe(3);
+      expect(page.applications.map(row => row.vacancyId)).toEqual([first.vacancyId]);
+    });
+
+    it('answers an empty page with a total of zero', async () => {
+      await expect(repository.findPage({}, PAGE)).resolves.toEqual({ total: 0, applications: [] });
+    });
+  });
+
+  describe('resumes', () => {
+    it('finds the current resumes that fit, fit before almost, a no_fit and an older version left out', async () => {
+      const vacancyId = (await insertVacancy(database, sourceId, { vacancy_stage: VacancyStageEnum.EXTRACTED })).vacancy_id;
+      const almost = await insertProfileWithResume(database, 'lead');
+      const fit = await insertProfileWithResume(database, 'developer');
+      const noFit = await insertProfileWithResume(database, 'cook');
+      const older = await insertResume(database, fit.profileId, { isCurrent: false });
+
+      await insertMatch(database, vacancyId, almost.resumeId, { vacancy_match_verdict: VacancyMatchVerdictEnum.ALMOST });
+      await insertMatch(database, vacancyId, fit.resumeId, { vacancy_match_verdict: VacancyMatchVerdictEnum.FIT });
+      await insertMatch(database, vacancyId, noFit.resumeId, { vacancy_match_verdict: VacancyMatchVerdictEnum.NO_FIT });
+      await insertMatch(database, vacancyId, older, { vacancy_match_verdict: VacancyMatchVerdictEnum.FIT });
+
+      await expect(repository.findFittingResumes(vacancyId)).resolves.toMatchObject([
+        {
+          profileId: fit.profileId,
+          profile: 'developer',
+          verdict: VacancyMatchVerdictEnum.FIT,
+          resumeId: fit.resumeId,
+          fileName: 'cv.pdf'
+        },
+        { profileId: almost.profileId, profile: 'lead', verdict: VacancyMatchVerdictEnum.ALMOST, resumeId: almost.resumeId }
+      ]);
+    });
+
+    it('finds the current resume of a profile, none for a profile without one', async () => {
+      const { profileId, resumeId } = await insertProfileWithResume(database, 'developer');
+      const [empty] = await database.db.insert(profiles).values({ profile_name: 'cook', profile_preferences: {} }).returning();
+
+      await insertResume(database, profileId, { isCurrent: false });
+
+      await expect(repository.findCurrentResumeId(profileId)).resolves.toBe(resumeId);
+      await expect(repository.findCurrentResumeId(empty?.profile_id ?? 0)).resolves.toBeUndefined();
+    });
+
+    it('finds the profile and the file of a resume version', async () => {
+      const { resumeId } = await insertProfileWithResume(database, 'developer');
+
+      await expect(repository.findResume(resumeId)).resolves.toEqual({ resumeId, profile: 'developer', fileName: 'cv.pdf' });
+      await expect(repository.findResume(999_999)).resolves.toBeUndefined();
+    });
+
+    it('keeps the application when its resume version is deleted, the resume gone', async () => {
+      const vacancyId = (await insertVacancy(database, sourceId)).vacancy_id;
+      const { resumeId } = await insertProfileWithResume(database, 'developer');
+      const { applicationId } = await repository.create({ vacancyId, resumeId, channel: null, today: '2026-11-20' });
+
+      await database.db.delete(resumes).where(eq(resumes.resume_id, resumeId));
+
+      await expect(repository.findOne(applicationId)).resolves.toMatchObject({ resumeId: null });
+    });
+  });
+});

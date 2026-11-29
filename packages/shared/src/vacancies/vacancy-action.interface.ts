@@ -1,3 +1,4 @@
+import type { ApplicationChannelEnum } from '../applications/application-channel.enum.js';
 import type { VacancyActionKindEnum } from './vacancy-action-kind.enum.js';
 
 /**
@@ -10,6 +11,20 @@ export interface IVacancyActionRequest {
    * @var {VacancyActionKindEnum}
    */
   readonly kind: VacancyActionKindEnum;
+
+  /**
+   * How the application was sent — only with `applied`
+   *
+   * @var {ApplicationChannelEnum}
+   */
+  readonly channel?: ApplicationChannelEnum;
+
+  /**
+   * Profile whose resume went with the application — only with `applied`
+   *
+   * @var {number}
+   */
+  readonly profileId?: number;
 }
 
 /**
@@ -29,4 +44,11 @@ export interface IVacancyActionAnswer {
    * @var {boolean}
    */
   readonly recorded: boolean;
+
+  /**
+   * The application of the vacancy, once `applied` was chosen
+   *
+   * @var {number | null}
+   */
+  readonly applicationId: number | null;
 }

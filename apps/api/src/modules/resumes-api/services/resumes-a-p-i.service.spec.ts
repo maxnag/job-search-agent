@@ -218,12 +218,13 @@ describe('ResumesAPIService (unit)', () => {
         uploadedAt: new Date('2026-11-28T07:00:00Z'),
         isCurrent: true,
         experienceYears: 12.5,
-        model: 'claude-haiku-5-5'
+        model: 'claude-haiku-5-5',
+        hasContacts: true
       }
     ]);
     list.findProfileNames.mockResolvedValue(['developer']);
 
-    await expect(subjectUnderTest.findVersions()).resolves.toMatchObject([{ uploadedAt: '2026-11-28T07:00:00.000Z' }]);
+    await expect(subjectUnderTest.findVersions()).resolves.toMatchObject([{ uploadedAt: '2026-11-28T07:00:00.000Z', hasContacts: true }]);
     await expect(subjectUnderTest.findProfiles()).resolves.toEqual(['developer']);
   });
 });

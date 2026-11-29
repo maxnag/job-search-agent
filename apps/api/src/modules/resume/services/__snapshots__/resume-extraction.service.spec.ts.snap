@@ -8,6 +8,9 @@ years — only names and dates as the resume writes them.
   years, their skills, and what they did in each job. A manual, an article, a vacancy, a letter, a book or any other
   document is not a resume: answer \`false\` and leave every list empty.
 
+- \`name\` — the full name of the person, as the header of the resume writes it; \`city\` — the city they live in, as
+  the resume gives it (a city only, no country or address). Null when the resume does not say.
+
 - \`positions\` — every job, in the resume's order:
   - \`title\`, \`company\`;
   - \`start\`, \`end\` as \`YYYY\` or \`YYYY-MM\`; \`end\` is null for a current job; null when the resume gives no date;
@@ -24,6 +27,6 @@ years — only names and dates as the resume writes them.
 - \`languages\` — spoken languages with the ISO 639-1 \`code\` and the \`level\`: \`native\`, \`fluent\`, \`professional\`,
   \`intermediate\` or \`basic\` (elementary proficiency is \`basic\`).
 
-Do not invent skills, dates or languages that are not in the resume.
+Do not invent a name, a city, skills, dates or languages that are not in the resume.
 "
 `;

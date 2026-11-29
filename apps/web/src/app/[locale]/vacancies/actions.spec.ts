@@ -1,7 +1,7 @@
 import { revalidatePath } from 'next/cache';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { VacancyActionKindEnum } from '@job-agent/shared';
+import { ApplicationChannelEnum, VacancyActionKindEnum } from '@job-agent/shared';
 
 import { recordVacancyAction } from '@/server/a-p-i-client';
 import { APIClientError } from '@/server/a-p-i-client.error';
@@ -43,14 +43,33 @@ describe('recordAction', () => {
   });
 
   it('sends the press to the API and renders the vacancies anew with the stored choice', async () => {
-    vi.mocked(recordVacancyAction).mockResolvedValue({ kind: VacancyActionKindEnum.APPLIED, recorded: true });
+    vi.mocked(recordVacancyAction).mockResolvedValue({ kind: VacancyActionKindEnum.APPLIED, recorded: true, applicationId: 12 });
 
     await expect(recordAction(BEFORE, press({ vacancyId: '7', kind: 'applied' }))).resolves.toEqual({
       kind: VacancyActionKindEnum.APPLIED,
       failed: false
     });
-    expect(recordVacancyAction).toHaveBeenCalledWith(7, VacancyActionKindEnum.APPLIED);
+    expect(recordVacancyAction).toHaveBeenCalledWith(7, { kind: VacancyActionKindEnum.APPLIED, channel: undefined, profileId: undefined });
     expect(revalidatePath).toHaveBeenCalledWith('/[locale]/vacancies', 'layout');
+    expect(revalidatePath).toHaveBeenCalledWith('/[locale]/applications', 'layout');
+  });
+
+  it('sends applied with the channel and the profile of the window; empty fields are not told', async () => {
+    vi.mocked(recordVacancyAction).mockResolvedValue({ kind: VacancyActionKindEnum.APPLIED, recorded: true, applicationId: 12 });
+
+    await recordAction(BEFORE, press({ vacancyId: '7', kind: 'applied', channel: 'email', profileId: '2' }));
+    await recordAction(BEFORE, press({ vacancyId: '7', kind: 'applied', channel: '', profileId: '' }));
+
+    expect(recordVacancyAction).toHaveBeenNthCalledWith(1, 7, {
+      kind: VacancyActionKindEnum.APPLIED,
+      channel: ApplicationChannelEnum.EMAIL,
+      profileId: 2
+    });
+    expect(recordVacancyAction).toHaveBeenNthCalledWith(2, 7, {
+      kind: VacancyActionKindEnum.APPLIED,
+      channel: undefined,
+      profileId: undefined
+    });
   });
 
   it('keeps the choice as it was and says so when the API fails', async () => {
@@ -62,7 +81,9 @@ describe('recordAction', () => {
 
   it.each([
     ['an unknown choice', { vacancyId: '7', kind: 'maybe' }],
-    ['a vacancy that is no number', { vacancyId: 'seven', kind: 'applied' }]
+    ['a vacancy that is no number', { vacancyId: 'seven', kind: 'applied' }],
+    ['an unknown channel', { vacancyId: '7', kind: 'applied', channel: 'ats' }],
+    ['a profile that is no number', { vacancyId: '7', kind: 'applied', profileId: 'lead' }]
   ])('sends nothing for %s', async (_case, fields) => {
     await expect(recordAction(BEFORE, press(fields))).resolves.toEqual({ ...BEFORE, failed: true });
     expect(recordVacancyAction).not.toHaveBeenCalled();
