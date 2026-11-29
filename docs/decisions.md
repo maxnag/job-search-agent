@@ -332,6 +332,12 @@ a path `robots.txt` forbids, a failed or missing page, a refused address leave t
 listing incomplete (ADR-019 amendment) — the first page was allowed and read. 403, 429 or a challenge on any page
 still stops the source
 
+**Amendment (2026-11-29) — the fetch mode is chosen by code:** a page added from the web or `sources:add` starts as
+`html`. A scan of an `html` source that finds no posting — no link, or none the LLM takes for a posting — reads the same
+page once more in the headless browser; postings there switch the source to `rendered` for good (one `log` line,
+`Source fetch mode switched`), none keep it `html` and it is tried again at its next empty scan. A failure of that
+reading keeps the plain HTML result. Code never switches a source back — `rendered` sees all that `html` sees
+
 ---
 
 ## ADR-018: Screen by title before extraction
@@ -430,6 +436,13 @@ links may point the crawler at the owner's machine or network (SSRF).
 - (−) Agents with tools (the browser and mail agents) need more: a domain allowlist in the tool code, a step and
   budget limit, and their output treated as data checked by code
 
+**Amendment (2026-11-29) — the connection goes to the checked address:** every `html` request, board API call and
+`robots.txt` read connects through one `undici` agent whose `lookup` resolves the host once, refuses it when any of its
+addresses is private (`PRIVATE_ADDRESS`) and hands the connection that very address — a host can no longer answer the
+check with a public address and the connection with a private one (DNS rebinding). The check before each request and
+each redirect hop stays, for a clear error. Chromium resolves names itself: a `rendered` page keeps the check of each
+of its requests, and rebinding between that check and the browser's own lookup remains possible there
+
 ---
 
 ## ADR-021: ATS boards through their APIs, companies found by web search
@@ -482,6 +495,10 @@ most `DISCOVER_MAX_CARDS` waiting; older proposed boards without a card wait in 
 source and queues its first scan. The card of a board decided in the web keeps its buttons unticked — the message id
 of a candidate card is not stored
 
+**Amendment (2026-11-29) — discovery reads the roles:** "No LLM in discovery" is replaced. The titles of the positions
+that pass by company and place go to the same `listing` step a scan uses; the LLM reads role and level, the rules of the
+profiles decide (ADR-002). A board where no wanted role is left is `empty`. When the LLM fails, the board is counted by
+company and place only, with a warning — a board is never lost to an LLM error
 
 ## ADR-022: Job-alert e-mails over IMAP, the kind told from the headers
 

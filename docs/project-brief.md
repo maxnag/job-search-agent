@@ -5,6 +5,8 @@
 The agent collects vacancies from websites and from e-mail subscriptions, structures them and sends
 Telegram cards. **The decision "fits / does not fit" belongs to the human, not to the agent.**
 
+How each part works, step by step: [flows.md](flows.md).
+
 - **Why:** real help with the job search, and a portfolio project (AI agents, MCP, queues)
 - **Geography:** Israel (priority — whole country, full-time / hybrid) and Ukraine (remote)
 - **Languages:** English (working), Ukrainian, Russian. Hebrew is weak, so vacancies with mandatory Hebrew are filtered out
