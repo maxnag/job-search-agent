@@ -40,10 +40,10 @@ const CARD: ApplicationCardType = {
  * @param {string} id
  * @param {Record<string, string>} [query]
  *
- * @returns {never}
+ * @returns {PageProps<'/[locale]/applications/[id]'>}
  */
-function propsFor(id: string, query: Record<string, string> = {}): never {
-  return { params: Promise.resolve({ locale: 'en', id }), searchParams: Promise.resolve(query) } as never;
+function propsFor(id: string, query: Record<string, string> = {}): PageProps<'/[locale]/applications/[id]'> {
+  return { params: Promise.resolve({ locale: 'en', id }), searchParams: Promise.resolve(query) };
 }
 
 /**
