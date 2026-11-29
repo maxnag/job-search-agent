@@ -4,6 +4,7 @@ import { Test, type TestingModule } from '@nestjs/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import {
+  ATSKindEnum,
   ApplicationChannelEnum,
   ApplicationStatusEnum,
   HebrewRequirementEnum,
@@ -17,6 +18,7 @@ import {
 
 import type { IApplicationRow } from '../../applications/interfaces/application-filter.interface.js';
 import { ApplicationRepository } from '../../applications/repositories/application.repository.js';
+import { ApplyFormService } from '../../apply-form/services/apply-form.service.js';
 import type { IJobsDBVacancy } from '../../jobs-db/interfaces/jobs-db-vacancy.interface.js';
 import { JobsDBRepository } from '../../jobs-db/repositories/jobs-db.repository.js';
 import { MatchRuleEnum } from '../../matching/enums/match-rule.enum.js';
@@ -86,6 +88,7 @@ describe('VacanciesAPIService (unit)', () => {
   let jobsDB: DeepMocked<JobsDBRepository>;
   let options: DeepMocked<VacancyFilterOptionsRepository>;
   let applications: DeepMocked<ApplicationRepository>;
+  let applyForm: DeepMocked<ApplyFormService>;
 
   beforeEach(async () => {
     applications = createMock<ApplicationRepository>();
@@ -96,9 +99,12 @@ describe('VacanciesAPIService (unit)', () => {
     report = createMock<VacancyReportRepository>();
     jobsDB = createMock<JobsDBRepository>();
     options = createMock<VacancyFilterOptionsRepository>();
+    applyForm = createMock<ApplyFormService>();
+    applyForm.findAutofill.mockResolvedValue(null);
     moduleFixture = await Test.createTestingModule({
       providers: [
         VacanciesAPIService,
+        { provide: ApplyFormService, useValue: applyForm },
         { provide: VacancyActionService, useValue: actions },
         { provide: PipelineEventsService, useValue: events },
         { provide: VacancyReportRepository, useValue: report },
@@ -284,7 +290,22 @@ describe('VacanciesAPIService (unit)', () => {
       expect(card.actions).toEqual([{ kind: VacancyActionKindEnum.APPLIED, at: '2026-11-20T10:00:00.000Z' }]);
       expect(card).toMatchObject({ source: 'Northwind', closedAt: null, firstSeenAt: '2026-11-20T10:00:00.000Z' });
       expect(card.application).toBeNull();
-      expect(card.apply).toEqual({ url: 'https://careers.example.com/jobs/7', channel: ApplicationChannelEnum.FORM, profiles: [] });
+      expect(card.apply).toEqual({
+        url: 'https://careers.example.com/jobs/7',
+        channel: ApplicationChannelEnum.FORM,
+        profiles: [],
+        autofill: null
+      });
+    });
+
+    it('tells the board whose form the agent can fill in', async () => {
+      jobsDB.findVacancy.mockResolvedValue(VACANCY);
+      jobsDB.findVacancyMatches.mockResolvedValue([]);
+      jobsDB.findVacancyActions.mockResolvedValue([]);
+      applyForm.findAutofill.mockResolvedValue({ ats: ATSKindEnum.LEVER });
+
+      await expect(subjectUnderTest.findOne(7)).resolves.toMatchObject({ apply: { autofill: { ats: ATSKindEnum.LEVER } } });
+      expect(applyForm.findAutofill).toHaveBeenCalledWith(7);
     });
 
     it('shows the application of the vacancy in short', async () => {
