@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.13.1](https://github.com/maxnag/job-search-agent/compare/v0.13.0...v0.13.1) (2026-11-29)
+
+
+### Bug Fixes
+
+* listing step reuses what the LLM already read ([#43](https://github.com/maxnag/job-search-agent/issues/43)) ([7859b7a](https://github.com/maxnag/job-search-agent/commit/7859b7a9a363a855212989bd9022340834037ec6))
+
 ## [0.13.0](https://github.com/maxnag/job-search-agent/compare/v0.12.0...v0.13.0) (2026-11-29)
 
 
