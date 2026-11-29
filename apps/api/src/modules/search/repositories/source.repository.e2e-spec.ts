@@ -75,6 +75,16 @@ describe('SourceRepository (e2e)', () => {
     expect(row?.source_last_scan_at).toBeInstanceOf(Date);
   });
 
+  it('changes how the pages of one source are fetched, the others untouched', async () => {
+    const page = await insertSource(database);
+    const other = await insertSource(database);
+
+    await repository.setFetchMode(page.source_id, SourceFetchModeEnum.RENDERED);
+
+    await expect(repository.findOne(page.source_id)).resolves.toMatchObject({ source_fetch_mode: SourceFetchModeEnum.RENDERED });
+    await expect(repository.findOne(other.source_id)).resolves.toMatchObject({ source_fetch_mode: SourceFetchModeEnum.HTML });
+  });
+
   it('records a failure, keeping the status unless one is given', async () => {
     const source = await insertSource(database);
 

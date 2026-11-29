@@ -17,6 +17,7 @@ import { SourceScanOutcomeEnum } from '../enums/source-scan-outcome.enum.js';
 import { listingSkipReason } from '../helpers/listing-filter.helper.js';
 import { planListingScan } from '../helpers/listing-scan.helper.js';
 import type { IListingExtraction } from '../interfaces/listing-extraction.interface.js';
+import type { IListingLinks } from '../interfaces/listing-links.interface.js';
 import type { IListingMemory } from '../interfaces/listing-memory.interface.js';
 import type { IProfilePreferencesEntry } from '../interfaces/profile-preferences-entry.interface.js';
 import type { IScanSourceJob } from '../interfaces/scan-source-job.interface.js';
@@ -210,14 +211,81 @@ export class SourceScanOrchestrator {
       return this.summary(source.source_id, SourceScanOutcomeEnum.BLOCKED);
     }
 
-    return this.processListing(source, async () =>
-      this.listingExtractionService.extract(
-        listing,
-        source.source_name,
-        await this.listingMemory(
-          source.source_id,
-          listing.candidates.map(candidate => candidate.url)
-        )
+    return this.processListing(source, async () => this.readCareerPage(source, listing));
+  }
+
+  /**
+   * Read the links of a career page. A plain HTML page in which no posting was found is opened once in the browser:
+   * the list of a page drawn by its scripts is there only — when postings show up, the source is fetched so from now
+   * on. A page with no posting in the browser either stays plain HTML and is tried again at its next empty scan
+   *
+   * @param {SourceRowType} source
+   * @param {IListingLinks} listing
+   *
+   * @throws {Error} `LLM_OUTPUT_SCHEMA_INVALID` or a transient LLM / database error of the plain HTML reading
+   *
+   * @returns {Promise<IListingExtraction>}
+   */
+  private async readCareerPage(source: SourceRowType, listing: IListingLinks): Promise<IListingExtraction> {
+    const read = await this.readLinks(source, listing);
+
+    if (source.source_fetch_mode !== SourceFetchModeEnum.HTML || read.positions.length > 0) {
+      return read;
+    }
+
+    return (await this.readRendered(source)) ?? read;
+  }
+
+  /**
+   * Read the page of a plain HTML source in the browser; positions found there switch the source to `rendered`. Any
+   * failure keeps the source as it is — the plain HTML reading stands
+   *
+   * @param {SourceRowType} source
+   *
+   * @returns {Promise<IListingExtraction | undefined>}
+   */
+  private async readRendered(source: SourceRowType): Promise<IListingExtraction | undefined> {
+    try {
+      const read = await this.readLinks(source, await this.listingPagesService.read(source.source_url, SourceFetchModeEnum.RENDERED));
+
+      if (read.positions.length === 0) {
+        this.logger.debug({ message: 'Rendered page has no positions either', sourceId: source.source_id });
+
+        return undefined;
+      }
+
+      await this.sourceRepository.setFetchMode(source.source_id, SourceFetchModeEnum.RENDERED);
+      this.logger.log({
+        message: 'Source fetch mode switched',
+        sourceId: source.source_id,
+        from: SourceFetchModeEnum.HTML,
+        to: SourceFetchModeEnum.RENDERED,
+        positions: read.positions.length
+      });
+
+      return read;
+    } catch (error) {
+      this.logger.warn({ message: 'Rendered page not read', sourceId: source.source_id, reason: (error as Error).message });
+
+      return undefined;
+    }
+  }
+
+  /**
+   * Let the LLM pick the postings among the links of a listing, with what earlier scans read of them
+   *
+   * @param {SourceRowType} source
+   * @param {IListingLinks} listing
+   *
+   * @returns {Promise<IListingExtraction>}
+   */
+  private async readLinks(source: SourceRowType, listing: IListingLinks): Promise<IListingExtraction> {
+    return this.listingExtractionService.extract(
+      listing,
+      source.source_name,
+      await this.listingMemory(
+        source.source_id,
+        listing.candidates.map(candidate => candidate.url)
       )
     );
   }

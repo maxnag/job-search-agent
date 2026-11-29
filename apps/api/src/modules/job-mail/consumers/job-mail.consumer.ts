@@ -1,11 +1,13 @@
-import { OnWorkerEvent, Processor, WorkerHost } from '@nestjs/bullmq';
+import { OnWorkerEvent, Processor } from '@nestjs/bullmq';
 import { Logger } from '@nestjs/common';
 import { type Job, UnrecoverableError } from 'bullmq';
 
 import { JobNameEnum } from '@job-agent/shared';
 
+import { QueueWorkerHost } from '../../queues/consumers/queue-worker.host.js';
 import { toJobError } from '../../queues/helpers/job-error.helper.js';
 import { logJobFailure } from '../../queues/helpers/job-failure.helper.js';
+import { RedisService } from '../../redis/services/redis.service.js';
 import { PipelineEventsService } from '../../vacancies/services/pipeline-events.service.js';
 import type { IJobMailReadSummary } from '../interfaces/job-mail-read-summary.interface.js';
 import { JobMailReadOrchestrator } from '../services/job-mail-read.orchestrator.js';
@@ -23,7 +25,7 @@ const AUTH_FAILED_CODE = 'JOB_MAIL_AUTH_FAILED';
  * the owner once — a retry every half hour would only be refused again
  */
 @Processor('email', { concurrency: 1 })
-export class JobMailConsumer extends WorkerHost {
+export class JobMailConsumer extends QueueWorkerHost {
   /**
    * Logger
    *
@@ -35,13 +37,15 @@ export class JobMailConsumer extends WorkerHost {
    * @param {JobMailReadOrchestrator} jobMailReadOrchestrator
    * @param {PipelineEventsService} pipelineEventsService
    * @param {JobMailScheduler} jobMailScheduler
+   * @param {RedisService} redisService
    */
   constructor(
     private readonly jobMailReadOrchestrator: JobMailReadOrchestrator,
     private readonly pipelineEventsService: PipelineEventsService,
-    private readonly jobMailScheduler: JobMailScheduler
+    private readonly jobMailScheduler: JobMailScheduler,
+    redisService: RedisService
   ) {
-    super();
+    super(redisService);
   }
 
   /**

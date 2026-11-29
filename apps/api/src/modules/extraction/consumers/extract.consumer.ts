@@ -1,4 +1,4 @@
-import { OnWorkerEvent, Processor, WorkerHost } from '@nestjs/bullmq';
+import { OnWorkerEvent, Processor } from '@nestjs/bullmq';
 import { Logger, OnApplicationBootstrap } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { type Job, UnrecoverableError } from 'bullmq';
@@ -6,8 +6,10 @@ import { type Job, UnrecoverableError } from 'bullmq';
 import { JobNameEnum } from '@job-agent/shared';
 
 import type { IEnv } from '../../../config/env.schema.js';
+import { QueueWorkerHost } from '../../queues/consumers/queue-worker.host.js';
 import { toJobError } from '../../queues/helpers/job-error.helper.js';
 import { logJobFailure } from '../../queues/helpers/job-failure.helper.js';
+import { RedisService } from '../../redis/services/redis.service.js';
 import type { IVacancyJob } from '../../vacancies/interfaces/vacancy-job.interface.js';
 import type { IVacancyExtractionSummary } from '../interfaces/vacancy-extraction-summary.interface.js';
 import { VacancyExtractionOrchestrator } from '../services/vacancy-extraction.orchestrator.js';
@@ -16,7 +18,7 @@ import { VacancyExtractionOrchestrator } from '../services/vacancy-extraction.or
  * Worker of the `extract` queue; its concurrency is `EXTRACT_CONCURRENCY` — 1 for Ollama, more for the cloud
  */
 @Processor('extract')
-export class ExtractConsumer extends WorkerHost implements OnApplicationBootstrap {
+export class ExtractConsumer extends QueueWorkerHost implements OnApplicationBootstrap {
   /**
    * Logger
    *
@@ -27,12 +29,14 @@ export class ExtractConsumer extends WorkerHost implements OnApplicationBootstra
   /**
    * @param {VacancyExtractionOrchestrator} vacancyExtractionOrchestrator
    * @param {ConfigService<IEnv, true>} configService
+   * @param {RedisService} redisService
    */
   constructor(
     private readonly vacancyExtractionOrchestrator: VacancyExtractionOrchestrator,
-    private readonly configService: ConfigService<IEnv, true>
+    private readonly configService: ConfigService<IEnv, true>,
+    redisService: RedisService
   ) {
-    super();
+    super(redisService);
   }
 
   /**

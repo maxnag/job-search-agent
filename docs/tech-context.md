@@ -17,6 +17,7 @@ ranges, the lockfile holds the versions below. Peer compatibility was checked by
 | Resume parsing | `unpdf` (PDF text layer) | 2.2.1 | host |
 | LLM | Anthropic SDK / Ollama client | 1.8.0 / 0.6.4 | API / host (Mac) |
 | Browser | Playwright (Chromium), cheerio | 1.65.1, 1.2.0 | host |
+| HTTP of the crawler | `undici` — an `Agent` whose `lookup` refuses a private address (ADR-020) | 7.30.2 | host |
 | Mail | `imapflow` (IMAP, read-only by code), `mailparser` (MIME) | 2.12.1, 3.14.5 | host |
 | Telegram | grammY | 1.46.0 | API |
 | Command output | `cli-table3` (tables), `util.styleText` of Node (colours) | 0.6.5 | host |

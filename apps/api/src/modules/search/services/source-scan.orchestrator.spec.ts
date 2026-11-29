@@ -447,6 +447,73 @@ describe('SourceScanOrchestrator (unit)', () => {
       expect(warn).toHaveBeenCalledWith(expect.objectContaining({ message: 'Listing has no positions, nothing closed' }));
     });
   });
+  describe('scan — a page whose list its scripts draw', () => {
+    const EMPTY = { pages: 1, links: 4, positions: [], reused: 0, ignoredURLs: [], notPostings: [], gaps: [] };
+    const RENDERED_LISTING: IListingLinks = { ...LISTING, pages: 1 };
+    const RENDERED_READ = { ...EMPTY, links: 9, positions: [BACKEND] };
+
+    it('reads a plain HTML page with no posting once in the browser and switches the source when postings show there', async () => {
+      const logSpy = vi.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
+
+      pages.read.mockResolvedValueOnce(LISTING).mockResolvedValueOnce(RENDERED_LISTING);
+      listing.extract.mockResolvedValueOnce(EMPTY).mockResolvedValueOnce(RENDERED_READ);
+
+      const summary = await subjectUnderTest.scan({ sourceId: 1 });
+
+      expect(pages.read).toHaveBeenNthCalledWith(1, SOURCE.source_url, SourceFetchModeEnum.HTML);
+      expect(pages.read).toHaveBeenNthCalledWith(2, SOURCE.source_url, SourceFetchModeEnum.RENDERED);
+      expect(listing.extract).toHaveBeenLastCalledWith(RENDERED_LISTING, 'Northwind', expect.anything());
+      expect(sources.setFetchMode).toHaveBeenCalledWith(1, SourceFetchModeEnum.RENDERED);
+      expect(logSpy).toHaveBeenCalledWith({
+        message: 'Source fetch mode switched',
+        sourceId: 1,
+        from: SourceFetchModeEnum.HTML,
+        to: SourceFetchModeEnum.RENDERED,
+        positions: 1
+      });
+      expect(summary).toMatchObject({ links: 9, positions: 1 });
+    });
+
+    it('keeps a page with no posting in the browser either as plain HTML', async () => {
+      pages.read.mockResolvedValueOnce(LISTING).mockResolvedValueOnce(RENDERED_LISTING);
+      listing.extract.mockResolvedValue(EMPTY);
+
+      const summary = await subjectUnderTest.scan({ sourceId: 1 });
+
+      expect(sources.setFetchMode).not.toHaveBeenCalled();
+      expect(summary).toMatchObject({ outcome: SourceScanOutcomeEnum.SCANNED, links: 4, positions: 0 });
+    });
+
+    it('keeps the plain HTML reading when the browser fails, and warns', async () => {
+      const warnSpy = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+
+      pages.read.mockResolvedValueOnce(LISTING).mockRejectedValueOnce(new Error('browserType.launch: Executable does not exist'));
+      listing.extract.mockResolvedValue(EMPTY);
+
+      await expect(subjectUnderTest.scan({ sourceId: 1 })).resolves.toMatchObject({ outcome: SourceScanOutcomeEnum.SCANNED, positions: 0 });
+      expect(sources.setFetchMode).not.toHaveBeenCalled();
+      expect(sources.markFailed).not.toHaveBeenCalled();
+      expect(warnSpy).toHaveBeenCalledWith({
+        message: 'Rendered page not read',
+        sourceId: 1,
+        reason: 'browserType.launch: Executable does not exist'
+      });
+    });
+
+    it.each([
+      ['a plain HTML page that shows its postings', SourceFetchModeEnum.HTML, [BACKEND]],
+      ['a rendered page with no posting', SourceFetchModeEnum.RENDERED, []]
+    ])('never opens %s in the browser again', async (_case, mode, positions) => {
+      sources.findOne.mockResolvedValue({ ...SOURCE, source_fetch_mode: mode });
+      listing.extract.mockResolvedValue({ ...EMPTY, positions });
+
+      await subjectUnderTest.scan({ sourceId: 1 });
+
+      expect(pages.read).toHaveBeenCalledTimes(1);
+      expect(sources.setFetchMode).not.toHaveBeenCalled();
+    });
+  });
+
   describe('scan — readings of earlier scans', () => {
     const DAY_MS = 86_400_000;
     const ABOUT = { url: 'https://careers.example.com/about', hash: 'a'.repeat(64) };

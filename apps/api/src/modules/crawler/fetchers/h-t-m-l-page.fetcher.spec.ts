@@ -8,10 +8,24 @@ import { SourceFetchModeEnum } from '@job-agent/shared';
 import { createConfigMock } from '../../../../test/config-service.mock.js';
 import { CrawlErrorCodeEnum } from '../enums/crawl-error-code.enum.js';
 import { CrawlError } from '../errors/crawl.error.js';
+import { publicLookup } from '../helpers/public-lookup.helper.js';
 import { AddressGuardService } from '../services/address-guard.service.js';
 import { HTMLPageFetcher } from './h-t-m-l-page.fetcher.js';
 
 const USER_AGENT = 'Mozilla/5.0 (fictional)';
+
+const undici = vi.hoisted(() => ({ fetch: vi.fn<typeof fetch>(), close: vi.fn(), agentOptions: vi.fn() }));
+
+vi.mock('undici', () => ({
+  fetch: undici.fetch,
+  Agent: class {
+    close = undici.close;
+
+    constructor(options: unknown) {
+      undici.agentOptions(options);
+    }
+  }
+}));
 
 /**
  * A redirect answer
@@ -29,13 +43,13 @@ describe('HTMLPageFetcher (unit)', () => {
   let moduleFixture: TestingModule;
   let subjectUnderTest: HTMLPageFetcher;
   let guard: DeepMocked<AddressGuardService>;
-  let fetchMock: ReturnType<typeof vi.fn<typeof fetch>>;
+  const fetchMock = undici.fetch;
 
   beforeEach(async () => {
     guard = createMock<AddressGuardService>();
     guard.assertPublic.mockResolvedValue();
-    fetchMock = vi.fn<typeof fetch>();
-    vi.stubGlobal('fetch', fetchMock);
+    fetchMock.mockReset();
+    undici.close.mockReset();
     moduleFixture = await Test.createTestingModule({
       providers: [
         HTMLPageFetcher,
@@ -48,7 +62,6 @@ describe('HTMLPageFetcher (unit)', () => {
   });
 
   afterEach(async () => {
-    vi.unstubAllGlobals();
     await moduleFixture.close();
   });
 
@@ -147,5 +160,32 @@ describe('HTMLPageFetcher (unit)', () => {
     fetchMock.mockRejectedValue(new TypeError('fetch failed'));
 
     await expect(subjectUnderTest.fetch(new URL('https://careers.example.com/jobs'))).rejects.toThrow('fetch failed');
+  });
+
+  it('connects through an agent that resolves each host once and refuses a private address', async () => {
+    fetchMock.mockResolvedValue(new Response('<html>Jobs</html>', { status: 200 }));
+
+    await subjectUnderTest.fetch(new URL('https://careers.example.com/jobs'));
+
+    expect(undici.agentOptions).toHaveBeenCalledWith({ connect: { lookup: publicLookup } });
+    expect(fetchMock.mock.calls[0]?.[1]).toHaveProperty('dispatcher');
+  });
+
+  it('answers PRIVATE_ADDRESS when the host resolves to a private address at the connection', async () => {
+    fetchMock.mockRejectedValue(
+      new TypeError('fetch failed', {
+        cause: new CrawlError(CrawlErrorCodeEnum.PRIVATE_ADDRESS, 'rebound.example.com resolves to 10.0.0.5')
+      })
+    );
+
+    await expect(subjectUnderTest.fetch(new URL('https://rebound.example.com/jobs'))).rejects.toMatchObject({
+      code: CrawlErrorCodeEnum.PRIVATE_ADDRESS
+    });
+  });
+
+  it('closes its connections on shutdown', async () => {
+    await subjectUnderTest.onApplicationShutdown();
+
+    expect(undici.close).toHaveBeenCalled();
   });
 });

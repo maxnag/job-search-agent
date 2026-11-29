@@ -1,5 +1,6 @@
 import { RoleFamilyEnum, WorkModeEnum } from '@job-agent/shared';
 
+import { ATS_ADDRESSES } from '../../ats/helpers/a-t-s-board.helper.js';
 import type { IProfilePreferencesEntry } from '../../search/interfaces/profile-preferences-entry.interface.js';
 
 /**
@@ -7,7 +8,7 @@ import type { IProfilePreferencesEntry } from '../../search/interfaces/profile-p
  *
  * @type {readonly string[]}
  */
-export const ATS_BOARD_SITES: readonly string[] = ['comeet.com/jobs', 'job-boards.greenhouse.io', 'jobs.lever.co'];
+export const ATS_BOARD_SITES: readonly string[] = ATS_ADDRESSES.map(addresses => addresses.searchSite);
 
 /**
  * Words a board title of a role family is found by; null for the families a search would not find well

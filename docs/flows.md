@@ -1,0 +1,255 @@
+# How it works — flows from end to end
+
+Each diagram names the real queue, job, LLM step, environment variable or file, so a box can be found in the code.
+Decisions behind them: [decisions.md](decisions.md); goals and data model: [project-brief.md](project-brief.md).
+
+1. [The whole picture](#1-the-whole-picture)
+2. [Discovery — how company boards are found](#2-discovery--how-company-boards-are-found)
+3. [Scan of a source](#3-scan-of-a-source)
+4. [Job-alert e-mails](#4-job-alert-e-mails)
+5. [Where the LLM works — and where it never does](#5-where-the-llm-works--and-where-it-never-does)
+6. [Extraction, matching and Telegram cards](#6-extraction-matching-and-telegram-cards)
+7. [Applying](#7-applying)
+
+## 1. The whole picture
+
+Two channels bring vacancies in; both end in one extraction step, one set of rules and one card. Four BullMQ queues
+carry the work; schedules are Job Schedulers in Redis.
+
+```mermaid
+flowchart LR
+  subgraph In["Where vacancies come from"]
+    pages["Career pages and ATS boards<br/>(sources: html · rendered · ats)"]
+    mail["Job-alert e-mails<br/>(IMAP, read-only)"]
+    brave["Brave web search<br/>(discovery)"]
+  end
+
+  subgraph Queues["BullMQ queues (Redis)"]
+    search[["search<br/>scan-sources · scan-source · discover-sources"]]
+    email[["email<br/>read-job-mail"]]
+    extract[["extract<br/>extract-vacancy"]]
+    notify[["notify<br/>vacancy-matched · vacancy-closed · source-candidate …"]]
+  end
+
+  db[("PostgreSQL<br/>sources · vacancies · vacancy_matches<br/>resumes · applications · source_candidates")]
+  tg["Telegram card<br/>Interested · Skip · Applied"]
+  web["Web UI (Next.js)<br/>the only door to the API"]
+  mcp["MCP server jobs-db<br/>(Claude Code / Desktop)"]
+  owner(("Owner"))
+
+  pages --> search
+  brave --> search
+  mail --> email
+  search -->|"new links"| extract
+  email -->|"new links"| extract
+  extract -->|"extraction + rules"| db
+  extract -->|"fit / almost"| notify
+  notify --> tg --> owner
+  owner -->|"choice"| tg
+  owner --> web
+  owner --> mcp
+  web --> db
+  mcp --> db
+```
+
+- `scan-sources` every `SEARCH_INTERVAL_HOURS` (± `SEARCH_JITTER_MINUTES`) queues one `scan-source` per source;
+  `discover-sources` runs by `DISCOVER_CRON`; `read-job-mail` every `JOB_MAIL_INTERVAL_MINUTES`; `notify-pending`
+  every `NOTIFY_SWEEP_MINUTES` picks up cards not sent yet
+- `extract` runs `EXTRACT_CONCURRENCY` jobs at once (`1` for Ollama); `notify` sends one message a second
+- The web, Telegram and MCP store a choice the same way; it is ticked under every card of the vacancy (ADR-026)
+
+## 2. Discovery — how company boards are found
+
+Code builds web queries from the profiles, keeps only the boards a result leads to, reads each board through its
+public API and stores the ones with wanted positions as candidates. Search results themselves are never stored.
+
+```mermaid
+flowchart TD
+  start(["discover-sources<br/>(DISCOVER_CRON or sources:discover)"]) --> profiles["Profiles: places, work modes, role families"]
+  profiles --> queries["Queries: site:‹board host› ‹country› ‹role›<br/>discovery-query.helper.ts · ATS_BOARD_SITES<br/>at most DISCOVER_MAX_QUERIES"]
+  queries --> brave["Brave Search API<br/>(BRAVE_SEARCH_API_KEY)"]
+  brave --> parse["Each result URL → its board<br/>parseATSBoard · *_ADDRESSES of each client"]
+  parse --> known{"Already a source,<br/>or a candidate checked<br/>within DISCOVER_RECHECK_DAYS?"}
+  known -->|yes| skip(["skipped"])
+  known -->|no| read["Read the board through its API<br/>(Greenhouse · Lever · Comeet client,<br/>DISCOVER_BOARD_TIMEOUT_MS)"]
+  read --> place["Code: company, country and work mode<br/>(positionPlaces · listingSkipReason)"]
+  place --> role["LLM step listing: role and level of the titles left<br/>code decides — role and level rules"]
+  role -->|"LLM failed"| placeOnly["counted by place only (warn)"]
+  role --> count{"Wanted positions > 0?"}
+  placeOnly --> count
+  count -->|no| empty[("source_candidates: empty")]
+  count -->|yes| proposed[("source_candidates: proposed<br/>with example titles")]
+  proposed --> card["Telegram card: Add as a source / Ignore<br/>(at most DISCOVER_MAX_CARDS waiting)"]
+  proposed --> webTab["Web: tab Candidates"]
+  card --> decide(("Owner decides"))
+  webTab --> decide
+  decide -->|add| source[("sources: ats")]
+```
+
+## 3. Scan of a source
+
+One `scan-source` job per source. The crawler is polite (ADR-017): `robots.txt`, one request at a time per host, a
+random pause after each, and it stops a source on 403 / 429 / a captcha. No request reaches a private address
+(ADR-020): the address is checked before a request and resolved once for the connection itself.
+
+```mermaid
+flowchart TD
+  job(["scan-source"]) --> mode{"source_fetch_mode"}
+
+  mode -->|ats| api["Board API<br/>Greenhouse · Lever · Comeet client<br/>pause CRAWL_API_DELAY_*"]
+  api --> codeATS["Code: company, place, work mode<br/>from the system's own fields"]
+  codeATS --> memATS{"Known position,<br/>same title?"}
+  memATS -->|yes| reuse["role and level from the database"]
+  memATS -->|no| llmTitles["LLM step listing: role and level of the titles"]
+
+  mode -->|html| html["Fetch the page<br/>(undici, guarded lookup, HTTP_TIMEOUT_MS)"]
+  mode -->|rendered| rendered["Headless Chromium<br/>scroll up to RENDER_MAX_SCROLLS"]
+  html --> pages["Next pages of a numbered list<br/>up to LISTING_MAX_PAGES"]
+  rendered --> pages
+  pages --> links["Links, numbered; hidden elements dropped<br/>up to LISTING_MAX_LINKS"]
+  links --> memory{"Link known?<br/>vacancy / not a posting<br/>(listing_links, LISTING_LINK_FORGET_DAYS)"}
+  memory -->|known| reuseLinks["reused without the LLM"]
+  memory -->|new| llmLinks["LLM step listing:<br/>which numbers are postings,<br/>title · role · level · place"]
+
+  llmLinks --> zero{"html and 0 postings?"}
+  reuseLinks --> zero
+  zero -->|yes| probe["Open the same page once in Chromium"]
+  probe -->|"postings found"| switch["source switched to rendered<br/>(log: Source fetch mode switched)"]
+  probe -->|"none / failure"| stay["stays html,<br/>tried again at the next empty scan"]
+  zero -->|no| screen
+
+  switch --> screen
+  stay --> screen
+  reuse --> screen
+  llmTitles --> screen
+  screen["Code screens each position by the profiles<br/>place · work mode · role · level · excluded company<br/>(listing-filter.helper.ts)"]
+  screen --> dedup["Dedup by URL and by company + title within a country"]
+  dedup --> write[("vacancies: new → listed, screened out → skipped")]
+  write --> close{"Listing complete?<br/>(no pagination / link / scroll gap)"}
+  close -->|yes| closeGone["Open vacancies gone from it → closed"]
+  close -->|no| keep["Nothing closed; unseen ones rechecked<br/>after VACANCY_RECHECK_HOURS"]
+  write --> queue[["extract: extract-vacancy for the listed ones"]]
+```
+
+- A refusal (`robots.txt`, 403, 429, a captcha) marks the source `blocked` / `blocked_by_robots` and sends a card;
+  any other failure keeps its status for the next scan
+- A source is added from the web or `sources:add`: a board link becomes `ats`, any other page `html`
+
+## 4. Job-alert e-mails
+
+The mailbox is read, never changed (ADR-022). The LLM sees only the headers of an e-mail; only a job alert has its body
+fetched, and it is read like a listing.
+
+```mermaid
+flowchart TD
+  job(["read-job-mail<br/>every JOB_MAIL_INTERVAL_MINUTES"]) --> window["IMAP, read-only: the last JOB_MAIL_LOOKBACK_HOURS<br/>at most JOB_MAIL_MAX_MESSAGES"]
+  window --> seen{"Message-ID in job_mail_messages?"}
+  seen -->|yes| skip(["skipped"])
+  seen -->|no| triage["LLM step mail: the kind, from the headers only<br/>(prompt job-mail-triage.md)"]
+  triage -->|"not a job alert"| record[("job_mail_messages: its kind; body never fetched")]
+  triage -->|"job alert"| body["Fetch the body of that e-mail"]
+  body --> links["Its links, numbered"]
+  links --> llm["LLM step listing: which are postings"]
+  llm --> screen["Code screens by the profiles"]
+  screen --> host{"Link to LinkedIn or Glassdoor?"}
+  host -->|no| vacancy[("vacancies under the source of the sender domain")]
+  host -->|yes| lookup["Never opened (ADR-003):<br/>the same position looked up on the company's ATS board through Brave"]
+  lookup -->|found| vacancy
+  lookup -->|"not found"| wait["waits as listed, looked up again after<br/>JOB_MAIL_TEXT_RECHECK_DAYS — no card until found"]
+  vacancy --> queue[["extract: extract-vacancy"]]
+```
+
+## 5. Where the LLM works — and where it never does
+
+The LLM reads text and returns JSON; code decides everything else. The provider is chosen by `LLM_PROVIDER`
+(`ollama` on the Mac, or Claude Haiku in the cloud), never by code; each step has its model and parameters in the
+table `llm_settings`.
+
+```mermaid
+flowchart LR
+  subgraph Steps["LLM steps (LLMStepEnum)"]
+    resume["resume<br/>resume-extract.md"]
+    listing["listing<br/>vacancy-listing.md"]
+    mail["mail<br/>job-mail-triage.md"]
+    extractStep["extract<br/>vacancy-extract.md"]
+  end
+
+  cv["cv:import / web upload<br/>(PDF text)"] --> resume --> profile[("resumes: skills by kind and years,<br/>experience, languages, contacts")]
+  page["Numbered links of a listing,<br/>titles of a board"] --> listing --> picks["postings, title, role, level, place"]
+  headers["Headers of an e-mail"] --> mail --> kind["job alert / recruiter / other"]
+  text["Text of a vacancy page<br/>(VACANCY_TEXT_MAX_CHARS)"] --> extractStep --> facts[("vacancies: summary, languages,<br/>frameworks, years, Hebrew, level")]
+
+  picks --> code["Code: filters, rules, verdicts"]
+  facts --> code
+  profile --> code
+  code --> verdict["fit · almost · no_fit"]
+```
+
+| Guard | Where |
+|---|---|
+| Web text is fenced in the prompt, a closing tag inside it is removed | `fenceUntrusted` (`llm/helpers/untrusted-text.helper.ts`) |
+| A step that reads web text has no tools | every step — one request, one JSON answer |
+| Hidden elements are dropped, fields are clipped | crawler, `VACANCY_FIELD_LIMITS` |
+| The answer is parsed and checked against a Zod schema | `parseSchemaAnswer` → `LLM_OUTPUT_SCHEMA_INVALID` |
+| Known links and positions are not sent again | `listing_links`, the vacancies of the source |
+
+**Never the LLM:** whether a vacancy fits (ADR-002) — that is the rules in `matching/helpers/rules` and the owner; which
+page to fetch; whether to send anything. The step `navigation` is reserved for the browser agent of sites whose list
+answers a form; it has no caller yet.
+
+## 6. Extraction, matching and Telegram cards
+
+```mermaid
+flowchart TD
+  job(["extract-vacancy"]) --> how{"Source"}
+  how -->|ats| posting["The posting from the board API"]
+  how -->|"html / rendered"| fetch["The page, in the mode of its source"]
+  how -->|"job mail, LinkedIn link"| board["The copy on the company board (section 4)"]
+  posting --> changed{"Text changed?<br/>(vacancy_text_hash)"}
+  fetch --> changed
+  board --> changed
+  fetch -->|"404 / gone"| closed["closed → card if the owner saw it"]
+  changed -->|no| done(["nothing to do"])
+  changed -->|yes| llm["LLM step extract → JSON"]
+  llm --> match["Match against the current resume of every profile<br/>one rule per file: languages · place · level · Hebrew ·<br/>experience · role · company"]
+  match --> verdict[("vacancy_matches: fit · almost · no_fit<br/>with the finding of each rule")]
+  verdict -->|"fit / almost"| card[["notify: vacancy-matched"]]
+  verdict -->|no_fit| silent(["no card"])
+  card --> tg["Telegram card<br/>Interested · Skip · Applied"]
+  tg --> press(("Owner presses"))
+  press --> action[("vacancy_actions; Applied opens an application")]
+  action --> tick[["notify: vacancy-action-sync<br/>ticks the choice under every card"]]
+```
+
+- A new resume version re-matches every open extracted vacancy without the LLM
+- A vacancy seen before and changed sends a card with its new verdict; one closed sends a card only if the owner saw it
+
+## 7. Applying
+
+The agent prepares; the owner sends. Nothing is submitted, no e-mail is written.
+
+```mermaid
+sequenceDiagram
+  actor Owner
+  participant Web as Web UI
+  participant API
+  participant Browser as Visible Chrome (Mac)
+  participant Form as ATS form
+
+  Owner->>Web: Card of a vacancy → panel Apply
+  Web->>API: GET /api/vacancies/:id (apply.profiles, apply.autofill)
+  Owner->>Web: Fill in the form (not on a phone)
+  Web->>API: POST /api/vacancies/:id/apply-form { profileId }
+  API->>Browser: New tab, own profile (APPLY_BROWSER_PROFILE_DIR)
+  Browser->>Form: Open the posting form, or the career page and its embedded form
+  API->>Form: Name, e-mail, phone, country, city, LinkedIn, GitHub, PDF of the current resume
+  Note over API,Form: Code by known selectors, no LLM. A personal website is never filled
+  API-->>Web: { ats, filled, missing }
+  Owner->>Form: Checks, answers the rest, solves a captcha, submits
+  Owner->>Web: Applied (channel, profile)
+  Web->>API: POST /api/vacancies/:id/actions → application opened
+  Owner->>Web: Later — status: responded · interview · offer · rejected · withdrawn
+```
+
+- `APPLY_BROWSER_ENABLED` is on only on the machine with a screen; LinkedIn and job sites with an account are never
+  filled — their link opens in the owner's browser (ADR-003, ADR-028)

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { ATSKindEnum } from '@job-agent/shared';
 
-import { boardIdentity, boardURL, parseATSBoard } from './a-t-s-board.helper.js';
+import { ATS_ADDRESSES, atsAddresses, boardIdentity, boardURL, parseATSBoard } from './a-t-s-board.helper.js';
 
 describe('parseATSBoard', () => {
   it.each([
@@ -82,5 +82,20 @@ describe('boardURL', () => {
     const board = { kind: ATSKindEnum.COMEET, board: 'fabrikam/A1.00B' };
 
     expect(parseATSBoard(boardURL(board))).toEqual(board);
+  });
+});
+
+describe('atsAddresses', () => {
+  it('has the addresses of every supported system, once each', () => {
+    expect(new Set(ATS_ADDRESSES.map(addresses => addresses.kind))).toEqual(new Set(Object.values(ATSKindEnum)));
+    expect(ATS_ADDRESSES).toHaveLength(Object.values(ATSKindEnum).length);
+  });
+
+  it('finds the addresses of a system', () => {
+    expect(atsAddresses(ATSKindEnum.LEVER).searchSite).toBe('jobs.lever.co');
+  });
+
+  it('refuses a system with no addresses', () => {
+    expect(() => atsAddresses('workday' as ATSKindEnum)).toThrow('ATS_KIND_UNSUPPORTED: "workday" has no addresses');
   });
 });

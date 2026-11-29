@@ -8,6 +8,7 @@ import { SourceCandidateStatusEnum } from '@job-agent/shared';
 import type { IEnv } from '../../../config/env.schema.js';
 import { boardIdentity, parseATSBoard } from '../../ats/helpers/a-t-s-board.helper.js';
 import type { IATSBoard } from '../../ats/interfaces/a-t-s-board.interface.js';
+import type { IATSListing, IATSPosition } from '../../ats/interfaces/a-t-s-client.interface.js';
 import type { IProfilePreferencesEntry } from '../../search/interfaces/profile-preferences-entry.interface.js';
 import { SourceRepository } from '../../search/repositories/source.repository.js';
 import { ATSListingService } from '../../search/services/a-t-s-listing.service.js';
@@ -259,6 +260,37 @@ export class DiscoveryOrchestrator {
   }
 
   /**
+   * The positions of a board the profiles want, their role and level read by the LLM; when the LLM fails, the board is
+   * counted by company and place only — a board is never lost to an LLM error
+   *
+   * @param {IATSBoard} board
+   * @param {IATSListing} listing
+   * @param {string} company
+   * @param {readonly IProfilePreferencesEntry[]} profiles
+   *
+   * @returns {Promise<IATSPosition[]>}
+   */
+  private async wantedPositions(
+    board: IATSBoard,
+    listing: IATSListing,
+    company: string,
+    profiles: readonly IProfilePreferencesEntry[]
+  ): Promise<IATSPosition[]> {
+    try {
+      return await this.atsListingService.passingRoles(board, listing, company, profiles);
+    } catch (error) {
+      this.logger.warn({
+        message: 'Board roles not read, counted by place only',
+        kind: board.kind,
+        board: board.board,
+        reason: (error as Error).message
+      });
+
+      return this.atsListingService.passingPositions(listing, company, profiles);
+    }
+  }
+
+  /**
    * Read the boards of one applicant tracking system one after another; a board not read is `undefined`
    *
    * @param {readonly IATSBoard[]} group
@@ -306,7 +338,7 @@ export class DiscoveryOrchestrator {
     const listing = await this.atsListingService.fetchBoard(board, this.configService.get('DISCOVER_BOARD_TIMEOUT_MS', { infer: true }));
     const company = clipText(listing.company?.trim() || board.board, VACANCY_FIELD_LIMITS.company);
     const places = positionPlaces(listing.positions, check.profiles);
-    const passing = this.atsListingService.passingPositions({ ...listing, positions: places.known }, company, check.profiles);
+    const passing = await this.wantedPositions(board, { ...listing, positions: places.known }, company, check.profiles);
     const matching = passing.length;
     const status = matching > 0 ? SourceCandidateStatusEnum.PROPOSED : SourceCandidateStatusEnum.EMPTY;
     const discovered = {

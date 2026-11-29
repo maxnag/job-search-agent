@@ -1,12 +1,14 @@
-import { OnWorkerEvent, Processor, WorkerHost } from '@nestjs/bullmq';
+import { OnWorkerEvent, Processor } from '@nestjs/bullmq';
 import { Logger } from '@nestjs/common';
 import { type Job, UnrecoverableError } from 'bullmq';
 import { GrammyError } from 'grammy';
 
 import { JobNameEnum } from '@job-agent/shared';
 
+import { QueueWorkerHost } from '../../queues/consumers/queue-worker.host.js';
 import { toJobError } from '../../queues/helpers/job-error.helper.js';
 import { logJobFailure } from '../../queues/helpers/job-failure.helper.js';
+import { RedisService } from '../../redis/services/redis.service.js';
 import type { ISourceBlockedJob } from '../../vacancies/interfaces/source-blocked-job.interface.js';
 import type { ISourceCandidateJob } from '../../vacancies/interfaces/source-candidate-job.interface.js';
 import type { IVacancyJob } from '../../vacancies/interfaces/vacancy-job.interface.js';
@@ -29,7 +31,7 @@ type NotifyJobDataType = Partial<IVacancyJob & IVacancyMatchJob & ISourceBlocked
  * Worker of the `notify` queue: one message at a time, at most one a second — the pace Telegram allows a chat
  */
 @Processor('notify', { concurrency: 1, limiter: { max: 1, duration: 1000 } })
-export class NotifyConsumer extends WorkerHost {
+export class NotifyConsumer extends QueueWorkerHost {
   /**
    * Logger
    *
@@ -39,9 +41,13 @@ export class NotifyConsumer extends WorkerHost {
 
   /**
    * @param {NotificationService} notificationService
+   * @param {RedisService} redisService
    */
-  constructor(private readonly notificationService: NotificationService) {
-    super();
+  constructor(
+    private readonly notificationService: NotificationService,
+    redisService: RedisService
+  ) {
+    super(redisService);
   }
 
   /**

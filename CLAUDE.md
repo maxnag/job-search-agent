@@ -2,8 +2,8 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-> **Last synced commit:** `33bea0b` (ATS form autofill)
-> Run `git log 33bea0b..HEAD --stat` to see what changed since this doc was last updated.
+> **Last synced commit:** `4aef932` (fetch mode by code, guarded lookup, ATS addresses)
+> Run `git log 4aef932..HEAD --stat` to see what changed since this doc was last updated.
 > Plus run `git status --short` and also include these changes when docs update.
 > Keep this file under 200 lines — detail belongs in `docs/`, `.claude/rules/` (path-scoped) or a skill.
 
@@ -123,9 +123,9 @@ job alerts   ─► email queue  ─► (LLM tells the kind by headers) ─► L
 - **Resume first:** `cv:import` turns a resume into a profile version (skills by kind and years, experience, spoken languages); the latest version is the source of truth, vacancies are compared with it by code
 - **Hybrid design:** an agent only where the path differs every time (navigating a site, reading an e-mail); everything else is ordinary code. The LLM understands text and extracts data — it **never scores or judges a vacancy**
 - **Both channels converge** into one extraction step and one set of filters
-- **Career pages** are rows of `sources`, fetched by code — `html` or `rendered` (headless Playwright, scrolled), a numbered list followed page after page by code; the crawler obeys `robots.txt`, makes one request at a time per site with random pauses, and stops a source on 403 / 429 / captcha (ADR-017). The LLM picks vacancy links by number, code screens them by the profiles' preferences before any extraction (ADR-018); it reads only new links — known vacancies come from the database, links that are not postings are remembered (`listing_links`)
+- **Career pages** are rows of `sources`, fetched by code — `html` or `rendered` (headless Playwright, scrolled; an `html` page with no posting is read once in the browser and switched to `rendered` when it shows some), a numbered list followed page after page by code; the crawler obeys `robots.txt`, makes one request at a time per site with random pauses, and stops a source on 403 / 429 / captcha (ADR-017). The LLM picks vacancy links by number, code screens them by the profiles' preferences before any extraction (ADR-018); it reads only new links — known vacancies come from the database, links that are not postings are remembered (`listing_links`)
 - **ATS boards** (Comeet, Greenhouse, Lever) are `ats` sources read through their public APIs by the same crawler, a shorter pause for an API; country and work mode come from the system, the LLM reads only titles (ADR-021)
-- **Discovery** builds web search queries (Brave) from the profiles, keeps only the board a result URL leads to — results are never stored — and stores a board with fitting positions as a candidate; the owner adds or ignores it in the web (tab *Candidates*), a Telegram card tells only of the boards a run found
+- **Discovery** builds web search queries (Brave) from the profiles, keeps only the board a result URL leads to — results are never stored — and stores a board with fitting positions as a candidate — place by code, role and level read by the LLM from the titles; the owner adds or ignores it in the web (tab *Candidates*), a Telegram card tells only of the boards a run found
 - **Browser agent** only for sites whose list answers a form: it drives Playwright once and saves a **recipe**; later runs replay it without an LLM
 - **Web text is untrusted** (ADR-020): LLM steps that read it have no tools, the text is fenced in the prompt, hidden elements are dropped, fields are clipped, and no request reaches a private address
 - **Job-alert e-mails** (ADR-022): every `JOB_MAIL_INTERVAL_MINUTES` the last `JOB_MAIL_LOOKBACK_HOURS` of the mailbox are read over IMAP, read-only, each e-mail once (`job_mail_messages`, keyed by `Message-ID`). The LLM tells the kind from the headers only; only a job alert has its body fetched and is read like a listing — it closes nothing. Its sender domain is a `job_mail` source
@@ -170,6 +170,7 @@ pnpm-workspace.yaml  workspaces + minimumReleaseAge
 | Need | Location |
 |------|----------|
 | Goals, architecture, queues | `docs/project-brief.md` |
+| Flowcharts: discovery, scan, mail, LLM steps, cards, applying | `docs/flows.md` |
 | Stack, versions, env vars, host vs Docker | `docs/tech-context.md` |
 | Architecture decisions (ADRs) | `docs/decisions.md` |
 | The Mac: power, Tailscale, start / stop / update | `docs/mac-setup.md` |

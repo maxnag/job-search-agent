@@ -1,4 +1,4 @@
-import { OnWorkerEvent, Processor, WorkerHost } from '@nestjs/bullmq';
+import { OnWorkerEvent, Processor } from '@nestjs/bullmq';
 import { Logger } from '@nestjs/common';
 import { type Job, UnrecoverableError } from 'bullmq';
 
@@ -6,8 +6,10 @@ import { JobNameEnum } from '@job-agent/shared';
 
 import type { IDiscoverySummary } from '../../discovery/interfaces/discovery-summary.interface.js';
 import { DiscoveryOrchestrator } from '../../discovery/services/discovery.orchestrator.js';
+import { QueueWorkerHost } from '../../queues/consumers/queue-worker.host.js';
 import { toJobError } from '../../queues/helpers/job-error.helper.js';
 import { logJobFailure } from '../../queues/helpers/job-failure.helper.js';
+import { RedisService } from '../../redis/services/redis.service.js';
 import type { IScanSourceJob } from '../interfaces/scan-source-job.interface.js';
 import type { ISourceScanSummary } from '../interfaces/source-scan-summary.interface.js';
 import { SourceScanOrchestrator } from '../services/source-scan.orchestrator.js';
@@ -17,7 +19,7 @@ import { SourceScanOrchestrator } from '../services/source-scan.orchestrator.js'
  * of company boards
  */
 @Processor('search', { concurrency: 1 })
-export class SearchConsumer extends WorkerHost {
+export class SearchConsumer extends QueueWorkerHost {
   /**
    * Logger
    *
@@ -28,12 +30,14 @@ export class SearchConsumer extends WorkerHost {
   /**
    * @param {SourceScanOrchestrator} sourceScanOrchestrator
    * @param {DiscoveryOrchestrator} discoveryOrchestrator
+   * @param {RedisService} redisService
    */
   constructor(
     private readonly sourceScanOrchestrator: SourceScanOrchestrator,
-    private readonly discoveryOrchestrator: DiscoveryOrchestrator
+    private readonly discoveryOrchestrator: DiscoveryOrchestrator,
+    redisService: RedisService
   ) {
-    super();
+    super(redisService);
   }
 
   /**

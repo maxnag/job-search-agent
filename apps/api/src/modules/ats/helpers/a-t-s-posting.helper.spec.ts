@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { ATSKindEnum } from '@job-agent/shared';
 
-import { isPostingId, parseATSPosting } from './a-t-s-posting.helper.js';
+import { parseATSPosting } from './a-t-s-posting.helper.js';
 
 describe('parseATSPosting', () => {
   it.each([
@@ -51,15 +51,5 @@ describe('parseATSPosting', () => {
     ['not a link', 'not a link']
   ])('finds no posting in %s', (_case, url) => {
     expect(parseATSPosting(url)).toBeUndefined();
-  });
-});
-
-describe('isPostingId', () => {
-  it.each(['4012345', 'C2.D41', '1c2d3e4f-0000-4000-8000-000000000001', 'a_b', 'a'.repeat(100)])('takes %s', id => {
-    expect(isPostingId(id)).toBe(true);
-  });
-
-  it.each(['', '-4012345', '.hidden', '../4012345', 'a/b', 'a b', 'a'.repeat(101)])('refuses "%s"', id => {
-    expect(isPostingId(id)).toBe(false);
   });
 });

@@ -5,6 +5,13 @@ import { Redis } from 'ioredis';
 import type { IEnv } from '../../../config/env.schema.js';
 
 /**
+ * Status of an ioredis connection that answers
+ *
+ * @type {string}
+ */
+const REDIS_READY = 'ready';
+
+/**
  * Redis client of the application itself (health checks, future keys);
  * BullMQ opens its own connections from the same settings
  */
@@ -50,11 +57,27 @@ export class RedisService implements OnApplicationShutdown {
   }
 
   /**
-   * Close the connection
+   * Redis answers on the connection now
+   *
+   * @returns {boolean}
+   */
+  isConnected(): boolean {
+    return this.client.status === REDIS_READY;
+  }
+
+  /**
+   * Close the connection: politely while Redis answers; a connection to a Redis that is gone is dropped — `QUIT` would
+   * wait for it, and its reconnecting would keep the process alive
    *
    * @returns {Promise<void>}
    */
   async onApplicationShutdown(): Promise<void> {
+    if (!this.isConnected()) {
+      this.client.disconnect();
+
+      return;
+    }
+
     await this.client.quit();
   }
 }
