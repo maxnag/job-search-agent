@@ -5,9 +5,11 @@ import { ATSKindEnum, SourceFetchModeEnum } from '@job-agent/shared';
 
 import { CrawlPaceEnum } from '../../crawler/enums/crawl-pace.enum.js';
 import { CrawlerService } from '../../crawler/services/crawler.service.js';
+import { isBoardName } from '../helpers/a-t-s-name.helper.js';
 import { atsWorkMode, clipATSPosition } from '../helpers/a-t-s-position.helper.js';
 import { parseATSResponse, validItems } from '../helpers/a-t-s-response.helper.js';
 import { escapeHTML, postingHTML } from '../helpers/posting-h-t-m-l.helper.js';
+import type { IATSAddresses } from '../interfaces/a-t-s-addresses.interface.js';
 import type { IATSClient, IATSListing, IATSPostingRequest } from '../interfaces/a-t-s-client.interface.js';
 import { leverPostingSchema } from '../schemas/lever-posting.schema.js';
 
@@ -24,6 +26,30 @@ const API_BASE = 'https://api.lever.co/v0/postings';
  * @type {z.ZodArray}
  */
 const POSTING_LIST = z.array(z.unknown());
+
+/**
+ * Host of the Lever job boards
+ *
+ * @type {string}
+ */
+const BOARDS_HOST = 'jobs.lever.co';
+
+/**
+ * Where Lever is on the web: a board `jobs.lever.co/<board>`, a position `/<board>/<id>`, its form `/<board>/<id>/apply`
+ *
+ * @type {IATSAddresses}
+ */
+export const LEVER_ADDRESSES: IATSAddresses = {
+  kind: ATSKindEnum.LEVER,
+  hosts: new Set([BOARDS_HOST]),
+  regionHosts: new Map(),
+  searchSite: BOARDS_HOST,
+  parseBoard: (_url, segments) => (isBoardName(segments[0]) ? { kind: ATSKindEnum.LEVER, board: segments[0] } : undefined),
+  postingId: (_url, segments) => segments[1],
+  boardURL: board => `https://${BOARDS_HOST}/${board}`,
+  boardName: board => board,
+  applyFormURL: (board, externalId) => `https://${BOARDS_HOST}/${encodeURIComponent(board)}/${encodeURIComponent(externalId)}/apply`
+};
 
 /**
  * Reads a Lever job site through the public Postings API. Site names are case-sensitive; the API gives the country and

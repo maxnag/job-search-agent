@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import { ATSKindEnum } from '@job-agent/shared';
 
-import { isPostingId, parseATSPosting } from './a-t-s-posting.helper.js';
+import { isPostingId } from './a-t-s-name.helper.js';
+import { parseATSPosting } from './a-t-s-posting.helper.js';
 
 describe('parseATSPosting', () => {
   it.each([

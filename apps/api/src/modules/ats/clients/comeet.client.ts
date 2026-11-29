@@ -6,11 +6,12 @@ import { ATSKindEnum, SourceFetchModeEnum } from '@job-agent/shared';
 import { CrawlErrorCodeEnum } from '../../crawler/enums/crawl-error-code.enum.js';
 import { CrawlError } from '../../crawler/errors/crawl.error.js';
 import { CrawlerService } from '../../crawler/services/crawler.service.js';
-import { boardURL } from '../helpers/a-t-s-board.helper.js';
+import { isBoardName } from '../helpers/a-t-s-name.helper.js';
 import { atsWorkMode, clipATSPosition } from '../helpers/a-t-s-position.helper.js';
 import { validItems, validateATSResponse } from '../helpers/a-t-s-response.helper.js';
 import { escapeHTML, postingHTML } from '../helpers/posting-h-t-m-l.helper.js';
 import { scriptJSON } from '../helpers/script-json.helper.js';
+import type { IATSAddresses } from '../interfaces/a-t-s-addresses.interface.js';
 import type { IATSClient, IATSListing, IATSPostingRequest } from '../interfaces/a-t-s-client.interface.js';
 import { comeetCompanySchema } from '../schemas/comeet-company.schema.js';
 import { type ComeetPositionType, comeetPositionSchema } from '../schemas/comeet-position.schema.js';
@@ -42,6 +43,57 @@ const POSITION_VARIABLE = 'POSITION_DATA';
  * @type {z.ZodArray}
  */
 const POSITION_LIST = z.array(z.unknown());
+
+/**
+ * Segment of a Comeet path before the company: `/jobs/<slug>/<uid>`
+ *
+ * @type {string}
+ */
+const JOBS_SEGMENT = 'jobs';
+
+/**
+ * Segment of a position in the link of its form: `/jobs/<slug>/<uid>/position/<id>` — the title stands there in a
+ * link of the board, any word does
+ *
+ * @type {string}
+ */
+const POSITION_SEGMENT = 'position';
+
+/**
+ * Uid of a Comeet company: `AB.123`
+ *
+ * @type {RegExp}
+ */
+const COMPANY_UID = /^[0-9A-Fa-f]{2}\.[0-9A-Fa-f]{3}$/;
+
+/**
+ * Where Comeet is on the web: a board `comeet.com/jobs/<slug>/<uid>` (also `comeet.co`, with or without `www.`), a
+ * position `/jobs/<slug>/<uid>/<title>/<id>`; a board is `<slug>/<UID>`, told apart by its uid alone — the slug of a
+ * company changes
+ *
+ * @type {IATSAddresses}
+ */
+export const COMEET_ADDRESSES: IATSAddresses = {
+  kind: ATSKindEnum.COMEET,
+  hosts: new Set(['www.comeet.com', 'comeet.com', 'www.comeet.co', 'comeet.co']),
+  regionHosts: new Map(),
+  searchSite: `comeet.com/${JOBS_SEGMENT}`,
+  parseBoard: (_url, segments) => {
+    const [jobs, slug, uid] = segments;
+
+    return jobs === JOBS_SEGMENT && isBoardName(slug) && uid && COMPANY_UID.test(uid)
+      ? { kind: ATSKindEnum.COMEET, board: `${slug}/${uid.toUpperCase()}` }
+      : undefined;
+  },
+  postingId: (_url, segments) => segments[4],
+  boardURL: board => `https://www.comeet.com/${JOBS_SEGMENT}/${board}`,
+  boardName: board => (board.split('/').at(-1) ?? board).toUpperCase(),
+  applyFormURL: (board, externalId) =>
+    `https://www.comeet.com/${JOBS_SEGMENT}/${board
+      .split('/')
+      .map(segment => encodeURIComponent(segment))
+      .join('/')}/${POSITION_SEGMENT}/${encodeURIComponent(externalId)}`
+};
 
 /**
  * Reads a Comeet board from its public hosted pages: the board page embeds every published position with its
@@ -81,7 +133,7 @@ export class ComeetClient implements IATSClient {
    * @returns {Promise<IATSListing>}
    */
   async listPositions(board: string, timeoutMs?: number): Promise<IATSListing> {
-    const url = boardURL({ kind: this.kind, board });
+    const url = COMEET_ADDRESSES.boardURL(board);
     const page = await this.crawlerService.fetchPage(url, SourceFetchModeEnum.HTML, { timeoutMs });
     const embedded = scriptJSON(page.html, POSITIONS_VARIABLE);
 
