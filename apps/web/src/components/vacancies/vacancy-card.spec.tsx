@@ -75,7 +75,8 @@ const CARD: VacancyCardType = {
         fileName: 'cv.pdf',
         contacts: null
       }
-    ]
+    ],
+    autofill: null
   }
 };
 

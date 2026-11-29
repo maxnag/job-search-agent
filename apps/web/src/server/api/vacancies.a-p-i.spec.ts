@@ -43,7 +43,7 @@ describe('vacanciesAPI', () => {
     matches: [],
     actions: [],
     application: null,
-    apply: { url: 'https://careers.example.com/jobs/7', channel: 'form', profiles: [] }
+    apply: { url: 'https://careers.example.com/jobs/7', channel: 'form', profiles: [], autofill: { ats: 'greenhouse' } }
   };
 
   beforeEach(() => {
@@ -129,5 +129,33 @@ describe('vacanciesAPI', () => {
     await expect(vacanciesAPI.recordAction(7, { kind: VacancyActionKindEnum.APPLIED })).rejects.toMatchObject({
       code: APIErrorCodeEnum.API_NOT_FOUND
     });
+  });
+
+  it('asks the API to fill in the form of a vacancy, with the long timeout', async () => {
+    fetchMock.mockResolvedValue(answer(200, { ats: 'lever', filled: ['email', 'resume'], missing: ['city'] }));
+
+    await expect(vacanciesAPI.fillApplyForm(7, { profileId: 3 })).resolves.toEqual({
+      ats: 'lever',
+      filled: ['email', 'resume'],
+      missing: ['city']
+    });
+
+    const [url, init] = fetchMock.mock.calls[0] ?? [];
+
+    expect(url).toEqual(new URL('http://127.0.0.1:3000/api/vacancies/7/apply-form'));
+    expect(init?.method).toBe('POST');
+    expect(init?.body).toBe(JSON.stringify({ profileId: 3 }));
+  });
+
+  it('refuses an answer of the form with a field it does not know', async () => {
+    fetchMock.mockResolvedValue(answer(200, { ats: 'lever', filled: ['website'], missing: [] }));
+
+    await expect(vacanciesAPI.fillApplyForm(7, { profileId: 3 })).rejects.toMatchObject({ code: APIErrorCodeEnum.API_INVALID_ANSWER });
+  });
+
+  it('passes the code the API refused a form with on', async () => {
+    fetchMock.mockResolvedValue(answer(502, { code: 'APPLY_FORM_NOT_FOUND', message: 'The form did not appear' }));
+
+    await expect(vacanciesAPI.fillApplyForm(7, { profileId: 3 })).rejects.toMatchObject({ apiCode: 'APPLY_FORM_NOT_FOUND' });
   });
 });
