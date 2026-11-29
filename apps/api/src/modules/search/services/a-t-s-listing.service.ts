@@ -6,9 +6,11 @@ import type { IATSListing, IATSPosition } from '../../ats/interfaces/a-t-s-clien
 import { ATSClientRegistry } from '../../ats/services/a-t-s-client.registry.js';
 import { VACANCY_FIELD_LIMITS, clipText } from '../../vacancies/helpers/vacancy-fields.helper.js';
 import { listingSkipReason } from '../helpers/listing-filter.helper.js';
+import { storedPosition } from '../helpers/listing-memory.helper.js';
 import type { ILinkCandidate } from '../interfaces/link-candidate.interface.js';
 import type { IListedPosition } from '../interfaces/listed-position.interface.js';
 import type { IListingExtraction } from '../interfaces/listing-extraction.interface.js';
+import type { IListingMemory } from '../interfaces/listing-memory.interface.js';
 import type { IProfilePreferencesEntry } from '../interfaces/profile-preferences-entry.interface.js';
 import type { SourceRowType } from '../interfaces/source-row.interface.js';
 import { ListingExtractionService } from './listing-extraction.service.js';
@@ -100,45 +102,76 @@ export class ATSListingService {
   }
 
   /**
-   * Positions of a fetched board: the ones dropped by company and place as they are, the rest classified by the LLM.
-   * A board answers with the whole list, so it has no gaps
+   * Positions of a fetched board: the ones dropped by company and place as they are; a vacancy of the source the LLM
+   * has read under the same title takes its role family and level from the database; only the rest is classified by
+   * the LLM. The board lists only postings, so a position the LLM did not return is kept unclassified and counted as
+   * read — an unknown field never drops a position, its page is read in full. A board answers with the whole list, so
+   * it has no gaps
    *
    * @param {SourceRowType} source
    * @param {IATSListing} listing
    * @param {readonly IProfilePreferencesEntry[]} profiles
+   * @param {IListingMemory} memory
    *
    * @throws {Error} `LLM_OUTPUT_SCHEMA_INVALID` if an answer of the LLM does not match the schema
    *
    * @returns {Promise<IListingExtraction>}
    */
-  async classify(source: SourceRowType, listing: IATSListing, profiles: readonly IProfilePreferencesEntry[]): Promise<IListingExtraction> {
+  async classify(
+    source: SourceRowType,
+    listing: IATSListing,
+    profiles: readonly IProfilePreferencesEntry[],
+    memory: IListingMemory
+  ): Promise<IListingExtraction> {
     const company = clipText(listing.company?.trim() || source.source_name, VACANCY_FIELD_LIMITS.company);
     const listed = listing.positions.map(position => ({ board: position, listed: listedPosition(position, company) }));
     const dropped = listed.filter(item => listingSkipReason(item.listed, profiles) !== undefined).map(item => item.listed);
     const kept = listed.filter(item => !dropped.includes(item.listed));
-    const readings = await this.listingExtractionService.classify(
+    const reused = kept.flatMap(item => {
+      const vacancy = memory.vacancies.get(item.listed.url);
+
+      return vacancy && isSameTitle(vacancy.title, item.listed.title) ? [mergeReading(item.listed, storedPosition(vacancy))] : [];
+    });
+    const reusedURLs = new Set(reused.map(position => position.url));
+    const unread = kept.filter(item => !reusedURLs.has(item.listed.url));
+    const classification = await this.listingExtractionService.classify(
       boardURL(this.board(source)),
-      kept.map(item => linkCandidate(item.board)),
+      unread.map(item => linkCandidate(item.board)),
       company,
       false
     );
-    const byURL = new Map(readings.map(reading => [reading.url, reading]));
-    const merged = kept.flatMap(item => {
+    const byURL = new Map(classification.positions.map(reading => [reading.url, reading]));
+    const listingReadAt = new Date();
+    const read = unread.map(item => {
       const reading = byURL.get(item.listed.url);
 
-      return reading ? [mergeReading(item.listed, reading)] : [];
+      return reading ? mergeReading(item.listed, reading) : { ...item.listed, listingReadAt };
     });
+    const unclassified = unread.length - byURL.size;
+
+    if (unread.length > 0 && byURL.size === 0) {
+      this.logger.warn({ message: 'Board answer named no posting, positions kept unclassified', sourceId: source.source_id, unclassified });
+    }
 
     this.logger.debug({
       message: 'Board classified',
       sourceId: source.source_id,
       positions: listed.length,
       droppedBeforeLLM: dropped.length,
-      classified: merged.length,
-      notPostings: kept.length - merged.length
+      reused: reused.length,
+      classified: byURL.size,
+      unclassified
     });
 
-    return { pages: 1, links: listed.length, positions: [...dropped, ...merged], gaps: [] };
+    return {
+      pages: 1,
+      links: listed.length,
+      positions: [...dropped, ...reused, ...read],
+      reused: reused.length,
+      ignoredURLs: [],
+      notPostings: [],
+      gaps: []
+    };
   }
 
   /**
@@ -197,7 +230,20 @@ function linkCandidate(position: IATSPosition): ILinkCandidate {
 }
 
 /**
- * A position with the role family and level the LLM read, and its place where the board gave none
+ * True when a title is the one stored, but for the case and the spaces around it
+ *
+ * @param {string} stored
+ * @param {string} title
+ *
+ * @returns {boolean}
+ */
+function isSameTitle(stored: string, title: string): boolean {
+  return stored.trim().toLowerCase() === title.trim().toLowerCase();
+}
+
+/**
+ * A position with the role family and level the LLM read — on this scan or an earlier one —, and its place where the
+ * board gave none
  *
  * @param {IListedPosition} position
  * @param {IListedPosition} reading
@@ -211,6 +257,7 @@ function mergeReading(position: IListedPosition, reading: IListedPosition): ILis
     city: position.city ?? reading.city,
     workMode: position.workMode ?? reading.workMode,
     roleFamily: reading.roleFamily,
-    level: reading.level
+    level: reading.level,
+    listingReadAt: reading.listingReadAt
   };
 }

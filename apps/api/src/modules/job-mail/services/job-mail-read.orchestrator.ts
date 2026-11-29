@@ -330,7 +330,9 @@ export class JobMailReadOrchestrator {
     const candidates = jobMailLinks(this.links(message));
     const company = clipText(alert.headers.senderName ?? alert.source.source_name, VACANCY_FIELD_LIMITS.company);
     const listed =
-      candidates.length > 0 ? await this.listingExtractionService.classify(alert.source.source_url, candidates, company, false) : [];
+      candidates.length > 0
+        ? (await this.listingExtractionService.classify(alert.source.source_url, candidates, company, false)).positions
+        : [];
     const positions = listed.map(position => ({ ...position, skipReason: listingSkipReason(position, profiles) }));
     const known = await this.vacancyRepository.findKnown(
       positions.map(position => position.url),

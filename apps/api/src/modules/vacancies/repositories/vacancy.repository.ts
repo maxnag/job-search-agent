@@ -5,6 +5,7 @@ import { vacancies, vacancyActions, vacancyMatches } from '@job-agent/db';
 import { VacancyStageEnum } from '@job-agent/shared';
 
 import { DatabaseService } from '../../database/services/database.service.js';
+import type { IListedVacancy } from '../interfaces/listed-vacancy.interface.js';
 import type { IListingScanPlan, IListingScanResult } from '../interfaces/listing-scan-plan.interface.js';
 import type { VacancyRowType, VacancyUpdateType } from '../interfaces/vacancy-row.interface.js';
 
@@ -71,6 +72,39 @@ export class VacancyRepository {
       .select()
       .from(vacancies)
       .where(or(inArray(vacancies.vacancy_url, [...urls]), inArray(vacancies.vacancy_dedup_key, [...dedupKeys])));
+  }
+
+  /**
+   * Vacancies of a source with any of the URLs that the LLM has read at the listing step, at any stage
+   *
+   * @param {number} sourceId
+   * @param {readonly string[]} urls
+   *
+   * @returns {Promise<IListedVacancy[]>}
+   */
+  async findListedBySource(sourceId: number, urls: readonly string[]): Promise<IListedVacancy[]> {
+    if (urls.length === 0) {
+      return [];
+    }
+
+    const rows = await this.databaseService.db
+      .select({
+        url: vacancies.vacancy_url,
+        title: vacancies.vacancy_title,
+        company: vacancies.vacancy_company,
+        country: vacancies.vacancy_country,
+        city: vacancies.vacancy_city,
+        workMode: vacancies.vacancy_work_mode,
+        roleFamily: vacancies.vacancy_role_family,
+        level: vacancies.vacancy_level,
+        listingReadAt: vacancies.vacancy_listing_read_at
+      })
+      .from(vacancies)
+      .where(
+        and(eq(vacancies.source_id, sourceId), inArray(vacancies.vacancy_url, [...urls]), isNotNull(vacancies.vacancy_listing_read_at))
+      );
+
+    return rows.flatMap(row => (row.listingReadAt ? [{ ...row, listingReadAt: row.listingReadAt }] : []));
   }
 
   /**

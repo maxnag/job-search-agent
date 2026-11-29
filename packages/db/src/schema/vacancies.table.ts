@@ -14,7 +14,9 @@ import { sources } from './sources.table.js';
  * of the position in the applicant tracking system of an `ats` source, null for other sources. A vacancy from a job
  * mail whose `vacancy_url` is never opened (LinkedIn, Glassdoor) is read from `vacancy_text_url` — the same position on
  * the board of the company, found by a web search; `vacancy_text_searched_at` and `vacancy_text_searches` are when and
- * how many times that search ran
+ * how many times that search ran. `vacancy_listing_read_at` is when the LLM last read the position at the listing
+ * step — the next scan of its source takes the reading from the row instead of asking again; null for a position
+ * never read by the LLM, or dropped by code before it on its last scan
  */
 export const vacancies = pgTable(
   'vacancies',
@@ -45,6 +47,7 @@ export const vacancies = pgTable(
     vacancy_text_url: text('vacancy_text_url'),
     vacancy_text_searched_at: timestamp('vacancy_text_searched_at', { withTimezone: true }),
     vacancy_text_searches: integer('vacancy_text_searches').notNull().default(0),
+    vacancy_listing_read_at: timestamp('vacancy_listing_read_at', { withTimezone: true }),
     ...timestampColumns()
   },
   table => [

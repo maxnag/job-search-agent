@@ -67,4 +67,12 @@ export interface IListedPosition {
    * @var {SeniorityLevelEnum | null}
    */
   readonly level: SeniorityLevelEnum | null;
+
+  /**
+   * When the LLM read the position at the listing step: on this scan, or on an earlier one for a position taken from
+   * the database; absent for a position dropped by code before the LLM
+   *
+   * @var {Date | undefined}
+   */
+  readonly listingReadAt?: Date;
 }

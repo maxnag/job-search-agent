@@ -104,7 +104,7 @@ pnpm lint:fix && pnpm prettier:fix
 pnpm test                              # Vitest unit tests; env from .env.example, never from .env
 pnpm test:e2e                          # repositories against job_agent_test (db:migrate:test first)
 npx playwright install chromium        # once per machine; no build for the Linux → RENDER_BROWSER_CHANNEL=chrome
-ollama pull qwen3:9b && ollama pull qwen3:27b  # Mac only, then LLM_PROVIDER=ollama
+ollama pull qwen3.8:27b-mlx            # Mac only, then LLM_PROVIDER=ollama
 ```
 
 **Releases:** commits and PR titles follow Conventional Commits; release-please keeps a release PR open on `main`.

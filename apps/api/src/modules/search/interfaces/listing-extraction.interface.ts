@@ -1,5 +1,6 @@
 import type { ListingGapEnum } from '../enums/listing-gap.enum.js';
 import type { IListedPosition } from './listed-position.interface.js';
+import type { IListingLink } from './listing-link.interface.js';
 
 /**
  * Positions of a listing and the number of pages and links they were picked from
@@ -25,6 +26,30 @@ export interface IListingExtraction {
    * @var {readonly IListedPosition[]}
    */
   readonly positions: readonly IListedPosition[];
+
+  /**
+   * Positions taken from the database — the LLM read them on an earlier scan
+   *
+   * @var {number}
+   */
+  readonly reused: number;
+
+  /**
+   * URLs of the links not given to the LLM — it did not take them for job postings on an earlier scan, and they have
+   * not changed
+   *
+   * @var {readonly string[]}
+   */
+  readonly ignoredURLs: readonly string[];
+
+  /**
+   * Links the LLM read on this scan and did not take for job postings — stored, so the next scans leave them out. An
+   * answer that named no posting at all may be a failure of the model: of its links only the ones already stored as
+   * not postings, with the same text, are among them
+   *
+   * @var {readonly IListingLink[]}
+   */
+  readonly notPostings: readonly IListingLink[];
 
   /**
    * Why the scan did not see the whole listing; empty when it did

@@ -8,6 +8,7 @@ import { CrawlerModule } from '../crawler/crawler.module.js';
 import { LLMModule } from '../llm/l-l-m.module.js';
 import { ResumeModule } from '../resume/resume.module.js';
 import { VacanciesModule } from '../vacancies/vacancies.module.js';
+import { ListingLinkRepository } from './repositories/listing-link.repository.js';
 import { SourceRepository } from './repositories/source.repository.js';
 import { ATSListingService } from './services/a-t-s-listing.service.js';
 import { ListingExtractionService } from './services/listing-extraction.service.js';
@@ -23,6 +24,7 @@ import { SourceScanOrchestrator } from './services/source-scan.orchestrator.js';
   imports: [ATSModule, CrawlerModule, LLMModule, ResumeModule, VacanciesModule, BullModule.registerQueue({ name: QueueNameEnum.SEARCH })],
   providers: [
     SourceRepository,
+    ListingLinkRepository,
     ATSListingService,
     ListingExtractionService,
     ListingPagesService,

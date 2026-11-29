@@ -6,6 +6,7 @@ import { ATSKindEnum, RoleFamilyEnum, SeniorityLevelEnum, SourceFetchModeEnum, W
 
 import type { IATSClient, IATSListing, IATSPosition } from '../../ats/interfaces/a-t-s-client.interface.js';
 import { ATSClientRegistry } from '../../ats/services/a-t-s-client.registry.js';
+import type { IListingMemory } from '../interfaces/listing-memory.interface.js';
 import type { IProfilePreferencesEntry } from '../interfaces/profile-preferences-entry.interface.js';
 import type { SourceRowType } from '../interfaces/source-row.interface.js';
 import { ATSListingService } from './a-t-s-listing.service.js';
@@ -26,6 +27,8 @@ const PROFILE: IProfilePreferencesEntry = {
     excluded_companies: ['Tailspin']
   }
 };
+
+const NO_MEMORY: IListingMemory = { vacancies: new Map(), notPostings: new Map(), staleNotPostings: new Map() };
 
 /**
  * A position of a board
@@ -134,25 +137,36 @@ describe('ATSListingService (unit)', () => {
       const kept = position('1', { city: null, workMode: null, country: 'IL' });
       const abroad = position('2', { country: 'US', title: 'Frontend Engineer' });
 
-      listingExtraction.classify.mockResolvedValue([
-        {
-          url: kept.url,
-          title: 'Backend Engineer',
-          company: 'Northwind',
-          country: 'GB',
-          city: 'Haifa',
-          workMode: WorkModeEnum.HYBRID,
-          roleFamily: RoleFamilyEnum.BACKEND,
-          level: SeniorityLevelEnum.SENIOR
-        }
-      ]);
+      listingExtraction.classify.mockResolvedValue({
+        positions: [
+          {
+            url: kept.url,
+            title: 'Backend Engineer',
+            company: 'Northwind',
+            country: 'GB',
+            city: 'Haifa',
+            workMode: WorkModeEnum.HYBRID,
+            roleFamily: RoleFamilyEnum.BACKEND,
+            level: SeniorityLevelEnum.SENIOR
+          }
+        ],
+        notPostings: []
+      });
 
-      const result = await subjectUnderTest.classify(SOURCE, { company: null, positions: [kept, abroad] }, [
-        {
-          ...PROFILE,
-          preferences: { ...PROFILE.preferences, places: [{ country: 'IL', work_modes: Object.values(WorkModeEnum), excluded_cities: [] }] }
-        }
-      ]);
+      const result = await subjectUnderTest.classify(
+        SOURCE,
+        { company: null, positions: [kept, abroad] },
+        [
+          {
+            ...PROFILE,
+            preferences: {
+              ...PROFILE.preferences,
+              places: [{ country: 'IL', work_modes: Object.values(WorkModeEnum), excluded_cities: [] }]
+            }
+          }
+        ],
+        NO_MEMORY
+      );
 
       expect(listingExtraction.classify).toHaveBeenCalledWith(
         'https://job-boards.greenhouse.io/northwind',
@@ -187,19 +201,50 @@ describe('ATSListingService (unit)', () => {
       ]);
     });
 
-    it('takes the company the board names, and leaves out a kept position the LLM did not read as a posting', async () => {
-      listingExtraction.classify.mockResolvedValue([]);
+    it('takes the company the board names, and keeps a position the LLM did not return, unclassified and read', async () => {
+      listingExtraction.classify.mockResolvedValue({ positions: [], notPostings: [] });
 
-      const result = await subjectUnderTest.classify(SOURCE, { company: ' Northwind Labs ', positions: [position('1')] }, [PROFILE]);
+      const result = await subjectUnderTest.classify(
+        SOURCE,
+        { company: ' Northwind Labs ', positions: [position('1')] },
+        [PROFILE],
+        NO_MEMORY
+      );
 
       expect(listingExtraction.classify).toHaveBeenCalledWith(expect.any(String), expect.any(Array), 'Northwind Labs', false);
-      expect(result).toEqual({ pages: 1, links: 1, positions: [], gaps: [] });
+      expect(result).toEqual({
+        pages: 1,
+        links: 1,
+        positions: [
+          {
+            url: position('1').url,
+            externalId: '1',
+            title: 'Backend Engineer',
+            company: 'Northwind Labs',
+            country: 'IL',
+            city: 'Haifa',
+            workMode: WorkModeEnum.HYBRID,
+            roleFamily: null,
+            level: null,
+            listingReadAt: expect.any(Date) as Date
+          }
+        ],
+        reused: 0,
+        ignoredURLs: [],
+        notPostings: [],
+        gaps: []
+      });
     });
 
     it('asks the LLM nothing new for a board where every position is dropped', async () => {
-      listingExtraction.classify.mockResolvedValue([]);
+      listingExtraction.classify.mockResolvedValue({ positions: [], notPostings: [] });
 
-      const result = await subjectUnderTest.classify(SOURCE, { company: null, positions: [position('1', { country: 'US' })] }, [PROFILE]);
+      const result = await subjectUnderTest.classify(
+        SOURCE,
+        { company: null, positions: [position('1', { country: 'US' })] },
+        [PROFILE],
+        NO_MEMORY
+      );
 
       expect(listingExtraction.classify).toHaveBeenCalledWith(expect.any(String), [], 'Northwind', false);
       expect(result.positions).toHaveLength(1);

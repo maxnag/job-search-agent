@@ -28,6 +28,7 @@ import { SourceScanOutcomeEnum } from '../enums/source-scan-outcome.enum.js';
 import type { IListedPosition } from '../interfaces/listed-position.interface.js';
 import type { IListingLinks } from '../interfaces/listing-links.interface.js';
 import type { SourceRowType } from '../interfaces/source-row.interface.js';
+import { ListingLinkRepository } from '../repositories/listing-link.repository.js';
 import { SourceRepository } from '../repositories/source.repository.js';
 import { ATSListingService } from './a-t-s-listing.service.js';
 import { ListingExtractionService } from './listing-extraction.service.js';
@@ -73,6 +74,7 @@ describe('SourceScanOrchestrator (unit)', () => {
   let events: DeepMocked<PipelineEventsService>;
   let sources: DeepMocked<SourceRepository>;
   let vacancies: DeepMocked<VacancyRepository>;
+  let listingLinks: DeepMocked<ListingLinkRepository>;
   let queue: DeepMocked<Queue>;
   let atsListing: DeepMocked<ATSListingService>;
 
@@ -83,16 +85,27 @@ describe('SourceScanOrchestrator (unit)', () => {
     events = createMock<PipelineEventsService>();
     sources = createMock<SourceRepository>();
     vacancies = createMock<VacancyRepository>();
+    listingLinks = createMock<ListingLinkRepository>();
     queue = createMock<Queue>();
     atsListing = createMock<ATSListingService>();
     sources.findOne.mockResolvedValue(SOURCE);
     pages.read.mockResolvedValue(LISTING);
-    listing.extract.mockResolvedValue({ pages: 2, links: 3, positions: [BACKEND, QA], gaps: [] });
+    listing.extract.mockResolvedValue({
+      pages: 2,
+      links: 3,
+      positions: [BACKEND, QA],
+      reused: 0,
+      ignoredURLs: [],
+      notPostings: [],
+      gaps: []
+    });
     preferences.findAll.mockResolvedValue([
       { name: 'developer', preferences: { role_families: [RoleFamilyEnum.BACKEND], places: [], excluded_companies: [] } }
     ]);
     vacancies.findKnown.mockResolvedValue([]);
     vacancies.findOpenBySource.mockResolvedValue([]);
+    vacancies.findListedBySource.mockResolvedValue([]);
+    listingLinks.findBySource.mockResolvedValue([]);
     vacancies.applyScan.mockResolvedValue({
       created: [
         { vacancyId: 10, stage: VacancyStageEnum.LISTED },
@@ -111,6 +124,7 @@ describe('SourceScanOrchestrator (unit)', () => {
         { provide: PipelineEventsService, useValue: events },
         { provide: SourceRepository, useValue: sources },
         { provide: VacancyRepository, useValue: vacancies },
+        { provide: ListingLinkRepository, useValue: listingLinks },
         { provide: getQueueToken(QueueNameEnum.SEARCH), useValue: queue },
         { provide: ConfigService, useValue: createConfigMock({ SEARCH_JITTER_MINUTES: 10, VACANCY_RECHECK_HOURS: 24 }) }
       ]
@@ -171,7 +185,15 @@ describe('SourceScanOrchestrator (unit)', () => {
     beforeEach(() => {
       sources.findOne.mockResolvedValue(ATS_SOURCE);
       atsListing.fetch.mockResolvedValue(BOARD);
-      atsListing.classify.mockResolvedValue({ pages: 1, links: 2, positions: [BACKEND, QA], gaps: [] });
+      atsListing.classify.mockResolvedValue({
+        pages: 1,
+        links: 2,
+        positions: [BACKEND, QA],
+        reused: 0,
+        ignoredURLs: [],
+        notPostings: [],
+        gaps: []
+      });
     });
 
     it('reads the board through its API, classifies it with the profiles and writes the plan — no page is fetched', async () => {
@@ -183,7 +205,11 @@ describe('SourceScanOrchestrator (unit)', () => {
       });
 
       expect(atsListing.fetch).toHaveBeenCalledWith(ATS_SOURCE);
-      expect(atsListing.classify).toHaveBeenCalledWith(ATS_SOURCE, BOARD, [expect.objectContaining({ name: 'developer' })]);
+      expect(atsListing.classify).toHaveBeenCalledWith(ATS_SOURCE, BOARD, [expect.objectContaining({ name: 'developer' })], {
+        vacancies: new Map(),
+        notPostings: new Map(),
+        staleNotPostings: new Map()
+      });
       expect(pages.read).not.toHaveBeenCalled();
       expect(listing.extract).not.toHaveBeenCalled();
       expect(sources.markScanned).toHaveBeenCalledWith(1);
@@ -219,7 +245,11 @@ describe('SourceScanOrchestrator (unit)', () => {
       const summary = await subjectUnderTest.scan({ sourceId: 1 });
 
       expect(pages.read).toHaveBeenCalledWith(SOURCE.source_url, SourceFetchModeEnum.HTML);
-      expect(listing.extract).toHaveBeenCalledWith(LISTING, 'Northwind');
+      expect(listing.extract).toHaveBeenCalledWith(LISTING, 'Northwind', {
+        vacancies: new Map(),
+        notPostings: new Map(),
+        staleNotPostings: new Map()
+      });
       expect(vacancies.findKnown).toHaveBeenCalledWith([BACKEND.url, QA.url], ['northwind|backend developer', 'northwind|qa engineer']);
 
       const [plan] = vacancies.applyScan.mock.calls[0] ?? [];
@@ -237,6 +267,8 @@ describe('SourceScanOrchestrator (unit)', () => {
         pages: 2,
         links: 3,
         positions: 2,
+        reused: 0,
+        ignored: 0,
         created: 2,
         skipped: 1,
         closed: 0,
@@ -343,7 +375,7 @@ describe('SourceScanOrchestrator (unit)', () => {
     });
 
     it('closes nothing when the page yielded no position although vacancies are open', async () => {
-      listing.extract.mockResolvedValue({ pages: 1, links: 40, positions: [], gaps: [] });
+      listing.extract.mockResolvedValue({ pages: 1, links: 40, positions: [], reused: 0, ignoredURLs: [], notPostings: [], gaps: [] });
       vacancies.findOpenBySource.mockResolvedValue([{ vacancy_id: 5 } as VacancyRowType]);
       vacancies.applyScan.mockResolvedValue({ created: [], updated: [], closedIds: [] });
 
@@ -366,7 +398,15 @@ describe('SourceScanOrchestrator (unit)', () => {
       } as unknown as VacancyRowType;
       const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
 
-      listing.extract.mockResolvedValue({ pages: 1, links: 3, positions: [BACKEND, QA], gaps: [ListingGapEnum.PAGINATION] });
+      listing.extract.mockResolvedValue({
+        pages: 1,
+        links: 3,
+        positions: [BACKEND, QA],
+        reused: 0,
+        ignoredURLs: [],
+        notPostings: [],
+        gaps: [ListingGapEnum.PAGINATION]
+      });
       vacancies.findOpenBySource.mockResolvedValue([unseen]);
 
       const summary = await subjectUnderTest.scan({ sourceId: 1 });
@@ -386,7 +426,15 @@ describe('SourceScanOrchestrator (unit)', () => {
     it('warns once, as an empty listing, when an incomplete page yielded no position', async () => {
       const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
 
-      listing.extract.mockResolvedValue({ pages: 1, links: 0, positions: [], gaps: [ListingGapEnum.SCROLL_LIMIT] });
+      listing.extract.mockResolvedValue({
+        pages: 1,
+        links: 0,
+        positions: [],
+        reused: 0,
+        ignoredURLs: [],
+        notPostings: [],
+        gaps: [ListingGapEnum.SCROLL_LIMIT]
+      });
       vacancies.findOpenBySource.mockResolvedValue([{ vacancy_id: 5 } as VacancyRowType]);
       vacancies.applyScan.mockResolvedValue({ created: [], updated: [], closedIds: [] });
 

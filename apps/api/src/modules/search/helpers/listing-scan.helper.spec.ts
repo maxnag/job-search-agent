@@ -65,6 +65,7 @@ function row(changes: Partial<VacancyRowType> = {}): VacancyRowType {
     vacancy_text_url: null,
     vacancy_text_searched_at: null,
     vacancy_text_searches: 0,
+    vacancy_listing_read_at: null,
     dt_create: new Date('2026-11-01T00:00:00Z'),
     dt_update: null,
     ...changes
@@ -103,6 +104,7 @@ describe('planListingScan', () => {
         vacancy_role_family: RoleFamilyEnum.BACKEND,
         vacancy_level: SeniorityLevelEnum.SENIOR,
         vacancy_skip_reason: null,
+        vacancy_listing_read_at: null,
         vacancy_stage: VacancyStageEnum.LISTED,
         vacancy_first_seen_at: NOW,
         vacancy_last_seen_at: NOW
@@ -140,6 +142,7 @@ describe('planListingScan', () => {
           vacancy_role_family: RoleFamilyEnum.BACKEND,
           vacancy_level: SeniorityLevelEnum.SENIOR,
           vacancy_skip_reason: 'city excluded',
+          vacancy_listing_read_at: null,
           vacancy_stage: VacancyStageEnum.SKIPPED,
           vacancy_closed_at: null
         }

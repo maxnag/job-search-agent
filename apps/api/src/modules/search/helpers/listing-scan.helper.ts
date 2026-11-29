@@ -18,7 +18,8 @@ function screenedStage(position: IScreenedPosition): VacancyStageEnum {
 }
 
 /**
- * Columns the listing knows about a position — classified again on every scan
+ * Columns the listing knows about a position — classified again on every scan, or taken from the reading of an earlier
+ * one; a position dropped by code before the LLM has no reading, so the next scan that keeps it asks the LLM
  *
  * @param {IScreenedPosition} position
  *
@@ -31,13 +32,15 @@ function listingColumns(position: IScreenedPosition): VacancyUpdateType {
     vacancy_work_mode: position.workMode,
     vacancy_role_family: position.roleFamily,
     vacancy_level: position.level,
-    vacancy_skip_reason: position.skipReason ?? null
+    vacancy_skip_reason: position.skipReason ?? null,
+    vacancy_listing_read_at: position.listingReadAt ?? null
   };
 }
 
 /**
  * Change of a known vacancy seen again. Not yet extracted — classified and screened again, so a change of the
- * preferences takes effect; extracted — only seen; closed — reopened at the stage it had. Title, company and URL of a
+ * preferences takes effect; extracted — only seen, and the time of the LLM reading kept; closed — reopened at the
+ * stage it had. Title, company and URL of a
  * known vacancy never change: they make its keys
  *
  * @param {VacancyRowType} row
@@ -50,9 +53,11 @@ function seenAgain(row: VacancyRowType, position: IScreenedPosition, now: Date):
   const seen = { vacancy_last_seen_at: now };
 
   if (row.vacancy_data) {
+    const read = position.listingReadAt ? { ...seen, vacancy_listing_read_at: position.listingReadAt } : seen;
+
     return row.vacancy_stage === VacancyStageEnum.CLOSED
-      ? { ...seen, vacancy_stage: VacancyStageEnum.EXTRACTED, vacancy_closed_at: null }
-      : seen;
+      ? { ...read, vacancy_stage: VacancyStageEnum.EXTRACTED, vacancy_closed_at: null }
+      : read;
   }
 
   return { ...seen, ...listingColumns(position), vacancy_stage: screenedStage(position), vacancy_closed_at: null };

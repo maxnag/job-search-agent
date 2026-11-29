@@ -11,6 +11,7 @@ import { createConfigMock } from '../../../../test/config-service.mock.js';
 import { LLMClient } from '../../llm/clients/l-l-m.client.js';
 import { ListingGapEnum } from '../enums/listing-gap.enum.js';
 import type { IListingLinks } from '../interfaces/listing-links.interface.js';
+import type { IListingMemory } from '../interfaces/listing-memory.interface.js';
 import { type VacancyListingType, vacancyListingSchema } from '../schemas/vacancy-listing.schema.js';
 import { ListingExtractionService } from './listing-extraction.service.js';
 
@@ -26,6 +27,8 @@ const LISTING: IListingLinks = {
   ],
   gaps: []
 };
+
+const NO_MEMORY: IListingMemory = { vacancies: new Map(), notPostings: new Map(), staleNotPostings: new Map() };
 
 /**
  * A position of the LLM answer
@@ -77,7 +80,7 @@ describe('ListingExtractionService (unit)', () => {
   it('asks the listing step with the numbered links fenced as data and maps the numbers back to URLs', async () => {
     llm.generateBySchema.mockResolvedValue({ data: { positions: [listed()] }, model: 'claude-haiku-5-5' });
 
-    const result = await subjectUnderTest.extract(LISTING, 'Northwind');
+    const result = await subjectUnderTest.extract(LISTING, 'Northwind', NO_MEMORY);
 
     expect(result).toEqual({
       pages: 2,
@@ -91,8 +94,15 @@ describe('ListingExtractionService (unit)', () => {
           city: 'Haifa',
           workMode: WorkModeEnum.HYBRID,
           roleFamily: RoleFamilyEnum.BACKEND,
-          level: SeniorityLevelEnum.SENIOR
+          level: SeniorityLevelEnum.SENIOR,
+          listingReadAt: expect.any(Date) as Date
         }
+      ],
+      reused: 0,
+      ignoredURLs: [],
+      notPostings: [
+        { url: 'https://careers.example.com/jobs/2', hash: expect.any(String) as string },
+        { url: 'https://careers.example.com/about', hash: expect.any(String) as string }
       ],
       gaps: []
     });
@@ -106,8 +116,16 @@ describe('ListingExtractionService (unit)', () => {
 
   it('costs no LLM call for a listing without links and keeps its gaps', async () => {
     await expect(
-      subjectUnderTest.extract({ ...LISTING, pages: 1, candidates: [], gaps: [ListingGapEnum.PAGINATION] }, 'Northwind')
-    ).resolves.toEqual({ pages: 1, links: 0, positions: [], gaps: [ListingGapEnum.PAGINATION] });
+      subjectUnderTest.extract({ ...LISTING, pages: 1, candidates: [], gaps: [ListingGapEnum.PAGINATION] }, 'Northwind', NO_MEMORY)
+    ).resolves.toEqual({
+      pages: 1,
+      links: 0,
+      positions: [],
+      reused: 0,
+      ignoredURLs: [],
+      notPostings: [],
+      gaps: [ListingGapEnum.PAGINATION]
+    });
     expect(llm.generateBySchema).not.toHaveBeenCalled();
   });
 
@@ -115,14 +133,14 @@ describe('ListingExtractionService (unit)', () => {
     llm.generateBySchema.mockResolvedValue({ data: { positions: [listed()] }, model: 'm' });
 
     await expect(
-      subjectUnderTest.extract({ ...LISTING, gaps: [ListingGapEnum.LINK_LIMIT, ListingGapEnum.SCROLL_LIMIT] }, 'Northwind')
+      subjectUnderTest.extract({ ...LISTING, gaps: [ListingGapEnum.LINK_LIMIT, ListingGapEnum.SCROLL_LIMIT] }, 'Northwind', NO_MEMORY)
     ).resolves.toMatchObject({ links: 3, gaps: [ListingGapEnum.LINK_LIMIT, ListingGapEnum.SCROLL_LIMIT] });
   });
 
   it('keeps the company the page names for a posting', async () => {
     llm.generateBySchema.mockResolvedValue({ data: { positions: [listed({ company: ' Contoso ' })] }, model: 'm' });
 
-    const { positions } = await subjectUnderTest.extract(LISTING, 'Job Board');
+    const { positions } = await subjectUnderTest.extract(LISTING, 'Job Board', NO_MEMORY);
 
     expect(positions[0]?.company).toBe('Contoso');
   });
@@ -135,7 +153,7 @@ describe('ListingExtractionService (unit)', () => {
       model: 'm'
     });
 
-    const { positions } = await subjectUnderTest.extract(LISTING, 'Northwind');
+    const { positions } = await subjectUnderTest.extract(LISTING, 'Northwind', NO_MEMORY);
 
     expect(positions.map(position => position.title)).toEqual(['QA Engineer']);
   });
@@ -146,7 +164,7 @@ describe('ListingExtractionService (unit)', () => {
       model: 'm'
     });
 
-    const [position] = (await subjectUnderTest.extract(LISTING, 'Northwind')).positions;
+    const [position] = (await subjectUnderTest.extract(LISTING, 'Northwind', NO_MEMORY)).positions;
 
     expect([position?.title.length, position?.company.length, position?.city?.length]).toEqual([200, 120, 80]);
   });
@@ -154,7 +172,7 @@ describe('ListingExtractionService (unit)', () => {
   it('passes an invalid answer of the LLM on', async () => {
     llm.generateBySchema.mockRejectedValue(new Error('LLM_OUTPUT_SCHEMA_INVALID: positions'));
 
-    await expect(subjectUnderTest.extract(LISTING, 'Northwind')).rejects.toThrow('LLM_OUTPUT_SCHEMA_INVALID');
+    await expect(subjectUnderTest.extract(LISTING, 'Northwind', NO_MEMORY)).rejects.toThrow('LLM_OUTPUT_SCHEMA_INVALID');
   });
 
   it('keeps the bytes of the prompt (golden snapshot)', async () => {
