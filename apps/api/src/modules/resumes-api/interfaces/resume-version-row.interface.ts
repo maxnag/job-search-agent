@@ -50,4 +50,11 @@ export interface IResumeVersionRow {
    * @var {string}
    */
   readonly model: string;
+
+  /**
+   * The version keeps the contacts of the person; false — read before contacts were kept, upload the file again
+   *
+   * @var {boolean}
+   */
+  readonly hasContacts: boolean;
 }

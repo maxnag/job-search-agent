@@ -2,21 +2,27 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 
 import {
   type IVacancyActionAnswer,
+  type IVacancyApply,
   type IVacancyCard,
+  type IVacancyCardApplication,
   type IVacancyCardExtraction,
   type IVacancyFilterOptions,
   type IVacancyListPage,
-  type VacancyActionKindEnum,
   VacancyMatchVerdictEnum
 } from '@job-agent/shared';
 
+import { applyURL } from '../../applications/helpers/apply-url.helper.js';
+import { suggestChannel } from '../../applications/helpers/suggest-channel.helper.js';
+import { ApplicationRepository } from '../../applications/repositories/application.repository.js';
 import { JobsDBRepository } from '../../jobs-db/repositories/jobs-db.repository.js';
 import { readVacancyData } from '../../matching/helpers/vacancy-data.helper.js';
 import { VacancyActionService } from '../../notify/services/vacancy-action.service.js';
 import { VacancyReportRepository } from '../../report/repositories/vacancy-report.repository.js';
+import { readResumeContacts } from '../../resume/helpers/resume-contacts.helper.js';
 import { PipelineEventsService } from '../../vacancies/services/pipeline-events.service.js';
 import { VacanciesAPIErrorCodeEnum } from '../enums/vacancies-a-p-i-error-code.enum.js';
 import { VacancyFilterOptionsRepository } from '../repositories/vacancy-filter-options.repository.js';
+import type { VacancyActionBodyType } from '../schemas/vacancy-action-body.schema.js';
 import type { VacancyListQueryType } from '../schemas/vacancy-list-query.schema.js';
 
 /**
@@ -27,6 +33,7 @@ export class VacanciesAPIService {
   /**
    * @param {VacancyActionService} vacancyActionService
    * @param {PipelineEventsService} pipelineEventsService
+   * @param {ApplicationRepository} applicationRepository
    * @param {VacancyReportRepository} vacancyReportRepository
    * @param {JobsDBRepository} jobsDBRepository
    * @param {VacancyFilterOptionsRepository} vacancyFilterOptionsRepository
@@ -34,6 +41,7 @@ export class VacanciesAPIService {
   constructor(
     private readonly vacancyActionService: VacancyActionService,
     private readonly pipelineEventsService: PipelineEventsService,
+    private readonly applicationRepository: ApplicationRepository,
     private readonly vacancyReportRepository: VacancyReportRepository,
     private readonly jobsDBRepository: JobsDBRepository,
     private readonly vacancyFilterOptionsRepository: VacancyFilterOptionsRepository
@@ -100,7 +108,7 @@ export class VacanciesAPIService {
   }
 
   /**
-   * A vacancy with its extraction, verdicts and the owner's choices
+   * A vacancy with its extraction, verdicts, the owner's choices, its application and what is needed to apply
    *
    * @param {number} vacancyId
    *
@@ -109,10 +117,12 @@ export class VacanciesAPIService {
    * @returns {Promise<IVacancyCard>}
    */
   async findOne(vacancyId: number): Promise<IVacancyCard> {
-    const [vacancy, matches, actions] = await Promise.all([
+    const [vacancy, matches, actions, application, apply] = await Promise.all([
       this.jobsDBRepository.findVacancy(vacancyId),
       this.jobsDBRepository.findVacancyMatches(vacancyId),
-      this.jobsDBRepository.findVacancyActions(vacancyId)
+      this.jobsDBRepository.findVacancyActions(vacancyId),
+      this.application(vacancyId),
+      this.applyProfiles(vacancyId)
     ]);
 
     if (!vacancy) {
@@ -143,34 +153,81 @@ export class VacanciesAPIService {
         findings: match.reasons.map(reason => ({ rule: reason.rule, effect: reason.effect, message: reason.message })),
         notifiedAt: match.notifiedAt?.toISOString() ?? null
       })),
-      actions: actions.map(action => ({ kind: action.kind, at: action.at.toISOString() }))
+      actions: actions.map(action => ({ kind: action.kind, at: action.at.toISOString() })),
+      application,
+      apply: {
+        url: applyURL(vacancy.url, vacancy.textURL),
+        channel: suggestChannel(applyURL(vacancy.url, vacancy.textURL)),
+        profiles: apply
+      }
     };
   }
 
   /**
-   * Store the owner's choice about a vacancy and queue it to be shown under its Telegram messages
+   * Store the owner's choice about a vacancy and queue it to be shown under its Telegram messages; `applied` opens its
+   * application with the channel and the profile given
    *
    * @param {number} vacancyId
-   * @param {VacancyActionKindEnum} kind
+   * @param {VacancyActionBodyType} body
    *
    * @throws {NotFoundException} `VACANCY_NOT_FOUND` if there is no such vacancy
    *
    * @returns {Promise<IVacancyActionAnswer>}
    */
-  async recordAction(vacancyId: number, kind: VacancyActionKindEnum): Promise<IVacancyActionAnswer> {
+  async recordAction(vacancyId: number, body: VacancyActionBodyType): Promise<IVacancyActionAnswer> {
+    const { kind, channel, profileId } = body;
     const vacancy = await this.jobsDBRepository.findVacancy(vacancyId);
 
     if (!vacancy) {
       throw this.notFound(vacancyId);
     }
 
-    const recorded = await this.vacancyActionService.record(vacancyId, kind);
+    const recorded = await this.vacancyActionService.record(vacancyId, kind, { channel, profileId });
 
     if (recorded) {
       await this.pipelineEventsService.vacancyActionRecorded(vacancyId);
     }
 
-    return { kind, recorded };
+    const application = await this.applicationRepository.findByVacancy(vacancyId);
+
+    return { kind, recorded, applicationId: application?.applicationId ?? null };
+  }
+
+  /**
+   * The application of a vacancy, in short
+   *
+   * @param {number} vacancyId
+   *
+   * @returns {Promise<IVacancyCardApplication | null>}
+   */
+  private async application(vacancyId: number): Promise<IVacancyCardApplication | null> {
+    const row = await this.applicationRepository.findByVacancy(vacancyId);
+
+    if (!row) {
+      return null;
+    }
+
+    return { applicationId: row.applicationId, status: row.status, channel: row.channel, appliedAt: row.appliedAt.toISOString() };
+  }
+
+  /**
+   * The profiles whose current resume fits the vacancy, with the contacts to apply with, best first
+   *
+   * @param {number} vacancyId
+   *
+   * @returns {Promise<IVacancyApply['profiles']>}
+   */
+  private async applyProfiles(vacancyId: number): Promise<IVacancyApply['profiles']> {
+    const resumes = await this.applicationRepository.findFittingResumes(vacancyId);
+
+    return resumes.map(resume => ({
+      profileId: resume.profileId,
+      profile: resume.profile,
+      verdict: resume.verdict,
+      resumeId: resume.resumeId,
+      fileName: resume.fileName,
+      contacts: readResumeContacts(resume.data)
+    }));
   }
 
   /**

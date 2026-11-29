@@ -1,0 +1,394 @@
+import { Injectable } from '@nestjs/common';
+import { type SQL, and, asc, desc, eq, gte, ilike, inArray, isNull, or, sql } from 'drizzle-orm';
+
+import { applicationEvents, applications, profiles, resumes, vacancies, vacancyMatches } from '@job-agent/db';
+import {
+  type ApplicationChannelEnum,
+  ApplicationSortEnum,
+  ApplicationStatusEnum,
+  type IApplicationEvent,
+  SortOrderEnum,
+  VacancyMatchVerdictEnum
+} from '@job-agent/shared';
+
+import { DatabaseService } from '../../database/services/database.service.js';
+import { companyKey } from '../../report/helpers/company-key.helper.js';
+import type { IApplicationEventCreate } from '../interfaces/application-event-create.interface.js';
+import type {
+  IApplicationFilter,
+  IApplicationPage,
+  IApplicationPageRequest,
+  IApplicationRow
+} from '../interfaces/application-filter.interface.js';
+import type { IApplicationCreate, IApplicationOpened } from '../interfaces/application-open.interface.js';
+import type { IApplicationResumeRow, IFittingResume } from '../interfaces/application-resume.interface.js';
+
+/**
+ * Characters `LIKE` reads as wildcards or as its escape
+ *
+ * @type {RegExp}
+ */
+const LIKE_SPECIAL = /[\\%_]/g;
+
+/**
+ * Verdicts a resume can go with an application under
+ *
+ * @type {readonly VacancyMatchVerdictEnum[]}
+ */
+const FITTING_VERDICTS: readonly VacancyMatchVerdictEnum[] = [VacancyMatchVerdictEnum.FIT, VacancyMatchVerdictEnum.ALMOST];
+
+/**
+ * Columns of an application row with its vacancy
+ *
+ * @type {object}
+ */
+const ROW_COLUMNS = {
+  applicationId: applications.application_id,
+  vacancyId: vacancies.vacancy_id,
+  title: vacancies.vacancy_title,
+  company: vacancies.vacancy_company,
+  companyKey: companyKey(),
+  city: vacancies.vacancy_city,
+  country: vacancies.vacancy_country,
+  stage: vacancies.vacancy_stage,
+  url: vacancies.vacancy_url,
+  textURL: vacancies.vacancy_text_url,
+  status: applications.application_status,
+  channel: applications.application_channel,
+  appliedAt: applications.application_applied_at,
+  statusAt: applications.application_status_at,
+  resumeId: applications.resume_id
+};
+
+/**
+ * Data access of the applications: one per vacancy, with the history of its statuses
+ */
+@Injectable()
+export class ApplicationRepository {
+  /**
+   * @param {DatabaseService} databaseService
+   */
+  constructor(private readonly databaseService: DatabaseService) {}
+
+  /**
+   * The profiles whose current resume fits or almost fits a vacancy, `fit` first, then the latest uploaded
+   *
+   * @param {number} vacancyId
+   *
+   * @returns {Promise<IFittingResume[]>}
+   */
+  async findFittingResumes(vacancyId: number): Promise<IFittingResume[]> {
+    return this.databaseService.db
+      .select({
+        profileId: profiles.profile_id,
+        profile: profiles.profile_name,
+        verdict: vacancyMatches.vacancy_match_verdict,
+        resumeId: resumes.resume_id,
+        fileName: resumes.resume_file_name,
+        data: resumes.resume_data
+      })
+      .from(vacancyMatches)
+      .innerJoin(resumes, and(eq(resumes.resume_id, vacancyMatches.resume_id), sql`${resumes.resume_is_current}`))
+      .innerJoin(profiles, eq(profiles.profile_id, resumes.profile_id))
+      .where(and(eq(vacancyMatches.vacancy_id, vacancyId), inArray(vacancyMatches.vacancy_match_verdict, [...FITTING_VERDICTS])))
+      .orderBy(
+        sql`case when ${vacancyMatches.vacancy_match_verdict} = ${VacancyMatchVerdictEnum.FIT} then 0 else 1 end`,
+        desc(resumes.dt_create),
+        desc(resumes.resume_id)
+      );
+  }
+
+  /**
+   * The current resume version of a profile
+   *
+   * @param {number} profileId
+   *
+   * @returns {Promise<number | undefined>}
+   */
+  async findCurrentResumeId(profileId: number): Promise<number | undefined> {
+    const [row] = await this.databaseService.db
+      .select({ resumeId: resumes.resume_id })
+      .from(resumes)
+      .where(and(eq(resumes.profile_id, profileId), sql`${resumes.resume_is_current}`))
+      .limit(1);
+
+    return row?.resumeId;
+  }
+
+  /**
+   * Open the application of a vacancy with its first status `applied`; a vacancy that has one keeps it as it is
+   *
+   * @param {IApplicationCreate} application
+   *
+   * @throws {Error} `APPLICATION_NOT_FOUND` if the application that blocked the insert was deleted meanwhile
+   *
+   * @returns {Promise<IApplicationOpened>}
+   */
+  async create(application: IApplicationCreate): Promise<IApplicationOpened> {
+    return this.databaseService.db.transaction(async tx => {
+      const [inserted] = await tx
+        .insert(applications)
+        .values({
+          vacancy_id: application.vacancyId,
+          resume_id: application.resumeId,
+          application_channel: application.channel,
+          application_status: ApplicationStatusEnum.APPLIED,
+          application_applied_at: sql`now()`,
+          application_status_at: application.today
+        })
+        .onConflictDoNothing({ target: applications.vacancy_id })
+        .returning({ applicationId: applications.application_id });
+
+      if (inserted) {
+        await tx.insert(applicationEvents).values({
+          application_id: inserted.applicationId,
+          application_event_status: ApplicationStatusEnum.APPLIED,
+          application_event_at: application.today
+        });
+
+        return { applicationId: inserted.applicationId, created: true };
+      }
+
+      const [existing] = await tx
+        .select({ applicationId: applications.application_id })
+        .from(applications)
+        .where(eq(applications.vacancy_id, application.vacancyId))
+        .limit(1);
+
+      if (!existing) {
+        throw new Error(`APPLICATION_NOT_FOUND: the application of vacancy ${application.vacancyId} is gone`);
+      }
+
+      return { applicationId: existing.applicationId, created: false };
+    });
+  }
+
+  /**
+   * The application of a vacancy
+   *
+   * @param {number} vacancyId
+   *
+   * @returns {Promise<IApplicationRow | undefined>}
+   */
+  async findByVacancy(vacancyId: number): Promise<IApplicationRow | undefined> {
+    const [row] = await this.select().where(eq(applications.vacancy_id, vacancyId)).limit(1);
+
+    return row;
+  }
+
+  /**
+   * An application by its id
+   *
+   * @param {number} applicationId
+   *
+   * @returns {Promise<IApplicationRow | undefined>}
+   */
+  async findOne(applicationId: number): Promise<IApplicationRow | undefined> {
+    const [row] = await this.select().where(eq(applications.application_id, applicationId)).limit(1);
+
+    return row;
+  }
+
+  /**
+   * One page of the applications the filter selects, in the order asked for, with the number of all of them
+   *
+   * @param {IApplicationFilter} filter
+   * @param {IApplicationPageRequest} request
+   *
+   * @returns {Promise<IApplicationPage>}
+   */
+  async findPage(filter: IApplicationFilter, request: IApplicationPageRequest): Promise<IApplicationPage> {
+    const direction = request.order === SortOrderEnum.ASC ? asc : desc;
+    const rows = await this.databaseService.db
+      .select({ ...ROW_COLUMNS, total: sql<number>`count(*) over ()`.mapWith(Number) })
+      .from(applications)
+      .innerJoin(vacancies, eq(vacancies.vacancy_id, applications.vacancy_id))
+      .where(and(...this.conditions(filter)))
+      .orderBy(direction(this.sortExpression(request.sort)), direction(applications.application_id))
+      .limit(request.pageSize)
+      .offset((request.page - 1) * request.pageSize);
+
+    return { total: rows[0]?.total ?? 0, applications: rows.map(({ total: _total, ...row }) => row) };
+  }
+
+  /**
+   * The history of an application, oldest first
+   *
+   * @param {number} applicationId
+   *
+   * @returns {Promise<IApplicationEvent[]>}
+   */
+  async findEvents(applicationId: number): Promise<IApplicationEvent[]> {
+    return this.databaseService.db
+      .select({
+        applicationEventId: applicationEvents.application_event_id,
+        status: applicationEvents.application_event_status,
+        at: applicationEvents.application_event_at,
+        note: applicationEvents.application_event_note
+      })
+      .from(applicationEvents)
+      .where(eq(applicationEvents.application_id, applicationId))
+      .orderBy(asc(applicationEvents.application_event_at), asc(applicationEvents.application_event_id));
+  }
+
+  /**
+   * The resume version with its profile
+   *
+   * @param {number} resumeId
+   *
+   * @returns {Promise<IApplicationResumeRow | undefined>}
+   */
+  async findResume(resumeId: number): Promise<IApplicationResumeRow | undefined> {
+    const [row] = await this.databaseService.db
+      .select({ resumeId: resumes.resume_id, profile: profiles.profile_name, fileName: resumes.resume_file_name })
+      .from(resumes)
+      .innerJoin(profiles, eq(profiles.profile_id, resumes.profile_id))
+      .where(eq(resumes.resume_id, resumeId))
+      .limit(1);
+
+    return row;
+  }
+
+  /**
+   * Add a status to the history of an application; the application takes the latest of its history — by day, then by
+   * the order of writing — as its current status. The application row is locked, so two writes at once keep it right
+   *
+   * @param {IApplicationEventCreate} event
+   *
+   * @returns {Promise<boolean>} false when there is no such application
+   */
+  async createEvent(event: IApplicationEventCreate): Promise<boolean> {
+    return this.databaseService.db.transaction(async tx => {
+      const [application] = await tx
+        .select({ applicationId: applications.application_id })
+        .from(applications)
+        .where(eq(applications.application_id, event.applicationId))
+        .for('no key update');
+
+      if (!application) {
+        return false;
+      }
+
+      await tx.insert(applicationEvents).values({
+        application_id: event.applicationId,
+        application_event_status: event.status,
+        application_event_at: event.at,
+        application_event_note: event.note
+      });
+
+      const [latest] = await tx
+        .select({ status: applicationEvents.application_event_status, at: applicationEvents.application_event_at })
+        .from(applicationEvents)
+        .where(eq(applicationEvents.application_id, event.applicationId))
+        .orderBy(desc(applicationEvents.application_event_at), desc(applicationEvents.application_event_id))
+        .limit(1);
+
+      if (latest) {
+        await tx
+          .update(applications)
+          .set({ application_status: latest.status, application_status_at: latest.at })
+          .where(eq(applications.application_id, event.applicationId));
+      }
+
+      return true;
+    });
+  }
+
+  /**
+   * Set how an application was sent
+   *
+   * @param {number} applicationId
+   * @param {ApplicationChannelEnum} channel
+   *
+   * @returns {Promise<boolean>} false when there is no such application
+   */
+  async updateChannel(applicationId: number, channel: ApplicationChannelEnum): Promise<boolean> {
+    const rows = await this.databaseService.db
+      .update(applications)
+      .set({ application_channel: channel })
+      .where(eq(applications.application_id, applicationId))
+      .returning({ applicationId: applications.application_id });
+
+    return rows.length > 0;
+  }
+
+  /**
+   * The select of application rows with their vacancy, open to more conditions
+   *
+   * @returns {object}
+   */
+  private select() {
+    return this.databaseService.db
+      .select(ROW_COLUMNS)
+      .from(applications)
+      .innerJoin(vacancies, eq(vacancies.vacancy_id, applications.vacancy_id))
+      .$dynamic();
+  }
+
+  /**
+   * What the applications are ordered by
+   *
+   * @param {ApplicationSortEnum} sort
+   *
+   * @returns {SQL}
+   */
+  private sortExpression(sort: ApplicationSortEnum): SQL {
+    switch (sort) {
+      case ApplicationSortEnum.APPLIED_AT: {
+        return sql`${applications.application_applied_at}`;
+      }
+
+      case ApplicationSortEnum.STATUS_AT: {
+        return sql`${applications.application_status_at}`;
+      }
+
+      case ApplicationSortEnum.COMPANY: {
+        return sql`lower(${vacancies.vacancy_company})`;
+      }
+    }
+  }
+
+  /**
+   * The conditions of the filter on an application row
+   *
+   * @param {IApplicationFilter} filter
+   *
+   * @returns {(SQL | undefined)[]}
+   */
+  private conditions(filter: IApplicationFilter): (SQL | undefined)[] {
+    const pattern = filter.query === undefined ? undefined : `%${filter.query.replace(LIKE_SPECIAL, '\\$&')}%`;
+
+    return [
+      pattern === undefined ? undefined : or(ilike(vacancies.vacancy_company, pattern), ilike(vacancies.vacancy_title, pattern)),
+      filter.statuses?.length ? inArray(applications.application_status, [...filter.statuses]) : undefined,
+      this.channelCondition(filter),
+      filter.countries?.length
+        ? inArray(
+            vacancies.vacancy_country,
+            filter.countries.map(country => country.toUpperCase())
+          )
+        : undefined,
+      filter.sinceDays === undefined
+        ? undefined
+        : gte(applications.application_applied_at, sql`now() - make_interval(days => ${filter.sinceDays})`)
+    ];
+  }
+
+  /**
+   * The condition on the channel: one of the channels, or not told, or either
+   *
+   * @param {IApplicationFilter} filter
+   *
+   * @returns {SQL | undefined}
+   */
+  private channelCondition(filter: IApplicationFilter): SQL | undefined {
+    const listed = filter.channels?.length ? inArray(applications.application_channel, [...filter.channels]) : undefined;
+    const untold = filter.noChannel === true ? isNull(applications.application_channel) : undefined;
+
+    if (listed && untold) {
+      return or(listed, untold);
+    }
+
+    return listed ?? untold;
+  }
+}

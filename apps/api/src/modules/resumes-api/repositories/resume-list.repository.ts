@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { asc, desc, eq } from 'drizzle-orm';
+import { asc, desc, eq, sql } from 'drizzle-orm';
 
 import { profiles, resumes } from '@job-agent/db';
 
@@ -30,7 +30,8 @@ export class ResumeListRepository {
         uploadedAt: resumes.dt_create,
         isCurrent: resumes.resume_is_current,
         experienceYears: resumes.resume_experience_years,
-        model: resumes.resume_llm_model
+        model: resumes.resume_llm_model,
+        hasContacts: sql<boolean>`${resumes.resume_data} ? 'contacts'`
       })
       .from(resumes)
       .innerJoin(profiles, eq(profiles.profile_id, resumes.profile_id))

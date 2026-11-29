@@ -62,13 +62,14 @@ describe('VacanciesController (unit)', () => {
   });
 
   it('records a choice', async () => {
-    service.recordAction.mockResolvedValue({ kind: VacancyActionKindEnum.APPLIED, recorded: true });
+    service.recordAction.mockResolvedValue({ kind: VacancyActionKindEnum.APPLIED, recorded: true, applicationId: 12 });
 
     await expect(subjectUnderTest.recordAction(7, { kind: VacancyActionKindEnum.APPLIED })).resolves.toEqual({
       kind: VacancyActionKindEnum.APPLIED,
-      recorded: true
+      recorded: true,
+      applicationId: 12
     });
-    expect(service.recordAction).toHaveBeenCalledWith(7, VacancyActionKindEnum.APPLIED);
+    expect(service.recordAction).toHaveBeenCalledWith(7, { kind: VacancyActionKindEnum.APPLIED });
   });
 
   it('passes "not found" of a choice on', async () => {

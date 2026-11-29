@@ -23,13 +23,25 @@ import { ResumeStorageService } from './resume-storage.service.js';
 const CONTENT = 'fictional resume of a developer';
 const HASH = createHash('sha256').update(CONTENT).digest('hex');
 const PROFILE = { profile_id: 3, profile_name: 'developer' } as ProfileRowType;
+const CONTACTS = {
+  name: 'Olena Kovalenko',
+  email: 'olena@example.com',
+  phone: null,
+  city: 'Haifa',
+  linkedin: null,
+  github: null,
+  links: []
+};
 const EXTRACTED = {
-  data: { is_resume: true, positions: [], claimed_skills: [], languages: [] },
+  data: { is_resume: true, name: 'Olena Kovalenko', city: 'Haifa', positions: [], claimed_skills: [], languages: [] },
   model: 'm',
   experienceYears: 5,
   skills: [],
-  languages: []
+  languages: [],
+  contacts: CONTACTS
 } as IExtractedResume;
+const WITH_CONTACTS: Pick<ResumeRowType, 'resume_data'> = { resume_data: { is_resume: true, contacts: CONTACTS } };
+const WITHOUT_CONTACTS: Pick<ResumeRowType, 'resume_data'> = { resume_data: { is_resume: true } };
 
 describe('ResumeImportOrchestrator (unit)', () => {
   let moduleFixture: TestingModule;
@@ -106,7 +118,8 @@ describe('ResumeImportOrchestrator (unit)', () => {
     resumes.findByHash.mockResolvedValue({
       resume_id: 4,
       resume_file_path: `profiles/3/resumes/${HASH}.pdf`,
-      resume_is_current: true
+      resume_is_current: true,
+      ...WITH_CONTACTS
     } as ResumeRowType);
     storage.has.mockResolvedValue(true);
 
@@ -128,7 +141,8 @@ describe('ResumeImportOrchestrator (unit)', () => {
       profile_id: 3,
       resume_file_hash: HASH,
       resume_file_path: stored,
-      resume_is_current: true
+      resume_is_current: true,
+      ...WITH_CONTACTS
     } as ResumeRowType);
     storage.has.mockResolvedValue(false);
     storage.save.mockResolvedValue(stored);
@@ -148,7 +162,8 @@ describe('ResumeImportOrchestrator (unit)', () => {
       profile_id: 3,
       resume_file_hash: HASH,
       resume_file_path: null,
-      resume_is_current: false
+      resume_is_current: false,
+      ...WITH_CONTACTS
     } as ResumeRowType);
     resumes.setCurrent.mockResolvedValue({ resumeId: 4, hiddenSkillKeys: [] });
 
@@ -169,7 +184,7 @@ describe('ResumeImportOrchestrator (unit)', () => {
 
   it('makes an older version current again without the LLM', async () => {
     profiles.findOne.mockResolvedValue(PROFILE);
-    resumes.findByHash.mockResolvedValue({ resume_id: 4, resume_is_current: false } as ResumeRowType);
+    resumes.findByHash.mockResolvedValue({ resume_id: 4, resume_is_current: false, ...WITH_CONTACTS } as ResumeRowType);
     resumes.setCurrent.mockResolvedValue({ resumeId: 4, hiddenSkillKeys: ['cpp'] });
 
     await expect(subjectUnderTest.processImport({ filePath, profileName: 'developer' })).resolves.toMatchObject({
@@ -179,6 +194,48 @@ describe('ResumeImportOrchestrator (unit)', () => {
     });
     expect(resumes.setCurrent).toHaveBeenCalledWith(3, 4);
     expect(extraction.extract).not.toHaveBeenCalled();
+  });
+
+  describe('the contacts of a known version read before contacts were kept', () => {
+    beforeEach(() => {
+      profiles.findOne.mockResolvedValue(PROFILE);
+      resumes.findByHash.mockResolvedValue({
+        resume_id: 4,
+        resume_file_path: `profiles/3/resumes/${HASH}.pdf`,
+        resume_is_current: true,
+        resume_text: 'stored resume text',
+        ...WITHOUT_CONTACTS
+      } as ResumeRowType);
+      storage.has.mockResolvedValue(true);
+    });
+
+    it('reads its stored text again and keeps only the contacts, the version unchanged', async () => {
+      await expect(subjectUnderTest.processImport({ filePath, profileName: 'developer' })).resolves.toMatchObject({
+        status: ResumeImportStatusEnum.UNCHANGED,
+        resumeId: 4
+      });
+      expect(extraction.extract).toHaveBeenCalledWith('stored resume text');
+      expect(resumes.setContacts).toHaveBeenCalledWith(4, CONTACTS);
+      expect(resumes.createCurrent).not.toHaveBeenCalled();
+    });
+
+    it('leaves the version without contacts when the extraction fails, and still answers the import', async () => {
+      extraction.extract.mockRejectedValue(new Error('LLM_OUTPUT_TRUNCATED'));
+
+      await expect(subjectUnderTest.processImport({ filePath, profileName: 'developer' })).resolves.toMatchObject({
+        status: ResumeImportStatusEnum.UNCHANGED,
+        resumeId: 4
+      });
+      expect(resumes.setContacts).not.toHaveBeenCalled();
+    });
+
+    it('leaves the version without contacts when the write fails, and still answers the import', async () => {
+      resumes.setContacts.mockRejectedValue(new Error('connection lost'));
+
+      await expect(subjectUnderTest.processImport({ filePath, profileName: 'developer' })).resolves.toMatchObject({
+        status: ResumeImportStatusEnum.UNCHANGED
+      });
+    });
   });
 
   it('refuses an unsupported format before reading the file', async () => {

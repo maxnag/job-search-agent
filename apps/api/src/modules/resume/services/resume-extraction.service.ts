@@ -5,6 +5,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { LLMStepEnum } from '@job-agent/shared';
 
 import { LLMClient } from '../../llm/clients/l-l-m.client.js';
+import { findResumeContacts } from '../helpers/resume-contacts.helper.js';
 import { countExperienceYears, normalizeResumeLanguages, normalizeResumeSkills } from '../helpers/resume-normalization.helper.js';
 import type { IExtractedResume } from '../interfaces/extracted-resume.interface.js';
 import { resumeExtractionSchema } from '../schemas/resume-extraction.schema.js';
@@ -34,7 +35,7 @@ export class ResumeExtractionService {
   constructor(private readonly llmClient: LLMClient) {}
 
   /**
-   * Extract and normalize a resume
+   * Extract and normalize a resume, with the contacts of the person
    *
    * @param {string} text
    *
@@ -64,6 +65,8 @@ export class ResumeExtractionService {
 
     this.logger.debug({ message: 'Resume extracted', model, skills: skills.length, languages: languages.length });
 
-    return { data, model, experienceYears: countExperienceYears(data.positions, now), skills, languages };
+    const contacts = { name: data.name, city: data.city, ...findResumeContacts(text) };
+
+    return { data, model, experienceYears: countExperienceYears(data.positions, now), skills, languages, contacts };
   }
 }

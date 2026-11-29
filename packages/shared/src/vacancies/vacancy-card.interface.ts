@@ -1,6 +1,7 @@
 import type { HebrewRequirementEnum } from './hebrew-requirement.enum.js';
 import type { SeniorityLevelEnum } from './seniority-level.enum.js';
 import type { VacancyActionKindEnum } from './vacancy-action-kind.enum.js';
+import type { IVacancyApply, IVacancyCardApplication } from './vacancy-apply.interface.js';
 import type { VacancyMatchVerdictEnum } from './vacancy-match-verdict.enum.js';
 import type { VacancyStageEnum } from './vacancy-stage.enum.js';
 import type { WorkModeEnum } from './work-mode.enum.js';
@@ -278,4 +279,18 @@ export interface IVacancyCard {
    * @var {readonly IVacancyCardAction[]}
    */
   readonly actions: readonly IVacancyCardAction[];
+
+  /**
+   * The application sent to it
+   *
+   * @var {IVacancyCardApplication | null}
+   */
+  readonly application: IVacancyCardApplication | null;
+
+  /**
+   * What the owner needs to apply
+   *
+   * @var {IVacancyApply}
+   */
+  readonly apply: IVacancyApply;
 }

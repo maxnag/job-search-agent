@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { type AnyColumn, type SQL, and, asc, count, desc, eq, gte, isNotNull, ne, sql } from 'drizzle-orm';
 
-import { profiles, resumes, sourceCandidates, sources, vacancies, vacancyActions, vacancyMatches } from '@job-agent/db';
+import { applications, profiles, resumes, sourceCandidates, sources, vacancies, vacancyActions, vacancyMatches } from '@job-agent/db';
 import { type SourceCandidateStatusEnum, VacancyStageEnum } from '@job-agent/shared';
 
 import { DatabaseService } from '../../database/services/database.service.js';
@@ -100,7 +100,8 @@ export class JobsDBRepository {
   }
 
   /**
-   * The vacancies the owner made a choice of the kind about, each once with its latest such choice, newest first
+   * The vacancies the owner made a choice of the kind about, each once with its latest such choice, newest first, with
+   * the status and the channel of the application of the vacancy, if it has one
    *
    * @param {IJobsDBApplicationFilter} filter
    *
@@ -117,10 +118,14 @@ export class JobsDBRepository {
         stage: vacancies.vacancy_stage,
         closedAt: vacancies.vacancy_closed_at,
         url: vacancies.vacancy_url,
-        at: vacancyActions.dt_create
+        at: vacancyActions.dt_create,
+        status: applications.application_status,
+        channel: applications.application_channel,
+        statusAt: applications.application_status_at
       })
       .from(vacancyActions)
       .innerJoin(vacancies, eq(vacancies.vacancy_id, vacancyActions.vacancy_id))
+      .leftJoin(applications, eq(applications.vacancy_id, vacancyActions.vacancy_id))
       .where(and(eq(vacancyActions.vacancy_action_kind, filter.kind), this.since(vacancyActions.dt_create, filter.sinceDays)))
       .orderBy(asc(vacancyActions.vacancy_id), desc(vacancyActions.vacancy_action_id));
 

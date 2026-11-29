@@ -4,6 +4,7 @@ import { LoggerModule } from 'nestjs-pino';
 
 import { createConfigModule } from './config/config-module.factory.js';
 import { loggerParams } from './config/logger-params.helper.js';
+import { ApplicationsAPIModule } from './modules/applications-api/applications-a-p-i.module.js';
 import { CompaniesAPIModule } from './modules/companies-api/companies-a-p-i.module.js';
 import { DatabaseModule } from './modules/database/database.module.js';
 import { ExtractionModule } from './modules/extraction/extraction.module.js';
@@ -37,7 +38,8 @@ import { VacanciesAPIModule } from './modules/vacancies-api/vacancies-a-p-i.modu
     VacanciesAPIModule,
     CompaniesAPIModule,
     SourcesAPIModule,
-    ResumesAPIModule
+    ResumesAPIModule,
+    ApplicationsAPIModule
   ]
 })
 export class AppModule {}

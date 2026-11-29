@@ -1,4 +1,4 @@
-import type { VacancyActionKindEnum, VacancyStageEnum } from '@job-agent/shared';
+import type { ApplicationChannelEnum, ApplicationStatusEnum, VacancyActionKindEnum, VacancyStageEnum } from '@job-agent/shared';
 
 /**
  * Which choices of the owner to list
@@ -85,4 +85,25 @@ export interface IJobsDBApplication {
    * @var {Date}
    */
   readonly at: Date;
+
+  /**
+   * Current status of its application; null — the vacancy has none
+   *
+   * @var {ApplicationStatusEnum | null}
+   */
+  readonly status: ApplicationStatusEnum | null;
+
+  /**
+   * How the application was sent; null — not told, or no application
+   *
+   * @var {ApplicationChannelEnum | null}
+   */
+  readonly channel: ApplicationChannelEnum | null;
+
+  /**
+   * Day of the current status of its application, `YYYY-MM-DD`
+   *
+   * @var {string | null}
+   */
+  readonly statusAt: string | null;
 }
