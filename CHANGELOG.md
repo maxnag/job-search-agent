@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.13.0](https://github.com/maxnag/job-search-agent/compare/v0.12.0...v0.13.0) (2026-11-29)
+
+
+### Features
+
+* applications with status history, apply panel and resume contacts ([#41](https://github.com/maxnag/job-search-agent/issues/41)) ([9eb50bd](https://github.com/maxnag/job-search-agent/commit/9eb50bd58ea7933eead6834f38659660bf87e434))
+
 ## [0.12.0](https://github.com/maxnag/job-search-agent/compare/v0.11.1...v0.12.0) (2026-11-28)
 
 
