@@ -1,11 +1,13 @@
 import { type DeepMocked, createMock } from '@golevelup/ts-vitest';
+import { Logger } from '@nestjs/common';
 import { Test, type TestingModule } from '@nestjs/testing';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ATSKindEnum, RoleFamilyEnum, SeniorityLevelEnum, SourceFetchModeEnum, WorkModeEnum } from '@job-agent/shared';
 
 import type { IATSClient, IATSListing, IATSPosition } from '../../ats/interfaces/a-t-s-client.interface.js';
 import { ATSClientRegistry } from '../../ats/services/a-t-s-client.registry.js';
+import type { IListedVacancy } from '../../vacancies/interfaces/listed-vacancy.interface.js';
 import type { IListingMemory } from '../interfaces/listing-memory.interface.js';
 import type { IProfilePreferencesEntry } from '../interfaces/profile-preferences-entry.interface.js';
 import type { SourceRowType } from '../interfaces/source-row.interface.js';
@@ -29,6 +31,42 @@ const PROFILE: IProfilePreferencesEntry = {
 };
 
 const NO_MEMORY: IListingMemory = { vacancies: new Map(), notPostings: new Map(), staleNotPostings: new Map() };
+
+const READ_AT = new Date('2026-11-28T10:00:00Z');
+
+/**
+ * Memory of a board whose vacancies the LLM has read
+ *
+ * @param {readonly IListedVacancy[]} vacancies
+ *
+ * @returns {IListingMemory}
+ */
+function memoryOf(vacancies: readonly IListedVacancy[]): IListingMemory {
+  return { ...NO_MEMORY, vacancies: new Map(vacancies.map(vacancy => [vacancy.url, vacancy])) };
+}
+
+/**
+ * A vacancy of the board the LLM read on an earlier scan
+ *
+ * @param {string} externalId
+ * @param {Partial<IListedVacancy>} changes
+ *
+ * @returns {IListedVacancy}
+ */
+function readVacancy(externalId: string, changes: Partial<IListedVacancy> = {}): IListedVacancy {
+  return {
+    url: `https://job-boards.greenhouse.io/northwind/jobs/${externalId}`,
+    title: 'Backend Engineer',
+    company: 'Northwind',
+    country: 'IL',
+    city: 'Haifa',
+    workMode: WorkModeEnum.HYBRID,
+    roleFamily: RoleFamilyEnum.BACKEND,
+    level: SeniorityLevelEnum.SENIOR,
+    listingReadAt: READ_AT,
+    ...changes
+  };
+}
 
 /**
  * A position of a board
@@ -248,6 +286,112 @@ describe('ATSListingService (unit)', () => {
 
       expect(listingExtraction.classify).toHaveBeenCalledWith(expect.any(String), [], 'Northwind', false);
       expect(result.positions).toHaveLength(1);
+    });
+  });
+  describe('classify — readings of earlier scans', () => {
+    beforeEach(() => {
+      listingExtraction.classify.mockResolvedValue({ positions: [], notPostings: [] });
+    });
+
+    it('asks the LLM nothing new when every kept position was read under the same title', async () => {
+      const result = await subjectUnderTest.classify(
+        SOURCE,
+        { company: null, positions: [position('1'), position('2', { title: 'Senior Backend Engineer' })] },
+        [PROFILE],
+        memoryOf([readVacancy('1'), readVacancy('2', { title: 'Senior Backend Engineer', level: SeniorityLevelEnum.SENIOR })])
+      );
+
+      expect(listingExtraction.classify).toHaveBeenCalledWith(expect.any(String), [], 'Northwind', false);
+      expect(result.reused).toBe(2);
+      expect(result.positions.map(item => [item.url, item.roleFamily, item.level, item.listingReadAt])).toEqual([
+        [position('1').url, RoleFamilyEnum.BACKEND, SeniorityLevelEnum.SENIOR, READ_AT],
+        [position('2').url, RoleFamilyEnum.BACKEND, SeniorityLevelEnum.SENIOR, READ_AT]
+      ]);
+    });
+
+    it('takes a reading under a title that differs only in case and spaces', async () => {
+      const result = await subjectUnderTest.classify(
+        SOURCE,
+        { company: null, positions: [position('1', { title: '  backend ENGINEER ' })] },
+        [PROFILE],
+        memoryOf([readVacancy('1')])
+      );
+
+      expect(result.reused).toBe(1);
+      expect(result.positions[0]?.title).toBe('  backend ENGINEER ');
+    });
+
+    it('gives the LLM a position whose title changed and a new one', async () => {
+      await subjectUnderTest.classify(
+        SOURCE,
+        { company: null, positions: [position('1', { title: 'Staff Backend Engineer' }), position('3')] },
+        [PROFILE],
+        memoryOf([readVacancy('1')])
+      );
+
+      expect(listingExtraction.classify.mock.calls[0]?.[1].map(candidate => candidate.text)).toEqual([
+        'Staff Backend Engineer',
+        'Backend Engineer'
+      ]);
+    });
+
+    it('keeps the place of the board and fills only what the board left out from the reading', async () => {
+      const result = await subjectUnderTest.classify(
+        SOURCE,
+        { company: null, positions: [position('1', { city: null, workMode: null })] },
+        [{ ...PROFILE, preferences: { ...PROFILE.preferences, places: [{ country: 'IL', work_modes: [], excluded_cities: [] }] } }],
+        memoryOf([readVacancy('1', { country: 'GB', city: 'Tel Aviv', workMode: WorkModeEnum.REMOTE })])
+      );
+
+      expect(result.positions[0]).toMatchObject({ country: 'IL', city: 'Tel Aviv', workMode: WorkModeEnum.REMOTE });
+    });
+
+    it('never takes a reading for a position dropped by place — it stays unclassified', async () => {
+      const result = await subjectUnderTest.classify(
+        SOURCE,
+        { company: null, positions: [position('1', { country: 'US' })] },
+        [PROFILE],
+        memoryOf([readVacancy('1')])
+      );
+
+      expect(result.reused).toBe(0);
+      expect(result.positions).toEqual([expect.objectContaining({ roleFamily: null, level: null })]);
+      expect(result.positions[0]?.listingReadAt).toBeUndefined();
+    });
+
+    it('keeps every position of an answer that named none, read and unclassified, and warns', async () => {
+      const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+
+      const result = await subjectUnderTest.classify(
+        SOURCE,
+        { company: null, positions: [position('1'), position('2')] },
+        [PROFILE],
+        NO_MEMORY
+      );
+
+      expect(result.positions).toHaveLength(2);
+      expect(result.positions.every(item => item.roleFamily === null && item.listingReadAt instanceof Date)).toBe(true);
+      expect(warn).toHaveBeenCalledWith({
+        message: 'Board answer named no posting, positions kept unclassified',
+        sourceId: 3,
+        unclassified: 2
+      });
+      warn.mockRestore();
+    });
+
+    it('does not warn for a board with nothing left for the LLM', async () => {
+      const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+
+      await subjectUnderTest.classify(SOURCE, { company: null, positions: [position('1')] }, [PROFILE], memoryOf([readVacancy('1')]));
+
+      expect(warn).not.toHaveBeenCalled();
+      warn.mockRestore();
+    });
+
+    it('stores no link of a board as not a posting', async () => {
+      const result = await subjectUnderTest.classify(SOURCE, { company: null, positions: [position('1')] }, [PROFILE], NO_MEMORY);
+
+      expect(result).toMatchObject({ ignoredURLs: [], notPostings: [] });
     });
   });
 });

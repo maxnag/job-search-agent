@@ -126,7 +126,10 @@ describe('SourceScanOrchestrator (unit)', () => {
         { provide: VacancyRepository, useValue: vacancies },
         { provide: ListingLinkRepository, useValue: listingLinks },
         { provide: getQueueToken(QueueNameEnum.SEARCH), useValue: queue },
-        { provide: ConfigService, useValue: createConfigMock({ SEARCH_JITTER_MINUTES: 10, VACANCY_RECHECK_HOURS: 24 }) }
+        {
+          provide: ConfigService,
+          useValue: createConfigMock({ SEARCH_JITTER_MINUTES: 10, VACANCY_RECHECK_HOURS: 24, LISTING_LINK_FORGET_DAYS: 7 })
+        }
       ]
     }).compile();
 
@@ -442,6 +445,100 @@ describe('SourceScanOrchestrator (unit)', () => {
 
       expect(warn).toHaveBeenCalledTimes(1);
       expect(warn).toHaveBeenCalledWith(expect.objectContaining({ message: 'Listing has no positions, nothing closed' }));
+    });
+  });
+  describe('scan — readings of earlier scans', () => {
+    const DAY_MS = 86_400_000;
+    const ABOUT = { url: 'https://careers.example.com/about', hash: 'a'.repeat(64) };
+    const BLOG = { url: 'https://careers.example.com/blog', hash: 'b'.repeat(64) };
+    const STORED_JOB = {
+      ...BACKEND,
+      roleFamily: RoleFamilyEnum.BACKEND,
+      level: SeniorityLevelEnum.SENIOR,
+      listingReadAt: new Date('2026-11-28T10:00:00Z')
+    };
+
+    it('gives the extraction the vacancies read before and the links not postings, fresh and stale apart', async () => {
+      vacancies.findListedBySource.mockResolvedValue([STORED_JOB]);
+      listingLinks.findBySource.mockResolvedValue([
+        { ...ABOUT, readAt: new Date(Date.now() - DAY_MS) },
+        { ...BLOG, readAt: new Date(Date.now() - 8 * DAY_MS) }
+      ]);
+
+      await subjectUnderTest.scan({ sourceId: 1 });
+
+      expect(vacancies.findListedBySource).toHaveBeenCalledWith(1, [LISTING.candidates[0]?.url]);
+      expect(listingLinks.findBySource).toHaveBeenCalledWith(1);
+      expect(listing.extract).toHaveBeenCalledWith(LISTING, 'Northwind', {
+        vacancies: new Map([[STORED_JOB.url, STORED_JOB]]),
+        notPostings: new Map([[ABOUT.url, ABOUT.hash]]),
+        staleNotPostings: new Map([[BLOG.url, BLOG.hash]])
+      });
+    });
+
+    it('stores the links not postings and forgets the rest on a whole listing, reporting what was reused and ignored', async () => {
+      listing.extract.mockResolvedValue({
+        pages: 1,
+        links: 3,
+        positions: [BACKEND],
+        reused: 1,
+        ignoredURLs: [ABOUT.url],
+        notPostings: [BLOG],
+        gaps: []
+      });
+
+      const summary = await subjectUnderTest.scan({ sourceId: 1 });
+
+      expect(listingLinks.replaceForSource).toHaveBeenCalledWith(1, [BLOG], [ABOUT.url], true);
+      expect(summary).toMatchObject({ reused: 1, ignored: 1 });
+    });
+
+    it.each([
+      ['an incomplete listing', { links: 3, gaps: [ListingGapEnum.PAGINATION] }],
+      ['a listing without links', { links: 0, gaps: [] }]
+    ])('forgets nothing on %s', async (_case, changes) => {
+      listing.extract.mockResolvedValue({ pages: 1, positions: [], reused: 0, ignoredURLs: [], notPostings: [], ...changes });
+
+      await subjectUnderTest.scan({ sourceId: 1 });
+
+      expect(listingLinks.replaceForSource).toHaveBeenCalledWith(1, [], [], false);
+    });
+
+    it('warns and finishes the scan when the links not postings could not be stored', async () => {
+      const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+
+      listingLinks.replaceForSource.mockRejectedValue(new Error('connection lost'));
+
+      await expect(subjectUnderTest.scan({ sourceId: 1 })).resolves.toMatchObject({ outcome: SourceScanOutcomeEnum.SCANNED });
+      expect(warn).toHaveBeenCalledWith({ message: 'Links that are not postings not stored', sourceId: 1, reason: 'connection lost' });
+      expect(events.queueExtraction).toHaveBeenCalled();
+      expect(sources.markScanned).toHaveBeenCalledWith(1);
+    });
+
+    it('gives a board the vacancies read before by the URLs of its positions', async () => {
+      const board = {
+        company: 'Northwind',
+        positions: [
+          {
+            externalId: '7',
+            url: 'https://job-boards.greenhouse.io/northwind/jobs/7',
+            title: 'Backend Engineer',
+            country: 'IL',
+            city: 'Haifa',
+            workMode: WorkModeEnum.HYBRID,
+            location: 'Haifa',
+            department: null
+          }
+        ]
+      };
+
+      sources.findOne.mockResolvedValue({ ...SOURCE, source_fetch_mode: SourceFetchModeEnum.ATS });
+      atsListing.fetch.mockResolvedValue(board);
+      atsListing.classify.mockResolvedValue({ pages: 1, links: 1, positions: [], reused: 0, ignoredURLs: [], notPostings: [], gaps: [] });
+
+      await subjectUnderTest.scan({ sourceId: 1 });
+
+      expect(vacancies.findListedBySource).toHaveBeenCalledWith(1, ['https://job-boards.greenhouse.io/northwind/jobs/7']);
     });
   });
 });

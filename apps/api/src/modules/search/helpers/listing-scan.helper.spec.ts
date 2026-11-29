@@ -274,4 +274,49 @@ describe('planListingScan', () => {
       expect(plan.inserts).toHaveLength(1);
     });
   });
+  describe('the time of the LLM reading', () => {
+    const READ_AT = new Date('2026-11-23T09:59:00Z');
+    const EARLIER = new Date('2026-11-20T10:00:00Z');
+
+    it('stores it on a new position read now, and null on one dropped by code before the LLM', () => {
+      const read = planListingScan(request([position({ listingReadAt: READ_AT })])).inserts[0];
+      const dropped = planListingScan(request([position({ roleFamily: null, level: null, skipReason: 'place' })])).inserts[0];
+
+      expect(read?.vacancy_listing_read_at).toBe(READ_AT);
+      expect(dropped?.vacancy_listing_read_at).toBeNull();
+    });
+
+    it('refreshes it on a known vacancy not extracted yet, and clears it when code dropped the position before the LLM', () => {
+      const known = row({ vacancy_listing_read_at: EARLIER });
+      const read = planListingScan(request([position({ listingReadAt: READ_AT })], [known])).updates[0];
+      const dropped = planListingScan(request([position({ roleFamily: null, level: null, skipReason: 'place' })], [known])).updates[0];
+
+      expect(read?.values.vacancy_listing_read_at).toBe(READ_AT);
+      expect(dropped?.values.vacancy_listing_read_at).toBeNull();
+    });
+
+    it('keeps the stored time of a position taken from the database', () => {
+      const known = row({ vacancy_listing_read_at: EARLIER });
+      const [update] = planListingScan(request([position({ listingReadAt: EARLIER })], [known])).updates;
+
+      expect(update?.values.vacancy_listing_read_at).toBe(EARLIER);
+    });
+
+    it('marks an extracted vacancy read, open or closed, and leaves its time alone without a reading', () => {
+      const extracted = row({ vacancy_stage: VacancyStageEnum.EXTRACTED, vacancy_data: { title: 'x' }, vacancy_checked_at: NOW });
+      const closed = { ...extracted, vacancy_stage: VacancyStageEnum.CLOSED, vacancy_closed_at: EARLIER };
+      const [open] = planListingScan(request([position({ listingReadAt: READ_AT })], [extracted])).updates;
+      const [reopened] = planListingScan(request([position({ listingReadAt: READ_AT })], [closed])).updates;
+      const [unread] = planListingScan(request([position()], [extracted])).updates;
+
+      expect(open?.values).toEqual({ vacancy_last_seen_at: NOW, vacancy_listing_read_at: READ_AT });
+      expect(reopened?.values).toEqual({
+        vacancy_last_seen_at: NOW,
+        vacancy_listing_read_at: READ_AT,
+        vacancy_stage: VacancyStageEnum.EXTRACTED,
+        vacancy_closed_at: null
+      });
+      expect(unread?.values).toEqual({ vacancy_last_seen_at: NOW });
+    });
+  });
 });
