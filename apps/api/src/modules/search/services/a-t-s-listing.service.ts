@@ -102,6 +102,48 @@ export class ATSListingService {
   }
 
   /**
+   * The positions of a board some profile wants by company, place, role and level: the LLM reads the role and level
+   * of the titles that pass by company and place — as a scan does — and the rules of the profiles decide. A title the
+   * LLM gives no reading for keeps an unknown role and passes, as in a scan
+   *
+   * @param {IATSBoard} board
+   * @param {IATSListing} listing
+   * @param {string} company
+   * @param {readonly IProfilePreferencesEntry[]} profiles
+   *
+   * @throws {Error} `LLM_OUTPUT_SCHEMA_INVALID` or a transient LLM error
+   *
+   * @returns {Promise<IATSPosition[]>}
+   */
+  async passingRoles(
+    board: IATSBoard,
+    listing: IATSListing,
+    company: string,
+    profiles: readonly IProfilePreferencesEntry[]
+  ): Promise<IATSPosition[]> {
+    const passing = this.passingPositions(listing, company, profiles);
+
+    if (passing.length === 0) {
+      return [];
+    }
+
+    const classification = await this.listingExtractionService.classify(
+      boardURL(board),
+      passing.map(position => linkCandidate(position)),
+      company,
+      false
+    );
+    const byURL = new Map(classification.positions.map(reading => [reading.url, reading]));
+
+    return passing.filter(position => {
+      const listed = listedPosition(position, company);
+      const reading = byURL.get(position.url);
+
+      return listingSkipReason(reading ? mergeReading(listed, reading) : listed, profiles) === undefined;
+    });
+  }
+
+  /**
    * Positions of a fetched board: the ones dropped by company and place as they are; a vacancy of the source the LLM
    * has read under the same title takes its role family and level from the database; only the rest is classified by
    * the LLM. The board lists only postings, so a position the LLM did not return is kept unclassified and counted as
