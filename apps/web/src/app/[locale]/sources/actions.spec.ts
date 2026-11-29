@@ -3,15 +3,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { SourceCandidateDecisionEnum, SourceCandidateStatusEnum, SourceFetchModeEnum } from '@job-agent/shared';
 
-import { addSource, decideSourceCandidate } from '@/server/a-p-i-client';
 import { APIClientError } from '@/server/a-p-i-client.error';
 import { APIErrorCodeEnum } from '@/server/a-p-i-error-code.enum';
+import { sourcesAPI } from '@/server/api/sources.a-p-i';
 import { SourceAddErrorEnum } from '@/sources/source-add-error.enum';
 
 import { addSourceAction, decideCandidateAction } from './actions';
 
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
-vi.mock('@/server/a-p-i-client', () => ({ addSource: vi.fn(), decideSourceCandidate: vi.fn() }));
+vi.mock('@/server/api/sources.a-p-i', () => ({ sourcesAPI: { add: vi.fn(), decideCandidate: vi.fn() } }));
 
 const ANSWER = {
   created: true,
@@ -49,17 +49,17 @@ describe('addSourceAction', () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
-    vi.mocked(addSource).mockReset();
+    vi.mocked(sourcesAPI.add).mockReset();
   });
 
   it('adds a checked link and renders the section anew', async () => {
-    vi.mocked(addSource).mockResolvedValue(ANSWER);
+    vi.mocked(sourcesAPI.add).mockResolvedValue(ANSWER);
 
     await expect(addSourceAction(BEFORE, form({ url: ' https://careers.example.com/jobs ', name: 'Example' }))).resolves.toEqual({
       answer: ANSWER,
       error: null
     });
-    expect(addSource).toHaveBeenCalledWith('https://careers.example.com/jobs', 'Example');
+    expect(sourcesAPI.add).toHaveBeenCalledWith('https://careers.example.com/jobs', 'Example');
     expect(revalidatePath).toHaveBeenCalledWith('/[locale]/sources', 'page');
   });
 
@@ -68,7 +68,7 @@ describe('addSourceAction', () => {
       answer: null,
       error: SourceAddErrorEnum.URL_INVALID
     });
-    expect(addSource).not.toHaveBeenCalled();
+    expect(sourcesAPI.add).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -76,13 +76,13 @@ describe('addSourceAction', () => {
     ['SOURCE_URL_INVALID', SourceAddErrorEnum.URL_INVALID],
     [undefined, SourceAddErrorEnum.FAILED]
   ])('tells why the API refused the link — %s', async (apiCode, error) => {
-    vi.mocked(addSource).mockRejectedValue(new APIClientError(APIErrorCodeEnum.API_ERROR, 'refused', undefined, apiCode));
+    vi.mocked(sourcesAPI.add).mockRejectedValue(new APIClientError(APIErrorCodeEnum.API_ERROR, 'refused', undefined, apiCode));
 
     await expect(addSourceAction(BEFORE, form({ url: 'https://jobs.lever.co/nobody' }))).resolves.toEqual({ answer: null, error });
   });
 
   it('passes on a failure that is not of the API', async () => {
-    vi.mocked(addSource).mockRejectedValue(new Error('bug'));
+    vi.mocked(sourcesAPI.add).mockRejectedValue(new Error('bug'));
 
     await expect(addSourceAction(BEFORE, form({ url: 'https://careers.example.com' }))).rejects.toThrow('bug');
   });
@@ -95,26 +95,26 @@ describe('decideCandidateAction', () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
-    vi.mocked(decideSourceCandidate).mockReset();
+    vi.mocked(sourcesAPI.decideCandidate).mockReset();
   });
 
   it('applies the decision and renders the section anew', async () => {
-    vi.mocked(decideSourceCandidate).mockResolvedValue({ status: SourceCandidateStatusEnum.ADDED, sourceId: 31 });
+    vi.mocked(sourcesAPI.decideCandidate).mockResolvedValue({ status: SourceCandidateStatusEnum.ADDED, sourceId: 31 });
 
     await expect(decideCandidateAction(7, SourceCandidateDecisionEnum.ADD)).resolves.toBe(true);
-    expect(decideSourceCandidate).toHaveBeenCalledWith(7, SourceCandidateDecisionEnum.ADD);
+    expect(sourcesAPI.decideCandidate).toHaveBeenCalledWith(7, SourceCandidateDecisionEnum.ADD);
     expect(revalidatePath).toHaveBeenCalledWith('/[locale]/sources', 'page');
   });
 
   it('refuses a wrong id or decision before the API is asked', async () => {
     await expect(decideCandidateAction(0, SourceCandidateDecisionEnum.ADD)).resolves.toBe(false);
     await expect(decideCandidateAction(7, 'keep' as SourceCandidateDecisionEnum)).resolves.toBe(false);
-    expect(decideSourceCandidate).not.toHaveBeenCalled();
+    expect(sourcesAPI.decideCandidate).not.toHaveBeenCalled();
   });
 
   it('says a failure of the API, and passes on any other', async () => {
-    vi.mocked(decideSourceCandidate).mockRejectedValueOnce(new APIClientError(APIErrorCodeEnum.API_UNAVAILABLE, 'down'));
-    vi.mocked(decideSourceCandidate).mockRejectedValueOnce(new Error('bug'));
+    vi.mocked(sourcesAPI.decideCandidate).mockRejectedValueOnce(new APIClientError(APIErrorCodeEnum.API_UNAVAILABLE, 'down'));
+    vi.mocked(sourcesAPI.decideCandidate).mockRejectedValueOnce(new Error('bug'));
 
     await expect(decideCandidateAction(7, SourceCandidateDecisionEnum.IGNORE)).resolves.toBe(false);
     await expect(decideCandidateAction(7, SourceCandidateDecisionEnum.IGNORE)).rejects.toThrow('bug');

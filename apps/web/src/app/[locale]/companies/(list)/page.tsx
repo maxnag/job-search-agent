@@ -4,7 +4,8 @@ import { getTranslations } from 'next-intl/server';
 
 import { parseCompanySearch, toCompanyAPIQuery } from '@/companies/company-search.helper';
 import { CompanyList } from '@/components/companies/company-list';
-import { getCompanies, getVacancyFilterOptions } from '@/server/a-p-i-client';
+import { companiesAPI } from '@/server/api/companies.a-p-i';
+import { vacanciesAPI } from '@/server/api/vacancies.a-p-i';
 import { isPhone } from '@/server/device';
 
 /**
@@ -30,8 +31,8 @@ export default async function CompaniesPage({ searchParams }: Readonly<PageProps
   const search = parseCompanySearch(await searchParams);
   const [t, list, options, phone] = await Promise.all([
     getTranslations('pages.companies'),
-    getCompanies(toCompanyAPIQuery(search)),
-    getVacancyFilterOptions(),
+    companiesAPI.list(toCompanyAPIQuery(search)),
+    vacanciesAPI.filterOptions(),
     isPhone()
   ]);
 

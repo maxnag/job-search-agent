@@ -2,14 +2,14 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { ResumeTable } from '@/components/resumes/resume-table';
 import { ResumeUploadForm } from '@/components/resumes/resume-upload-form';
-import { getResumeProfiles, getResumes } from '@/server/a-p-i-client';
+import { resumesAPI } from '@/server/api/resumes.a-p-i';
 import { isPhone } from '@/server/device';
 
 import ResumesPage, { generateMetadata } from './page';
 
 vi.mock('next-intl/server', () => import('../../../../test/next-intl-server.mock'));
 vi.mock('@/server/device', () => ({ isPhone: vi.fn() }));
-vi.mock('@/server/a-p-i-client', () => ({ getResumes: vi.fn(), getResumeProfiles: vi.fn() }));
+vi.mock('@/server/api/resumes.a-p-i', () => ({ resumesAPI: { list: vi.fn(), profiles: vi.fn() } }));
 
 /**
  * Every element of a tree, depth first
@@ -48,8 +48,8 @@ describe('ResumesPage', () => {
       }
     ];
 
-    vi.mocked(getResumes).mockResolvedValue(versions);
-    vi.mocked(getResumeProfiles).mockResolvedValue(['developer']);
+    vi.mocked(resumesAPI.list).mockResolvedValue(versions);
+    vi.mocked(resumesAPI.profiles).mockResolvedValue(['developer']);
     vi.mocked(isPhone).mockResolvedValue(true);
 
     const tree = elements(await ResumesPage());

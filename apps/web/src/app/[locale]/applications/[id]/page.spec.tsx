@@ -4,14 +4,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApplicationChannelEnum, ApplicationStatusEnum, VacancyStageEnum } from '@job-agent/shared';
 
 import { ButtonLink } from '@/components/button-link';
-import { getApplication } from '@/server/a-p-i-client';
+import { applicationsAPI } from '@/server/api/applications.a-p-i';
 import type { ApplicationCardType } from '@/server/schemas/application-card.schema';
 
 import { renderWithProviders } from '../../../../../test/render';
 import ApplicationPage, { generateMetadata } from './page';
 
 vi.mock('next-intl/server', () => import('../../../../../test/next-intl-server.mock'));
-vi.mock('@/server/a-p-i-client', () => ({ getApplication: vi.fn() }));
+vi.mock('@/server/api/applications.a-p-i', () => ({ applicationsAPI: { get: vi.fn() } }));
 vi.mock('@/app/[locale]/applications/actions', () => ({ addEventAction: vi.fn(), setChannelAction: vi.fn() }));
 
 const CARD: ApplicationCardType = {
@@ -61,11 +61,11 @@ function backLink(page: React.JSX.Element): string | undefined {
 
 describe('ApplicationPage', () => {
   afterEach(() => {
-    vi.mocked(getApplication).mockReset();
+    vi.mocked(applicationsAPI.get).mockReset();
   });
 
   it('names the tab after the vacancy of the application', async () => {
-    vi.mocked(getApplication).mockResolvedValue(CARD);
+    vi.mocked(applicationsAPI.get).mockResolvedValue(CARD);
 
     await expect(generateMetadata(propsFor('12'))).resolves.toEqual({ title: 'Application · Backend Developer · Northwind' });
   });
@@ -76,20 +76,20 @@ describe('ApplicationPage', () => {
     ['an API that fails', '12', 'fail']
   ])('names the tab "Application" for %s', async (_case, id, answer) => {
     if (answer === 'fail') {
-      vi.mocked(getApplication).mockRejectedValue(new Error('down'));
+      vi.mocked(applicationsAPI.get).mockRejectedValue(new Error('down'));
     } else {
-      vi.mocked(getApplication).mockResolvedValue(answer as ApplicationCardType | undefined);
+      vi.mocked(applicationsAPI.get).mockResolvedValue(answer as ApplicationCardType | undefined);
     }
 
     await expect(generateMetadata(propsFor(id))).resolves.toEqual({ title: 'Application' });
   });
 
   it('shows the vacancy, its status, the links, the channel, the resume and the history', async () => {
-    vi.mocked(getApplication).mockResolvedValue(CARD);
+    vi.mocked(applicationsAPI.get).mockResolvedValue(CARD);
 
     renderWithProviders(await ApplicationPage(propsFor('12')));
 
-    expect(getApplication).toHaveBeenCalledWith(12);
+    expect(applicationsAPI.get).toHaveBeenCalledWith(12);
     expect(screen.getByRole('heading', { level: 2, name: 'Backend Developer' })).toBeDefined();
     expect(screen.getAllByText('Interview').length).toBeGreaterThan(0);
     expect(screen.getByText('· IL, Haifa')).toBeDefined();
@@ -103,7 +103,7 @@ describe('ApplicationPage', () => {
   });
 
   it('says no profile fitted when the application has no resume', async () => {
-    vi.mocked(getApplication).mockResolvedValue({ ...CARD, resume: null });
+    vi.mocked(applicationsAPI.get).mockResolvedValue({ ...CARD, resume: null });
 
     renderWithProviders(await ApplicationPage(propsFor('12')));
 
@@ -115,7 +115,7 @@ describe('ApplicationPage', () => {
     ['the list with the filters it came from', { from: 'country=&page=2' }, '/applications?country=&page=2'],
     ['only the filters the list knows', { from: 'page=2&next=https://example.com' }, '/applications?page=2']
   ])('links back to %s', async (_case, query, expected) => {
-    vi.mocked(getApplication).mockResolvedValue(CARD);
+    vi.mocked(applicationsAPI.get).mockResolvedValue(CARD);
 
     expect(backLink(await ApplicationPage(propsFor('12', query)))).toBe(expected);
   });
@@ -125,7 +125,7 @@ describe('ApplicationPage', () => {
     ['an id that is no number', '12abc'],
     ['an id of zero', '0']
   ])('answers "not found" for %s', async (_case, id) => {
-    vi.mocked(getApplication).mockResolvedValue(undefined);
+    vi.mocked(applicationsAPI.get).mockResolvedValue(undefined);
 
     await expect(ApplicationPage(propsFor(id))).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;404');
   });

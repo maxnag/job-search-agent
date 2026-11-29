@@ -5,8 +5,8 @@ import { z } from 'zod';
 
 import { ApplicationChannelEnum, VacancyActionKindEnum } from '@job-agent/shared';
 
-import { recordVacancyAction } from '@/server/a-p-i-client';
 import { APIClientError } from '@/server/a-p-i-client.error';
+import { vacanciesAPI } from '@/server/api/vacancies.a-p-i';
 import type { IVacancyActionState } from '@/vacancies/vacancy-action-state.interface';
 
 /**
@@ -46,7 +46,7 @@ export async function recordAction(previous: IVacancyActionState, form: FormData
 
   try {
     const { vacancyId, kind, channel, profileId } = press.data;
-    const answer = await recordVacancyAction(vacancyId, { kind, channel, profileId });
+    const answer = await vacanciesAPI.recordAction(vacancyId, { kind, channel, profileId });
 
     revalidatePath('/[locale]/vacancies', 'layout');
     revalidatePath('/[locale]/applications', 'layout');

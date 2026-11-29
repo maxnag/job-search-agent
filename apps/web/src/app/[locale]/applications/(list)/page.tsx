@@ -5,7 +5,8 @@ import { cookies } from 'next/headers';
 
 import { parseApplicationSearch, toApplicationAPIQuery } from '@/applications/application-search.helper';
 import { ApplicationList } from '@/components/applications/application-list';
-import { getApplications, getVacancyFilterOptions } from '@/server/a-p-i-client';
+import { applicationsAPI } from '@/server/api/applications.a-p-i';
+import { vacanciesAPI } from '@/server/api/vacancies.a-p-i';
 import { isPhone } from '@/server/device';
 import { FILTER_PANEL_COOKIE, parseFilterPanelCookie } from '@/vacancies/filter-panel.cookie';
 
@@ -35,8 +36,8 @@ export default async function ApplicationsPage({
   const search = parseApplicationSearch(await searchParams);
   const [t, list, options, phone, jar] = await Promise.all([
     getTranslations('pages.applications'),
-    getApplications(toApplicationAPIQuery(search)),
-    getVacancyFilterOptions(),
+    applicationsAPI.list(toApplicationAPIQuery(search)),
+    vacanciesAPI.filterOptions(),
     isPhone(),
     cookies()
   ]);

@@ -6,7 +6,7 @@ import { notFound } from 'next/navigation';
 
 import { ButtonLink } from '@/components/button-link';
 import { VacancyCard } from '@/components/vacancies/vacancy-card';
-import { getVacancy } from '@/server/a-p-i-client';
+import { vacanciesAPI } from '@/server/api/vacancies.a-p-i';
 import { parseVacancySearch, toVacancyQuery } from '@/vacancies/vacancy-search.helper';
 import { VACANCY_SEARCH_DEFAULTS, VACANCY_SEARCH_NONE } from '@/vacancies/vacancy-search.schema';
 
@@ -30,7 +30,7 @@ function vacancyIdOf(id: string): number | undefined {
  */
 export async function generateMetadata({ params }: PageProps<'/[locale]/vacancies/[id]'>): Promise<Metadata> {
   const vacancyId = vacancyIdOf((await params).id);
-  const vacancy = vacancyId === undefined ? undefined : await getVacancy(vacancyId).catch(() => undefined);
+  const vacancy = vacancyId === undefined ? undefined : await vacanciesAPI.get(vacancyId).catch(() => undefined);
 
   if (vacancy) {
     return { title: `${vacancy.title} · ${vacancy.company}` };
@@ -56,7 +56,7 @@ export default async function VacancyPage({
 }: Readonly<PageProps<'/[locale]/vacancies/[id]'>>): Promise<React.JSX.Element> {
   const [{ id }, query] = await Promise.all([params, searchParams]);
   const vacancyId = vacancyIdOf(id);
-  const vacancy = vacancyId === undefined ? undefined : await getVacancy(vacancyId);
+  const vacancy = vacancyId === undefined ? undefined : await vacanciesAPI.get(vacancyId);
 
   if (!vacancy) {
     notFound();

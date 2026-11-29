@@ -2,13 +2,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ButtonLink } from '@/components/button-link';
 import { VacancyCard } from '@/components/vacancies/vacancy-card';
-import { getVacancy } from '@/server/a-p-i-client';
+import { vacanciesAPI } from '@/server/api/vacancies.a-p-i';
 import type { VacancyCardType } from '@/server/schemas/vacancy-card.schema';
 
 import VacancyPage, { generateMetadata } from './page';
 
 vi.mock('next-intl/server', () => import('../../../../../test/next-intl-server.mock'));
-vi.mock('@/server/a-p-i-client', () => ({ getVacancy: vi.fn() }));
+vi.mock('@/server/api/vacancies.a-p-i', () => ({ vacanciesAPI: { get: vi.fn() } }));
 
 const CARD = { vacancyId: 7, title: 'Backend Developer', company: 'Northwind' } as VacancyCardType;
 
@@ -39,11 +39,11 @@ function backLink(page: React.JSX.Element): string | undefined {
 
 describe('VacancyPage', () => {
   afterEach(() => {
-    vi.mocked(getVacancy).mockReset();
+    vi.mocked(vacanciesAPI.get).mockReset();
   });
 
   it('names the tab after the vacancy', async () => {
-    vi.mocked(getVacancy).mockResolvedValue(CARD);
+    vi.mocked(vacanciesAPI.get).mockResolvedValue(CARD);
 
     await expect(generateMetadata(propsFor('7'))).resolves.toEqual({ title: 'Backend Developer · Northwind' });
   });
@@ -54,21 +54,21 @@ describe('VacancyPage', () => {
     ['an API that fails', '7', 'fail']
   ])('names the tab "Vacancy" for %s', async (_case, id, answer) => {
     if (answer === 'fail') {
-      vi.mocked(getVacancy).mockRejectedValue(new Error('down'));
+      vi.mocked(vacanciesAPI.get).mockRejectedValue(new Error('down'));
     } else {
-      vi.mocked(getVacancy).mockResolvedValue(answer as VacancyCardType | undefined);
+      vi.mocked(vacanciesAPI.get).mockResolvedValue(answer as VacancyCardType | undefined);
     }
 
     await expect(generateMetadata(propsFor(id))).resolves.toEqual({ title: 'Vacancy' });
   });
 
   it('shows the card of the vacancy', async () => {
-    vi.mocked(getVacancy).mockResolvedValue(CARD);
+    vi.mocked(vacanciesAPI.get).mockResolvedValue(CARD);
 
     const page = await VacancyPage(propsFor('7'));
     const children = (page.props as { children: React.JSX.Element[] }).children;
 
-    expect(getVacancy).toHaveBeenCalledWith(7);
+    expect(vacanciesAPI.get).toHaveBeenCalledWith(7);
     expect(children.find(child => child.type === VacancyCard)?.props).toEqual({ vacancy: CARD });
   });
 
@@ -77,7 +77,7 @@ describe('VacancyPage', () => {
     ['the list with the filters it came from', { from: 'country=&page=2' }, '/vacancies?country=&page=2'],
     ['only the filters the list knows', { from: 'page=2&next=https://example.com' }, '/vacancies?page=2']
   ])('links back to %s', async (_case, query, expected) => {
-    vi.mocked(getVacancy).mockResolvedValue(CARD);
+    vi.mocked(vacanciesAPI.get).mockResolvedValue(CARD);
 
     expect(backLink(await VacancyPage(propsFor('7', query)))).toBe(expected);
   });
@@ -87,7 +87,7 @@ describe('VacancyPage', () => {
     ['an id that is no number', '7abc'],
     ['an id of zero', '0']
   ])('answers "not found" for %s', async (_case, id) => {
-    vi.mocked(getVacancy).mockResolvedValue(undefined);
+    vi.mocked(vacanciesAPI.get).mockResolvedValue(undefined);
 
     await expect(VacancyPage(propsFor(id))).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;404');
   });

@@ -2,7 +2,8 @@ import { cookies } from 'next/headers';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ApplicationList } from '@/components/applications/application-list';
-import { getApplications, getVacancyFilterOptions } from '@/server/a-p-i-client';
+import { applicationsAPI } from '@/server/api/applications.a-p-i';
+import { vacanciesAPI } from '@/server/api/vacancies.a-p-i';
 import { isPhone } from '@/server/device';
 
 import ApplicationsPage, { generateMetadata } from './page';
@@ -10,7 +11,8 @@ import ApplicationsPage, { generateMetadata } from './page';
 vi.mock('next-intl/server', () => import('../../../../../test/next-intl-server.mock'));
 vi.mock('next/headers', () => ({ cookies: vi.fn() }));
 vi.mock('@/server/device', () => ({ isPhone: vi.fn() }));
-vi.mock('@/server/a-p-i-client', () => ({ getApplications: vi.fn(), getVacancyFilterOptions: vi.fn() }));
+vi.mock('@/server/api/applications.a-p-i', () => ({ applicationsAPI: { list: vi.fn() } }));
+vi.mock('@/server/api/vacancies.a-p-i', () => ({ vacanciesAPI: { filterOptions: vi.fn() } }));
 
 const LIST = { total: 3, page: 1, pageSize: 25, applications: [] };
 const OPTIONS = { sources: [], countries: ['IL', 'DE'], cities: [] };
@@ -25,8 +27,8 @@ const OPTIONS = { sources: [], countries: ['IL', 'DE'], cities: [] };
  * @returns {Promise<React.JSX.Element>}
  */
 async function renderPage(query: Record<string, string>, phone: boolean, fold?: string): Promise<React.JSX.Element> {
-  vi.mocked(getApplications).mockResolvedValue(LIST);
-  vi.mocked(getVacancyFilterOptions).mockResolvedValue(OPTIONS);
+  vi.mocked(applicationsAPI.list).mockResolvedValue(LIST);
+  vi.mocked(vacanciesAPI.filterOptions).mockResolvedValue(OPTIONS);
   vi.mocked(isPhone).mockResolvedValue(phone);
   vi.mocked(cookies).mockResolvedValue({ get: () => (fold === undefined ? undefined : { value: fold }) } as never);
 
@@ -48,7 +50,7 @@ function listProps(page: React.JSX.Element): Record<string, unknown> {
 
 describe('ApplicationsPage', () => {
   afterEach(() => {
-    vi.mocked(getApplications).mockReset();
+    vi.mocked(applicationsAPI.list).mockReset();
   });
 
   it('names the tab after the section', async () => {
@@ -58,7 +60,7 @@ describe('ApplicationsPage', () => {
   it('asks the API with every filter in force, the defaults of the page included', async () => {
     await renderPage({ channel: 'none' }, false);
 
-    const query = vi.mocked(getApplications).mock.calls[0]?.[0];
+    const query = vi.mocked(applicationsAPI.list).mock.calls[0]?.[0];
 
     expect(query?.getAll('status')).toEqual(['applied', 'responded', 'interview', 'offer']);
     expect(query?.getAll('country')).toEqual(['IL', 'UA']);

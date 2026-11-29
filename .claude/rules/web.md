@@ -11,8 +11,11 @@ installed version live in `node_modules/next/dist/docs` — read them before wri
 
 ## The browser talks only to Next
 
-- [ ] Data comes from the NestJS API only through `src/server/a-p-i-client.ts` — a server-only module; a client
+- [ ] Data comes from the NestJS API only through the server-only modules of `src/server/api/` — one file per
+      section of the API (`vacancies.a-p-i.ts` → `vacanciesAPI.list()`), the shared core in `request.ts`; a client
       component never calls `fetch` to the API and never knows its address
+- [ ] A new method goes into the file of its section; a new section of the API is a new file, never an addition to
+      another section's object
 - [ ] Every answer of the API is validated with a Zod schema in the client before use; a failure is an
       `APIClientError` with a code (`APIErrorCodeEnum`), never a raw `fetch` error
 - [ ] A function that reads the API starts with `await connection()` — a catch around the request would otherwise

@@ -4,7 +4,7 @@ import { getTranslations } from 'next-intl/server';
 
 import { ResumeTable } from '@/components/resumes/resume-table';
 import { ResumeUploadForm } from '@/components/resumes/resume-upload-form';
-import { getResumeProfiles, getResumes } from '@/server/a-p-i-client';
+import { resumesAPI } from '@/server/api/resumes.a-p-i';
 import { isPhone } from '@/server/device';
 
 /**
@@ -27,8 +27,8 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function ResumesPage(): Promise<React.JSX.Element> {
   const [t, versions, profiles, phone] = await Promise.all([
     getTranslations('pages.resumes'),
-    getResumes(),
-    getResumeProfiles(),
+    resumesAPI.list(),
+    resumesAPI.profiles(),
     isPhone()
   ]);
 

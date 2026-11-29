@@ -2,7 +2,7 @@ import { cookies } from 'next/headers';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { VacancyList } from '@/components/vacancies/vacancy-list';
-import { getVacancies, getVacancyFilterOptions } from '@/server/a-p-i-client';
+import { vacanciesAPI } from '@/server/api/vacancies.a-p-i';
 import { isPhone } from '@/server/device';
 
 import VacanciesPage, { generateMetadata } from './page';
@@ -10,7 +10,7 @@ import VacanciesPage, { generateMetadata } from './page';
 vi.mock('next-intl/server', () => import('../../../../../test/next-intl-server.mock'));
 vi.mock('next/headers', () => ({ cookies: vi.fn() }));
 vi.mock('@/server/device', () => ({ isPhone: vi.fn() }));
-vi.mock('@/server/a-p-i-client', () => ({ getVacancies: vi.fn(), getVacancyFilterOptions: vi.fn() }));
+vi.mock('@/server/api/vacancies.a-p-i', () => ({ vacanciesAPI: { list: vi.fn(), filterOptions: vi.fn() } }));
 
 const LIST = { total: 3, page: 1, pageSize: 25, vacancies: [] };
 const OPTIONS = { sources: [], countries: [], cities: [] };
@@ -25,8 +25,8 @@ const OPTIONS = { sources: [], countries: [], cities: [] };
  * @returns {Promise<React.JSX.Element>}
  */
 async function renderPage(query: Record<string, string>, phone: boolean, fold?: string): Promise<React.JSX.Element> {
-  vi.mocked(getVacancies).mockResolvedValue(LIST);
-  vi.mocked(getVacancyFilterOptions).mockResolvedValue(OPTIONS);
+  vi.mocked(vacanciesAPI.list).mockResolvedValue(LIST);
+  vi.mocked(vacanciesAPI.filterOptions).mockResolvedValue(OPTIONS);
   vi.mocked(isPhone).mockResolvedValue(phone);
   vi.mocked(cookies).mockResolvedValue({ get: () => (fold === undefined ? undefined : { value: fold }) } as never);
 
@@ -49,7 +49,7 @@ function listProps(page: React.JSX.Element): Record<string, unknown> {
 
 describe('VacanciesPage', () => {
   afterEach(() => {
-    vi.mocked(getVacancies).mockReset();
+    vi.mocked(vacanciesAPI.list).mockReset();
   });
 
   it('names the tab after the section', async () => {
@@ -59,7 +59,7 @@ describe('VacanciesPage', () => {
   it('asks the API with every filter in force, the defaults of the page included', async () => {
     await renderPage({ country: '', q: 'react' }, false);
 
-    const query = vi.mocked(getVacancies).mock.calls[0]?.[0];
+    const query = vi.mocked(vacanciesAPI.list).mock.calls[0]?.[0];
 
     expect(query?.has('country')).toBe(false);
     expect(query?.get('q')).toBe('react');
