@@ -1,21 +1,11 @@
-# Logging & Error Handling
+# Logging & Error Handling — what this project adds
 
-## Logger Usage
+## Levels here
 
-- [ ] Every service / consumer / agent has `private readonly logger = new Logger(ClassName.name)`
-- [ ] Pick the level by **who has to act**, never by "an exception was thrown":
-
-| Level | Meaning | Examples |
-|---|---|---|
-| `error` | the system failed — the owner must act | a job failed after its last retry, Ollama down, a recipe broken and the agent could not repair it |
-| `warn` | abnormal but handled or self-healed | a retry, a rate limit hit, a site timeout, an LLM answer repaired by validation |
-| `log` | one business event per operation | search run finished (N links), e-mail classified, digest sent |
-| `debug` | detail inside an operation | each browser step, each extracted field, queue ticks |
-| `verbose` | payload-level tracing | — |
-
-- [ ] Per-item lines inside one operation stay `debug` — at `log` they bury the once-per-operation events
-- [ ] Extra fields go in an object — `this.logger.log({ message, site, links })` — never a second string
-      to `log`/`warn`/`debug` (the second argument is the context, not data). Only `error(message, stack)` takes a stack
+- `error`: a job failed after its last retry, Ollama down, a recipe broken and the agent could not repair it
+- `warn`: a retry, a rate limit hit, a site timeout, an LLM answer repaired by validation
+- `log`: a search run finished (N links), an e-mail classified, a card sent
+- `debug`: each browser step, each extracted field, queue ticks
 
 ## Where the lines go
 
@@ -26,23 +16,15 @@
       a mail `providerId`, a request id or a site are **fields**, never labels — a label per value explodes the index
 - [ ] A request line carries method, url, status and duration only — never headers or bodies; `/health` is not logged
 - [ ] Secret-shaped keys are redacted by `LOG_REDACT_PATHS` (`@job-agent/shared`) — a new secret field goes there
-- [ ] MCP servers write only to stderr — stdout belongs to the protocol
 
-## Log an error once, where its cause is known
+## Personal data
 
-- [ ] Never `catch (error) { this.logger.error(error); throw error; }` — log once, at the level above
-- [ ] A catch that swallows or translates an error is the only witness of the cause — it keeps its log line,
-      and a translated error keeps the original as `cause`
-
-## No personal data in logs
-
-- [ ] **Never log an error object whole** — HTTP client errors carry headers, tokens and bodies. Log `error.message` and `error.stack` only
-- [ ] Never an e-mail body, a sender address, an OAuth token, the Telegram bot token or an API key in a log line —
-      a mail is identified by its `providerId`, a vacancy by its id; never its subject
+- [ ] A mail is identified by its `providerId`, a vacancy by its id — never a subject, a sender address, an OAuth
+      token or the Telegram bot token
 - [ ] On a browser failure, save the screenshot and page snapshot to the local error folder (gitignored), and log only its path
 
-## Error Handling
+## Job errors
 
 - [ ] Every job error is either retried (transient: timeout, 429, Ollama busy) or failed with a clear reason
       (permanent: schema mismatch after repair, recipe broken) — never silently dropped
-- [ ] Error messages carry a code for programmatic handling (`RECIPE_BROKEN`, `EXTRACTION_SCHEMA_INVALID`)
+- [ ] Codes in use: `RECIPE_BROKEN`, `EXTRACTION_SCHEMA_INVALID`, `LLM_OUTPUT_TRUNCATED`, `LLM_OUTPUT_SCHEMA_INVALID`

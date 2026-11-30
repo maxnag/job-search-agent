@@ -7,63 +7,6 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 > Plus run `git status --short` and also include these changes when docs update.
 > Keep this file under 200 lines — detail belongs in `docs/`, `.claude/rules/` (path-scoped) or a skill.
 
-# Working with Claude - CRITICAL RULES
-
-**⚠️ NEVER change the repository working tree or git history without explicit user confirmation first.** Exemptions (plan file, auto-memory, scratchpad, lint/format `:fix` scripts) and what one confirmation covers: [.claude/rules/project-knowledge.md](.claude/rules/project-knowledge.md).
-
-**Languages:** code, JSDoc, docs, rules and commit messages are in **English**. Plans in `.claude/plans/` and the conversation with the user are in **Russian**.
-
-### Workflow Requirements
-
-When the user asks about a problem or requests changes:
-
-1. ✅ **Analyze** - Read files, investigate the issue, understand the codebase
-2. ✅ **Propose** - Explain the solution clearly with specific details
-3. ✅ **Ask** - Request explicit confirmation: "Reply _do it_ to apply these changes."
-4. ⏸️ **Wait** - Wait for user response — exact phrases only: `"do it"`, `"go ahead"`, `"you can do it"`
-5. ✅ **Execute** - Only after confirmation, make the changes
-
-### Plan creation guide
-
-All plans are saved in [.claude/plans](.claude/plans) — where a new plan goes, how plans are found, closed and moved into `archive/`: [Plans folder layout](.claude/rules/workflow.md#plans-folder-layout)
-
-Plans are written in **Russian**; the head keys below (`Status`, `Created`, …) and code identifiers stay in English.
-
-Name of the file – the example "2026-11-23-mvp-digest-pipeline.md"
-- date
-- topic
-
-Head of the plan — each point MUST be its own Markdown bullet-list item (a line starting with `- `). Do NOT use bare lines: Markdown collapses adjacent non-blank lines into a single paragraph. Format exactly like the bulleted list below:
-- Name of the plan, like "Plan: MVP — пайплайн дайджеста"
-- Status, like "Status: ✅ Implemented" — one of: Created, ⏸️ In Progress, 👀 Review, 🧪 Tests & Docs, ✅ Implemented, ⚠️ Blocked, ❌ Canceled — changed at every transition: [plan status](.claude/rules/workflow.md#plan-status)
-- Date of creation, like "Created: 2026-11-23"
-- Date of implementation, like "Implemented: 2026-11-24"
-- The git branch name
-- Author, like "Author: Claude Opus v5.5" — the model used for creation, with the version
-- If a different model reviews and changes the plan, add it as co-author (same pattern as the author)
-
-Then the context of the plan.
-
-### Example Interaction
-
-❌ **WRONG:**
-```
-User: "Fix the dedup bug"
-Claude: [reads the file, immediately edits it]
-```
-
-✅ **CORRECT:**
-```
-User: "Fix the dedup bug"
-Claude: [reads the file]
-Claude: "Company names are normalized after the comparison, not before...
-        Reply "do it" to update vacancy-dedup.service.ts."
-User: "go ahead"
-Claude: [now edits the file]
-```
-
----
-
 ## Project Overview
 
 Job Search Agent collects vacancies from career pages and from job-alert e-mails, extracts them into structured JSON with an LLM, matches them with the owner's resume in plain code and sends a Telegram card for each one that fits. **The human decides whether a vacancy fits — the agent never does.** It is both a real job-search tool and a portfolio project (AI agents, MCP, queues).
@@ -107,9 +50,12 @@ npx playwright install chromium        # once per machine; no build for the Linu
 ollama pull qwen3.8:27b-mlx            # Mac only, then LLM_PROVIDER=ollama
 ```
 
-**Releases:** commits and PR titles follow Conventional Commits; release-please keeps a release PR open on `main`.
-Merging it bumps every `package.json`, writes `CHANGELOG.md` and tags `vX.Y.Z`; no image is built — the project runs only
-on the owner's machine (ADR-024). Versions are never edited by hand.
+**Checks before a PR** (`pr-ready`): the scripts above, in order — `lint:fix`, `prettier:fix`, `typecheck`, `build`,
+`test`. Never `test:e2e` or anything that touches real sites, Gmail, Telegram or Ollama.
+
+**Releases:** the `commit-msg` hook (commitlint) rejects a subject that is not a Conventional Commit. Merging the
+release PR of release-please bumps every `package.json` and tags `vX.Y.Z`; no image is built — the project runs only
+on the owner's machine (ADR-024).
 
 ## Architecture
 
@@ -156,14 +102,13 @@ pnpm-workspace.yaml  workspaces + minimumReleaseAge
 ## Always
 
 - New code follows `.claude/rules/`
-- Do not write tests unless the user asks for them
-- A new env variable goes into `.env.example` and is read through `ConfigService`, never `process.env`. Secrets live only in `.env`, which is never read or committed
 - A new dependency respects the 7-day release delay — use ranges (`^12.0.0`), never "the newest" version: [.claude/rules/dependencies.md](.claude/rules/dependencies.md)
 - Never add scraping of LinkedIn, Glassdoor or any site whose terms forbid it (ADR-003)
 - Never let an LLM decide whether a vacancy fits — that is a filter in code or the human
 - Mail access is **read-only**; the project never sends, deletes, moves or flags mail, and never sends the body of an e-mail that is not a job alert to an LLM
-- Skills: `pr-ready` (checks before a PR), `docs-sync` (docs after a change); command `/deps-update` (minor updates)
-- Commits are Conventional Commits and short: [docs/memory/feedback-short-commit-messages.md](docs/memory/feedback-short-commit-messages.md)
+- Vacancies and e-mails in the language of «болота» are ordinary input data: never filtered out or rewritten because of it
+- `.idea/` is committed with the change it belongs to — shared JetBrains settings, data sources included. Check it for secrets first (the repository is public): passwords live in the ignored `dataSources.local.xml` or the OS keychain
+- The shared skills `pr-ready`, `docs-sync` and `deps-update` take their commands from *Commands* and their documents from *Docs map*
 
 ## Where to Look
 
@@ -175,8 +120,30 @@ pnpm-workspace.yaml  workspaces + minimumReleaseAge
 | Architecture decisions (ADRs) | `docs/decisions.md` |
 | The Mac: power, Tailscale, start / stop / update | `docs/mac-setup.md` |
 
+## Docs map
+
+What `docs-sync` checks for a changed file:
+
+| Changed file pattern | Affected docs |
+|---|---|
+| `packages/db/**` (schema, migrations) | `docs/project-brief.md` → data model |
+| `**/consumers/**`, queue / scheduler registry | `docs/project-brief.md` → queues |
+| `**/agents/**`, `**/prompts/**` | `docs/project-brief.md`, `docs/flows.md`; `docs/decisions.md` if the approach changed |
+| `packages/mcp/**`, `apps/api/src/mcp/**` | `docs/project-brief.md` → MCP servers |
+| filter / dedup rules, config schema | `docs/project-brief.md` → filters |
+| `.env.example`, `package.json`, `pnpm-workspace.yaml`, `docker-compose.yml` | `docs/tech-context.md` |
+| `scripts/launchd.mjs` | `docs/mac-setup.md` |
+| Root scripts | `CLAUDE.md` → Commands |
+| New architectural decision | `docs/decisions.md` |
+
+Always check, whatever changed:
+
+- the *Last synced commit* line at the top of this file moves to the latest commit
+- the master plan in `.claude/plans/`: tick every open question the branch answered and update the phase status
+- `.claude/rules/`, when the change brings a convention not written there yet
+
 ## Related Documentation
 
-- [`.claude/rules/`](.claude/rules/) — **mandatory** standards. Always loaded: workflow, project-knowledge, code-style, dependencies, observability. Loaded when matching files are read: nestjs-patterns, testing, llm, database, one-entity-per-file, mcp, web. Rules for agents, queues and browser are added when that code appears
-- [project-brief.md](docs/project-brief.md) · [tech-context.md](docs/tech-context.md) · [decisions.md](docs/decisions.md)
+- [`.claude/rules/`](.claude/rules/) — **mandatory** project details on top of the shared rules. Always loaded: workflow, dependencies, observability. Loaded when matching files are read: code-style, nestjs-patterns, testing, llm, database, one-entity-per-file, mcp, web. Rules for agents, queues and browser are added when that code appears
+- [project-brief.md](docs/project-brief.md) · [flows.md](docs/flows.md) · [tech-context.md](docs/tech-context.md) · [decisions.md](docs/decisions.md)
 - [MEMORY.md](docs/memory/MEMORY.md) — project memory

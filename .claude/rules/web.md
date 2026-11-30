@@ -51,14 +51,14 @@ installed version live in `node_modules/next/dist/docs` — read them before wri
 
 ## Files and names
 
-- [ ] File names are kebab-case with the acronym rule of [code-style.md](code-style.md) (`a-p-i-status.tsx`);
+- [ ] File names are kebab-case with the shared acronym rule (`a-p-i-status.tsx`);
       a component is PascalCase, its props are a non-exported `I…Props` interface in the same file with `Readonly`
       properties
 - [ ] Routes are folders of `src/app/[locale]/`; `page.tsx`, `layout.tsx`, `loading.tsx`, `error.tsx`,
       `not-found.tsx` keep the names Next expects
 - [ ] Imports use the `@/` alias for `src/`; relative imports carry no extension — the web resolves modules as a
       bundler, not as `nodenext`
-- [ ] JSDoc on every component, hook and exported function, as in [code-style.md](code-style.md)
+- [ ] JSDoc on every component, hook and exported function, by the shared code style
 
 ## Lists and forms
 
@@ -78,5 +78,4 @@ installed version live in `node_modules/next/dist/docs` — read them before wri
 
 - [ ] Mantine components and its theme (`src/theme.ts`) first; no second UI kit, no CSS framework
 - [ ] Icons only from `@tabler/icons-react`
-- [ ] The colour scheme is Mantine's (`auto` by default, `ColorSchemeScript` in the layout) — never a hand-made toggle
-      of a class
+- [ ] The colour scheme is Mantine's (`auto` by default, `ColorSchemeScript` in the layout) — never a hand-made toggle of a class

@@ -19,7 +19,4 @@ published less than a week ago, and fails the install when no matching version i
 | `bullmq` | v6 — no legacy repeatable jobs, schedules only via `upsertJobScheduler`; worker connections use `maxRetriesPerRequest: null` |
 | Node.js | 24 LTS (`.nvmrc`) |
 
-## Updating
-
-- [ ] Updates go through the `deps-update` command: minor versions only, table first, apply after confirmation
-- [ ] A major upgrade is its own plan in `.claude/plans/`, never a side effect of an update
+A major upgrade is its own plan in `.claude/plans/`, never a side effect of an update.

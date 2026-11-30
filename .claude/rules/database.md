@@ -4,7 +4,7 @@ paths:
   - "**/repositories/**"
 ---
 
-# Database (Drizzle + PostgreSQL)
+# Database (Drizzle + PostgreSQL) — what this project adds
 
 ## Schema
 
@@ -13,21 +13,22 @@ paths:
 - [ ] `dt_update` is set by the `set_dt_update()` trigger, never by `$onUpdate()` — so raw SQL updates it too.
       The migration that creates a table ends with
       `CREATE TRIGGER <table>_set_dt_update BEFORE UPDATE ON <table> FOR EACH ROW EXECUTE FUNCTION set_dt_update();`
-- [ ] Raw SQL only through the `sql` template (`sql.identifier()` for names) — never string concatenation
+- [ ] Raw SQL only through the `sql` template (`sql.identifier()` for names)
 
 ## Migrations
 
-- [ ] Generate with a name: `pnpm db:generate --name create-vacancies` — a random name is never kept
-- [ ] Read the generated SQL before applying it: a renamed column may come out as drop + add, losing data
-- [ ] Before a feature branch is merged, its unreleased migrations are squashed into one: drop the branch's tables and
-      their rows in `drizzle.__drizzle_migrations` on the local databases, delete the files, `pnpm db:generate` once.
-      Migrations already in `main` are never touched
-- [ ] An applied migration never changes; a fix is a new migration. There is no `down` — forward only,
-      `pg_dump` before a risky one (ADR-014)
+- [ ] Generate with a name: `pnpm db:generate --name create-vacancies`
+- [ ] Squashing a branch's unreleased migrations: drop the branch's tables and their rows in
+      `drizzle.__drizzle_migrations` on the local databases, delete the files, `pnpm db:generate` once
+- [ ] There is no `down` — forward only, `pg_dump` before a risky one (ADR-014)
 - [ ] What the schema cannot describe (extensions, functions, triggers) goes into
       `pnpm db:generate --custom --name <what-it-does>` — an empty SQL file in the same chain, written by hand
-- [ ] Migrations never run on application start — only `pnpm db:migrate`
-- [ ] Tests use `job_agent_test` (`pnpm db:migrate:test`), never the dev database
+- [ ] Migrations run only by `pnpm db:migrate`; the test database `job_agent_test` by `pnpm db:migrate:test`
+
+## Test database
+
+- [ ] A probe that writes data runs as `DATABASE_URL=<test url> STORAGE_DIR=<scratchpad> pnpm cv:import …` — the
+      process env wins over `--env-file`; the test URL is `DATABASE_URL_TEST`
 
 ## Seeds
 
