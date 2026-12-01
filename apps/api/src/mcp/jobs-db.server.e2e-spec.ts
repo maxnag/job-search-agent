@@ -159,11 +159,12 @@ describe('jobs-db MCP server over stdio (e2e)', () => {
   });
 
   it('answers a read and a refusal over the test database', async () => {
-    const summary = await request('tools/call', { name: 'pipeline_summary', arguments: { sinceDays: 1 } });
-    const missing = await request('tools/call', { name: 'get_vacancy', arguments: { vacancyId: 2_147_483_647 } });
+    const summary = await request('tools/call', { name: 'pipeline_summary', arguments: { since_days: 1 } });
+    const missing = await request('tools/call', { name: 'get_vacancy', arguments: { vacancy_id: 2_147_483_647 } });
 
     expect(summary.result?.isError).toBeUndefined();
-    expect(summary.result?.structuredContent).toMatchObject({ sinceDays: 1 });
+    expect(summary.result?.structuredContent).toMatchObject({ since_days: 1 });
+    expect(summary.result?.structuredContent).toHaveProperty('cards_sent');
     expect(missing.result).toEqual({
       content: [{ type: 'text', text: 'VACANCY_NOT_FOUND: There is no vacancy 2147483647' }],
       isError: true

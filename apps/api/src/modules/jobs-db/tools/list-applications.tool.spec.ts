@@ -84,7 +84,7 @@ describe('ListApplicationsTool (unit)', () => {
       application(7, { stage: VacancyStageEnum.CLOSED, closedAt: new Date('2026-11-25T08:00:00.000Z') })
     ]);
 
-    const answer = await tool.call({ kind: VacancyActionKindEnum.SKIPPED, sinceDays: 7 });
+    const answer = await tool.call({ kind: VacancyActionKindEnum.SKIPPED, since_days: 7 });
 
     expect(repository.findApplications).toHaveBeenCalledWith({ kind: VacancyActionKindEnum.SKIPPED, sinceDays: 7 });
     expect(answer.data).toEqual({
@@ -92,18 +92,18 @@ describe('ListApplicationsTool (unit)', () => {
       total: 1,
       applications: [
         {
-          vacancyId: 7,
+          vacancy_id: 7,
           title: 'Backend Developer',
           company: 'Northwind',
           city: 'Haifa',
           country: 'IL',
           stage: VacancyStageEnum.CLOSED,
-          closedAt: '2026-11-25T08:00:00.000Z',
+          closed_at: '2026-11-25T08:00:00.000Z',
           url: 'https://careers.example.com/jobs/7',
           at: '2026-11-22T08:00:00.000Z',
           status: null,
           channel: null,
-          statusAt: null
+          status_at: null
         }
       ]
     });
@@ -118,10 +118,10 @@ describe('ListApplicationsTool (unit)', () => {
 
     expect(answer.data.applications).toEqual([
       expect.objectContaining({
-        vacancyId: 7,
+        vacancy_id: 7,
         status: ApplicationStatusEnum.INTERVIEW,
         channel: ApplicationChannelEnum.LINKEDIN,
-        statusAt: '2026-11-26'
+        status_at: '2026-11-26'
       })
     ]);
   });
@@ -132,9 +132,9 @@ describe('ListApplicationsTool (unit)', () => {
     const capped = await tool.call({ limit: 1000 });
     const asked = await tool.call({ limit: 1 });
 
-    expect((capped.data.applications as IJobsDBApplication[]).map(row => row.vacancyId)).toEqual([9, 8]);
+    expect((capped.data.applications as { vacancy_id: number }[]).map(row => row.vacancy_id)).toEqual([9, 8]);
     expect(capped.summary).toBe('2 of 3 vacancies marked applied');
-    expect((asked.data.applications as IJobsDBApplication[]).map(row => row.vacancyId)).toEqual([9]);
+    expect((asked.data.applications as { vacancy_id: number }[]).map(row => row.vacancy_id)).toEqual([9]);
   });
 
   it('refuses a choice the buttons do not have', () => {

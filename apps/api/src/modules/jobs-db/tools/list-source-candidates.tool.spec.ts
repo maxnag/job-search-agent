@@ -86,17 +86,17 @@ describe('ListSourceCandidatesTool (unit)', () => {
       total: 1,
       candidates: [
         {
-          sourceCandidateId: 4,
+          source_candidate_id: 4,
           company: 'Northwind',
-          atsKind: ATSKindEnum.GREENHOUSE,
+          ats_kind: ATSKindEnum.GREENHOUSE,
           board: 'northwind4',
           status: SourceCandidateStatusEnum.ADDED,
           positions: 10,
           matching: 2,
           unknown: 1,
           examples: ['Backend Engineer — Haifa'],
-          checkedAt: '2026-11-24T08:00:00.000Z',
-          sourceId: 9
+          checked_at: '2026-11-24T08:00:00.000Z',
+          source_id: 9
         }
       ]
     });

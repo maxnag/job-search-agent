@@ -77,7 +77,7 @@ describe('ListSourcesTool (unit)', () => {
       })
     ]);
 
-    const answer = await tool.call({ status: SourceStatusEnum.BLOCKED, includeInactive: true });
+    const answer = await tool.call({ status: SourceStatusEnum.BLOCKED, include_inactive: true });
 
     expect(repository.findSources).toHaveBeenCalledWith({ status: SourceStatusEnum.BLOCKED, includeInactive: true });
     expect(answer.summary).toBe('1 of 1 sources');
@@ -85,15 +85,15 @@ describe('ListSourcesTool (unit)', () => {
       total: 1,
       sources: [
         {
-          sourceId: 3,
+          source_id: 3,
           name: 'Northwind',
           url: 'https://careers.example.com/3',
-          fetchMode: SourceFetchModeEnum.HTML,
-          isActive: true,
+          fetch_mode: SourceFetchModeEnum.HTML,
+          is_active: true,
           status: SourceStatusEnum.BLOCKED,
-          lastScanAt: '2026-11-24T08:00:00.000Z',
-          lastError: 'HTTP 403',
-          openVacancies: 5
+          last_scan_at: '2026-11-24T08:00:00.000Z',
+          last_error: 'HTTP 403',
+          open_vacancies: 5
         }
       ]
     });
@@ -105,7 +105,7 @@ describe('ListSourcesTool (unit)', () => {
     const answer = await tool.call();
 
     expect(repository.findSources).toHaveBeenCalledWith({ status: undefined, includeInactive: undefined });
-    expect((answer.data.sources as IJobsDBSource[]).map(row => row.sourceId)).toEqual([1, 2]);
+    expect((answer.data.sources as { source_id: number }[]).map(row => row.source_id)).toEqual([1, 2]);
     expect(answer.summary).toBe('2 of 3 sources');
   });
 

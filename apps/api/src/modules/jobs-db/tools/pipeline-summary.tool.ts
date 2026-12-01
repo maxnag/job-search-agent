@@ -22,7 +22,7 @@ const NAME = 'pipeline_summary';
  * @type {object}
  */
 const INPUT = {
-  sinceDays: sinceDaysInput('vacancies first seen, choices made and cards sent')
+  since_days: sinceDaysInput('vacancies first seen, choices made and cards sent')
 };
 
 /**
@@ -40,16 +40,16 @@ function counter() {
  * @type {object}
  */
 const OUTPUT = {
-  sinceDays: z.number().int().nullable().describe('The period; null — everything'),
-  byStage: z.array(z.object({ stage: z.enum(VacancyStageEnum), count: counter() })),
-  byVerdict: z
+  since_days: z.number().int().nullable().describe('The period; null — everything'),
+  by_stage: z.array(z.object({ stage: z.enum(VacancyStageEnum), count: counter() })),
+  by_verdict: z
     .array(z.object({ profile: z.string(), verdict: z.enum(VacancyMatchVerdictEnum), count: counter() }))
     .describe('Verdicts against the current resume of each profile'),
-  bySource: z.array(z.object({ sourceId: z.number().int(), source: z.string(), count: counter() })),
+  by_source: z.array(z.object({ source_id: z.number().int(), source: z.string(), count: counter() })),
   actions: z
     .array(z.object({ kind: z.enum(VacancyActionKindEnum), count: counter() }))
     .describe("Vacancies by the owner's latest choice made in the period"),
-  cardsSent: counter().describe('Telegram cards sent')
+  cards_sent: counter().describe('Telegram cards sent')
 };
 
 /**
@@ -83,7 +83,7 @@ export class PipelineSummaryTool implements IJobsDBTool {
         outputSchema: OUTPUT,
         annotations: READ_ONLY_TOOL
       },
-      async ({ sinceDays }) => run(NAME, async () => this.summarize(sinceDays))
+      async ({ since_days: sinceDays }) => run(NAME, async () => this.summarize(sinceDays))
     );
   }
 
@@ -98,12 +98,12 @@ export class PipelineSummaryTool implements IJobsDBTool {
     const counts = await this.jobsDBRepository.countPipeline(sinceDays);
     const vacancies = counts.byStage.reduce((sum, row) => sum + row.count, 0);
     const output: z.output<z.ZodObject<typeof OUTPUT>> = {
-      sinceDays: sinceDays ?? null,
-      byStage: [...counts.byStage],
-      byVerdict: counts.byVerdict.map(row => ({ profile: row.profileName, verdict: row.verdict, count: row.count })),
-      bySource: counts.bySource.map(row => ({ sourceId: row.sourceId, source: row.name, count: row.count })),
-      actions: [...counts.actions],
-      cardsSent: counts.cardsSent
+      since_days: sinceDays ?? null,
+      by_stage: counts.byStage.map(row => ({ stage: row.stage, count: row.count })),
+      by_verdict: counts.byVerdict.map(row => ({ profile: row.profileName, verdict: row.verdict, count: row.count })),
+      by_source: counts.bySource.map(row => ({ source_id: row.sourceId, source: row.name, count: row.count })),
+      actions: counts.actions.map(row => ({ kind: row.kind, count: row.count })),
+      cards_sent: counts.cardsSent
     };
     const period = sinceDays === undefined ? 'in all' : `in the last ${sinceDays} days`;
 

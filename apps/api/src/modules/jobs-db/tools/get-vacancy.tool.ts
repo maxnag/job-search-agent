@@ -31,7 +31,7 @@ const NAME = 'get_vacancy';
  * @type {object}
  */
 const INPUT = {
-  vacancyId: z.number().int().positive().describe('Vacancy id, as find_vacancies or list_applications return it')
+  vacancy_id: z.number().int().positive().describe('Vacancy id, as find_vacancies or list_applications return it')
 };
 
 /**
@@ -41,23 +41,23 @@ const INPUT = {
  */
 const OUTPUT = {
   vacancy: z.object({
-    vacancyId: z.number().int(),
+    vacancy_id: z.number().int(),
     source: z.string(),
     title: z.string(),
     company: z.string(),
     city: z.string().nullable(),
     country: z.string().nullable(),
-    workMode: z.enum(WorkModeEnum).nullable(),
-    roleFamily: z.enum(RoleFamilyEnum).nullable(),
+    work_mode: z.enum(WorkModeEnum).nullable(),
+    role_family: z.enum(RoleFamilyEnum).nullable(),
     level: z.enum(SeniorityLevelEnum).nullable(),
     stage: z.enum(VacancyStageEnum),
-    skipReason: z.string().nullable(),
+    skip_reason: z.string().nullable(),
     url: z.string(),
-    textURL: z.string().nullable(),
+    text_url: z.string().nullable(),
     extraction: z.record(z.string(), z.unknown()).nullable().describe('Fields the LLM extracted from the page; null before extraction'),
-    firstSeenAt: z.string(),
-    lastSeenAt: z.string(),
-    closedAt: z.string().nullable()
+    first_seen_at: z.string(),
+    last_seen_at: z.string(),
+    closed_at: z.string().nullable()
   }),
   verdicts: z
     .array(
@@ -71,7 +71,7 @@ const OUTPUT = {
             message: z.string()
           })
         ),
-        cardSentAt: z.string().nullable()
+        card_sent_at: z.string().nullable()
       })
     )
     .describe('Verdicts of the matching code against the current resume of each profile'),
@@ -109,7 +109,7 @@ export class GetVacancyTool implements IJobsDBTool {
         outputSchema: OUTPUT,
         annotations: READ_ONLY_TOOL
       },
-      async ({ vacancyId }) => run(NAME, async () => this.get(vacancyId))
+      async ({ vacancy_id: vacancyId }) => run(NAME, async () => this.get(vacancyId))
     );
   }
 
@@ -133,21 +133,31 @@ export class GetVacancyTool implements IJobsDBTool {
       throw new JobsDBToolError(JobsDBErrorCodeEnum.VACANCY_NOT_FOUND, `There is no vacancy ${vacancyId}`);
     }
 
-    const { sourceName, data, firstSeenAt, lastSeenAt, closedAt, companyKey: _companyKey, ...fields } = vacancy;
     const output: z.output<z.ZodObject<typeof OUTPUT>> = {
       vacancy: {
-        ...fields,
-        source: sourceName,
-        extraction: data,
-        firstSeenAt: firstSeenAt.toISOString(),
-        lastSeenAt: lastSeenAt.toISOString(),
-        closedAt: isoOrNull(closedAt)
+        vacancy_id: vacancy.vacancyId,
+        source: vacancy.sourceName,
+        title: vacancy.title,
+        company: vacancy.company,
+        city: vacancy.city,
+        country: vacancy.country,
+        work_mode: vacancy.workMode,
+        role_family: vacancy.roleFamily,
+        level: vacancy.level,
+        stage: vacancy.stage,
+        skip_reason: vacancy.skipReason,
+        url: vacancy.url,
+        text_url: vacancy.textURL,
+        extraction: vacancy.data,
+        first_seen_at: vacancy.firstSeenAt.toISOString(),
+        last_seen_at: vacancy.lastSeenAt.toISOString(),
+        closed_at: isoOrNull(vacancy.closedAt)
       },
       verdicts: matches.map(match => ({
         profile: match.profileName,
         verdict: match.verdict,
         findings: match.reasons.map(reason => ({ rule: reason.rule, effect: reason.effect, message: reason.message })),
-        cardSentAt: isoOrNull(match.notifiedAt)
+        card_sent_at: isoOrNull(match.notifiedAt)
       })),
       actions: actions.map(action => ({ kind: action.kind, at: action.at.toISOString() }))
     };
