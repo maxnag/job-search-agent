@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.15.5](https://github.com/maxnag/job-search-agent/compare/v0.15.4...v0.15.5) (2026-12-01)
+
+
+### Bug Fixes
+
+* store the keys of vacancy_data in snake_case ([#65](https://github.com/maxnag/job-search-agent/issues/65)) ([41a87ec](https://github.com/maxnag/job-search-agent/commit/41a87ec2d7d82d88d786aadb0ef2139de149e4a1))
+
 ## [0.15.4](https://github.com/maxnag/job-search-agent/compare/v0.15.3...v0.15.4) (2026-12-01)
 
 
