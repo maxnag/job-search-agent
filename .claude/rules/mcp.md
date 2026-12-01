@@ -32,7 +32,10 @@ Why the servers look like this: ADR-023 in [docs/decisions.md](../../docs/decisi
 ## A tool
 
 - [ ] One tool — one class in `tools/`, one operation; its `NAME`, `INPUT` and `OUTPUT` are private constants of the file
-- [ ] Names are `snake_case`; input and output are Zod raw shapes, every field with `.describe()` the model can act on
+- [ ] Names are `snake_case` — of the tool and of every field of its input and output; input and output are Zod raw
+      shapes, every field with `.describe()` the model can act on
+- [ ] The tool maps its input to the camelCase filter of the repository and builds its answer field by field — never
+      a spread of a repository row, which would carry camelCase keys past the compiler
 - [ ] The description is written for the model: what it returns, when to call it, which tool to call next
 - [ ] Annotations: a read — `READ_ONLY_TOOL`; a write states `readOnlyHint`, `destructiveHint`, `idempotentHint`
 - [ ] A list takes `limit` and is capped by `MCP_MAX_ROWS` with `capRows`; the answer carries `total`

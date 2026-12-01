@@ -70,11 +70,11 @@ describe('RecordActionTool (unit)', () => {
   it('stores the choice as a card button does, without a Telegram message', async () => {
     actions.record.mockResolvedValue(true);
 
-    const answer = await tool.call({ vacancyId: 7, kind: VacancyActionKindEnum.APPLIED });
+    const answer = await tool.call({ vacancy_id: 7, kind: VacancyActionKindEnum.APPLIED });
 
     expect(actions.record).toHaveBeenCalledWith(7, VacancyActionKindEnum.APPLIED);
     expect(answer.data).toEqual({
-      vacancyId: 7,
+      vacancy_id: 7,
       title: 'Backend Developer',
       company: 'Northwind',
       kind: VacancyActionKindEnum.APPLIED,
@@ -86,7 +86,7 @@ describe('RecordActionTool (unit)', () => {
   it('refuses a vacancy that does not exist and stores nothing', async () => {
     repository.findVacancy.mockResolvedValue(undefined);
 
-    await expect(tool.call({ vacancyId: 999, kind: VacancyActionKindEnum.SKIPPED })).rejects.toMatchObject({
+    await expect(tool.call({ vacancy_id: 999, kind: VacancyActionKindEnum.SKIPPED })).rejects.toMatchObject({
       code: JobsDBErrorCodeEnum.VACANCY_NOT_FOUND
     });
     expect(actions.record).not.toHaveBeenCalled();
@@ -95,13 +95,13 @@ describe('RecordActionTool (unit)', () => {
   it('passes a failed write on', async () => {
     actions.record.mockRejectedValue(new Error('foreign key violation'));
 
-    await expect(tool.call({ vacancyId: 7, kind: VacancyActionKindEnum.INTERESTED })).rejects.toThrow('foreign key violation');
+    await expect(tool.call({ vacancy_id: 7, kind: VacancyActionKindEnum.INTERESTED })).rejects.toThrow('foreign key violation');
   });
 
   it('needs both the vacancy and a choice the buttons have', () => {
-    expect(tool.accepts({ vacancyId: 7 })).toBe(false);
+    expect(tool.accepts({ vacancy_id: 7 })).toBe(false);
     expect(tool.accepts({ kind: VacancyActionKindEnum.APPLIED })).toBe(false);
-    expect(tool.accepts({ vacancyId: 7, kind: 'hired' })).toBe(false);
-    expect(tool.accepts({ vacancyId: 7, kind: VacancyActionKindEnum.APPLIED })).toBe(true);
+    expect(tool.accepts({ vacancy_id: 7, kind: 'hired' })).toBe(false);
+    expect(tool.accepts({ vacancy_id: 7, kind: VacancyActionKindEnum.APPLIED })).toBe(true);
   });
 });

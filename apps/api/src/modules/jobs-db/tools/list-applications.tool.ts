@@ -28,7 +28,7 @@ const INPUT = {
     .enum(VacancyActionKindEnum)
     .default(VacancyActionKindEnum.APPLIED)
     .describe('The choice: applied (default), interested or skipped'),
-  sinceDays: sinceDaysInput('choices made'),
+  since_days: sinceDaysInput('choices made'),
   limit: limitInput()
 };
 
@@ -42,13 +42,13 @@ const OUTPUT = {
   total: totalOutput(),
   applications: z.array(
     z.object({
-      vacancyId: z.number().int(),
+      vacancy_id: z.number().int(),
       title: z.string(),
       company: z.string(),
       city: z.string().nullable(),
       country: z.string().nullable(),
       stage: z.enum(VacancyStageEnum).describe('Stage now; closed — the position is gone from its listing'),
-      closedAt: z.string().nullable(),
+      closed_at: z.string().nullable(),
       url: z.string(),
       at: z.string().describe('When the owner made the choice'),
       status: z
@@ -63,7 +63,7 @@ const OUTPUT = {
         .describe(
           'How the application was sent: form (on the site of the company or its ATS board), linkedin, platform, email; null — not told'
         ),
-      statusAt: z.string().nullable().describe('Day of the current status, YYYY-MM-DD')
+      status_at: z.string().nullable().describe('Day of the current status, YYYY-MM-DD')
     })
   )
 };
@@ -117,9 +117,22 @@ export class ListApplicationsTool implements IJobsDBTool {
    * @returns {Promise<IToolAnswer>}
    */
   private async list(input: z.output<z.ZodObject<typeof INPUT>>): Promise<IToolAnswer> {
-    const found = await this.jobsDBRepository.findApplications({ kind: input.kind, sinceDays: input.sinceDays });
+    const found = await this.jobsDBRepository.findApplications({ kind: input.kind, sinceDays: input.since_days });
     const { rows, total } = capRows(found, input.limit, this.configService.get('MCP_MAX_ROWS', { infer: true }));
-    const applications = rows.map(row => ({ ...row, closedAt: isoOrNull(row.closedAt), at: row.at.toISOString() }));
+    const applications = rows.map(row => ({
+      vacancy_id: row.vacancyId,
+      title: row.title,
+      company: row.company,
+      city: row.city,
+      country: row.country,
+      stage: row.stage,
+      closed_at: isoOrNull(row.closedAt),
+      url: row.url,
+      at: row.at.toISOString(),
+      status: row.status,
+      channel: row.channel,
+      status_at: row.statusAt
+    }));
 
     return {
       data: { kind: input.kind, total, applications },

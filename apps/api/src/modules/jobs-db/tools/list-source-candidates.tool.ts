@@ -40,17 +40,17 @@ const OUTPUT = {
   total: totalOutput(),
   candidates: z.array(
     z.object({
-      sourceCandidateId: z.number().int(),
+      source_candidate_id: z.number().int(),
       company: z.string(),
-      atsKind: z.enum(ATSKindEnum),
+      ats_kind: z.enum(ATSKindEnum),
       board: z.string(),
       status: z.enum(SourceCandidateStatusEnum),
       positions: z.number().int().describe('Open positions on the board'),
       matching: z.number().int().describe('Positions the profiles want'),
       unknown: z.number().int().describe('Positions whose place is not known well enough to judge'),
       examples: z.array(z.string()).describe('A few matching position titles'),
-      checkedAt: z.string(),
-      sourceId: z.number().int().nullable().describe('The source it became, once added')
+      checked_at: z.string(),
+      source_id: z.number().int().nullable().describe('The source it became, once added')
     })
   )
 };
@@ -105,17 +105,17 @@ export class ListSourceCandidatesTool implements IJobsDBTool {
     const found = await this.jobsDBRepository.findSourceCandidates(input.status);
     const { rows, total } = capRows(found, input.limit, this.configService.get('MCP_MAX_ROWS', { infer: true }));
     const candidates = rows.map(row => ({
-      sourceCandidateId: row.source_candidate_id,
+      source_candidate_id: row.source_candidate_id,
       company: row.source_candidate_company,
-      atsKind: row.source_candidate_ats_kind,
+      ats_kind: row.source_candidate_ats_kind,
       board: row.source_candidate_board,
       status: row.source_candidate_status,
       positions: row.source_candidate_positions,
       matching: row.source_candidate_matching,
       unknown: row.source_candidate_unknown,
       examples: row.source_candidate_examples,
-      checkedAt: row.source_candidate_checked_at.toISOString(),
-      sourceId: row.source_id
+      checked_at: row.source_candidate_checked_at.toISOString(),
+      source_id: row.source_id
     }));
 
     return { data: { total, candidates }, summary: `${candidates.length} of ${total} boards` };

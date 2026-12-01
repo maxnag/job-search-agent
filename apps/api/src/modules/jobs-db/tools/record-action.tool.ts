@@ -23,7 +23,7 @@ const NAME = 'record_action';
  * @type {object}
  */
 const INPUT = {
-  vacancyId: z.number().int().positive().describe('Vacancy id'),
+  vacancy_id: z.number().int().positive().describe('Vacancy id'),
   kind: z.enum(VacancyActionKindEnum).describe('applied, interested or skipped — the same as the buttons of the card')
 };
 
@@ -33,7 +33,7 @@ const INPUT = {
  * @type {object}
  */
 const OUTPUT = {
-  vacancyId: z.number().int(),
+  vacancy_id: z.number().int(),
   title: z.string(),
   company: z.string(),
   kind: z.enum(VacancyActionKindEnum),
@@ -75,7 +75,7 @@ export class RecordActionTool implements IJobsDBTool {
         outputSchema: OUTPUT,
         annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false }
       },
-      async ({ vacancyId, kind }) => run(NAME, async () => this.record(vacancyId, kind))
+      async ({ vacancy_id: vacancyId, kind }) => run(NAME, async () => this.record(vacancyId, kind))
     );
   }
 
@@ -99,7 +99,7 @@ export class RecordActionTool implements IJobsDBTool {
     const recorded = await this.vacancyActionService.record(vacancyId, kind);
 
     return {
-      data: { vacancyId, title: vacancy.title, company: vacancy.company, kind, recorded },
+      data: { vacancy_id: vacancyId, title: vacancy.title, company: vacancy.company, kind, recorded },
       summary: `Vacancy ${vacancyId} (${vacancy.title} at ${vacancy.company}) ${recorded ? 'marked' : 'was already marked'} ${kind}`
     };
   }

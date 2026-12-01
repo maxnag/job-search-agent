@@ -31,12 +31,12 @@ const INPUT = {
     .optional()
     .describe('With one of these verdicts against the current resume of any profile'),
   country: z.string().length(2).optional().describe('Country of the position, ISO code: IL, UA'),
-  workMode: z.enum(WorkModeEnum).optional().describe('Work mode of the position'),
+  work_mode: z.enum(WorkModeEnum).optional().describe('Work mode of the position'),
   title: z.string().min(1).optional().describe('The title contains the text, case aside'),
   company: z.string().min(1).optional().describe('The company contains the text, case aside'),
   reason: z.string().min(1).optional().describe('The skip reason or a finding of a verdict contains the text, case aside'),
-  sourceIds: z.array(z.number().int().positive()).optional().describe('Positions of these sources (ids from list_sources)'),
-  sinceDays: sinceDaysInput('positions first seen'),
+  source_ids: z.array(z.number().int().positive()).optional().describe('Positions of these sources (ids from list_sources)'),
+  since_days: sinceDaysInput('positions first seen'),
   closed: z.boolean().optional().describe('Include closed positions — hidden by default'),
   limit: limitInput()
 };
@@ -61,18 +61,18 @@ const OUTPUT = {
   total: totalOutput(),
   vacancies: z.array(
     z.object({
-      vacancyId: z.number().int(),
+      vacancy_id: z.number().int(),
       title: z.string(),
       company: z.string(),
       city: z.string().nullable(),
       country: z.string().nullable(),
-      workMode: z.enum(WorkModeEnum).nullable(),
+      work_mode: z.enum(WorkModeEnum).nullable(),
       stage: z.enum(VacancyStageEnum),
-      skipReason: z.string().nullable().describe('Why the code filter dropped it, before any extraction'),
+      skip_reason: z.string().nullable().describe('Why the code filter dropped it, before any extraction'),
       source: z.string(),
-      firstSeenAt: z.string(),
+      first_seen_at: z.string(),
       url: z.string(),
-      textURL: z.string().nullable().describe('The same position on the company board, when url is never opened'),
+      text_url: z.string().nullable().describe('The same position on the company board, when url is never opened'),
       verdicts: z.array(VERDICT)
     })
   )
@@ -126,8 +126,8 @@ export class FindVacanciesTool implements IJobsDBTool {
    * @returns {Promise<IToolAnswer>}
    */
   private async find(input: z.output<z.ZodObject<typeof INPUT>>): Promise<IToolAnswer> {
-    const { limit, ...filter } = input;
-    const report = await this.vacancyReportRepository.findAll(filter);
+    const { limit, work_mode: workMode, source_ids: sourceIds, since_days: sinceDays, ...filter } = input;
+    const report = await this.vacancyReportRepository.findAll({ ...filter, workMode, sourceIds, sinceDays });
     const sourceNames = new Map(report.sources.map(source => [source.sourceId, source.name]));
     const newest = [...report.vacancies].sort((left, right) => right.vacancyId - left.vacancyId);
     const { rows, total } = capRows(newest, limit, this.configService.get('MCP_MAX_ROWS', { infer: true }));
@@ -150,18 +150,18 @@ export class FindVacanciesTool implements IJobsDBTool {
    */
   private shape(vacancy: IReportVacancy, source: string, matches: readonly IReportMatch[]): z.output<typeof OUTPUT.vacancies.element> {
     return {
-      vacancyId: vacancy.vacancyId,
+      vacancy_id: vacancy.vacancyId,
       title: vacancy.title,
       company: vacancy.company,
       city: vacancy.city,
       country: vacancy.country,
-      workMode: vacancy.workMode,
+      work_mode: vacancy.workMode,
       stage: vacancy.stage,
-      skipReason: vacancy.skipReason,
+      skip_reason: vacancy.skipReason,
       source,
-      firstSeenAt: vacancy.firstSeenAt.toISOString(),
+      first_seen_at: vacancy.firstSeenAt.toISOString(),
       url: vacancy.url,
-      textURL: vacancy.textURL,
+      text_url: vacancy.textURL,
       verdicts: matches.map(match => ({
         profile: match.profileName,
         verdict: match.verdict,

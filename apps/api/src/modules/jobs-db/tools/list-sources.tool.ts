@@ -28,7 +28,7 @@ const INPUT = {
     .enum(SourceStatusEnum)
     .optional()
     .describe('Only sources with this status: ok, or stopped by the crawler (blocked, blocked_by_robots)'),
-  includeInactive: z.boolean().optional().describe('Include the sources the owner switched off'),
+  include_inactive: z.boolean().optional().describe('Include the sources the owner switched off'),
   limit: limitInput()
 };
 
@@ -41,15 +41,15 @@ const OUTPUT = {
   total: totalOutput(),
   sources: z.array(
     z.object({
-      sourceId: z.number().int(),
+      source_id: z.number().int(),
       name: z.string(),
       url: z.string().describe('Listing page, ATS board or the sender domain of job alerts'),
-      fetchMode: z.enum(SourceFetchModeEnum),
-      isActive: z.boolean(),
+      fetch_mode: z.enum(SourceFetchModeEnum),
+      is_active: z.boolean(),
       status: z.enum(SourceStatusEnum),
-      lastScanAt: z.string().nullable(),
-      lastError: z.string().nullable(),
-      openVacancies: z.number().int().nonnegative()
+      last_scan_at: z.string().nullable(),
+      last_error: z.string().nullable(),
+      open_vacancies: z.number().int().nonnegative()
     })
   )
 };
@@ -101,9 +101,19 @@ export class ListSourcesTool implements IJobsDBTool {
    * @returns {Promise<IToolAnswer>}
    */
   private async list(input: z.output<z.ZodObject<typeof INPUT>>): Promise<IToolAnswer> {
-    const found = await this.jobsDBRepository.findSources({ status: input.status, includeInactive: input.includeInactive });
+    const found = await this.jobsDBRepository.findSources({ status: input.status, includeInactive: input.include_inactive });
     const { rows, total } = capRows(found, input.limit, this.configService.get('MCP_MAX_ROWS', { infer: true }));
-    const sources = rows.map(row => ({ ...row, lastScanAt: isoOrNull(row.lastScanAt) }));
+    const sources = rows.map(row => ({
+      source_id: row.sourceId,
+      name: row.name,
+      url: row.url,
+      fetch_mode: row.fetchMode,
+      is_active: row.isActive,
+      status: row.status,
+      last_scan_at: isoOrNull(row.lastScanAt),
+      last_error: row.lastError,
+      open_vacancies: row.openVacancies
+    }));
 
     return { data: { total, sources }, summary: `${sources.length} of ${total} sources` };
   }

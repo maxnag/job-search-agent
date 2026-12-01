@@ -88,7 +88,7 @@ describe('GetVacancyTool (unit)', () => {
     ]);
     repository.findVacancyActions.mockResolvedValue([{ kind: VacancyActionKindEnum.APPLIED, at: new Date('2026-11-22T08:00:00.000Z') }]);
 
-    const answer = await tool.call({ vacancyId: 7 });
+    const answer = await tool.call({ vacancy_id: 7 });
 
     expect(repository.findVacancy).toHaveBeenCalledWith(7);
     expect(repository.findVacancyMatches).toHaveBeenCalledWith(7);
@@ -96,27 +96,27 @@ describe('GetVacancyTool (unit)', () => {
     expect(answer.summary).toBe('Vacancy 7: Backend Developer at Northwind, closed');
     expect(answer.data).toEqual({
       vacancy: {
-        vacancyId: 7,
+        vacancy_id: 7,
         source: 'Northwind',
         title: 'Backend Developer',
         company: 'Northwind',
         city: 'Haifa',
         country: 'IL',
-        workMode: WorkModeEnum.HYBRID,
-        roleFamily: RoleFamilyEnum.BACKEND,
+        work_mode: WorkModeEnum.HYBRID,
+        role_family: RoleFamilyEnum.BACKEND,
         level: SeniorityLevelEnum.SENIOR,
         stage: VacancyStageEnum.CLOSED,
-        skipReason: null,
+        skip_reason: null,
         url: 'https://careers.example.com/jobs/7',
-        textURL: null,
+        text_url: null,
         extraction: { skills: ['TypeScript'] },
-        firstSeenAt: '2026-11-20T08:00:00.000Z',
-        lastSeenAt: '2026-11-24T08:00:00.000Z',
-        closedAt: '2026-11-25T08:00:00.000Z'
+        first_seen_at: '2026-11-20T08:00:00.000Z',
+        last_seen_at: '2026-11-24T08:00:00.000Z',
+        closed_at: '2026-11-25T08:00:00.000Z'
       },
       verdicts: [
-        { profile: 'developer', verdict: VacancyMatchVerdictEnum.NO_FIT, findings, cardSentAt: null },
-        { profile: 'lead', verdict: VacancyMatchVerdictEnum.FIT, findings: [], cardSentAt: '2026-11-21T08:00:00.000Z' }
+        { profile: 'developer', verdict: VacancyMatchVerdictEnum.NO_FIT, findings, card_sent_at: null },
+        { profile: 'lead', verdict: VacancyMatchVerdictEnum.FIT, findings: [], card_sent_at: '2026-11-21T08:00:00.000Z' }
       ],
       actions: [{ kind: VacancyActionKindEnum.APPLIED, at: '2026-11-22T08:00:00.000Z' }]
     });
@@ -125,15 +125,15 @@ describe('GetVacancyTool (unit)', () => {
   it('answers a vacancy not extracted yet with an empty extraction and no verdicts', async () => {
     repository.findVacancy.mockResolvedValue({ ...VACANCY, stage: VacancyStageEnum.LISTED, data: null, roleFamily: null, level: null });
 
-    const answer = await tool.call({ vacancyId: 7 });
+    const answer = await tool.call({ vacancy_id: 7 });
 
-    expect(answer.data).toMatchObject({ vacancy: { extraction: null, closedAt: null }, verdicts: [], actions: [] });
+    expect(answer.data).toMatchObject({ vacancy: { extraction: null, closed_at: null }, verdicts: [], actions: [] });
   });
 
   it('refuses a vacancy that does not exist with its code', async () => {
     repository.findVacancy.mockResolvedValue(undefined);
 
-    await expect(tool.call({ vacancyId: 999 })).rejects.toMatchObject({
+    await expect(tool.call({ vacancy_id: 999 })).rejects.toMatchObject({
       code: JobsDBErrorCodeEnum.VACANCY_NOT_FOUND,
       detail: 'There is no vacancy 999'
     });
@@ -141,8 +141,9 @@ describe('GetVacancyTool (unit)', () => {
 
   it('refuses an id that is not a positive integer', () => {
     expect(tool.accepts({})).toBe(false);
-    expect(tool.accepts({ vacancyId: 0 })).toBe(false);
-    expect(tool.accepts({ vacancyId: 7.5 })).toBe(false);
-    expect(tool.accepts({ vacancyId: 7 })).toBe(true);
+    expect(tool.accepts({ vacancy_id: 0 })).toBe(false);
+    expect(tool.accepts({ vacancy_id: 7.5 })).toBe(false);
+    expect(tool.accepts({ vacancyId: 7 })).toBe(false);
+    expect(tool.accepts({ vacancy_id: 7 })).toBe(true);
   });
 });
