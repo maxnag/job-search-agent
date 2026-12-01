@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.15.2](https://github.com/maxnag/job-search-agent/compare/v0.15.1...v0.15.2) (2026-12-01)
+
+
+### Bug Fixes
+
+* send snake_case names over HTTP between the web and the API ([#59](https://github.com/maxnag/job-search-agent/issues/59)) ([502e4bc](https://github.com/maxnag/job-search-agent/commit/502e4bc956f98af041b1570e197bd2c12df683f4))
+
 ## [0.15.1](https://github.com/maxnag/job-search-agent/compare/v0.15.0...v0.15.1) (2026-12-01)
 
 
