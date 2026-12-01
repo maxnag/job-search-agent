@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.15.3](https://github.com/maxnag/job-search-agent/compare/v0.15.2...v0.15.3) (2026-12-01)
+
+
+### Bug Fixes
+
+* send snake_case names in the data and results of queue jobs ([#61](https://github.com/maxnag/job-search-agent/issues/61)) ([ba53509](https://github.com/maxnag/job-search-agent/commit/ba53509b19c9b0f61aeb5f442319b40bdff52e64))
+
 ## [0.15.2](https://github.com/maxnag/job-search-agent/compare/v0.15.1...v0.15.2) (2026-12-01)
 
 
