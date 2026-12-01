@@ -124,8 +124,8 @@ describe('VacancyFilters', () => {
 
   it.each([
     ['City', { city: 'Haifa' }, { city: undefined }],
-    ['Work mode', { workMode: 'remote' }, { workMode: undefined }],
-    ['Source', { sourceId: '3' }, { sourceId: undefined }],
+    ['Work mode', { work_mode: 'remote' }, { workMode: undefined }],
+    ['Source', { source_id: '3' }, { sourceId: undefined }],
     ['Found', {}, { sinceDays: undefined }]
   ])('clears %s to any', (field, query, change) => {
     const onChange = vi.fn();

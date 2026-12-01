@@ -91,7 +91,16 @@ export class ResumesAPIService {
   async findVersions(): Promise<IResumeVersion[]> {
     const rows = await this.resumeListRepository.findVersions();
 
-    return rows.map(row => ({ ...row, uploadedAt: row.uploadedAt.toISOString() }));
+    return rows.map(row => ({
+      resume_id: row.resumeId,
+      profile: row.profile,
+      file_name: row.fileName,
+      uploaded_at: row.uploadedAt.toISOString(),
+      is_current: row.isCurrent,
+      experience_years: row.experienceYears,
+      model: row.model,
+      has_contacts: row.hasContacts
+    }));
   }
 
   /**
@@ -156,7 +165,7 @@ export class ResumesAPIService {
     return {
       status: result.status,
       profile: result.profileName,
-      resumeId: result.resumeId,
+      resume_id: result.resumeId,
       summary: this.summary(result),
       verdicts: matched.verdicts,
       notifiable: matched.notifiableMatchIds.length
@@ -240,7 +249,7 @@ export class ResumesAPIService {
     const visible = result.extracted.skills.filter(skill => !hidden.has(skill.key));
 
     return {
-      experienceYears: result.extracted.experienceYears,
+      experience_years: result.extracted.experienceYears,
       skills: Object.values(SkillKindEnum)
         .map(kind => ({ kind, count: visible.filter(skill => skill.kind === kind).length }))
         .filter(skill => skill.count > 0),

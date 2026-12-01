@@ -23,7 +23,7 @@ describe('companyListQuerySchema', () => {
         closed: 'false',
         sort: 'name',
         page: '2',
-        pageSize: '50'
+        page_size: '50'
       })
     ).toEqual({
       q: 'acme',
@@ -39,7 +39,7 @@ describe('companyListQuerySchema', () => {
 
   it.each([
     ['an unknown order', { sort: 'size' }],
-    ['a page size the list does not offer', { pageSize: '30' }],
+    ['a page size the list does not offer', { page_size: '30' }],
     ['a country that is not a code', { country: 'Israel' }],
     ['an empty search', { q: ' ' }]
   ])('refuses %s', (_case, query) => {

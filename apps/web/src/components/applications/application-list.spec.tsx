@@ -112,7 +112,7 @@ describe('ApplicationList', () => {
   });
 
   it('counts each filter in force', () => {
-    renderList({ query: { q: 'north', channel: 'none', sinceDays: '30', status: '', country: '' } });
+    renderList({ query: { q: 'north', channel: 'none', since_days: '30', status: '', country: '' } });
 
     expect(screen.getByRole('button', { name: /^Filters/ }).textContent).toBe('Filters3');
   });
@@ -178,6 +178,6 @@ describe('ApplicationList', () => {
     await userEvent.click(field('Sent'));
     fireEvent.click(within(listbox(field('Sent'))).getByRole('option', { name: 'last 30 days', hidden: true }));
 
-    expect(replace).toHaveBeenLastCalledWith('/applications?sinceDays=30', { scroll: false });
+    expect(replace).toHaveBeenLastCalledWith('/applications?since_days=30', { scroll: false });
   });
 });

@@ -5,19 +5,27 @@ import type { ICompanySummary } from '@job-agent/shared';
 /**
  * Answer of `GET /api/companies/:key` — one company, as every row of the list too
  */
-export const companySchema = z.object({
-  companyKey: z.string(),
-  name: z.string(),
-  vacancies: z.number().int().nonnegative(),
-  closed: z.number().int().nonnegative(),
-  fit: z.number().int().nonnegative(),
-  almost: z.number().int().nonnegative(),
-  interested: z.number().int().nonnegative(),
-  applied: z.number().int().nonnegative(),
-  countries: z.array(z.string()),
-  sources: z.array(z.object({ sourceId: z.number().int(), name: z.string() })),
-  lastSeenAt: z.string()
-}) satisfies z.ZodType<ICompanySummary>;
+export const companySchema = z
+  .object({
+    company_key: z.string(),
+    name: z.string(),
+    vacancies: z.number().int().nonnegative(),
+    closed: z.number().int().nonnegative(),
+    fit: z.number().int().nonnegative(),
+    almost: z.number().int().nonnegative(),
+    interested: z.number().int().nonnegative(),
+    applied: z.number().int().nonnegative(),
+    countries: z.array(z.string()),
+    sources: z.array(
+      z.object({ source_id: z.number().int(), name: z.string() }).transform(source => ({ sourceId: source.source_id, name: source.name }))
+    ),
+    last_seen_at: z.string()
+  })
+  .transform(({ company_key, last_seen_at, ...company }) => ({
+    ...company,
+    companyKey: company_key,
+    lastSeenAt: last_seen_at
+  })) satisfies z.ZodType<unknown, ICompanySummary>;
 
 /**
  * Validated company

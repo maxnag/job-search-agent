@@ -121,10 +121,10 @@ export function VacancyActions({
   const submitApplied = (choice: { readonly channel: string | null; readonly profileId: number | null }): void => {
     const form = new FormData();
 
-    form.set('vacancyId', String(vacancyId));
+    form.set('vacancy_id', String(vacancyId));
     form.set('kind', VacancyActionKindEnum.APPLIED);
     form.set('channel', choice.channel ?? '');
-    form.set('profileId', choice.profileId === null ? '' : String(choice.profileId));
+    form.set('profile_id', choice.profileId === null ? '' : String(choice.profileId));
     setAppliedOpened(false);
     startTransition(() => formAction(form));
   };
@@ -135,7 +135,7 @@ export function VacancyActions({
         {t('label')}
       </Text>
       <form action={formAction}>
-        <input type="hidden" name="vacancyId" value={vacancyId} />
+        <input type="hidden" name="vacancy_id" value={vacancyId} />
         <Group gap="xs">
           {BUTTONS.map(({ kind, icon: Icon, color }) => {
             const asks = kind === VacancyActionKindEnum.APPLIED && !hasApplication;

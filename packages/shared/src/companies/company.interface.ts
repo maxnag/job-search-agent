@@ -7,7 +7,7 @@ export interface ICompanySource {
    *
    * @var {number}
    */
-  readonly sourceId: number;
+  readonly source_id: number;
 
   /**
    * Name
@@ -26,7 +26,7 @@ export interface ICompanySummary {
    *
    * @var {string}
    */
-  readonly companyKey: string;
+  readonly company_key: string;
 
   /**
    * The spelling of the name its vacancies use most
@@ -96,7 +96,7 @@ export interface ICompanySummary {
    *
    * @var {string}
    */
-  readonly lastSeenAt: string;
+  readonly last_seen_at: string;
 }
 
 /**
@@ -122,7 +122,7 @@ export interface ICompanyListPage {
    *
    * @var {number}
    */
-  readonly pageSize: number;
+  readonly page_size: number;
 
   /**
    * Companies of the page

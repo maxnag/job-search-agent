@@ -102,7 +102,7 @@ describe('SourcesView', () => {
 
     await userEvent.click(screen.getByRole('combobox', { name: 'Kind' }));
     fireEvent.click(await screen.findByRole('option', { name: 'JavaScript page', hidden: true }));
-    expect(replace).toHaveBeenLastCalledWith('/sources?fetchMode=rendered', { scroll: false });
+    expect(replace).toHaveBeenLastCalledWith('/sources?fetch_mode=rendered', { scroll: false });
 
     await userEvent.click(screen.getByRole('combobox', { name: 'Switched on' }));
     fireEvent.click(await screen.findByRole('option', { name: 'Off', hidden: true }));
@@ -115,7 +115,7 @@ describe('SourcesView', () => {
     await userEvent.click(screen.getByRole('combobox', { name: 'Status' }));
     fireEvent.click(await screen.findByRole('option', { name: 'Nothing fitting', hidden: true }));
 
-    expect(replace).toHaveBeenLastCalledWith('/sources?tab=candidates&candidateStatus=empty', { scroll: false });
+    expect(replace).toHaveBeenLastCalledWith('/sources?tab=candidates&candidate_status=empty', { scroll: false });
   });
 
   it('shows the last error of a source on its status', async () => {

@@ -6,16 +6,27 @@ import type { IResumeVersion } from '@job-agent/shared';
  * Answer of `GET /api/resumes`
  */
 export const resumeVersionListSchema = z.array(
-  z.object({
-    resumeId: z.number().int(),
-    profile: z.string(),
-    fileName: z.string(),
-    uploadedAt: z.string(),
-    isCurrent: z.boolean(),
-    experienceYears: z.number().nullable(),
-    model: z.string(),
-    hasContacts: z.boolean()
-  }) satisfies z.ZodType<IResumeVersion>
+  z
+    .object({
+      resume_id: z.number().int(),
+      profile: z.string(),
+      file_name: z.string(),
+      uploaded_at: z.string(),
+      is_current: z.boolean(),
+      experience_years: z.number().nullable(),
+      model: z.string(),
+      has_contacts: z.boolean()
+    })
+    .transform(version => ({
+      resumeId: version.resume_id,
+      profile: version.profile,
+      fileName: version.file_name,
+      uploadedAt: version.uploaded_at,
+      isCurrent: version.is_current,
+      experienceYears: version.experience_years,
+      model: version.model,
+      hasContacts: version.has_contacts
+    })) satisfies z.ZodType<unknown, IResumeVersion>
 );
 
 /**

@@ -31,7 +31,7 @@ export class CompaniesAPIService {
       { page, pageSize, sort, order }
     );
 
-    return { total: result.total, page, pageSize, companies: result.companies.map(company => this.summary(company)) };
+    return { total: result.total, page, page_size: pageSize, companies: result.companies.map(company => this.summary(company)) };
   }
 
   /**
@@ -65,6 +65,18 @@ export class CompaniesAPIService {
    * @returns {ICompanySummary}
    */
   private summary(company: ICompanyRow): ICompanySummary {
-    return { ...company, lastSeenAt: company.lastSeenAt.toISOString() };
+    return {
+      company_key: company.companyKey,
+      name: company.name,
+      vacancies: company.vacancies,
+      closed: company.closed,
+      fit: company.fit,
+      almost: company.almost,
+      interested: company.interested,
+      applied: company.applied,
+      countries: company.countries,
+      sources: company.sources.map(source => ({ source_id: source.sourceId, name: source.name })),
+      last_seen_at: company.lastSeenAt.toISOString()
+    };
   }
 }

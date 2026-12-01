@@ -10,7 +10,7 @@ export interface ISourceCandidateSource {
    *
    * @var {number}
    */
-  readonly sourceId: number;
+  readonly source_id: number;
 
   /**
    * Name
@@ -29,14 +29,14 @@ export interface ISourceCandidateItem {
    *
    * @var {number}
    */
-  readonly sourceCandidateId: number;
+  readonly source_candidate_id: number;
 
   /**
    * Applicant tracking system
    *
    * @var {ATSKindEnum}
    */
-  readonly atsKind: ATSKindEnum;
+  readonly ats_kind: ATSKindEnum;
 
   /**
    * The board within it
@@ -50,7 +50,7 @@ export interface ISourceCandidateItem {
    *
    * @var {string}
    */
-  readonly boardURL: string;
+  readonly board_url: string;
 
   /**
    * Company, as the board names it
@@ -99,14 +99,14 @@ export interface ISourceCandidateItem {
    *
    * @var {string}
    */
-  readonly checkedAt: string;
+  readonly checked_at: string;
 
   /**
    * When its card was queued, ISO 8601
    *
    * @var {string | null}
    */
-  readonly notifiedAt: string | null;
+  readonly notified_at: string | null;
 
   /**
    * The source it became, once added

@@ -46,7 +46,7 @@ export interface IHealthReport extends IHealthStatus {
    */
   readonly llm: {
     readonly provider: LLMProviderEnum;
-    readonly missingModels: readonly string[];
-    readonly missingSettings: readonly LLMStepEnum[];
+    readonly missing_models: readonly string[];
+    readonly missing_settings: readonly LLMStepEnum[];
   };
 }

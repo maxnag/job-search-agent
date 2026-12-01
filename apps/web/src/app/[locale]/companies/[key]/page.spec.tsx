@@ -86,7 +86,7 @@ describe('CompanyPage', () => {
 
     expect(list.type).toBe(VacancyList);
     expect(list.props).toMatchObject({ companyKey: 'acme', filtersOpened: true });
-    expect(query?.get('companyKey')).toBe('acme');
+    expect(query?.get('company_key')).toBe('acme');
     expect(query?.getAll('verdict')).toEqual(['fit']);
     expect(query?.has('country')).toBe(false);
   });

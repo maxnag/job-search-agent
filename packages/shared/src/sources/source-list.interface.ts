@@ -10,7 +10,7 @@ export interface ISourceListItem {
    *
    * @var {number}
    */
-  readonly sourceId: number;
+  readonly source_id: number;
 
   /**
    * Name
@@ -31,14 +31,14 @@ export interface ISourceListItem {
    *
    * @var {SourceFetchModeEnum}
    */
-  readonly fetchMode: SourceFetchModeEnum;
+  readonly fetch_mode: SourceFetchModeEnum;
 
   /**
    * Switched on by the owner
    *
    * @var {boolean}
    */
-  readonly isActive: boolean;
+  readonly is_active: boolean;
 
   /**
    * Status set by the crawler
@@ -52,21 +52,21 @@ export interface ISourceListItem {
    *
    * @var {string | null}
    */
-  readonly lastScanAt: string | null;
+  readonly last_scan_at: string | null;
 
   /**
    * Last error of the crawler, as text from the web
    *
    * @var {string | null}
    */
-  readonly lastError: string | null;
+  readonly last_error: string | null;
 
   /**
    * When its newest vacancy was first seen, ISO 8601
    *
    * @var {string | null}
    */
-  readonly lastVacancyAt: string | null;
+  readonly last_vacancy_at: string | null;
 
   /**
    * Every vacancy, closed ones included
@@ -80,7 +80,7 @@ export interface ISourceListItem {
    *
    * @var {number}
    */
-  readonly openVacancies: number;
+  readonly open_vacancies: number;
 
   /**
    * Open vacancies that fit some profile

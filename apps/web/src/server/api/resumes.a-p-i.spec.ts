@@ -30,10 +30,34 @@ describe('resumesAPI', () => {
   });
 
   it('reads the versions and the profiles', async () => {
-    fetchMock.mockResolvedValueOnce(answer(200, []));
+    fetchMock.mockResolvedValueOnce(
+      answer(200, [
+        {
+          resume_id: 9,
+          profile: 'developer',
+          file_name: 'cv.pdf',
+          uploaded_at: '2026-11-28T07:00:00.000Z',
+          is_current: true,
+          experience_years: 12.5,
+          model: 'claude-haiku-5-5',
+          has_contacts: false
+        }
+      ])
+    );
     fetchMock.mockResolvedValueOnce(answer(200, ['developer']));
 
-    await expect(resumesAPI.list()).resolves.toEqual([]);
+    await expect(resumesAPI.list()).resolves.toEqual([
+      {
+        resumeId: 9,
+        profile: 'developer',
+        fileName: 'cv.pdf',
+        uploadedAt: '2026-11-28T07:00:00.000Z',
+        isCurrent: true,
+        experienceYears: 12.5,
+        model: 'claude-haiku-5-5',
+        hasContacts: false
+      }
+    ]);
     await expect(resumesAPI.profiles()).resolves.toEqual(['developer']);
     expect(fetchMock.mock.calls[0]?.[0]).toEqual(new URL('http://127.0.0.1:3000/api/resumes'));
     expect(fetchMock.mock.calls[1]?.[0]).toEqual(new URL('http://127.0.0.1:3000/api/resumes/profiles'));
@@ -44,14 +68,17 @@ describe('resumesAPI', () => {
       answer(201, {
         status: 'created',
         profile: 'developer',
-        resumeId: 9,
-        summary: null,
+        resume_id: 9,
+        summary: { experience_years: 12.5, skills: [], languages: [] },
         verdicts: { fit: 1, almost: 2, no_fit: 3 },
         notifiable: 0
       })
     );
 
-    await resumesAPI.upload(new File(['%PDF-1.7'], 'cv.pdf'), 'developer');
+    await expect(resumesAPI.upload(new File(['%PDF-1.7'], 'cv.pdf'), 'developer')).resolves.toMatchObject({
+      resumeId: 9,
+      summary: { experienceYears: 12.5 }
+    });
 
     const [url, init] = fetchMock.mock.calls[0] ?? [];
     const body = init?.body as FormData;

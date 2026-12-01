@@ -41,7 +41,7 @@ export interface IVacancyCardExtraction {
    *
    * @var {readonly IVacancyCardLanguage[]}
    */
-  readonly programmingLanguages: readonly IVacancyCardLanguage[];
+  readonly programming_languages: readonly IVacancyCardLanguage[];
 
   /**
    * Frameworks and tools
@@ -55,7 +55,7 @@ export interface IVacancyCardExtraction {
    *
    * @var {number | null}
    */
-  readonly yearsRequired: number | null;
+  readonly years_required: number | null;
 
   /**
    * What it asks of Hebrew
@@ -121,7 +121,7 @@ export interface IVacancyCardMatch {
    *
    * @var {string | null}
    */
-  readonly notifiedAt: string | null;
+  readonly notified_at: string | null;
 }
 
 /**
@@ -152,7 +152,7 @@ export interface IVacancyCard {
    *
    * @var {number}
    */
-  readonly vacancyId: number;
+  readonly vacancy_id: number;
 
   /**
    * Title
@@ -173,7 +173,7 @@ export interface IVacancyCard {
    *
    * @var {string}
    */
-  readonly companyKey: string;
+  readonly company_key: string;
 
   /**
    * City
@@ -194,7 +194,7 @@ export interface IVacancyCard {
    *
    * @var {WorkModeEnum | null}
    */
-  readonly workMode: WorkModeEnum | null;
+  readonly work_mode: WorkModeEnum | null;
 
   /**
    * Seniority level
@@ -215,7 +215,7 @@ export interface IVacancyCard {
    *
    * @var {string | null}
    */
-  readonly skipReason: string | null;
+  readonly skip_reason: string | null;
 
   /**
    * Name of its source
@@ -236,28 +236,28 @@ export interface IVacancyCard {
    *
    * @var {string | null}
    */
-  readonly textURL: string | null;
+  readonly text_url: string | null;
 
   /**
    * First seen, ISO 8601
    *
    * @var {string}
    */
-  readonly firstSeenAt: string;
+  readonly first_seen_at: string;
 
   /**
    * Last seen on its listing, ISO 8601
    *
    * @var {string}
    */
-  readonly lastSeenAt: string;
+  readonly last_seen_at: string;
 
   /**
    * Closed, ISO 8601
    *
    * @var {string | null}
    */
-  readonly closedAt: string | null;
+  readonly closed_at: string | null;
 
   /**
    * What the extraction found, once it ran

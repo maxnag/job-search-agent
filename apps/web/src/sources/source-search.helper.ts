@@ -29,9 +29,9 @@ export function toSourceQuery(search: SourceSearchType): URLSearchParams {
   const values: [string, string | boolean | undefined][] = [
     ['tab', search.tab === SourceTabEnum.SOURCES ? undefined : search.tab],
     ['status', search.status],
-    ['fetchMode', search.fetchMode],
+    ['fetch_mode', search.fetchMode],
     ['active', search.active === true ? undefined : (search.active ?? '')],
-    ['candidateStatus', search.candidateStatus === SourceCandidateStatusEnum.PROPOSED ? undefined : (search.candidateStatus ?? '')]
+    ['candidate_status', search.candidateStatus === SourceCandidateStatusEnum.PROPOSED ? undefined : (search.candidateStatus ?? '')]
   ];
 
   for (const [key, value] of values) {
@@ -60,7 +60,7 @@ export function toSourceAPIQuery(search: SourceSearchType): URLSearchParams {
 
   for (const [key, value] of [
     ['status', search.status],
-    ['fetchMode', search.fetchMode],
+    ['fetch_mode', search.fetchMode],
     ['active', search.active]
   ] as const) {
     if (value !== undefined) {

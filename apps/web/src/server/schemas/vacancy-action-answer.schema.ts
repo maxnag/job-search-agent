@@ -5,11 +5,16 @@ import { type IVacancyActionAnswer, VacancyActionKindEnum } from '@job-agent/sha
 /**
  * Answer of `POST /api/vacancies/:id/actions`
  */
-export const vacancyActionAnswerSchema = z.object({
-  kind: z.enum(VacancyActionKindEnum),
-  recorded: z.boolean(),
-  applicationId: z.number().int().nullable()
-}) satisfies z.ZodType<IVacancyActionAnswer>;
+export const vacancyActionAnswerSchema = z
+  .object({
+    kind: z.enum(VacancyActionKindEnum),
+    recorded: z.boolean(),
+    application_id: z.number().int().nullable()
+  })
+  .transform(({ application_id, ...answer }) => ({ ...answer, applicationId: application_id })) satisfies z.ZodType<
+  unknown,
+  IVacancyActionAnswer
+>;
 
 /**
  * Validated answer of `POST /api/vacancies/:id/actions`

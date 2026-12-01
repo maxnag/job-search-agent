@@ -136,8 +136,8 @@ function FillFormButton({ vacancyId, profileId, hasContacts }: Readonly<IFillFor
   const fill = (): void => {
     const form = new FormData();
 
-    form.set('vacancyId', String(vacancyId));
-    form.set('profileId', String(profileId));
+    form.set('vacancy_id', String(vacancyId));
+    form.set('profile_id', String(profileId));
     startTransition(() => action(form));
   };
 

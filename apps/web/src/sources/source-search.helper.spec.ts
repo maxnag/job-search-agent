@@ -15,11 +15,11 @@ describe('parseSourceSearch', () => {
   });
 
   it('reads an emptied switch and status as any', () => {
-    expect(parseSourceSearch({ active: '', candidateStatus: '' })).toMatchObject({ active: undefined, candidateStatus: undefined });
+    expect(parseSourceSearch({ active: '', candidate_status: '' })).toMatchObject({ active: undefined, candidateStatus: undefined });
   });
 
   it('reads the tab and the filters, a wrong value being no filter', () => {
-    expect(parseSourceSearch({ tab: 'candidates', status: 'blocked', fetchMode: 'nope', active: 'false' })).toEqual({
+    expect(parseSourceSearch({ tab: 'candidates', status: 'blocked', fetch_mode: 'nope', active: 'false' })).toEqual({
       tab: SourceTabEnum.CANDIDATES,
       status: SourceStatusEnum.BLOCKED,
       fetchMode: undefined,
@@ -43,7 +43,7 @@ describe('toSourceQuery', () => {
       candidateStatus: undefined
     };
 
-    expect(toSourceQuery(search).toString()).toBe('tab=candidates&fetchMode=ats&active=&candidateStatus=');
+    expect(toSourceQuery(search).toString()).toBe('tab=candidates&fetch_mode=ats&active=&candidate_status=');
   });
 
   it('reads back what it writes', () => {
@@ -71,6 +71,6 @@ describe('toSourceAPIQuery', () => {
 describe('toCandidateAPIQuery', () => {
   it('asks the proposed by default and every status for any', () => {
     expect(toCandidateAPIQuery(parseSourceSearch({})).get('status')).toBe('proposed');
-    expect(toCandidateAPIQuery(parseSourceSearch({ candidateStatus: '' })).has('status')).toBe(false);
+    expect(toCandidateAPIQuery(parseSourceSearch({ candidate_status: '' })).has('status')).toBe(false);
   });
 });

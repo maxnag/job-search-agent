@@ -11,7 +11,7 @@ export interface IApplicationEvent {
    *
    * @var {number}
    */
-  readonly applicationEventId: number;
+  readonly application_event_id: number;
 
   /**
    * Status
@@ -44,7 +44,7 @@ export interface IApplicationVacancy {
    *
    * @var {number}
    */
-  readonly vacancyId: number;
+  readonly vacancy_id: number;
 
   /**
    * Title
@@ -65,7 +65,7 @@ export interface IApplicationVacancy {
    *
    * @var {string}
    */
-  readonly companyKey: string;
+  readonly company_key: string;
 
   /**
    * City
@@ -93,7 +93,7 @@ export interface IApplicationVacancy {
    *
    * @var {string}
    */
-  readonly applyURL: string;
+  readonly apply_url: string;
 }
 
 /**
@@ -105,7 +105,7 @@ export interface IApplicationResume {
    *
    * @var {number}
    */
-  readonly resumeId: number;
+  readonly resume_id: number;
 
   /**
    * Profile
@@ -119,7 +119,7 @@ export interface IApplicationResume {
    *
    * @var {string}
    */
-  readonly fileName: string;
+  readonly file_name: string;
 }
 
 /**
@@ -131,7 +131,7 @@ export interface IApplicationCard {
    *
    * @var {number}
    */
-  readonly applicationId: number;
+  readonly application_id: number;
 
   /**
    * Current status
@@ -152,14 +152,14 @@ export interface IApplicationCard {
    *
    * @var {string}
    */
-  readonly appliedAt: string;
+  readonly applied_at: string;
 
   /**
    * Date of the current status, ISO 8601
    *
    * @var {string}
    */
-  readonly statusAt: string;
+  readonly status_at: string;
 
   /**
    * Vacancy

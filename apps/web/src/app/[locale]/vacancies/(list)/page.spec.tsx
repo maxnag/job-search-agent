@@ -64,7 +64,7 @@ describe('VacanciesPage', () => {
     expect(query?.has('country')).toBe(false);
     expect(query?.get('q')).toBe('react');
     expect(query?.getAll('stage')).toEqual(['listed', 'extracted']);
-    expect(query?.get('sinceDays')).toBe('3');
+    expect(query?.get('since_days')).toBe('3');
   });
 
   it('hands the list, the filters and the device to the client list', async () => {

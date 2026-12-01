@@ -55,7 +55,7 @@ export class ApplicationsAPIService {
       { page, pageSize, sort, order }
     );
 
-    return { total: result.total, page, pageSize, applications: result.applications.map(row => this.item(row)) };
+    return { total: result.total, page, page_size: pageSize, applications: result.applications.map(row => this.item(row)) };
   }
 
   /**
@@ -80,23 +80,28 @@ export class ApplicationsAPIService {
     ]);
 
     return {
-      applicationId: row.applicationId,
+      application_id: row.applicationId,
       status: row.status,
       channel: row.channel,
-      appliedAt: row.appliedAt.toISOString(),
-      statusAt: row.statusAt,
+      applied_at: row.appliedAt.toISOString(),
+      status_at: row.statusAt,
       vacancy: {
-        vacancyId: row.vacancyId,
+        vacancy_id: row.vacancyId,
         title: row.title,
         company: row.company,
-        companyKey: row.companyKey,
+        company_key: row.companyKey,
         city: row.city,
         country: row.country,
         stage: row.stage,
-        applyURL: applyURL(row.url, row.textURL)
+        apply_url: applyURL(row.url, row.textURL)
       },
-      resume: resume ?? null,
-      events
+      resume: resume ? { resume_id: resume.resumeId, profile: resume.profile, file_name: resume.fileName } : null,
+      events: events.map(event => ({
+        application_event_id: event.applicationEventId,
+        status: event.status,
+        at: event.at,
+        note: event.note
+      }))
     };
   }
 
@@ -158,17 +163,17 @@ export class ApplicationsAPIService {
    */
   private item(row: IApplicationRow): IApplicationListItem {
     return {
-      applicationId: row.applicationId,
-      vacancyId: row.vacancyId,
+      application_id: row.applicationId,
+      vacancy_id: row.vacancyId,
       title: row.title,
       company: row.company,
-      companyKey: row.companyKey,
+      company_key: row.companyKey,
       country: row.country,
       stage: row.stage,
       status: row.status,
       channel: row.channel,
-      appliedAt: row.appliedAt.toISOString(),
-      statusAt: row.statusAt
+      applied_at: row.appliedAt.toISOString(),
+      status_at: row.statusAt
     };
   }
 

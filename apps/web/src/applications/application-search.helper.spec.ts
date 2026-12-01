@@ -51,7 +51,7 @@ describe('parseApplicationSearch', () => {
   });
 
   it('reads URLSearchParams like a query object, one value of a list as a list', () => {
-    expect(parseApplicationSearch(new URLSearchParams('status=offer&country=UA&q=north&sinceDays=30&page=2'))).toMatchObject({
+    expect(parseApplicationSearch(new URLSearchParams('status=offer&country=UA&q=north&since_days=30&page=2'))).toMatchObject({
       status: [ApplicationStatusEnum.OFFER],
       country: ['UA'],
       channel: [],
@@ -62,9 +62,9 @@ describe('parseApplicationSearch', () => {
   });
 
   it.each([
-    ['a period the filter does not offer', { sinceDays: '14' }, { sinceDays: undefined }],
+    ['a period the filter does not offer', { since_days: '14' }, { sinceDays: undefined }],
     ['a page that is no number', { page: 'two' }, { page: 1 }],
-    ['a page size the list does not offer', { pageSize: '30' }, { pageSize: 25 }],
+    ['a page size the list does not offer', { page_size: '30' }, { pageSize: 25 }],
     ['an unknown sort', { sort: 'title' }, { sort: ApplicationSortEnum.STATUS_AT }],
     ['a blank search', { q: '   ' }, { q: undefined }]
   ])('falls back to the default for %s', (_case, query, expected) => {
@@ -99,7 +99,7 @@ describe('toApplicationQuery', () => {
         page: 3,
         pageSize: 50
       }).toString()
-    ).toBe('status=rejected&channel=none&country=IL&q=north&sinceDays=30&sort=company&order=asc&page=3&pageSize=50');
+    ).toBe('status=rejected&channel=none&country=IL&q=north&since_days=30&sort=company&order=asc&page=3&page_size=50');
   });
 
   it('reads back what it wrote', () => {
@@ -112,7 +112,7 @@ describe('toApplicationQuery', () => {
 describe('toApplicationAPIQuery', () => {
   it('sends every filter in force, the defaults included, and no empty list', () => {
     expect(toApplicationAPIQuery({ ...DEFAULTS, status: [] }).toString()).toBe(
-      'country=IL&country=UA&sort=statusAt&order=desc&page=1&pageSize=25'
+      'country=IL&country=UA&sort=statusAt&order=desc&page=1&page_size=25'
     );
   });
 
@@ -121,6 +121,6 @@ describe('toApplicationAPIQuery', () => {
       'channel=none'
     );
     expect(toApplicationAPIQuery({ ...DEFAULTS, q: 'north', sinceDays: 7 }).get('q')).toBe('north');
-    expect(toApplicationAPIQuery({ ...DEFAULTS, q: 'north', sinceDays: 7 }).get('sinceDays')).toBe('7');
+    expect(toApplicationAPIQuery({ ...DEFAULTS, q: 'north', sinceDays: 7 }).get('since_days')).toBe('7');
   });
 });

@@ -3,17 +3,10 @@ import { BadGatewayException, NotFoundException } from '@nestjs/common';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import {
-  ATSKindEnum,
-  ApplyFormFieldEnum,
-  type IVacancyCard,
-  type IVacancyListPage,
-  SortOrderEnum,
-  VacancyActionKindEnum,
-  VacancySortEnum
-} from '@job-agent/shared';
+import { ATSKindEnum, ApplyFormFieldEnum, type IVacancyCard, type IVacancyListPage, VacancyActionKindEnum } from '@job-agent/shared';
 
 import { ApplyFormService } from '../../apply-form/services/apply-form.service.js';
+import { vacancyListQuerySchema } from '../schemas/vacancy-list-query.schema.js';
 import { VacanciesAPIService } from '../services/vacancies-a-p-i.service.js';
 import { VacanciesController } from './vacancies.controller.js';
 
@@ -46,8 +39,8 @@ describe('VacanciesController (unit)', () => {
   });
 
   it('answers a page of the list', async () => {
-    const page: IVacancyListPage = { total: 0, page: 1, pageSize: 25, vacancies: [] };
-    const query = { sort: VacancySortEnum.TITLE, order: SortOrderEnum.ASC, page: 1, pageSize: 25 };
+    const page: IVacancyListPage = { total: 0, page: 1, page_size: 25, vacancies: [] };
+    const query = vacancyListQuerySchema.parse({ sort: 'title', order: 'asc' });
 
     service.findAll.mockResolvedValue(page);
 
@@ -62,7 +55,7 @@ describe('VacanciesController (unit)', () => {
   });
 
   it('answers a card', async () => {
-    const card = { vacancyId: 7 } as IVacancyCard;
+    const card = { vacancy_id: 7 } as IVacancyCard;
 
     service.findOne.mockResolvedValue(card);
 
@@ -76,20 +69,22 @@ describe('VacanciesController (unit)', () => {
   });
 
   it('records a choice', async () => {
-    service.recordAction.mockResolvedValue({ kind: VacancyActionKindEnum.APPLIED, recorded: true, applicationId: 12 });
+    service.recordAction.mockResolvedValue({ kind: VacancyActionKindEnum.APPLIED, recorded: true, application_id: 12 });
 
-    await expect(subjectUnderTest.recordAction(7, { kind: VacancyActionKindEnum.APPLIED })).resolves.toEqual({
+    await expect(subjectUnderTest.recordAction(7, { kind: VacancyActionKindEnum.APPLIED, profileId: undefined })).resolves.toEqual({
       kind: VacancyActionKindEnum.APPLIED,
       recorded: true,
-      applicationId: 12
+      application_id: 12
     });
-    expect(service.recordAction).toHaveBeenCalledWith(7, { kind: VacancyActionKindEnum.APPLIED });
+    expect(service.recordAction).toHaveBeenCalledWith(7, { kind: VacancyActionKindEnum.APPLIED, profileId: undefined });
   });
 
   it('passes "not found" of a choice on', async () => {
     service.recordAction.mockRejectedValue(new NotFoundException());
 
-    await expect(subjectUnderTest.recordAction(7, { kind: VacancyActionKindEnum.APPLIED })).rejects.toThrow(NotFoundException);
+    await expect(subjectUnderTest.recordAction(7, { kind: VacancyActionKindEnum.APPLIED, profileId: undefined })).rejects.toThrow(
+      NotFoundException
+    );
   });
 
   it('fills in the form of a vacancy from the resume of a profile', async () => {

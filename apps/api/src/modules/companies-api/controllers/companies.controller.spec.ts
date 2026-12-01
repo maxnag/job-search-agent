@@ -3,8 +3,9 @@ import { NotFoundException } from '@nestjs/common';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { CompanySortEnum, type ICompanyListPage, type ICompanySummary, SortOrderEnum } from '@job-agent/shared';
+import type { ICompanyListPage, ICompanySummary } from '@job-agent/shared';
 
+import { companyListQuerySchema } from '../schemas/company-list-query.schema.js';
 import { CompaniesAPIService } from '../services/companies-a-p-i.service.js';
 import { CompaniesController } from './companies.controller.js';
 
@@ -32,8 +33,8 @@ describe('CompaniesController (unit)', () => {
   });
 
   it('answers a page of the companies', async () => {
-    const page: ICompanyListPage = { total: 0, page: 1, pageSize: 25, companies: [] };
-    const query = { sort: CompanySortEnum.MATCHED, order: SortOrderEnum.DESC, page: 1, pageSize: 25 };
+    const page: ICompanyListPage = { total: 0, page: 1, page_size: 25, companies: [] };
+    const query = companyListQuerySchema.parse({});
 
     service.findAll.mockResolvedValue(page);
 
@@ -42,7 +43,7 @@ describe('CompaniesController (unit)', () => {
   });
 
   it('answers one company by its key', async () => {
-    const company = { companyKey: 'acme' } as ICompanySummary;
+    const company = { company_key: 'acme' } as ICompanySummary;
 
     service.findOne.mockResolvedValue(company);
 

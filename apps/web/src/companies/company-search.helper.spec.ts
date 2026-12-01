@@ -66,7 +66,7 @@ describe('toCompanyAPIQuery', () => {
 
     expect(defaults.getAll('country')).toEqual(['IL', 'UA']);
     expect(defaults.get('matched')).toBe('true');
-    expect(defaults.get('pageSize')).toBe('25');
+    expect(defaults.get('page_size')).toBe('25');
     expect(any.has('country')).toBe(false);
   });
 });

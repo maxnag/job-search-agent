@@ -7,7 +7,7 @@ export interface IVacancyFilterSource {
    *
    * @var {number}
    */
-  readonly sourceId: number;
+  readonly source_id: number;
 
   /**
    * Name

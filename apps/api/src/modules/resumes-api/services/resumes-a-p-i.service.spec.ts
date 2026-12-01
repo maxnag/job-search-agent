@@ -102,9 +102,9 @@ describe('ResumesAPIService (unit)', () => {
       expect(answer).toEqual({
         status: ResumeImportStatusEnum.CREATED,
         profile: 'developer',
-        resumeId: 9,
+        resume_id: 9,
         summary: {
-          experienceYears: 12.5,
+          experience_years: 12.5,
           skills: [
             { kind: SkillKindEnum.PROGRAMMING_LANGUAGE, count: 1 },
             { kind: SkillKindEnum.TOOL, count: 1 }
@@ -224,7 +224,18 @@ describe('ResumesAPIService (unit)', () => {
     ]);
     list.findProfileNames.mockResolvedValue(['developer']);
 
-    await expect(subjectUnderTest.findVersions()).resolves.toMatchObject([{ uploadedAt: '2026-11-28T07:00:00.000Z', hasContacts: true }]);
+    await expect(subjectUnderTest.findVersions()).resolves.toEqual([
+      {
+        resume_id: 9,
+        profile: 'developer',
+        file_name: 'cv.pdf',
+        uploaded_at: '2026-11-28T07:00:00.000Z',
+        is_current: true,
+        experience_years: 12.5,
+        model: 'claude-haiku-5-5',
+        has_contacts: true
+      }
+    ]);
     await expect(subjectUnderTest.findProfiles()).resolves.toEqual(['developer']);
   });
 });

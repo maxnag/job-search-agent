@@ -53,7 +53,7 @@ describe('ApplicationChannelSelect', () => {
 
     const form = vi.mocked(setChannelAction).mock.calls[0]?.[1];
 
-    expect(form?.get('applicationId')).toBe('12');
+    expect(form?.get('application_id')).toBe('12');
     expect(form?.get('channel')).toBe(ApplicationChannelEnum.EMAIL);
   });
 

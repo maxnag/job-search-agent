@@ -72,11 +72,11 @@ export function toApplicationQuery(search: ApplicationSearchType): URLSearchPara
 
   const single: [string, string | number | undefined][] = [
     ['q', search.q],
-    ['sinceDays', search.sinceDays],
+    ['since_days', search.sinceDays],
     ['sort', search.sort === ApplicationSortEnum.STATUS_AT ? undefined : search.sort],
     ['order', search.order === SortOrderEnum.DESC ? undefined : search.order],
     ['page', search.page === 1 ? undefined : search.page],
-    ['pageSize', search.pageSize === DEFAULT_VACANCY_PAGE_SIZE ? undefined : search.pageSize]
+    ['page_size', search.pageSize === DEFAULT_VACANCY_PAGE_SIZE ? undefined : search.pageSize]
   ];
 
   for (const [key, value] of single) {
@@ -110,11 +110,11 @@ export function toApplicationAPIQuery(search: ApplicationSearchType): URLSearchP
 
   const single: [string, string | number | undefined][] = [
     ['q', search.q],
-    ['sinceDays', search.sinceDays],
+    ['since_days', search.sinceDays],
     ['sort', search.sort],
     ['order', search.order],
     ['page', search.page],
-    ['pageSize', search.pageSize]
+    ['page_size', search.pageSize]
   ];
 
   for (const [key, value] of single) {

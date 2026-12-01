@@ -42,6 +42,82 @@ describe('sourcesAPI', () => {
     expect(fetchMock.mock.calls[1]?.[0]).toEqual(new URL('http://127.0.0.1:3000/api/sources/candidates'));
   });
 
+  it('reads a source and a candidate from the names of the API', async () => {
+    fetchMock.mockResolvedValueOnce(
+      answer(200, [
+        {
+          source_id: 3,
+          name: 'Acme',
+          url: 'https://job-boards.greenhouse.io/acme',
+          fetch_mode: 'ats',
+          is_active: true,
+          status: 'ok',
+          last_scan_at: '2026-11-28T06:00:00.000Z',
+          last_error: null,
+          last_vacancy_at: null,
+          vacancies: 16,
+          open_vacancies: 12,
+          fit: 2,
+          almost: 3
+        }
+      ])
+    );
+    fetchMock.mockResolvedValueOnce(
+      answer(200, [
+        {
+          source_candidate_id: 7,
+          ats_kind: 'lever',
+          board: 'northwind',
+          board_url: 'https://jobs.lever.co/northwind',
+          company: 'Northwind',
+          status: 'added',
+          positions: 20,
+          matching: 4,
+          unknown: 1,
+          examples: ['Senior Backend Engineer'],
+          checked_at: '2026-11-27T10:00:00.000Z',
+          notified_at: null,
+          source: { source_id: 31, name: 'Northwind' }
+        }
+      ])
+    );
+
+    await expect(sourcesAPI.list(new URLSearchParams())).resolves.toEqual([
+      {
+        sourceId: 3,
+        name: 'Acme',
+        url: 'https://job-boards.greenhouse.io/acme',
+        fetchMode: 'ats',
+        isActive: true,
+        status: 'ok',
+        lastScanAt: '2026-11-28T06:00:00.000Z',
+        lastError: null,
+        lastVacancyAt: null,
+        vacancies: 16,
+        openVacancies: 12,
+        fit: 2,
+        almost: 3
+      }
+    ]);
+    await expect(sourcesAPI.candidates(new URLSearchParams())).resolves.toEqual([
+      {
+        sourceCandidateId: 7,
+        atsKind: 'lever',
+        board: 'northwind',
+        boardURL: 'https://jobs.lever.co/northwind',
+        company: 'Northwind',
+        status: 'added',
+        positions: 20,
+        matching: 4,
+        unknown: 1,
+        examples: ['Senior Backend Engineer'],
+        checkedAt: '2026-11-27T10:00:00.000Z',
+        notifiedAt: null,
+        source: { sourceId: 31, name: 'Northwind' }
+      }
+    ]);
+  });
+
   it('adds a source and keeps the code the API refused it with', async () => {
     fetchMock.mockResolvedValue(answer(422, { code: 'SOURCE_BOARD_UNREADABLE', message: 'The board was not read' }));
 
@@ -58,7 +134,7 @@ describe('sourcesAPI', () => {
   });
 
   it('posts a decision about a candidate', async () => {
-    fetchMock.mockResolvedValue(answer(200, { status: 'added', sourceId: 31 }));
+    fetchMock.mockResolvedValue(answer(200, { status: 'added', source_id: 31 }));
 
     await expect(sourcesAPI.decideCandidate(7, SourceCandidateDecisionEnum.ADD)).resolves.toEqual({ status: 'added', sourceId: 31 });
 

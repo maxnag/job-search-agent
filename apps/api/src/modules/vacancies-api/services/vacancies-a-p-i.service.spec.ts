@@ -26,6 +26,7 @@ import { VacancyActionService } from '../../notify/services/vacancy-action.servi
 import { VacancyReportRepository } from '../../report/repositories/vacancy-report.repository.js';
 import { PipelineEventsService } from '../../vacancies/services/pipeline-events.service.js';
 import { VacancyFilterOptionsRepository } from '../repositories/vacancy-filter-options.repository.js';
+import { vacancyListQuerySchema } from '../schemas/vacancy-list-query.schema.js';
 import { VacanciesAPIService } from './vacancies-a-p-i.service.js';
 
 const FIRST_SEEN = new Date('2026-11-20T10:00:00Z');
@@ -159,19 +160,18 @@ describe('VacanciesAPIService (unit)', () => {
         ]
       });
 
-      const page = await subjectUnderTest.findAll({
-        stage: [VacancyStageEnum.EXTRACTED],
-        verdict: [VacancyMatchVerdictEnum.ALMOST],
-        sourceId: [3],
-        country: ['IL'],
-        level: undefined,
-        lastAction: undefined,
-        q: 'backend',
-        sort: VacancySortEnum.TITLE,
-        order: SortOrderEnum.ASC,
-        page: 2,
-        pageSize: 25
-      });
+      const page = await subjectUnderTest.findAll(
+        vacancyListQuerySchema.parse({
+          stage: 'extracted',
+          verdict: 'almost',
+          source_id: '3',
+          country: 'IL',
+          q: 'backend',
+          sort: 'title',
+          order: 'asc',
+          page: '2'
+        })
+      );
 
       expect(report.findPage).toHaveBeenCalledWith(
         {
@@ -188,22 +188,22 @@ describe('VacanciesAPIService (unit)', () => {
       expect(page).toEqual({
         total: 41,
         page: 2,
-        pageSize: 25,
+        page_size: 25,
         vacancies: [
           {
-            vacancyId: 7,
+            vacancy_id: 7,
             title: 'Backend Developer',
             company: 'Northwind',
-            companyKey: 'northwind',
+            company_key: 'northwind',
             city: 'Haifa',
             country: 'IL',
-            workMode: WorkModeEnum.HYBRID,
+            work_mode: WorkModeEnum.HYBRID,
             level: null,
             stage: VacancyStageEnum.EXTRACTED,
-            skipReason: null,
+            skip_reason: null,
             source: 'Northwind',
-            firstSeenAt: '2026-11-20T10:00:00.000Z',
-            lastAction: VacancyActionKindEnum.INTERESTED,
+            first_seen_at: '2026-11-20T10:00:00.000Z',
+            last_action: VacancyActionKindEnum.INTERESTED,
             verdicts: [{ profile: 'developer', verdict: VacancyMatchVerdictEnum.ALMOST, findings: ['asks for 5 years'] }]
           }
         ]
@@ -233,12 +233,7 @@ describe('VacanciesAPIService (unit)', () => {
         matches: []
       });
 
-      const page = await subjectUnderTest.findAll({
-        sort: VacancySortEnum.FIRST_SEEN_AT,
-        order: SortOrderEnum.DESC,
-        page: 1,
-        pageSize: 25
-      });
+      const page = await subjectUnderTest.findAll(vacancyListQuerySchema.parse({}));
 
       expect(page.vacancies[0]?.verdicts).toEqual([]);
     });
@@ -248,7 +243,7 @@ describe('VacanciesAPIService (unit)', () => {
     options.findAll.mockResolvedValue({ sources: [{ sourceId: 3, name: 'Northwind' }], countries: ['IL'], cities: [] });
 
     await expect(subjectUnderTest.findFilterOptions()).resolves.toEqual({
-      sources: [{ sourceId: 3, name: 'Northwind' }],
+      sources: [{ source_id: 3, name: 'Northwind' }],
       countries: ['IL'],
       cities: []
     });
@@ -271,12 +266,12 @@ describe('VacanciesAPIService (unit)', () => {
 
       expect(card.extraction).toEqual({
         summary: 'Builds the services of a fictional shop.',
-        programmingLanguages: [
+        programming_languages: [
           { name: 'TypeScript', required: true },
           { name: 'Go', required: false }
         ],
         frameworks: ['NestJS'],
-        yearsRequired: 5,
+        years_required: 5,
         hebrew: HebrewRequirementEnum.NONE
       });
       expect(card.matches).toEqual([
@@ -284,11 +279,21 @@ describe('VacanciesAPIService (unit)', () => {
           profile: 'developer',
           verdict: VacancyMatchVerdictEnum.FIT,
           findings: [{ rule: MatchRuleEnum.LANGUAGES, effect: VacancyMatchVerdictEnum.FIT, message: 'TypeScript matches' }],
-          notifiedAt: '2026-11-20T10:00:00.000Z'
+          notified_at: '2026-11-20T10:00:00.000Z'
         }
       ]);
       expect(card.actions).toEqual([{ kind: VacancyActionKindEnum.APPLIED, at: '2026-11-20T10:00:00.000Z' }]);
-      expect(card).toMatchObject({ source: 'Northwind', closedAt: null, firstSeenAt: '2026-11-20T10:00:00.000Z' });
+      expect(card).toMatchObject({
+        vacancy_id: 7,
+        company_key: 'northwind',
+        work_mode: 'hybrid',
+        skip_reason: null,
+        source: 'Northwind',
+        text_url: null,
+        first_seen_at: '2026-11-20T10:00:00.000Z',
+        last_seen_at: '2026-11-20T10:00:00.000Z',
+        closed_at: null
+      });
       expect(card.application).toBeNull();
       expect(card.apply).toEqual({
         url: 'https://careers.example.com/jobs/7',
@@ -316,10 +321,10 @@ describe('VacanciesAPIService (unit)', () => {
 
       await expect(subjectUnderTest.findOne(7)).resolves.toMatchObject({
         application: {
-          applicationId: 12,
+          application_id: 12,
           status: ApplicationStatusEnum.INTERVIEW,
           channel: ApplicationChannelEnum.FORM,
-          appliedAt: '2026-11-21T09:00:00.000Z'
+          applied_at: '2026-11-21T09:00:00.000Z'
         }
       });
     });
@@ -351,8 +356,15 @@ describe('VacanciesAPIService (unit)', () => {
 
       expect(applications.findFittingResumes).toHaveBeenCalledWith(7);
       expect(card.apply.profiles).toEqual([
-        { profileId: 1, profile: 'developer', verdict: VacancyMatchVerdictEnum.FIT, resumeId: 5, fileName: 'cv.pdf', contacts: CONTACTS },
-        { profileId: 2, profile: 'lead', verdict: VacancyMatchVerdictEnum.ALMOST, resumeId: 6, fileName: 'lead.pdf', contacts: null }
+        {
+          profile_id: 1,
+          profile: 'developer',
+          verdict: VacancyMatchVerdictEnum.FIT,
+          resume_id: 5,
+          file_name: 'cv.pdf',
+          contacts: CONTACTS
+        },
+        { profile_id: 2, profile: 'lead', verdict: VacancyMatchVerdictEnum.ALMOST, resume_id: 6, file_name: 'lead.pdf', contacts: null }
       ]);
     });
 
@@ -402,10 +414,10 @@ describe('VacanciesAPIService (unit)', () => {
       jobsDB.findVacancy.mockResolvedValue(VACANCY);
       actions.record.mockResolvedValue(true);
 
-      await expect(subjectUnderTest.recordAction(7, { kind: VacancyActionKindEnum.SKIPPED })).resolves.toEqual({
+      await expect(subjectUnderTest.recordAction(7, { kind: VacancyActionKindEnum.SKIPPED, profileId: undefined })).resolves.toEqual({
         kind: VacancyActionKindEnum.SKIPPED,
         recorded: true,
-        applicationId: null
+        application_id: null
       });
     });
 
@@ -417,7 +429,7 @@ describe('VacanciesAPIService (unit)', () => {
 
       await expect(
         subjectUnderTest.recordAction(7, { kind: VacancyActionKindEnum.APPLIED, channel: ApplicationChannelEnum.FORM, profileId: 1 })
-      ).resolves.toEqual({ kind: VacancyActionKindEnum.APPLIED, recorded: true, applicationId: 12 });
+      ).resolves.toEqual({ kind: VacancyActionKindEnum.APPLIED, recorded: true, application_id: 12 });
       expect(actions.record).toHaveBeenCalledWith(7, VacancyActionKindEnum.APPLIED, { channel: ApplicationChannelEnum.FORM, profileId: 1 });
       expect(events.vacancyActionRecorded).toHaveBeenCalledWith(7);
     });
@@ -428,10 +440,10 @@ describe('VacanciesAPIService (unit)', () => {
 
       applications.findByVacancy.mockResolvedValue(APPLICATION);
 
-      await expect(subjectUnderTest.recordAction(7, { kind: VacancyActionKindEnum.APPLIED })).resolves.toEqual({
+      await expect(subjectUnderTest.recordAction(7, { kind: VacancyActionKindEnum.APPLIED, profileId: undefined })).resolves.toEqual({
         kind: VacancyActionKindEnum.APPLIED,
         recorded: false,
-        applicationId: 12
+        application_id: 12
       });
       expect(events.vacancyActionRecorded).not.toHaveBeenCalled();
     });
@@ -439,7 +451,9 @@ describe('VacanciesAPIService (unit)', () => {
     it('stores nothing for a vacancy that does not exist', async () => {
       jobsDB.findVacancy.mockResolvedValue(undefined);
 
-      await expect(subjectUnderTest.recordAction(7, { kind: VacancyActionKindEnum.APPLIED })).rejects.toThrow(NotFoundException);
+      await expect(subjectUnderTest.recordAction(7, { kind: VacancyActionKindEnum.APPLIED, profileId: undefined })).rejects.toThrow(
+        NotFoundException
+      );
       expect(actions.record).not.toHaveBeenCalled();
     });
   });

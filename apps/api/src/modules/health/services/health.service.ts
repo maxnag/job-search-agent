@@ -77,7 +77,7 @@ export class HealthService {
       status: postgres === 'up' && redis === 'up' ? 'ok' : 'error',
       version: this.configService.get('APP_VERSION', { infer: true }),
       checks: { postgres, redis, llm: llm.up ? 'up' : 'down' },
-      llm: { provider: llm.provider, missingModels: llm.missingModels, missingSettings: llm.missingSettings }
+      llm: { provider: llm.provider, missing_models: llm.missingModels, missing_settings: llm.missingSettings }
     };
   }
 

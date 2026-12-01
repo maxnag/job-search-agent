@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { type SQL, and, asc, desc, eq, ilike, inArray, ne, sql } from 'drizzle-orm';
 
 import { sources, vacancies, vacancyActions } from '@job-agent/db';
-import { CompanySortEnum, type ICompanySource, SortOrderEnum, VacancyActionKindEnum, VacancyStageEnum } from '@job-agent/shared';
+import { CompanySortEnum, SortOrderEnum, VacancyActionKindEnum, VacancyStageEnum } from '@job-agent/shared';
 
 import { DatabaseService } from '../../database/services/database.service.js';
 import { bestVerdicts } from '../../report/helpers/best-verdicts.helper.js';
@@ -66,8 +66,8 @@ export class CompanyRepository {
           string[]
         >`coalesce(array_agg(distinct ${vacancies.vacancy_country} order by ${vacancies.vacancy_country}) filter (where ${vacancies.vacancy_country} is not null), '{}')`,
         sources: sql<
-          ICompanySource[]
-        >`jsonb_agg(distinct jsonb_build_object('sourceId', ${sources.source_id}, 'name', ${sources.source_name}))`,
+          { source_id: number; name: string }[]
+        >`jsonb_agg(distinct jsonb_build_object('source_id', ${sources.source_id}, 'name', ${sources.source_name}))`,
         total: sql<number>`count(*) over ()`.mapWith(Number)
       })
       .from(vacancies)
@@ -85,7 +85,9 @@ export class CompanyRepository {
       total: rows[0]?.total ?? 0,
       companies: rows.map(({ total: _total, ...row }): ICompanyRow => ({
         ...row,
-        sources: [...row.sources].sort((left, right) => left.name.localeCompare(right.name))
+        sources: row.sources
+          .map(source => ({ sourceId: source.source_id, name: source.name }))
+          .sort((left, right) => left.name.localeCompare(right.name))
       }))
     };
   }

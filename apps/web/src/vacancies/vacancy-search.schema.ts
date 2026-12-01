@@ -110,46 +110,55 @@ const countryCode = z
  * @returns {z.ZodType}
  */
 export function createVacancySearchSchema(defaults: IVacancySearchDefaults) {
-  return z.object({
-    stage: list(z.enum(VacancyStageEnum), defaults.stage),
-    verdict: list(z.enum(VacancyMatchVerdictEnum), defaults.verdict),
-    country: list(countryCode, defaults.country),
-    level: list(z.enum(SeniorityLevelEnum), defaults.level),
-    sourceId: z.coerce.number().int().positive().optional().catch(undefined),
-    city: text,
-    workMode: z.enum(WorkModeEnum).optional().catch(undefined),
-    lastAction: list(z.enum(VacancyLastActionEnum), defaults.lastAction),
-    sinceDays: z
-      .string()
-      .optional()
-      .transform(value => {
-        if (value === undefined) {
-          return defaults.sinceDays;
-        }
+  return z
+    .object({
+      stage: list(z.enum(VacancyStageEnum), defaults.stage),
+      verdict: list(z.enum(VacancyMatchVerdictEnum), defaults.verdict),
+      country: list(countryCode, defaults.country),
+      level: list(z.enum(SeniorityLevelEnum), defaults.level),
+      source_id: z.coerce.number().int().positive().optional().catch(undefined),
+      city: text,
+      work_mode: z.enum(WorkModeEnum).optional().catch(undefined),
+      last_action: list(z.enum(VacancyLastActionEnum), defaults.lastAction),
+      since_days: z
+        .string()
+        .optional()
+        .transform(value => {
+          if (value === undefined) {
+            return defaults.sinceDays;
+          }
 
-        const days = +value;
+          const days = +value;
 
-        return VACANCY_PERIODS.includes(days) ? days : undefined;
-      })
-      .catch(defaults.sinceDays),
-    q: text,
-    reason: text,
-    company: text,
-    closed: z
-      .literal('true')
-      .transform(() => true)
-      .optional()
-      .catch(undefined),
-    sort: z.enum(VacancySortEnum).default(VacancySortEnum.FIRST_SEEN_AT).catch(VacancySortEnum.FIRST_SEEN_AT),
-    order: z.enum(SortOrderEnum).default(SortOrderEnum.DESC).catch(SortOrderEnum.DESC),
-    page: z.coerce.number().int().positive().default(1).catch(1),
-    pageSize: z.coerce
-      .number()
-      .int()
-      .refine(size => VACANCY_PAGE_SIZES.includes(size))
-      .default(DEFAULT_VACANCY_PAGE_SIZE)
-      .catch(DEFAULT_VACANCY_PAGE_SIZE)
-  });
+          return VACANCY_PERIODS.includes(days) ? days : undefined;
+        })
+        .catch(defaults.sinceDays),
+      q: text,
+      reason: text,
+      company: text,
+      closed: z
+        .literal('true')
+        .transform(() => true)
+        .optional()
+        .catch(undefined),
+      sort: z.enum(VacancySortEnum).default(VacancySortEnum.FIRST_SEEN_AT).catch(VacancySortEnum.FIRST_SEEN_AT),
+      order: z.enum(SortOrderEnum).default(SortOrderEnum.DESC).catch(SortOrderEnum.DESC),
+      page: z.coerce.number().int().positive().default(1).catch(1),
+      page_size: z.coerce
+        .number()
+        .int()
+        .refine(size => VACANCY_PAGE_SIZES.includes(size))
+        .default(DEFAULT_VACANCY_PAGE_SIZE)
+        .catch(DEFAULT_VACANCY_PAGE_SIZE)
+    })
+    .transform(({ source_id, work_mode, last_action, since_days, page_size, ...search }) => ({
+      ...search,
+      sourceId: source_id,
+      workMode: work_mode,
+      lastAction: last_action,
+      sinceDays: since_days,
+      pageSize: page_size
+    }));
 }
 
 /**

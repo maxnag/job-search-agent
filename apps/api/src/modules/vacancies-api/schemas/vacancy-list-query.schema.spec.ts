@@ -28,8 +28,8 @@ describe('vacancyListQuerySchema', () => {
         verdict: ['fit', 'almost'],
         country: ['IL', 'UA'],
         level: 'senior',
-        lastAction: ['interested', 'none'],
-        sourceId: ['3', '5']
+        last_action: ['interested', 'none'],
+        source_id: ['3', '5']
       })
     ).toMatchObject({
       stage: [VacancyStageEnum.LISTED],
@@ -42,7 +42,7 @@ describe('vacancyListQuerySchema', () => {
   });
 
   it('reads the numbers and the flag of the query', () => {
-    expect(vacancyListQuerySchema.parse({ sinceDays: '3', closed: 'true', page: '2', pageSize: '50' })).toMatchObject({
+    expect(vacancyListQuerySchema.parse({ since_days: '3', closed: 'true', page: '2', page_size: '50' })).toMatchObject({
       sinceDays: 3,
       closed: true,
       page: 2,
@@ -53,7 +53,7 @@ describe('vacancyListQuerySchema', () => {
   it.each([
     ['an unknown stage', { stage: 'archived' }],
     ['a country that is no code', { country: 'Israel' }],
-    ['a page size the list does not offer', { pageSize: '30' }],
+    ['a page size the list does not offer', { page_size: '30' }],
     ['a page below one', { page: '0' }],
     ['an unknown sort', { sort: 'salary' }],
     ['an empty search', { q: '   ' }]

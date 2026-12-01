@@ -28,21 +28,25 @@ const APPLY_FORM_ERRORS: Readonly<Record<string, ApplyFormErrorEnum>> = {
 /**
  * A request to fill in the form as the panel sends it
  */
-const applyFormSchema = z.object({
-  vacancyId: z.coerce.number().int().positive(),
-  profileId: z.coerce.number().int().positive()
-});
+const applyFormSchema = z
+  .object({
+    vacancy_id: z.coerce.number().int().positive(),
+    profile_id: z.coerce.number().int().positive()
+  })
+  .transform(request => ({ vacancyId: request.vacancy_id, profileId: request.profile_id }));
 
 /**
  * A press as the form sends it; `applied` may carry the channel and the profile chosen in its window — an empty value
  * is none
  */
-const pressSchema = z.object({
-  vacancyId: z.coerce.number().int().positive(),
-  kind: z.enum(VacancyActionKindEnum),
-  channel: z.preprocess(value => value || undefined, z.enum(ApplicationChannelEnum).optional()),
-  profileId: z.preprocess(value => value || undefined, z.coerce.number().int().positive().optional())
-});
+const pressSchema = z
+  .object({
+    vacancy_id: z.coerce.number().int().positive(),
+    kind: z.enum(VacancyActionKindEnum),
+    channel: z.preprocess(value => value || undefined, z.enum(ApplicationChannelEnum).optional()),
+    profile_id: z.preprocess(value => value || undefined, z.coerce.number().int().positive().optional())
+  })
+  .transform(({ vacancy_id, profile_id, ...press }) => ({ ...press, vacancyId: vacancy_id, profileId: profile_id }));
 
 /**
  * Server Action of the buttons of a vacancy: the press goes to the API, which stores it as a Telegram button does and
@@ -58,10 +62,10 @@ const pressSchema = z.object({
  */
 export async function recordAction(previous: IVacancyActionState, form: FormData): Promise<IVacancyActionState> {
   const press = pressSchema.safeParse({
-    vacancyId: form.get('vacancyId'),
+    vacancy_id: form.get('vacancy_id'),
     kind: form.get('kind'),
     channel: form.get('channel'),
-    profileId: form.get('profileId')
+    profile_id: form.get('profile_id')
   });
 
   if (!press.success) {
@@ -100,7 +104,7 @@ export async function recordAction(previous: IVacancyActionState, form: FormData
  * @returns {Promise<IApplyFormState>}
  */
 export async function fillApplyFormAction(_previous: IApplyFormState, form: FormData): Promise<IApplyFormState> {
-  const request = applyFormSchema.safeParse({ vacancyId: form.get('vacancyId'), profileId: form.get('profileId') });
+  const request = applyFormSchema.safeParse({ vacancy_id: form.get('vacancy_id'), profile_id: form.get('profile_id') });
 
   if (!request.success) {
     return { answer: null, error: ApplyFormErrorEnum.FAILED };
@@ -109,7 +113,7 @@ export async function fillApplyFormAction(_previous: IApplyFormState, form: Form
   try {
     const { vacancyId, profileId } = request.data;
 
-    return { answer: await vacanciesAPI.fillApplyForm(vacancyId, { profileId }), error: null };
+    return { answer: await vacanciesAPI.fillApplyForm(vacancyId, profileId), error: null };
   } catch (error) {
     if (error instanceof APIClientError) {
       console.warn({ message: 'Apply form not filled', code: error.code, apiCode: error.apiCode, vacancyId: request.data.vacancyId });

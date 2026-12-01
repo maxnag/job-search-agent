@@ -35,7 +35,7 @@ describe('parseVacancySearch', () => {
   });
 
   it('reads an empty value as "any", apart from the default', () => {
-    expect(parseVacancySearch({ country: '', sinceDays: '', lastAction: '' })).toMatchObject({
+    expect(parseVacancySearch({ country: '', since_days: '', last_action: '' })).toMatchObject({
       country: [],
       sinceDays: undefined,
       lastAction: []
@@ -61,12 +61,13 @@ describe('parseVacancySearch', () => {
 
   it.each([
     ['an unknown value of a list is dropped', { stage: ['listed', 'archived'] }, { stage: [VacancyStageEnum.LISTED] }],
-    ['a period the list does not offer is "any"', { sinceDays: '5' }, { sinceDays: undefined }],
+    ['a period the list does not offer is "any"', { since_days: '5' }, { sinceDays: undefined }],
     ['a wrong page is the first', { page: '-2' }, { page: 1 }],
-    ['a page size the list does not offer is the default', { pageSize: '30' }, { pageSize: 25 }],
+    ['a page size the list does not offer is the default', { page_size: '30' }, { pageSize: 25 }],
     ['an unknown sort is the default', { sort: 'salary' }, { sort: VacancySortEnum.FIRST_SEEN_AT }],
-    ['an unknown work mode is no filter', { workMode: 'office' }, { workMode: undefined }],
-    ['an empty text is no filter', { q: '   ', city: '' }, { q: undefined, city: undefined }]
+    ['an unknown work mode is no filter', { work_mode: 'office' }, { workMode: undefined }],
+    ['an empty text is no filter', { q: '   ', city: '' }, { q: undefined, city: undefined }],
+    ['a name of the old camelCase address is no filter', { sourceId: '3', sinceDays: '30' }, { sourceId: undefined, sinceDays: 3 }]
   ])('never breaks on a hand-edited link: %s', (_case, query, expected) => {
     expect(parseVacancySearch(query)).toMatchObject(expected);
   });
@@ -80,7 +81,7 @@ describe('toVacancyQuery', () => {
   it('writes an emptied list and period as an empty value, so they do not fall back to the defaults', () => {
     const query = toVacancyQuery({ ...DEFAULTS, country: [], sinceDays: undefined });
 
-    expect(query.toString()).toBe('country=&sinceDays=');
+    expect(query.toString()).toBe('country=&since_days=');
     expect(parseVacancySearch(query)).toMatchObject({ country: [], sinceDays: undefined });
   });
 
@@ -105,7 +106,7 @@ describe('toVacancyQuery', () => {
     const query = toVacancyQuery(search);
 
     expect(query.toString()).toBe(
-      'stage=closed&sourceId=3&city=Tel+Aviv&workMode=remote&company=Northwind&closed=true&sort=title&order=asc&page=2&pageSize=50'
+      'stage=closed&source_id=3&city=Tel+Aviv&work_mode=remote&company=Northwind&closed=true&sort=title&order=asc&page=2&page_size=50'
     );
     expect(parseVacancySearch(query)).toEqual(search);
   });
@@ -117,18 +118,18 @@ describe('toVacancyAPIQuery', () => {
 
     expect(query.getAll('stage')).toEqual([...VACANCY_SEARCH_DEFAULTS.stage]);
     expect(query.getAll('country')).toEqual(['IL', 'UA']);
-    expect(query.getAll('lastAction')).toEqual([...VACANCY_SEARCH_DEFAULTS.lastAction]);
-    expect(query.get('sinceDays')).toBe('3');
+    expect(query.getAll('last_action')).toEqual([...VACANCY_SEARCH_DEFAULTS.lastAction]);
+    expect(query.get('since_days')).toBe('3');
     expect(query.get('sort')).toBe('firstSeenAt');
     expect(query.get('page')).toBe('1');
-    expect(query.get('pageSize')).toBe('25');
+    expect(query.get('page_size')).toBe('25');
   });
 
   it('writes nothing for a filter set to any', () => {
     const query = toVacancyAPIQuery({ ...DEFAULTS, country: [], sinceDays: undefined });
 
     expect(query.has('country')).toBe(false);
-    expect(query.has('sinceDays')).toBe(false);
+    expect(query.has('since_days')).toBe(false);
   });
 });
 
@@ -153,8 +154,8 @@ describe('the defaults of a list', () => {
   });
 
   it('sends the key of a company page to the API', () => {
-    expect(toVacancyAPIQuery(parseVacancySearch({}, VACANCY_SEARCH_NONE), 'acme').get('companyKey')).toBe('acme');
-    expect(toVacancyAPIQuery(DEFAULTS).has('companyKey')).toBe(false);
+    expect(toVacancyAPIQuery(parseVacancySearch({}, VACANCY_SEARCH_NONE), 'acme').get('company_key')).toBe('acme');
+    expect(toVacancyAPIQuery(DEFAULTS).has('company_key')).toBe(false);
   });
 });
 
@@ -164,6 +165,7 @@ describe('sourceVacanciesHref', () => {
     const search = parseVacancySearch(new URLSearchParams(href.split('?')[1]));
 
     expect(href.startsWith('/vacancies?')).toBe(true);
+    expect(href).toContain('source_id=7');
     expect(search).toMatchObject({ sourceId: 7, country: ['IL', 'UA'], stage: [], verdict: [], level: [], lastAction: [] });
     expect(search.sinceDays).toBeUndefined();
   });

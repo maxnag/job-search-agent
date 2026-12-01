@@ -69,38 +69,40 @@ function listOf(known: readonly string[], fallback: readonly string[]) {
  * Filters, order and page of the list of applications as the address carries them. By default the applications under
  * way in the default countries, the latest change first; a wrong value falls back to its default
  */
-export const applicationSearchSchema = z.object({
-  q: text,
-  status: listOf(Object.values(ApplicationStatusEnum), ACTIVE_APPLICATION_STATUSES).transform(value => value as ApplicationStatusEnum[]),
-  channel: listOf(APPLICATION_CHANNEL_FILTERS, []),
-  country: z
-    .union([z.string(), z.array(z.string())])
-    .optional()
-    .transform(value =>
-      value === undefined
-        ? [...DEFAULT_COUNTRIES]
-        : [value]
-            .flat()
-            .map(entry => entry.trim().toUpperCase())
-            .filter(entry => /^[A-Z]{2}$/.test(entry))
-    )
-    .catch([...DEFAULT_COUNTRIES]),
-  sinceDays: z.coerce
-    .number()
-    .int()
-    .refine(days => APPLICATION_PERIODS.includes(days))
-    .optional()
-    .catch(undefined),
-  sort: z.enum(ApplicationSortEnum).default(ApplicationSortEnum.STATUS_AT).catch(ApplicationSortEnum.STATUS_AT),
-  order: z.enum(SortOrderEnum).default(SortOrderEnum.DESC).catch(SortOrderEnum.DESC),
-  page: z.coerce.number().int().positive().default(1).catch(1),
-  pageSize: z.coerce
-    .number()
-    .int()
-    .refine(size => VACANCY_PAGE_SIZES.includes(size))
-    .default(DEFAULT_VACANCY_PAGE_SIZE)
-    .catch(DEFAULT_VACANCY_PAGE_SIZE)
-});
+export const applicationSearchSchema = z
+  .object({
+    q: text,
+    status: listOf(Object.values(ApplicationStatusEnum), ACTIVE_APPLICATION_STATUSES).transform(value => value as ApplicationStatusEnum[]),
+    channel: listOf(APPLICATION_CHANNEL_FILTERS, []),
+    country: z
+      .union([z.string(), z.array(z.string())])
+      .optional()
+      .transform(value =>
+        value === undefined
+          ? [...DEFAULT_COUNTRIES]
+          : [value]
+              .flat()
+              .map(entry => entry.trim().toUpperCase())
+              .filter(entry => /^[A-Z]{2}$/.test(entry))
+      )
+      .catch([...DEFAULT_COUNTRIES]),
+    since_days: z.coerce
+      .number()
+      .int()
+      .refine(days => APPLICATION_PERIODS.includes(days))
+      .optional()
+      .catch(undefined),
+    sort: z.enum(ApplicationSortEnum).default(ApplicationSortEnum.STATUS_AT).catch(ApplicationSortEnum.STATUS_AT),
+    order: z.enum(SortOrderEnum).default(SortOrderEnum.DESC).catch(SortOrderEnum.DESC),
+    page: z.coerce.number().int().positive().default(1).catch(1),
+    page_size: z.coerce
+      .number()
+      .int()
+      .refine(size => VACANCY_PAGE_SIZES.includes(size))
+      .default(DEFAULT_VACANCY_PAGE_SIZE)
+      .catch(DEFAULT_VACANCY_PAGE_SIZE)
+  })
+  .transform(({ since_days, page_size, ...search }) => ({ ...search, sinceDays: since_days, pageSize: page_size }));
 
 /**
  * Filters, order and page of the list of applications

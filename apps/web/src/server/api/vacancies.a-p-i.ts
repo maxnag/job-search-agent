@@ -3,6 +3,8 @@ import 'server-only';
 
 import type { IApplyFormRequest, IVacancyActionRequest } from '@job-agent/shared';
 
+import type { IVacancyAction } from '@/vacancies/vacancy-action.interface';
+
 import { webEnv } from '../env';
 import { type ApplyFormAnswerType, applyFormAnswerSchema } from '../schemas/apply-form-answer.schema';
 import { type VacancyActionAnswerType, vacancyActionAnswerSchema } from '../schemas/vacancy-action-answer.schema';
@@ -65,30 +67,36 @@ export const vacanciesAPI = {
    * application
    *
    * @param {number} vacancyId
-   * @param {IVacancyActionRequest} request
+   * @param {IVacancyAction} action
    *
    * @throws {APIClientError} If the API fails, has no such vacancy or answers in an unknown shape
    *
    * @returns {Promise<VacancyActionAnswerType>}
    */
-  recordAction: async (vacancyId: number, request: IVacancyActionRequest): Promise<VacancyActionAnswerType> =>
-    requestJSON(`/api/vacancies/${vacancyId}/actions`, vacancyActionAnswerSchema, { method: 'POST', body: request }),
+  recordAction: async (vacancyId: number, action: IVacancyAction): Promise<VacancyActionAnswerType> => {
+    const body: IVacancyActionRequest = { kind: action.kind, channel: action.channel, profile_id: action.profileId };
+
+    return requestJSON(`/api/vacancies/${vacancyId}/actions`, vacancyActionAnswerSchema, { method: 'POST', body });
+  },
 
   /**
    * Ask the API to open the application form of a vacancy in the browser of its machine and fill it in from the current
    * resume of a profile — waits while the form loads
    *
    * @param {number} vacancyId
-   * @param {IApplyFormRequest} request
+   * @param {number} profileId
    *
    * @throws {APIClientError} If the API refuses (`apiCode` says why), fails or answers in an unknown shape
    *
    * @returns {Promise<ApplyFormAnswerType>}
    */
-  fillApplyForm: async (vacancyId: number, request: IApplyFormRequest): Promise<ApplyFormAnswerType> =>
-    requestJSON(`/api/vacancies/${vacancyId}/apply-form`, applyFormAnswerSchema, {
+  fillApplyForm: async (vacancyId: number, profileId: number): Promise<ApplyFormAnswerType> => {
+    const body: IApplyFormRequest = { profile_id: profileId };
+
+    return requestJSON(`/api/vacancies/${vacancyId}/apply-form`, applyFormAnswerSchema, {
       method: 'POST',
-      body: request,
+      body,
       timeoutMs: webEnv.WEB_API_SLOW_TIMEOUT_MS
-    })
+    });
+  }
 };

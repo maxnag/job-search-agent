@@ -18,6 +18,9 @@ installed version live in `node_modules/next/dist/docs` — read them before wri
       another section's object
 - [ ] Every answer of the API is validated with a Zod schema in the client before use; a failure is an
       `APIClientError` with a code (`APIErrorCodeEnum`), never a raw `fetch` error
+- [ ] The API speaks snake_case: a schema of `src/server/schemas/` takes the names of the API and gives the web
+      camelCase through `.transform()`; a body is written in snake_case by the client of its section. Names in the
+      address of a page and fields of a form sent to a Server Action are snake_case too
 - [ ] A function that reads the API starts with `await connection()` — a catch around the request would otherwise
       swallow the signal that the page is dynamic, and the build would prerender it
 - [ ] `process.env` is read only in `src/server/env.ts` (Zod, defaults); a new `WEB_*` key goes into `.env.example`.

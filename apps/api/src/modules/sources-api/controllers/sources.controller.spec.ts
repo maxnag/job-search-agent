@@ -6,13 +6,14 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { type ISourceAddAnswer, SourceCandidateDecisionEnum, SourceCandidateStatusEnum, SourceFetchModeEnum } from '@job-agent/shared';
 
+import { sourceListQuerySchema } from '../schemas/source-list-query.schema.js';
 import { SourcesAPIService } from '../services/sources-a-p-i.service.js';
 import { SourcesController } from './sources.controller.js';
 
 const ANSWER: ISourceAddAnswer = {
   created: true,
-  scanQueued: true,
-  source: { sourceId: 29, name: 'Example', url: 'https://careers.example.com/jobs', fetchMode: SourceFetchModeEnum.HTML },
+  scan_queued: true,
+  source: { source_id: 29, name: 'Example', url: 'https://careers.example.com/jobs', fetch_mode: SourceFetchModeEnum.HTML },
   board: null,
   positions: null,
   passing: null,
@@ -47,7 +48,7 @@ describe('SourcesController (unit)', () => {
   it('passes the countries of the query on as the countries of the counts', async () => {
     service.findAll.mockResolvedValue([]);
 
-    await subjectUnderTest.findAll({ active: true, country: ['IL', 'UA'] });
+    await subjectUnderTest.findAll(sourceListQuerySchema.parse({ active: 'true', country: ['IL', 'UA'] }));
 
     expect(service.findAll).toHaveBeenCalledWith({ active: true, countries: ['IL', 'UA'] });
   });
@@ -63,7 +64,7 @@ describe('SourcesController (unit)', () => {
     ['201 for a new source', true, HttpStatus.CREATED],
     ['200 for a link that already is a source', false, HttpStatus.OK]
   ])('answers %s', async (_case, created, status) => {
-    service.create.mockResolvedValue({ ...ANSWER, created, scanQueued: created });
+    service.create.mockResolvedValue({ ...ANSWER, created, scan_queued: created });
 
     await subjectUnderTest.create({ url: ANSWER.source.url }, response);
 
@@ -71,11 +72,11 @@ describe('SourcesController (unit)', () => {
   });
 
   it('applies a decision about a candidate', async () => {
-    service.decide.mockResolvedValue({ status: SourceCandidateStatusEnum.IGNORED, sourceId: null });
+    service.decide.mockResolvedValue({ status: SourceCandidateStatusEnum.IGNORED, source_id: null });
 
     await expect(subjectUnderTest.decide(7, { decision: SourceCandidateDecisionEnum.IGNORE })).resolves.toEqual({
       status: SourceCandidateStatusEnum.IGNORED,
-      sourceId: null
+      source_id: null
     });
   });
 

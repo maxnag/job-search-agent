@@ -67,7 +67,7 @@ describe('SourcesPage', () => {
   });
 
   it('reads every source and candidate when the address clears the filters', async () => {
-    await renderPage({ tab: 'candidates', candidateStatus: '' });
+    await renderPage({ tab: 'candidates', candidate_status: '' });
 
     expect(vi.mocked(sourcesAPI.candidates).mock.calls[0]?.[0].has('status')).toBe(false);
   });

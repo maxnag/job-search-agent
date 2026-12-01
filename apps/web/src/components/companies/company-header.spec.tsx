@@ -28,7 +28,7 @@ describe('CompanyHeader', () => {
     expect(screen.getByText('12 open vacancies')).toBeDefined();
     expect(screen.getByText('4 closed')).toBeDefined();
     expect(screen.getByText('Fit: 2')).toBeDefined();
-    expect(screen.getByRole('link', { name: 'Acme board' }).getAttribute('href')).toMatch(/^\/en\/vacancies\?.*sourceId=3/);
+    expect(screen.getByRole('link', { name: 'Acme board' }).getAttribute('href')).toMatch(/^\/en\/vacancies\?.*source_id=3/);
   });
 
   it('says nothing of closed vacancies when there are none', async () => {

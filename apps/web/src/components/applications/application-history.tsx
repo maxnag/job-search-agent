@@ -121,7 +121,7 @@ export function ApplicationHistory({ applicationId, events }: Readonly<IApplicat
 
     const form = new FormData();
 
-    form.set('applicationId', String(applicationId));
+    form.set('application_id', String(applicationId));
     form.set('status', checked.fields.status);
     form.set('at', checked.fields.at);
     form.set('note', checked.fields.note ?? '');

@@ -73,9 +73,19 @@ export class SourcesAPIService {
     const rows = await this.sourceListRepository.findAll(filter);
 
     return rows.map(row => ({
-      ...row,
-      lastScanAt: row.lastScanAt?.toISOString() ?? null,
-      lastVacancyAt: row.lastVacancyAt?.toISOString() ?? null
+      source_id: row.sourceId,
+      name: row.name,
+      url: row.url,
+      fetch_mode: row.fetchMode,
+      is_active: row.isActive,
+      status: row.status,
+      last_scan_at: row.lastScanAt?.toISOString() ?? null,
+      last_error: row.lastError,
+      last_vacancy_at: row.lastVacancyAt?.toISOString() ?? null,
+      vacancies: row.vacancies,
+      open_vacancies: row.openVacancies,
+      fit: row.fit,
+      almost: row.almost
     }));
   }
 
@@ -89,12 +99,20 @@ export class SourcesAPIService {
   async findCandidates(status?: SourceCandidateStatusEnum): Promise<ISourceCandidateItem[]> {
     const rows = await this.sourceListRepository.findCandidates(status);
 
-    return rows.map(({ sourceId, sourceName, ...row }) => ({
-      ...row,
-      boardURL: boardURL({ kind: row.atsKind, board: row.board }),
-      checkedAt: row.checkedAt.toISOString(),
-      notifiedAt: row.notifiedAt?.toISOString() ?? null,
-      source: sourceId === null || sourceName === null ? null : { sourceId, name: sourceName }
+    return rows.map(row => ({
+      source_candidate_id: row.sourceCandidateId,
+      ats_kind: row.atsKind,
+      board: row.board,
+      board_url: boardURL({ kind: row.atsKind, board: row.board }),
+      company: row.company,
+      status: row.status,
+      positions: row.positions,
+      matching: row.matching,
+      unknown: row.unknown,
+      examples: row.examples,
+      checked_at: row.checkedAt.toISOString(),
+      notified_at: row.notifiedAt?.toISOString() ?? null,
+      source: row.sourceId === null || row.sourceName === null ? null : { source_id: row.sourceId, name: row.sourceName }
     }));
   }
 
@@ -121,7 +139,7 @@ export class SourcesAPIService {
 
     const candidate = await this.sourceCandidateRepository.findOne(sourceCandidateId);
 
-    return { status, sourceId: candidate?.source_id ?? null };
+    return { status, source_id: candidate?.source_id ?? null };
   }
 
   /**
@@ -143,12 +161,12 @@ export class SourcesAPIService {
 
     return {
       created: result.created,
-      scanQueued: result.created,
+      scan_queued: result.created,
       source: {
-        sourceId: result.source.source_id,
+        source_id: result.source.source_id,
         name: result.source.source_name,
         url: result.source.source_url,
-        fetchMode: result.source.source_fetch_mode
+        fetch_mode: result.source.source_fetch_mode
       },
       board: result.board ?? null,
       positions: result.positions ?? null,

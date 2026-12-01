@@ -50,7 +50,7 @@ export interface IResumeUploadSummary {
    *
    * @var {number | null}
    */
-  readonly experienceYears: number | null;
+  readonly experience_years: number | null;
 
   /**
    * Skills by kind
@@ -90,7 +90,7 @@ export interface IResumeUploadAnswer {
    *
    * @var {number}
    */
-  readonly resumeId: number;
+  readonly resume_id: number;
 
   /**
    * What the LLM read; only for a new version

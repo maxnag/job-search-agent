@@ -13,6 +13,13 @@ paths:
       files)
 - [ ] Types shared by the app and the MCP servers live in `packages/shared`, never imported across apps
 
+## HTTP API (`*-api` modules)
+
+- [ ] A query or body schema takes snake_case and gives the service camelCase through `.transform()`
+- [ ] A service builds the answer field by field into an interface of `packages/shared` (snake_case); a repository
+      never returns such an interface — it returns its own camelCase row
+- [ ] JSON built in SQL (`jsonb_build_object`) has snake_case keys; the repository maps them
+
 ## Commands (`apps/api/src/cli/`)
 
 - [ ] A command describes itself in one `SPEC: ICLISpec` constant — arguments, options, examples, notes — and reads the
