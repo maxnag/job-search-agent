@@ -44,8 +44,8 @@ describe('PipelineEventsService (unit)', () => {
     await subjectUnderTest.queueExtraction([7, 8]);
 
     expect(extractQueue.add.mock.calls).toEqual([
-      [JobNameEnum.EXTRACT_VACANCY, { vacancyId: 7 }, { deduplication: { id: `${JobNameEnum.EXTRACT_VACANCY}:7` } }],
-      [JobNameEnum.EXTRACT_VACANCY, { vacancyId: 8 }, { deduplication: { id: `${JobNameEnum.EXTRACT_VACANCY}:8` } }]
+      [JobNameEnum.EXTRACT_VACANCY, { vacancy_id: 7 }, { deduplication: { id: `${JobNameEnum.EXTRACT_VACANCY}:7` } }],
+      [JobNameEnum.EXTRACT_VACANCY, { vacancy_id: 8 }, { deduplication: { id: `${JobNameEnum.EXTRACT_VACANCY}:8` } }]
     ]);
   });
 
@@ -62,7 +62,7 @@ describe('PipelineEventsService (unit)', () => {
 
     expect(notifyQueue.add).toHaveBeenCalledWith(
       JobNameEnum.VACANCY_MATCHED,
-      { vacancyMatchId: 31 },
+      { vacancy_match_id: 31 },
       {
         deduplication: { id: `${JobNameEnum.VACANCY_MATCHED}:31` }
       }
@@ -74,7 +74,7 @@ describe('PipelineEventsService (unit)', () => {
 
     expect(notifyQueue.add).toHaveBeenCalledWith(
       JobNameEnum.VACANCY_ACTION_SYNC,
-      { vacancyId: 7 },
+      { vacancy_id: 7 },
       {
         deduplication: { id: `${JobNameEnum.VACANCY_ACTION_SYNC}:7` }
       }
@@ -87,7 +87,7 @@ describe('PipelineEventsService (unit)', () => {
     await subjectUnderTest.vacanciesClosed([7, 8]);
 
     expect(vacancies.findNotifiedIds).toHaveBeenCalledWith([7, 8]);
-    expect(notifyQueue.add.mock.calls).toEqual([[JobNameEnum.VACANCY_CLOSED, { vacancyId: 8 }]]);
+    expect(notifyQueue.add.mock.calls).toEqual([[JobNameEnum.VACANCY_CLOSED, { vacancy_id: 8 }]]);
   });
 
   it('tells about a changed vacancy the owner got a card for', async () => {
@@ -95,7 +95,7 @@ describe('PipelineEventsService (unit)', () => {
 
     await subjectUnderTest.vacancyChanged(7);
 
-    expect(notifyQueue.add).toHaveBeenCalledWith(JobNameEnum.VACANCY_CHANGED, { vacancyId: 7 });
+    expect(notifyQueue.add).toHaveBeenCalledWith(JobNameEnum.VACANCY_CHANGED, { vacancy_id: 7 });
   });
 
   it('keeps quiet about a changed vacancy the owner never saw', async () => {
@@ -109,7 +109,7 @@ describe('PipelineEventsService (unit)', () => {
   it('tells about a stopped source', async () => {
     await subjectUnderTest.sourceBlocked(1);
 
-    expect(notifyQueue.add).toHaveBeenCalledWith(JobNameEnum.SOURCE_BLOCKED, { sourceId: 1 });
+    expect(notifyQueue.add).toHaveBeenCalledWith(JobNameEnum.SOURCE_BLOCKED, { source_id: 1 });
   });
 
   it('tells that the mailbox refused the password', async () => {
@@ -119,8 +119,8 @@ describe('PipelineEventsService (unit)', () => {
   });
 
   it('offers a company board the discovery found', async () => {
-    await subjectUnderTest.sourceCandidateProposed({ sourceCandidateId: 5 });
+    await subjectUnderTest.sourceCandidateProposed(5);
 
-    expect(notifyQueue.add).toHaveBeenCalledWith(JobNameEnum.SOURCE_CANDIDATE, { sourceCandidateId: 5 });
+    expect(notifyQueue.add).toHaveBeenCalledWith(JobNameEnum.SOURCE_CANDIDATE, { source_candidate_id: 5 });
   });
 });

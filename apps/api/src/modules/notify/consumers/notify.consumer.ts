@@ -115,20 +115,20 @@ export class NotifyConsumer extends QueueWorkerHost {
 
     switch (job.name) {
       case JobNameEnum.VACANCY_MATCHED:
-        return this.notificationService.sendMatch(data.vacancyMatchId ?? 0);
+        return this.notificationService.sendMatch(data.vacancy_match_id ?? 0);
       case JobNameEnum.VACANCY_CLOSED:
-        return this.notificationService.sendClosed(data.vacancyId ?? 0);
+        return this.notificationService.sendClosed(data.vacancy_id ?? 0);
       case JobNameEnum.VACANCY_CHANGED:
-        return this.notificationService.sendChanged(data.vacancyId ?? 0);
+        return this.notificationService.sendChanged(data.vacancy_id ?? 0);
       case JobNameEnum.VACANCY_ACTION_SYNC:
-        return this.notificationService.syncActions(data.vacancyId ?? 0);
+        return this.notificationService.syncActions(data.vacancy_id ?? 0);
       case JobNameEnum.SOURCE_BLOCKED:
-        return this.notificationService.sendSourceBlocked(data.sourceId ?? 0);
+        return this.notificationService.sendSourceBlocked(data.source_id ?? 0);
 
       case JobNameEnum.JOB_MAIL_DISABLED:
         return this.notificationService.sendJobMailDisabled();
       case JobNameEnum.SOURCE_CANDIDATE:
-        return this.notificationService.sendSourceCandidate(data.sourceCandidateId ?? 0);
+        return this.notificationService.sendSourceCandidate(data.source_candidate_id ?? 0);
       case JobNameEnum.NOTIFY_PENDING:
         return this.notificationService.queuePending();
       default:

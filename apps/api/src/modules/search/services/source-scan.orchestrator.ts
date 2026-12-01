@@ -21,6 +21,7 @@ import type { IListingLinks } from '../interfaces/listing-links.interface.js';
 import type { IListingMemory } from '../interfaces/listing-memory.interface.js';
 import type { IProfilePreferencesEntry } from '../interfaces/profile-preferences-entry.interface.js';
 import type { IScanSourceJob } from '../interfaces/scan-source-job.interface.js';
+import type { IScanSourceRequest } from '../interfaces/scan-source-request.interface.js';
 import type { SourceRowType } from '../interfaces/source-row.interface.js';
 import type { ISourceScanSummary } from '../interfaces/source-scan-summary.interface.js';
 import { ListingLinkRepository } from '../repositories/listing-link.repository.js';
@@ -130,7 +131,7 @@ export class SourceScanOrchestrator {
 
     await Promise.all(
       sources.map(async source =>
-        this.searchQueue.add(JobNameEnum.SCAN_SOURCE, { sourceId: source.source_id } satisfies IScanSourceJob, {
+        this.searchQueue.add(JobNameEnum.SCAN_SOURCE, { source_id: source.source_id } satisfies IScanSourceJob, {
           delay: randomInt(0, jitterMs + 1),
           deduplication: { id: `${JobNameEnum.SCAN_SOURCE}:${source.source_id}` }
         })
@@ -150,7 +151,7 @@ export class SourceScanOrchestrator {
    * @returns {Promise<void>}
    */
   async queueScan(sourceId: number): Promise<void> {
-    await this.searchQueue.add(JobNameEnum.SCAN_SOURCE, { sourceId } satisfies IScanSourceJob, {
+    await this.searchQueue.add(JobNameEnum.SCAN_SOURCE, { source_id: sourceId } satisfies IScanSourceJob, {
       deduplication: { id: `${JobNameEnum.SCAN_SOURCE}:${sourceId}` }
     });
   }
@@ -158,7 +159,7 @@ export class SourceScanOrchestrator {
   /**
    * Scan one source
    *
-   * @param {IScanSourceJob} request
+   * @param {IScanSourceRequest} request
    *
    * @throws {Error} `SOURCE_NOT_FOUND` if there is no such source
    * @throws {CrawlError} If the page was not fetched for a reason that does not stop the source
@@ -166,7 +167,7 @@ export class SourceScanOrchestrator {
    *
    * @returns {Promise<ISourceScanSummary>}
    */
-  async scan(request: IScanSourceJob): Promise<ISourceScanSummary> {
+  async scan(request: IScanSourceRequest): Promise<ISourceScanSummary> {
     const source = await this.sourceRepository.findOne(request.sourceId);
 
     if (!source) {

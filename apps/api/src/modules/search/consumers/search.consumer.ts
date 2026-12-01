@@ -4,14 +4,15 @@ import { type Job, UnrecoverableError } from 'bullmq';
 
 import { JobNameEnum } from '@job-agent/shared';
 
-import type { IDiscoverySummary } from '../../discovery/interfaces/discovery-summary.interface.js';
+import type { IDiscoveryJobResult } from '../../discovery/interfaces/discovery-job-result.interface.js';
 import { DiscoveryOrchestrator } from '../../discovery/services/discovery.orchestrator.js';
 import { QueueWorkerHost } from '../../queues/consumers/queue-worker.host.js';
 import { toJobError } from '../../queues/helpers/job-error.helper.js';
 import { logJobFailure } from '../../queues/helpers/job-failure.helper.js';
 import { RedisService } from '../../redis/services/redis.service.js';
+import { toDiscoveryJobResult, toSourceScanJobResult } from '../helpers/scan-job-result.helper.js';
 import type { IScanSourceJob } from '../interfaces/scan-source-job.interface.js';
-import type { ISourceScanSummary } from '../interfaces/source-scan-summary.interface.js';
+import type { ISourceScanJobResult } from '../interfaces/source-scan-job-result.interface.js';
 import { SourceScanOrchestrator } from '../services/source-scan.orchestrator.js';
 
 /**
@@ -48,20 +49,20 @@ export class SearchConsumer extends QueueWorkerHost {
    * @throws {UnrecoverableError} For an unknown job or a permanent failure — no retry
    * @throws {Error} For a transient failure — retried with backoff
    *
-   * @returns {Promise<ISourceScanSummary | IDiscoverySummary | number>}
+   * @returns {Promise<ISourceScanJobResult | IDiscoveryJobResult | number>}
    */
-  async process(job: Job<IScanSourceJob, unknown, JobNameEnum>): Promise<ISourceScanSummary | IDiscoverySummary | number> {
+  async process(job: Job<IScanSourceJob, unknown, JobNameEnum>): Promise<ISourceScanJobResult | IDiscoveryJobResult | number> {
     try {
       if (job.name === JobNameEnum.SCAN_SOURCES) {
         return await this.sourceScanOrchestrator.queueScans();
       }
 
       if (job.name === JobNameEnum.SCAN_SOURCE) {
-        return await this.sourceScanOrchestrator.scan(job.data);
+        return toSourceScanJobResult(await this.sourceScanOrchestrator.scan({ sourceId: job.data.source_id, force: job.data.force }));
       }
 
       if (job.name === JobNameEnum.DISCOVER_SOURCES) {
-        return await this.discoveryOrchestrator.discover(false);
+        return toDiscoveryJobResult(await this.discoveryOrchestrator.discover(false));
       }
     } catch (error) {
       throw toJobError(error);
