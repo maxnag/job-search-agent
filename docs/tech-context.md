@@ -1,6 +1,6 @@
 # Tech Context
 
-Versions installed on 2026-11-22 under pnpm's one-week release delay (`minimumReleaseAge`): `package.json` holds
+Versions in the lockfile, installed under pnpm's one-week release delay (`minimumReleaseAge`): `package.json` holds
 ranges, the lockfile holds the versions below. Peer compatibility was checked by an actual install.
 
 | What | Choice | Installed | Where |
@@ -8,38 +8,38 @@ ranges, the lockfile holds the versions below. Peer compatibility was checked by
 | Runtime | Node.js | 24 LTS (`.nvmrc`) | host |
 | Package manager | pnpm workspaces | 12.18 | host |
 | Language | TypeScript, ESM (`module: nodenext`) | 6.0.3 — 7.x is not supported by `typescript-eslint` yet | host |
-| Backend | NestJS (`core`, `common`, `platform-express`, `config`) | 12.5.0, config 12.1.1 | host |
-| Queues | `@nestjs/bullmq` + `bullmq` | 12.0.2 + 6.7.6 | host |
-| Queue UI | Bull Board (`api`, `express`, `nestjs`) | 9.13.1 | host |
-| Redis client | `ioredis` (installed explicitly) | 6.0.0 | host |
+| Backend | NestJS (`core`, `common`, `platform-express`, `config`) | 12.6.0, config 12.1.1 | host |
+| Queues | `@nestjs/bullmq` + `bullmq` | 12.0.2 + 6.7.8 | host |
+| Queue UI | Bull Board (`api`, `express`, `nestjs`) | 9.14.0 | host |
+| Redis client | `ioredis` (installed explicitly) | 6.1.0 | host |
 | ORM | Drizzle (`drizzle-orm` + `pg`, `drizzle-kit`) | 0.45.4, pg 8.23.1, kit 0.31.11 | host |
 | Schemas | Zod | 4.6.7 | host |
 | Resume parsing | `unpdf` (PDF text layer) | 2.2.1 | host |
-| LLM | Anthropic SDK / Ollama client | 1.8.0 / 0.6.4 | API / host (Mac) |
+| LLM | Anthropic SDK / Ollama client | 1.12.0 / 0.6.4 | API / host (Mac) |
 | Browser | Playwright (Chromium), cheerio | 1.65.1, 1.2.0 | host |
 | HTTP of the crawler | `undici` — an `Agent` whose `lookup` refuses a private address (ADR-020) | 7.30.2 | host |
-| Mail | `imapflow` (IMAP, read-only by code), `mailparser` (MIME) | 2.12.1, 3.14.5 | host |
-| Telegram | grammY | 1.46.0 | API |
+| Mail | `imapflow` (IMAP, read-only by code), `mailparser` (MIME) | 2.12.2, 3.15.0 | host |
+| Telegram | grammY | 1.48.0 | API |
 | Command output | `cli-table3` (tables), `util.styleText` of Node (colours) | 0.6.5 | host |
 | Command line | `util.parseArgs` of Node as a lexer; `parseCLI` builds the parsing, help and "Did you mean" from one `ICLISpec` | — | host |
 | Agent tools | `@modelcontextprotocol/sdk`, stdio | 1.32.2 | host |
 | Web UI | Next.js (App Router), React | 16.4.6, 19.3.1 | host |
 | Web components | Mantine (`core`, `hooks`), Tabler icons | 9.8.2, 3.52.0 | host |
 | Web dates | `@mantine/dates` + `dayjs` (date picker) | 9.8.2, 1.11.23 | host |
-| Web table | `mantine-datatable` (pagination, sorting) | 9.8.1 | host |
+| Web table | `mantine-datatable` (pagination, sorting) | 9.8.4 | host |
 | Web languages | `next-intl` (language in the address) | 4.15.3 | host |
-| Logs | `nestjs-pino`, `pino`, `pino-opentelemetry-transport` | 5.3.1, 10.4.0, 4.0.2 | host |
-| Tests | Vitest + `unplugin-swc` (`@swc/core`) | 5.1.0, 2.0.0 (1.16.22) | host |
+| Logs | `nestjs-pino`, `pino`, `pino-opentelemetry-transport` | 5.3.2, 10.4.0, 4.0.2 | host |
+| Tests | Vitest + `unplugin-swc` (`@swc/core`) | 5.1.1, 2.0.0 (1.16.22) | host |
 | Web tests | Testing Library (`react`, `dom`, `user-event`) + `jsdom`, the Vitest project `web` | 16.3.3, 10.4.2, 14.6.13 + 31.0.1 | host |
-| Lint / format | ESLint, `typescript-eslint`, Prettier | 10.15.0, 8.72.2, 3.10.1 | host |
+| Lint / format | ESLint, `typescript-eslint`, Prettier | 10.15.0, 8.73.0, 3.10.1 | host |
 | Database | PostgreSQL + pgvector | `pgvector/pgvector:0.8.7-pg18` | Docker |
-| Redis | official image, AOF on | `redis:8.10.3` | Docker |
+| Redis | official image, AOF on | `redis:8.12.0` | Docker |
 | Log store / UI | Loki / Grafana | `grafana/loki:3.7.10` / `grafana/grafana:13.3.1` | Docker |
 
 ## Notes
 
-- **LLM provider is a setting:** `LLM_PROVIDER=anthropic` (Claude Haiku 5.5, `claude-haiku-5-5`) while development
-  runs on Linux without Ollama; `LLM_PROVIDER=ollama` with Qwen3 9B / 27B on the Mac. Model, `max_tokens` and
+- **LLM provider is a setting:** `LLM_PROVIDER=anthropic` (Claude Haiku 5.5, `claude-haiku-5-5`) on the Mac and in
+  development on Linux; `LLM_PROVIDER=ollama` with Qwen3 27B (`qwen3.8:27b-mlx`) on the Mac is the local option. Model, `max_tokens` and
   provider parameters of each step are rows of the `llm_settings` table (ADR-012 amendment). Thinking is a required
   parameter of every step on both providers: `thinking` for Anthropic, `think` for Ollama (`false` or `low` / `medium` /
   `high`); Ollama's optional `keep_alive` sets how long the model stays loaded (the server default, 5 minutes, when absent)

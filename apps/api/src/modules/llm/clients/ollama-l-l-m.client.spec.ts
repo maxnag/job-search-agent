@@ -34,18 +34,22 @@ describe('OllamaLLMClient (unit)', () => {
 
   describe('generateBySchema', () => {
     it('sends the schema as format, the params as options, and validates the answer', async () => {
-      settings.findOne.mockResolvedValue({ step: LLMStepEnum.MAIL, model: 'qwen3:9b', params: { num_predict: 512, temperature: 0 } });
+      settings.findOne.mockResolvedValue({
+        step: LLMStepEnum.MAIL,
+        model: 'qwen3.8:27b-mlx',
+        params: { num_predict: 512, temperature: 0 }
+      });
       ollama.chat.mockResolvedValue({ message: { content: '{"title":"Developer"}' } });
 
       await expect(
         subjectUnderTest.generateBySchema({ step: LLMStepEnum.MAIL, system: 'classify', prompt: 'mail', schema })
       ).resolves.toEqual({
         data: { title: 'Developer' },
-        model: 'qwen3:9b'
+        model: 'qwen3.8:27b-mlx'
       });
       expect(ollama.chat).toHaveBeenCalledWith(
         expect.objectContaining({
-          model: 'qwen3:9b',
+          model: 'qwen3.8:27b-mlx',
           options: { num_predict: 512, temperature: 0 },
           stream: false,
           messages: [
@@ -57,7 +61,7 @@ describe('OllamaLLMClient (unit)', () => {
     });
 
     it('sends no system message without system instructions', async () => {
-      settings.findOne.mockResolvedValue({ step: LLMStepEnum.MAIL, model: 'qwen3:9b', params: {} });
+      settings.findOne.mockResolvedValue({ step: LLMStepEnum.MAIL, model: 'qwen3.8:27b-mlx', params: {} });
       ollama.chat.mockResolvedValue({ message: { content: '{"title":"Developer"}' } });
 
       await subjectUnderTest.generateBySchema({ step: LLMStepEnum.MAIL, prompt: 'mail', schema });
@@ -109,8 +113,8 @@ describe('OllamaLLMClient (unit)', () => {
 
   describe('checkHealth', () => {
     it('accepts a model pulled with the latest tag', async () => {
-      settings.findAll.mockResolvedValue({ models: ['qwen3:9b', 'llama3'], missingSteps: [] });
-      ollama.list.mockResolvedValue({ models: [{ name: 'qwen3:9b' }, { name: 'llama3:latest' }] });
+      settings.findAll.mockResolvedValue({ models: ['qwen3.8:27b-mlx', 'llama3'], missingSteps: [] });
+      ollama.list.mockResolvedValue({ models: [{ name: 'qwen3.8:27b-mlx' }, { name: 'llama3:latest' }] });
 
       await expect(subjectUnderTest.checkHealth(3000)).resolves.toEqual({
         provider: LLMProviderEnum.OLLAMA,
@@ -128,12 +132,12 @@ describe('OllamaLLMClient (unit)', () => {
     });
 
     it('is down with every model when Ollama does not answer', async () => {
-      settings.findAll.mockResolvedValue({ models: ['qwen3:9b'], missingSteps: [] });
+      settings.findAll.mockResolvedValue({ models: ['qwen3.8:27b-mlx'], missingSteps: [] });
       ollama.list.mockRejectedValue(new Error('fetch failed'));
 
       await expect(subjectUnderTest.checkHealth(3000)).resolves.toMatchObject({
         up: false,
-        missingModels: ['qwen3:9b'],
+        missingModels: ['qwen3.8:27b-mlx'],
         reason: 'fetch failed'
       });
     });
