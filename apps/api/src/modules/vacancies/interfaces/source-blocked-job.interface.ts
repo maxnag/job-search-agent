@@ -7,5 +7,5 @@ export interface ISourceBlockedJob {
    *
    * @var {number}
    */
-  readonly sourceId: number;
+  readonly source_id: number;
 }

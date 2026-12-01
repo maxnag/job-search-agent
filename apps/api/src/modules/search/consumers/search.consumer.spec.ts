@@ -4,7 +4,7 @@ import { Test, type TestingModule } from '@nestjs/testing';
 import { type Job, UnrecoverableError } from 'bullmq';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { JobNameEnum } from '@job-agent/shared';
+import { ATSKindEnum, JobNameEnum, SourceCandidateStatusEnum } from '@job-agent/shared';
 
 import { CrawlErrorCodeEnum } from '../../crawler/enums/crawl-error-code.enum.js';
 import { CrawlError } from '../../crawler/errors/crawl.error.js';
@@ -34,14 +34,15 @@ const SUMMARY = {
  * A search job
  *
  * @param {JobNameEnum} name
+ * @param {IScanSourceJob} [data]
  *
  * @returns {Job<IScanSourceJob, unknown, JobNameEnum>}
  */
-function job(name: JobNameEnum): Job<IScanSourceJob, unknown, JobNameEnum> {
+function job(name: JobNameEnum, data: IScanSourceJob = { source_id: 1 }): Job<IScanSourceJob, unknown, JobNameEnum> {
   return createMock<Job<IScanSourceJob, unknown, JobNameEnum>>({
     id: '1',
     name,
-    data: { sourceId: 1 },
+    data,
     attemptsMade: 1,
     opts: { attempts: 3 }
   });
@@ -84,19 +85,54 @@ describe('SearchConsumer (unit)', () => {
       await expect(subjectUnderTest.process(job(JobNameEnum.SCAN_SOURCES))).resolves.toBe(2);
     });
 
-    it('scans one source', async () => {
+    it('scans the source of the job and answers the summary under the names of the queue', async () => {
       orchestrator.scan.mockResolvedValue(SUMMARY);
 
-      await expect(subjectUnderTest.process(job(JobNameEnum.SCAN_SOURCE))).resolves.toEqual(SUMMARY);
-      expect(orchestrator.scan).toHaveBeenCalledWith({ sourceId: 1 });
+      await expect(subjectUnderTest.process(job(JobNameEnum.SCAN_SOURCE, { source_id: 1, force: true }))).resolves.toEqual({
+        source_id: 1,
+        outcome: 'scanned',
+        pages: 1,
+        links: 3,
+        positions: 2,
+        reused: 0,
+        ignored: 0,
+        created: 2,
+        skipped: 1,
+        closed: 0,
+        queued: 1,
+        gaps: []
+      });
+      expect(orchestrator.scan).toHaveBeenCalledWith({ sourceId: 1, force: true });
     });
 
     it('runs the scheduled discovery for real, not as a dry run', async () => {
-      const summary = { queries: 3, boards: 2, known: 1, failed: 0, cards: 1, discovered: [] };
+      const board = {
+        kind: ATSKindEnum.LEVER,
+        board: 'northwind',
+        company: 'Northwind',
+        positions: 20,
+        matching: 4,
+        unknown: 1,
+        status: SourceCandidateStatusEnum.PROPOSED
+      };
 
-      discovery.discover.mockResolvedValue(summary);
+      discovery.discover.mockResolvedValue({
+        queries: 3,
+        boards: 2,
+        known: 1,
+        failed: 0,
+        cards: 1,
+        discovered: [{ ...board, candidateId: 9 }]
+      });
 
-      await expect(subjectUnderTest.process(job(JobNameEnum.DISCOVER_SOURCES))).resolves.toBe(summary);
+      await expect(subjectUnderTest.process(job(JobNameEnum.DISCOVER_SOURCES))).resolves.toEqual({
+        queries: 3,
+        boards: 2,
+        known: 1,
+        failed: 0,
+        cards: 1,
+        discovered: [{ ...board, candidate_id: 9 }]
+      });
       expect(discovery.discover).toHaveBeenCalledWith(false);
     });
 

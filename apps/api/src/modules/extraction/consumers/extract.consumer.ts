@@ -11,7 +11,8 @@ import { toJobError } from '../../queues/helpers/job-error.helper.js';
 import { logJobFailure } from '../../queues/helpers/job-failure.helper.js';
 import { RedisService } from '../../redis/services/redis.service.js';
 import type { IVacancyJob } from '../../vacancies/interfaces/vacancy-job.interface.js';
-import type { IVacancyExtractionSummary } from '../interfaces/vacancy-extraction-summary.interface.js';
+import { toVacancyExtractionJobResult } from '../helpers/extraction-job-result.helper.js';
+import type { IVacancyExtractionJobResult } from '../interfaces/vacancy-extraction-job-result.interface.js';
 import { VacancyExtractionOrchestrator } from '../services/vacancy-extraction.orchestrator.js';
 
 /**
@@ -56,15 +57,15 @@ export class ExtractConsumer extends QueueWorkerHost implements OnApplicationBoo
    * @throws {UnrecoverableError} For an unknown job or a permanent failure — no retry
    * @throws {Error} For a transient failure — retried with backoff
    *
-   * @returns {Promise<IVacancyExtractionSummary>}
+   * @returns {Promise<IVacancyExtractionJobResult>}
    */
-  async process(job: Job<IVacancyJob, unknown, JobNameEnum>): Promise<IVacancyExtractionSummary> {
+  async process(job: Job<IVacancyJob, unknown, JobNameEnum>): Promise<IVacancyExtractionJobResult> {
     if (job.name !== JobNameEnum.EXTRACT_VACANCY) {
       throw new UnrecoverableError(`JOB_NAME_UNKNOWN: ${job.name}`);
     }
 
     try {
-      return await this.vacancyExtractionOrchestrator.extract(job.data.vacancyId);
+      return toVacancyExtractionJobResult(await this.vacancyExtractionOrchestrator.extract(job.data.vacancy_id));
     } catch (error) {
       throw toJobError(error);
     }

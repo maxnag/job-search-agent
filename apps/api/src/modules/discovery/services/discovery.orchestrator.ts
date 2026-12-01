@@ -392,7 +392,7 @@ export class DiscoveryOrchestrator {
     const candidates = await this.sourceCandidateRepository.findUnnotified(room, proposedIds);
 
     for (const candidate of candidates) {
-      await this.pipelineEventsService.sourceCandidateProposed({ sourceCandidateId: candidate.source_candidate_id });
+      await this.pipelineEventsService.sourceCandidateProposed(candidate.source_candidate_id);
     }
 
     await this.sourceCandidateRepository.markNotified(candidates.map(candidate => candidate.source_candidate_id));

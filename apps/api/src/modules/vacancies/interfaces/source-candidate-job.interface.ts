@@ -7,5 +7,5 @@ export interface ISourceCandidateJob {
    *
    * @var {number}
    */
-  readonly sourceCandidateId: number;
+  readonly source_candidate_id: number;
 }

@@ -7,7 +7,7 @@ export interface IScanSourceJob {
    *
    * @var {number}
    */
-  readonly sourceId: number;
+  readonly source_id: number;
 
   /**
    * Scan a source switched off or stopped by the crawler — the owner asked for it by hand

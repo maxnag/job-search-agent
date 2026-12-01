@@ -27,7 +27,7 @@ function job(name: JobNameEnum = JobNameEnum.EXTRACT_VACANCY): Job<IVacancyJob, 
   return createMock<Job<IVacancyJob, unknown, JobNameEnum>>({
     id: '1',
     name,
-    data: { vacancyId: 7 },
+    data: { vacancy_id: 7 },
     attemptsMade: 3,
     opts: { attempts: 3 }
   });
@@ -74,7 +74,7 @@ describe('ExtractConsumer (unit)', () => {
     it('extracts the vacancy of the job', async () => {
       orchestrator.extract.mockResolvedValue({ vacancyId: 7, outcome: VacancyExtractionOutcomeEnum.EXTRACTED });
 
-      await expect(subjectUnderTest.process(job())).resolves.toEqual({ vacancyId: 7, outcome: VacancyExtractionOutcomeEnum.EXTRACTED });
+      await expect(subjectUnderTest.process(job())).resolves.toEqual({ vacancy_id: 7, outcome: 'extracted' });
       expect(orchestrator.extract).toHaveBeenCalledWith(7);
     });
 

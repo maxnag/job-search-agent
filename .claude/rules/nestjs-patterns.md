@@ -20,6 +20,14 @@ paths:
       never returns such an interface — it returns its own camelCase row
 - [ ] JSON built in SQL (`jsonb_build_object`) has snake_case keys; the repository maps them
 
+## Queues (`consumers/`)
+
+- [ ] Data and the result of a job are snake_case: the service that queues the job writes them, the consumer maps the
+      data to camelCase arguments and the summary to a job result (`*-job-result.interface.ts`, a `to*JobResult`
+      helper)
+- [ ] A summary a command prints stays camelCase; a method that both a command and a consumer call takes its own
+      camelCase request (`IScanSourceRequest`), never the job data
+
 ## Commands (`apps/api/src/cli/`)
 
 - [ ] A command describes itself in one `SPEC: ICLISpec` constant — arguments, options, examples, notes — and reads the

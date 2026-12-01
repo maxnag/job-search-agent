@@ -7,5 +7,5 @@ export interface IVacancyJob {
    *
    * @var {number}
    */
-  readonly vacancyId: number;
+  readonly vacancy_id: number;
 }

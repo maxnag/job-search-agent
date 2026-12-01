@@ -70,14 +70,14 @@ describe('NotifyConsumer (unit)', () => {
     it('sends a match card', async () => {
       notifications.sendMatch.mockResolvedValue(true);
 
-      await expect(subjectUnderTest.process(job(JobNameEnum.VACANCY_MATCHED, { vacancyMatchId: 31 }))).resolves.toBe(true);
+      await expect(subjectUnderTest.process(job(JobNameEnum.VACANCY_MATCHED, { vacancy_match_id: 31 }))).resolves.toBe(true);
       expect(notifications.sendMatch).toHaveBeenCalledWith(31);
     });
 
     it('sends the closed, changed and stopped source notices', async () => {
-      await subjectUnderTest.process(job(JobNameEnum.VACANCY_CLOSED, { vacancyId: 7 }));
-      await subjectUnderTest.process(job(JobNameEnum.VACANCY_CHANGED, { vacancyId: 8 }));
-      await subjectUnderTest.process(job(JobNameEnum.SOURCE_BLOCKED, { sourceId: 1 }));
+      await subjectUnderTest.process(job(JobNameEnum.VACANCY_CLOSED, { vacancy_id: 7 }));
+      await subjectUnderTest.process(job(JobNameEnum.VACANCY_CHANGED, { vacancy_id: 8 }));
+      await subjectUnderTest.process(job(JobNameEnum.SOURCE_BLOCKED, { source_id: 1 }));
 
       expect(notifications.sendClosed).toHaveBeenCalledWith(7);
       expect(notifications.sendChanged).toHaveBeenCalledWith(8);
@@ -87,7 +87,7 @@ describe('NotifyConsumer (unit)', () => {
     it('ticks the latest choice under the messages of a vacancy', async () => {
       notifications.syncActions.mockResolvedValue(1);
 
-      await expect(subjectUnderTest.process(job(JobNameEnum.VACANCY_ACTION_SYNC, { vacancyId: 7 }))).resolves.toBe(1);
+      await expect(subjectUnderTest.process(job(JobNameEnum.VACANCY_ACTION_SYNC, { vacancy_id: 7 }))).resolves.toBe(1);
       expect(notifications.syncActions).toHaveBeenCalledWith(7);
     });
 
@@ -101,7 +101,7 @@ describe('NotifyConsumer (unit)', () => {
     it('sends a company board card', async () => {
       notifications.sendSourceCandidate.mockResolvedValue(true);
 
-      await expect(subjectUnderTest.process(job(JobNameEnum.SOURCE_CANDIDATE, { sourceCandidateId: 5 }))).resolves.toBe(true);
+      await expect(subjectUnderTest.process(job(JobNameEnum.SOURCE_CANDIDATE, { source_candidate_id: 5 }))).resolves.toBe(true);
       expect(notifications.sendSourceCandidate).toHaveBeenCalledWith(5);
     });
 
@@ -118,7 +118,7 @@ describe('NotifyConsumer (unit)', () => {
     it.each([400, 401, 403, 404])('stops the retries when Telegram answers %i', async code => {
       notifications.sendMatch.mockRejectedValue(telegramError(code));
 
-      await expect(subjectUnderTest.process(job(JobNameEnum.VACANCY_MATCHED, { vacancyMatchId: 31 }))).rejects.toMatchObject({
+      await expect(subjectUnderTest.process(job(JobNameEnum.VACANCY_MATCHED, { vacancy_match_id: 31 }))).rejects.toMatchObject({
         name: 'UnrecoverableError',
         message: `TELEGRAM_REFUSED: ${code} Bad Request: chat not found`
       });
@@ -129,19 +129,21 @@ describe('NotifyConsumer (unit)', () => {
 
       notifications.sendMatch.mockRejectedValue(error);
 
-      await expect(subjectUnderTest.process(job(JobNameEnum.VACANCY_MATCHED, { vacancyMatchId: 31 }))).rejects.toBe(error);
+      await expect(subjectUnderTest.process(job(JobNameEnum.VACANCY_MATCHED, { vacancy_match_id: 31 }))).rejects.toBe(error);
     });
 
     it('stops the retries when Telegram is not configured', async () => {
       notifications.sendMatch.mockRejectedValue(new Error('TELEGRAM_NOT_CONFIGURED: TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID are not set'));
 
-      await expect(subjectUnderTest.process(job(JobNameEnum.VACANCY_MATCHED, { vacancyMatchId: 31 }))).rejects.toThrow(UnrecoverableError);
+      await expect(subjectUnderTest.process(job(JobNameEnum.VACANCY_MATCHED, { vacancy_match_id: 31 }))).rejects.toThrow(
+        UnrecoverableError
+      );
     });
 
     it('retries a network failure', async () => {
       notifications.sendClosed.mockRejectedValue(new Error('ECONNRESET'));
 
-      await expect(subjectUnderTest.process(job(JobNameEnum.VACANCY_CLOSED, { vacancyId: 7 }))).rejects.not.toBeInstanceOf(
+      await expect(subjectUnderTest.process(job(JobNameEnum.VACANCY_CLOSED, { vacancy_id: 7 }))).rejects.not.toBeInstanceOf(
         UnrecoverableError
       );
     });

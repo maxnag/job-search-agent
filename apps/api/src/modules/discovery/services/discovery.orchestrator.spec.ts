@@ -359,7 +359,7 @@ describe('DiscoveryOrchestrator (unit)', () => {
       const summary = await subjectUnderTest.discover(false);
 
       expect(candidates.findUnnotified).toHaveBeenCalledWith(3, [40]);
-      expect(events.sourceCandidateProposed.mock.calls).toEqual([[{ sourceCandidateId: 3 }], [{ sourceCandidateId: 4 }]]);
+      expect(events.sourceCandidateProposed.mock.calls).toEqual([[3], [4]]);
       expect(candidates.markNotified).toHaveBeenCalledWith([3, 4]);
       expect(summary.cards).toBe(2);
     });

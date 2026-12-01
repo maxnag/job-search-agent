@@ -154,7 +154,7 @@ describe('SourceScanOrchestrator (unit)', () => {
       for (const [index, sourceId] of [1, 2].entries()) {
         const [name, data, options] = queue.add.mock.calls[index] ?? [];
 
-        expect([name, data]).toEqual([JobNameEnum.SCAN_SOURCE, { sourceId }]);
+        expect([name, data]).toEqual([JobNameEnum.SCAN_SOURCE, { source_id: sourceId }]);
         expect(options?.deduplication).toEqual({ id: `${JobNameEnum.SCAN_SOURCE}:${sourceId}` });
         expect(options?.delay).toBeGreaterThanOrEqual(0);
         expect(options?.delay).toBeLessThanOrEqual(600_000);
@@ -175,7 +175,7 @@ describe('SourceScanOrchestrator (unit)', () => {
 
       expect(queue.add).toHaveBeenCalledWith(
         JobNameEnum.SCAN_SOURCE,
-        { sourceId: 7 },
+        { source_id: 7 },
         { deduplication: { id: `${JobNameEnum.SCAN_SOURCE}:7` } }
       );
     });

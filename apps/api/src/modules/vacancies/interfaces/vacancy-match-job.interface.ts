@@ -7,5 +7,5 @@ export interface IVacancyMatchJob {
    *
    * @var {number}
    */
-  readonly vacancyMatchId: number;
+  readonly vacancy_match_id: number;
 }
