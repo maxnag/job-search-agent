@@ -68,10 +68,10 @@ const VACANCY: IJobsDBVacancy = {
   textURL: null,
   data: {
     title: 'Backend Developer',
-    requiredLanguages: [{ key: 'typescript', name: 'TypeScript', isUnknown: false }],
-    preferredLanguages: [{ key: 'go', name: 'Go', isUnknown: false }],
-    frameworks: [{ key: 'nestjs', name: 'NestJS', isUnknown: false }],
-    yearsRequired: 5,
+    required_languages: [{ key: 'typescript', name: 'TypeScript', is_unknown: false }],
+    preferred_languages: [{ key: 'go', name: 'Go', is_unknown: false }],
+    frameworks: [{ key: 'nestjs', name: 'NestJS', is_unknown: false }],
+    years_required: 5,
     hebrew: HebrewRequirementEnum.NONE,
     summary: 'Builds the services of a fictional shop.'
   },

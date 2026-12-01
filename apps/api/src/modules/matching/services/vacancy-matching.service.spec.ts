@@ -6,6 +6,7 @@ import { HebrewRequirementEnum, VacancyMatchVerdictEnum } from '@job-agent/share
 
 import type { IVacancyData } from '../../vacancies/interfaces/vacancy-data.interface.js';
 import type { VacancyRowType } from '../../vacancies/interfaces/vacancy-row.interface.js';
+import { toStoredVacancyData } from '../helpers/vacancy-data.helper.js';
 import type { IMatchProfile } from '../interfaces/match-profile.interface.js';
 import type { IVacancyMatchWrite } from '../interfaces/vacancy-match-write.interface.js';
 import { MatchProfileRepository } from '../repositories/match-profile.repository.js';
@@ -58,8 +59,8 @@ function vacancy(vacancyId: number, data: Record<string, unknown> | null): Vacan
   return { vacancy_id: vacancyId, vacancy_company: 'Northwind', vacancy_data: data } as VacancyRowType;
 }
 
-const FIT = vacancy(1, { ...asking('typescript') });
-const NO_FIT = vacancy(2, { ...asking('java') });
+const FIT = vacancy(1, { ...toStoredVacancyData(asking('typescript')) });
+const NO_FIT = vacancy(2, { ...toStoredVacancyData(asking('java')) });
 
 describe('VacancyMatchingService (unit)', () => {
   let moduleFixture: TestingModule;

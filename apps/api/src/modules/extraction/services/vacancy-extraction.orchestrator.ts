@@ -11,6 +11,7 @@ import { CrawlError } from '../../crawler/errors/crawl.error.js';
 import { CrawlerService } from '../../crawler/services/crawler.service.js';
 import { CompanyPostingService } from '../../discovery/services/company-posting.service.js';
 import { isNoFetchURL } from '../../job-mail/helpers/job-mail-link.helper.js';
+import { toStoredVacancyData } from '../../matching/helpers/vacancy-data.helper.js';
 import { VacancyMatchingService } from '../../matching/services/vacancy-matching.service.js';
 import type { SourceRowType } from '../../search/interfaces/source-row.interface.js';
 import { SourceRepository } from '../../search/repositories/source.repository.js';
@@ -350,7 +351,7 @@ export class VacancyExtractionOrchestrator {
       vacancy_stage: VacancyStageEnum.EXTRACTED,
       vacancy_skip_reason: null,
       vacancy_text_hash: hash,
-      vacancy_data: { ...extracted },
+      vacancy_data: { ...toStoredVacancyData(extracted) },
       vacancy_level: extracted.level,
       vacancy_country: extracted.country,
       vacancy_city: extracted.city,
