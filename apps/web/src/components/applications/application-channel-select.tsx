@@ -57,7 +57,7 @@ export function ApplicationChannelSelect({ applicationId, channel }: Readonly<IA
 
         const form = new FormData();
 
-        form.set('applicationId', String(applicationId));
+        form.set('application_id', String(applicationId));
         form.set('channel', value);
         startTransition(() => formAction(form));
       }}

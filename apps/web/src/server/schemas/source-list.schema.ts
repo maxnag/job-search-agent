@@ -6,21 +6,37 @@ import { type ISourceListItem, SourceFetchModeEnum, SourceStatusEnum } from '@jo
  * Answer of `GET /api/sources`
  */
 export const sourceListSchema = z.array(
-  z.object({
-    sourceId: z.number().int(),
-    name: z.string(),
-    url: z.string(),
-    fetchMode: z.enum(SourceFetchModeEnum),
-    isActive: z.boolean(),
-    status: z.enum(SourceStatusEnum),
-    lastScanAt: z.string().nullable(),
-    lastError: z.string().nullable(),
-    lastVacancyAt: z.string().nullable(),
-    vacancies: z.number().int().nonnegative(),
-    openVacancies: z.number().int().nonnegative(),
-    fit: z.number().int().nonnegative(),
-    almost: z.number().int().nonnegative()
-  }) satisfies z.ZodType<ISourceListItem>
+  z
+    .object({
+      source_id: z.number().int(),
+      name: z.string(),
+      url: z.string(),
+      fetch_mode: z.enum(SourceFetchModeEnum),
+      is_active: z.boolean(),
+      status: z.enum(SourceStatusEnum),
+      last_scan_at: z.string().nullable(),
+      last_error: z.string().nullable(),
+      last_vacancy_at: z.string().nullable(),
+      vacancies: z.number().int().nonnegative(),
+      open_vacancies: z.number().int().nonnegative(),
+      fit: z.number().int().nonnegative(),
+      almost: z.number().int().nonnegative()
+    })
+    .transform(source => ({
+      sourceId: source.source_id,
+      name: source.name,
+      url: source.url,
+      fetchMode: source.fetch_mode,
+      isActive: source.is_active,
+      status: source.status,
+      lastScanAt: source.last_scan_at,
+      lastError: source.last_error,
+      lastVacancyAt: source.last_vacancy_at,
+      vacancies: source.vacancies,
+      openVacancies: source.open_vacancies,
+      fit: source.fit,
+      almost: source.almost
+    })) satisfies z.ZodType<unknown, ISourceListItem>
 );
 
 /**

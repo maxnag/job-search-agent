@@ -38,7 +38,7 @@ function revalidateApplications(): void {
  * @returns {Promise<IApplicationEventState>}
  */
 export async function addEventAction(previous: IApplicationEventState, form: FormData): Promise<IApplicationEventState> {
-  const applicationId = applicationIdSchema.safeParse(form.get('applicationId'));
+  const applicationId = applicationIdSchema.safeParse(form.get('application_id'));
   const checked = validateApplicationEventForm({ status: form.get('status'), at: form.get('at'), note: form.get('note') }, localToday());
 
   if (!applicationId.success) {
@@ -81,7 +81,7 @@ export async function addEventAction(previous: IApplicationEventState, form: For
  * @returns {Promise<boolean>} true when the channel was not saved
  */
 export async function setChannelAction(_previous: boolean, form: FormData): Promise<boolean> {
-  const applicationId = applicationIdSchema.safeParse(form.get('applicationId'));
+  const applicationId = applicationIdSchema.safeParse(form.get('application_id'));
   const channel = z.enum(ApplicationChannelEnum).safeParse(form.get('channel'));
 
   if (!applicationId.success || !channel.success) {

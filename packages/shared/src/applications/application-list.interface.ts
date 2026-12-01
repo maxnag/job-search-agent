@@ -11,14 +11,14 @@ export interface IApplicationListItem {
    *
    * @var {number}
    */
-  readonly applicationId: number;
+  readonly application_id: number;
 
   /**
    * Vacancy id
    *
    * @var {number}
    */
-  readonly vacancyId: number;
+  readonly vacancy_id: number;
 
   /**
    * Title of the vacancy
@@ -39,7 +39,7 @@ export interface IApplicationListItem {
    *
    * @var {string}
    */
-  readonly companyKey: string;
+  readonly company_key: string;
 
   /**
    * Country code
@@ -74,14 +74,14 @@ export interface IApplicationListItem {
    *
    * @var {string}
    */
-  readonly appliedAt: string;
+  readonly applied_at: string;
 
   /**
    * Date of the current status, ISO 8601
    *
    * @var {string}
    */
-  readonly statusAt: string;
+  readonly status_at: string;
 }
 
 /**
@@ -107,7 +107,7 @@ export interface IApplicationListPage {
    *
    * @var {number}
    */
-  readonly pageSize: number;
+  readonly page_size: number;
 
   /**
    * Applications of the page

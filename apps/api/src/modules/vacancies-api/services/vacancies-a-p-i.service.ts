@@ -77,21 +77,21 @@ export class VacanciesAPIService {
     return {
       total: report.total,
       page,
-      pageSize,
+      page_size: pageSize,
       vacancies: report.vacancies.map(vacancy => ({
-        vacancyId: vacancy.vacancyId,
+        vacancy_id: vacancy.vacancyId,
         title: vacancy.title,
         company: vacancy.company,
-        companyKey: vacancy.companyKey,
+        company_key: vacancy.companyKey,
         city: vacancy.city,
         country: vacancy.country,
-        workMode: vacancy.workMode,
+        work_mode: vacancy.workMode,
         level: vacancy.level,
         stage: vacancy.stage,
-        skipReason: vacancy.skipReason,
+        skip_reason: vacancy.skipReason,
         source: vacancy.sourceName,
-        firstSeenAt: vacancy.firstSeenAt.toISOString(),
-        lastAction: vacancy.lastAction,
+        first_seen_at: vacancy.firstSeenAt.toISOString(),
+        last_action: vacancy.lastAction,
         verdicts: (matches.get(vacancy.vacancyId) ?? []).map(match => ({
           profile: match.profileName,
           verdict: match.verdict,
@@ -107,7 +107,9 @@ export class VacanciesAPIService {
    * @returns {Promise<IVacancyFilterOptions>}
    */
   async findFilterOptions(): Promise<IVacancyFilterOptions> {
-    return this.vacancyFilterOptionsRepository.findAll();
+    const { sources, countries, cities } = await this.vacancyFilterOptionsRepository.findAll();
+
+    return { sources: sources.map(source => ({ source_id: source.sourceId, name: source.name })), countries, cities };
   }
 
   /**
@@ -134,28 +136,28 @@ export class VacanciesAPIService {
     }
 
     return {
-      vacancyId: vacancy.vacancyId,
+      vacancy_id: vacancy.vacancyId,
       title: vacancy.title,
       company: vacancy.company,
-      companyKey: vacancy.companyKey,
+      company_key: vacancy.companyKey,
       city: vacancy.city,
       country: vacancy.country,
-      workMode: vacancy.workMode,
+      work_mode: vacancy.workMode,
       level: vacancy.level,
       stage: vacancy.stage,
-      skipReason: vacancy.skipReason,
+      skip_reason: vacancy.skipReason,
       source: vacancy.sourceName,
       url: vacancy.url,
-      textURL: vacancy.textURL,
-      firstSeenAt: vacancy.firstSeenAt.toISOString(),
-      lastSeenAt: vacancy.lastSeenAt.toISOString(),
-      closedAt: vacancy.closedAt?.toISOString() ?? null,
+      text_url: vacancy.textURL,
+      first_seen_at: vacancy.firstSeenAt.toISOString(),
+      last_seen_at: vacancy.lastSeenAt.toISOString(),
+      closed_at: vacancy.closedAt?.toISOString() ?? null,
       extraction: this.extraction(vacancy.data),
       matches: matches.map(match => ({
         profile: match.profileName,
         verdict: match.verdict,
         findings: match.reasons.map(reason => ({ rule: reason.rule, effect: reason.effect, message: reason.message })),
-        notifiedAt: match.notifiedAt?.toISOString() ?? null
+        notified_at: match.notifiedAt?.toISOString() ?? null
       })),
       actions: actions.map(action => ({ kind: action.kind, at: action.at.toISOString() })),
       application,
@@ -195,7 +197,7 @@ export class VacanciesAPIService {
 
     const application = await this.applicationRepository.findByVacancy(vacancyId);
 
-    return { kind, recorded, applicationId: application?.applicationId ?? null };
+    return { kind, recorded, application_id: application?.applicationId ?? null };
   }
 
   /**
@@ -212,7 +214,7 @@ export class VacanciesAPIService {
       return null;
     }
 
-    return { applicationId: row.applicationId, status: row.status, channel: row.channel, appliedAt: row.appliedAt.toISOString() };
+    return { application_id: row.applicationId, status: row.status, channel: row.channel, applied_at: row.appliedAt.toISOString() };
   }
 
   /**
@@ -226,11 +228,11 @@ export class VacanciesAPIService {
     const resumes = await this.applicationRepository.findFittingResumes(vacancyId);
 
     return resumes.map(resume => ({
-      profileId: resume.profileId,
+      profile_id: resume.profileId,
       profile: resume.profile,
       verdict: resume.verdict,
-      resumeId: resume.resumeId,
-      fileName: resume.fileName,
+      resume_id: resume.resumeId,
+      file_name: resume.fileName,
       contacts: readResumeContacts(resume.data)
     }));
   }
@@ -251,12 +253,12 @@ export class VacanciesAPIService {
 
     return {
       summary: vacancy.summary,
-      programmingLanguages: [
+      programming_languages: [
         ...vacancy.requiredLanguages.map(language => ({ name: language.name, required: true })),
         ...vacancy.preferredLanguages.map(language => ({ name: language.name, required: false }))
       ],
       frameworks: vacancy.frameworks.map(framework => framework.name),
-      yearsRequired: vacancy.yearsRequired,
+      years_required: vacancy.yearsRequired,
       hebrew: vacancy.hebrew
     };
   }

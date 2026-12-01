@@ -47,7 +47,7 @@ export function toCompanyQuery(search: CompanySearchType): URLSearchParams {
     ['sort', search.sort === CompanySortEnum.MATCHED ? undefined : search.sort],
     ['order', search.order === SortOrderEnum.DESC ? undefined : search.order],
     ['page', search.page === 1 ? undefined : search.page],
-    ['pageSize', search.pageSize === DEFAULT_VACANCY_PAGE_SIZE ? undefined : search.pageSize]
+    ['page_size', search.pageSize === DEFAULT_VACANCY_PAGE_SIZE ? undefined : search.pageSize]
   ];
 
   for (const [key, value] of single) {
@@ -80,7 +80,7 @@ export function toCompanyAPIQuery(search: CompanySearchType): URLSearchParams {
     ['sort', search.sort],
     ['order', search.order],
     ['page', search.page],
-    ['pageSize', search.pageSize]
+    ['page_size', search.pageSize]
   ];
 
   for (const [key, value] of single) {

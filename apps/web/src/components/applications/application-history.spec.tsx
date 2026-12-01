@@ -79,7 +79,7 @@ describe('ApplicationHistory', () => {
 
     const form = vi.mocked(addEventAction).mock.calls[0]?.[1];
 
-    expect(form?.get('applicationId')).toBe('12');
+    expect(form?.get('application_id')).toBe('12');
     expect(form?.get('status')).toBe(ApplicationStatusEnum.OFFER);
     expect(form?.get('at')).toBe('2026-11-29');
     expect(form?.get('note')).toBe('offer by phone');

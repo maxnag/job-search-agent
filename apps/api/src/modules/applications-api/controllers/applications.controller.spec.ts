@@ -3,15 +3,9 @@ import { NotFoundException } from '@nestjs/common';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import {
-  ApplicationChannelEnum,
-  ApplicationSortEnum,
-  ApplicationStatusEnum,
-  type IApplicationCard,
-  type IApplicationListPage,
-  SortOrderEnum
-} from '@job-agent/shared';
+import { ApplicationChannelEnum, ApplicationStatusEnum, type IApplicationCard, type IApplicationListPage } from '@job-agent/shared';
 
+import { applicationListQuerySchema } from '../schemas/application-list-query.schema.js';
 import { ApplicationsAPIService } from '../services/applications-a-p-i.service.js';
 import { ApplicationsController } from './applications.controller.js';
 
@@ -19,7 +13,7 @@ describe('ApplicationsController (unit)', () => {
   let moduleFixture: TestingModule;
   let subjectUnderTest: ApplicationsController;
   let service: DeepMocked<ApplicationsAPIService>;
-  const card = { applicationId: 12 } as IApplicationCard;
+  const card = { application_id: 12 } as IApplicationCard;
 
   beforeEach(async () => {
     service = createMock<ApplicationsAPIService>();
@@ -40,8 +34,8 @@ describe('ApplicationsController (unit)', () => {
   });
 
   it('answers a page of the list', async () => {
-    const page = { total: 0, page: 1, pageSize: 25, applications: [] } as IApplicationListPage;
-    const query = { sort: ApplicationSortEnum.STATUS_AT, order: SortOrderEnum.DESC, page: 1, pageSize: 25 };
+    const page: IApplicationListPage = { total: 0, page: 1, page_size: 25, applications: [] };
+    const query = applicationListQuerySchema.parse({});
 
     service.findAll.mockResolvedValue(page);
 

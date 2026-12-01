@@ -6,7 +6,6 @@ import {
   type ApplicationChannelEnum,
   ApplicationSortEnum,
   ApplicationStatusEnum,
-  type IApplicationEvent,
   SortOrderEnum,
   VacancyMatchVerdictEnum
 } from '@job-agent/shared';
@@ -14,6 +13,7 @@ import {
 import { DatabaseService } from '../../database/services/database.service.js';
 import { companyKey } from '../../report/helpers/company-key.helper.js';
 import type { IApplicationEventCreate } from '../interfaces/application-event-create.interface.js';
+import type { IApplicationEventRow } from '../interfaces/application-event-row.interface.js';
 import type {
   IApplicationFilter,
   IApplicationPage,
@@ -216,9 +216,9 @@ export class ApplicationRepository {
    *
    * @param {number} applicationId
    *
-   * @returns {Promise<IApplicationEvent[]>}
+   * @returns {Promise<IApplicationEventRow[]>}
    */
-  async findEvents(applicationId: number): Promise<IApplicationEvent[]> {
+  async findEvents(applicationId: number): Promise<IApplicationEventRow[]> {
     return this.databaseService.db
       .select({
         applicationEventId: applicationEvents.application_event_id,

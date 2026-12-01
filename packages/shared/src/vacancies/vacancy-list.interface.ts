@@ -39,7 +39,7 @@ export interface IVacancyListItem {
    *
    * @var {number}
    */
-  readonly vacancyId: number;
+  readonly vacancy_id: number;
 
   /**
    * Title
@@ -60,7 +60,7 @@ export interface IVacancyListItem {
    *
    * @var {string}
    */
-  readonly companyKey: string;
+  readonly company_key: string;
 
   /**
    * City
@@ -81,7 +81,7 @@ export interface IVacancyListItem {
    *
    * @var {WorkModeEnum | null}
    */
-  readonly workMode: WorkModeEnum | null;
+  readonly work_mode: WorkModeEnum | null;
 
   /**
    * Seniority level
@@ -102,7 +102,7 @@ export interface IVacancyListItem {
    *
    * @var {string | null}
    */
-  readonly skipReason: string | null;
+  readonly skip_reason: string | null;
 
   /**
    * Name of its source
@@ -116,14 +116,14 @@ export interface IVacancyListItem {
    *
    * @var {string}
    */
-  readonly firstSeenAt: string;
+  readonly first_seen_at: string;
 
   /**
    * The latest choice of the owner, if any
    *
    * @var {VacancyActionKindEnum | null}
    */
-  readonly lastAction: VacancyActionKindEnum | null;
+  readonly last_action: VacancyActionKindEnum | null;
 
   /**
    * Verdicts per profile
@@ -156,7 +156,7 @@ export interface IVacancyListPage {
    *
    * @var {number}
    */
-  readonly pageSize: number;
+  readonly page_size: number;
 
   /**
    * Rows of the page

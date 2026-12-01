@@ -10,7 +10,7 @@ describe('vacancyActionBodySchema', () => {
     ['applied alone', { kind: VacancyActionKindEnum.APPLIED }],
     [
       'applied with the channel and the profile',
-      { kind: VacancyActionKindEnum.APPLIED, channel: ApplicationChannelEnum.EMAIL, profileId: 3 }
+      { kind: VacancyActionKindEnum.APPLIED, channel: ApplicationChannelEnum.EMAIL, profile_id: 3 }
     ]
   ])('takes %s', (_case, body) => {
     expect(vacancyActionBodySchema.safeParse(body).success).toBe(true);
@@ -18,7 +18,7 @@ describe('vacancyActionBodySchema', () => {
 
   it.each([
     ['a channel with another choice', { kind: VacancyActionKindEnum.INTERESTED, channel: ApplicationChannelEnum.FORM }],
-    ['a profile with another choice', { kind: VacancyActionKindEnum.SKIPPED, profileId: 3 }]
+    ['a profile with another choice', { kind: VacancyActionKindEnum.SKIPPED, profile_id: 3 }]
   ])('refuses %s, the error on the choice', (_case, body) => {
     const parsed = vacancyActionBodySchema.safeParse(body);
 
@@ -28,8 +28,8 @@ describe('vacancyActionBodySchema', () => {
 
   it.each([
     ['an unknown channel', { kind: VacancyActionKindEnum.APPLIED, channel: 'ats' }],
-    ['a profile id of zero', { kind: VacancyActionKindEnum.APPLIED, profileId: 0 }],
-    ['a fractional profile id', { kind: VacancyActionKindEnum.APPLIED, profileId: 1.5 }],
+    ['a profile id of zero', { kind: VacancyActionKindEnum.APPLIED, profile_id: 0 }],
+    ['a fractional profile id', { kind: VacancyActionKindEnum.APPLIED, profile_id: 1.5 }],
     ['an unknown choice', { kind: 'rejected' }]
   ])('refuses %s', (_case, body) => {
     expect(vacancyActionBodySchema.safeParse(body).success).toBe(false);

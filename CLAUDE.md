@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-> **Last synced commit:** `7645d31` (Redis 8.12, npm minor updates, cross-spawn fix)
+> **Last synced commit:** `38ffa6c` (install dependencies after a branch switch, pull or rebase)
 > Run `git log 7645d31..HEAD --stat` to see what changed since this doc was last updated.
 > Plus run `git status --short` and also include these changes when docs update.
 > Keep this file under 200 lines — detail belongs in `docs/`, `.claude/rules/` (path-scoped) or a skill.

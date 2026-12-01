@@ -24,7 +24,7 @@ export interface IVacancyActionRequest {
    *
    * @var {number}
    */
-  readonly profileId?: number;
+  readonly profile_id?: number;
 }
 
 /**
@@ -50,5 +50,5 @@ export interface IVacancyActionAnswer {
    *
    * @var {number | null}
    */
-  readonly applicationId: number | null;
+  readonly application_id: number | null;
 }

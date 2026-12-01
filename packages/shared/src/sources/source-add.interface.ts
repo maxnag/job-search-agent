@@ -10,7 +10,7 @@ export interface ISourceAddSource {
    *
    * @var {number}
    */
-  readonly sourceId: number;
+  readonly source_id: number;
 
   /**
    * Name
@@ -31,7 +31,7 @@ export interface ISourceAddSource {
    *
    * @var {SourceFetchModeEnum}
    */
-  readonly fetchMode: SourceFetchModeEnum;
+  readonly fetch_mode: SourceFetchModeEnum;
 }
 
 /**
@@ -69,7 +69,7 @@ export interface ISourceAddAnswer {
    *
    * @var {boolean}
    */
-  readonly scanQueued: boolean;
+  readonly scan_queued: boolean;
 
   /**
    * The source

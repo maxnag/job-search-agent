@@ -7,7 +7,7 @@ export interface IResumeVersion {
    *
    * @var {number}
    */
-  readonly resumeId: number;
+  readonly resume_id: number;
 
   /**
    * Profile
@@ -21,28 +21,28 @@ export interface IResumeVersion {
    *
    * @var {string}
    */
-  readonly fileName: string;
+  readonly file_name: string;
 
   /**
    * When it was uploaded, ISO 8601
    *
    * @var {string}
    */
-  readonly uploadedAt: string;
+  readonly uploaded_at: string;
 
   /**
    * The version the profile is matched by now
    *
    * @var {boolean}
    */
-  readonly isCurrent: boolean;
+  readonly is_current: boolean;
 
   /**
    * Years of experience counted from the jobs
    *
    * @var {number | null}
    */
-  readonly experienceYears: number | null;
+  readonly experience_years: number | null;
 
   /**
    * LLM that read it
@@ -56,5 +56,5 @@ export interface IResumeVersion {
    *
    * @var {boolean}
    */
-  readonly hasContacts: boolean;
+  readonly has_contacts: boolean;
 }

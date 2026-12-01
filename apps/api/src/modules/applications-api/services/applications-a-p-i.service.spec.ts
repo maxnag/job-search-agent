@@ -14,6 +14,7 @@ import {
 
 import type { IApplicationRow } from '../../applications/interfaces/application-filter.interface.js';
 import { ApplicationRepository } from '../../applications/repositories/application.repository.js';
+import { applicationListQuerySchema } from '../schemas/application-list-query.schema.js';
 import { ApplicationsAPIService } from './applications-a-p-i.service.js';
 
 const ROW: IApplicationRow = {
@@ -34,7 +35,7 @@ const ROW: IApplicationRow = {
   resumeId: 5
 };
 
-const QUERY = { sort: ApplicationSortEnum.STATUS_AT, order: SortOrderEnum.DESC, page: 2, pageSize: 25 };
+const QUERY = applicationListQuerySchema.parse({ page: '2' });
 
 describe('ApplicationsAPIService (unit)', () => {
   let moduleFixture: TestingModule;
@@ -81,20 +82,20 @@ describe('ApplicationsAPIService (unit)', () => {
       ).resolves.toEqual({
         total: 41,
         page: 2,
-        pageSize: 25,
+        page_size: 25,
         applications: [
           {
-            applicationId: 12,
-            vacancyId: 7,
+            application_id: 12,
+            vacancy_id: 7,
             title: 'Backend Developer',
             company: 'Northwind',
-            companyKey: 'northwind',
+            company_key: 'northwind',
             country: 'IL',
             stage: VacancyStageEnum.EXTRACTED,
             status: ApplicationStatusEnum.INTERVIEW,
             channel: ApplicationChannelEnum.FORM,
-            appliedAt: '2026-11-21T09:00:00.000Z',
-            statusAt: '2026-11-25'
+            applied_at: '2026-11-21T09:00:00.000Z',
+            status_at: '2026-11-25'
           }
         ]
       });
@@ -133,25 +134,25 @@ describe('ApplicationsAPIService (unit)', () => {
   describe('findOne', () => {
     it('shapes the card with the vacancy, the page to apply on, the resume and the history', async () => {
       await expect(subjectUnderTest.findOne(12)).resolves.toEqual({
-        applicationId: 12,
+        application_id: 12,
         status: ApplicationStatusEnum.INTERVIEW,
         channel: ApplicationChannelEnum.FORM,
-        appliedAt: '2026-11-21T09:00:00.000Z',
-        statusAt: '2026-11-25',
+        applied_at: '2026-11-21T09:00:00.000Z',
+        status_at: '2026-11-25',
         vacancy: {
-          vacancyId: 7,
+          vacancy_id: 7,
           title: 'Backend Developer',
           company: 'Northwind',
-          companyKey: 'northwind',
+          company_key: 'northwind',
           city: 'Haifa',
           country: 'IL',
           stage: VacancyStageEnum.EXTRACTED,
-          applyURL: 'https://boards.example.com/northwind/7'
+          apply_url: 'https://boards.example.com/northwind/7'
         },
-        resume: { resumeId: 5, profile: 'developer', fileName: 'cv.pdf' },
+        resume: { resume_id: 5, profile: 'developer', file_name: 'cv.pdf' },
         events: [
-          { applicationEventId: 1, status: ApplicationStatusEnum.APPLIED, at: '2026-11-21', note: null },
-          { applicationEventId: 2, status: ApplicationStatusEnum.INTERVIEW, at: '2026-11-25', note: 'call with the team lead' }
+          { application_event_id: 1, status: ApplicationStatusEnum.APPLIED, at: '2026-11-21', note: null },
+          { application_event_id: 2, status: ApplicationStatusEnum.INTERVIEW, at: '2026-11-25', note: 'call with the team lead' }
         ]
       });
     });
@@ -183,7 +184,7 @@ describe('ApplicationsAPIService (unit)', () => {
 
       await expect(
         subjectUnderTest.createEvent(12, { status: ApplicationStatusEnum.OFFER, at: '2026-11-28', note: 'offer by phone' })
-      ).resolves.toMatchObject({ applicationId: 12 });
+      ).resolves.toMatchObject({ application_id: 12 });
       expect(repository.createEvent).toHaveBeenCalledWith({
         applicationId: 12,
         status: ApplicationStatusEnum.OFFER,
@@ -215,7 +216,7 @@ describe('ApplicationsAPIService (unit)', () => {
     it('changes the channel and answers the card read again', async () => {
       repository.updateChannel.mockResolvedValue(true);
 
-      await expect(subjectUnderTest.updateChannel(12, ApplicationChannelEnum.EMAIL)).resolves.toMatchObject({ applicationId: 12 });
+      await expect(subjectUnderTest.updateChannel(12, ApplicationChannelEnum.EMAIL)).resolves.toMatchObject({ application_id: 12 });
       expect(repository.updateChannel).toHaveBeenCalledWith(12, ApplicationChannelEnum.EMAIL);
     });
 

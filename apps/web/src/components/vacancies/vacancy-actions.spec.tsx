@@ -90,7 +90,7 @@ describe('VacancyActions', () => {
 
     const form = vi.mocked(recordAction).mock.calls[0]?.[1];
 
-    expect(form?.get('vacancyId')).toBe('7');
+    expect(form?.get('vacancy_id')).toBe('7');
     expect(form?.get('kind')).toBe('applied');
   });
 
@@ -136,10 +136,10 @@ describe('VacancyActions', () => {
       await waitFor(() => {
         expect(recordAction).toHaveBeenCalledTimes(1);
       });
-      expect(sent()?.get('vacancyId')).toBe('7');
+      expect(sent()?.get('vacancy_id')).toBe('7');
       expect(sent()?.get('kind')).toBe('applied');
       expect(sent()?.get('channel')).toBe(ApplicationChannelEnum.EMAIL);
-      expect(sent()?.get('profileId')).toBe('');
+      expect(sent()?.get('profile_id')).toBe('');
     });
 
     it('sends an empty channel for «I don’t remember»', async () => {
@@ -173,7 +173,7 @@ describe('VacancyActions', () => {
       await waitFor(() => {
         expect(recordAction).toHaveBeenCalledTimes(1);
       });
-      expect(sent()?.get('profileId')).toBe('2');
+      expect(sent()?.get('profile_id')).toBe('2');
       expect(sent()?.get('channel')).toBe(ApplicationChannelEnum.LINKEDIN);
     });
 

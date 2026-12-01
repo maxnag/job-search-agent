@@ -16,5 +16,5 @@ export interface ISourceCandidateDecisionAnswer {
    *
    * @var {number | null}
    */
-  readonly sourceId: number | null;
+  readonly source_id: number | null;
 }

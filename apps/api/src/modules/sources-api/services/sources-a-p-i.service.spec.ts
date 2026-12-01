@@ -89,7 +89,23 @@ describe('SourcesAPIService (unit)', () => {
       const sources = await subjectUnderTest.findAll({ active: true, countries: ['IL'] });
 
       expect(list.findAll).toHaveBeenCalledWith({ active: true, countries: ['IL'] });
-      expect(sources[0]).toMatchObject({ lastScanAt: '2026-11-28T06:00:00.000Z', lastVacancyAt: null });
+      expect(sources).toEqual([
+        {
+          source_id: 3,
+          name: 'Acme',
+          url: 'https://job-boards.greenhouse.io/acme',
+          fetch_mode: 'ats',
+          is_active: true,
+          status: 'ok',
+          last_scan_at: '2026-11-28T06:00:00.000Z',
+          last_error: null,
+          last_vacancy_at: null,
+          vacancies: 16,
+          open_vacancies: 12,
+          fit: 2,
+          almost: 3
+        }
+      ]);
     });
   });
 
@@ -131,11 +147,25 @@ describe('SourcesAPIService (unit)', () => {
       const [added, proposed] = await subjectUnderTest.findCandidates(SourceCandidateStatusEnum.PROPOSED);
 
       expect(list.findCandidates).toHaveBeenCalledWith(SourceCandidateStatusEnum.PROPOSED);
-      expect(added).toMatchObject({ boardURL: 'https://jobs.lever.co/northwind', source: { sourceId: 31, name: 'Northwind' } });
+      expect(added).toEqual({
+        source_candidate_id: 7,
+        ats_kind: 'lever',
+        board: 'northwind',
+        board_url: 'https://jobs.lever.co/northwind',
+        company: 'Northwind',
+        status: 'added',
+        positions: 20,
+        matching: 4,
+        unknown: 1,
+        examples: ['Senior Backend Engineer'],
+        checked_at: '2026-11-27T10:00:00.000Z',
+        notified_at: null,
+        source: { source_id: 31, name: 'Northwind' }
+      });
       expect(proposed).toMatchObject({
-        boardURL: 'https://job-boards.greenhouse.io/contoso',
+        board_url: 'https://job-boards.greenhouse.io/contoso',
         source: null,
-        notifiedAt: '2026-11-27T10:01:00.000Z'
+        notified_at: '2026-11-27T10:01:00.000Z'
       });
     });
   });
@@ -150,8 +180,8 @@ describe('SourcesAPIService (unit)', () => {
       expect(scans.queueScan).toHaveBeenCalledWith(29);
       expect(answer).toEqual({
         created: true,
-        scanQueued: true,
-        source: { sourceId: 29, name: 'Example', url: SOURCE.source_url, fetchMode: SourceFetchModeEnum.HTML },
+        scan_queued: true,
+        source: { source_id: 29, name: 'Example', url: SOURCE.source_url, fetch_mode: 'html' },
         board: null,
         positions: null,
         passing: null,
@@ -172,7 +202,7 @@ describe('SourcesAPIService (unit)', () => {
       const answer = await subjectUnderTest.create({ url: SOURCE.source_url });
 
       expect(scans.queueScan).not.toHaveBeenCalled();
-      expect(answer).toMatchObject({ created: false, scanQueued: false, positions: 20, passing: 4, located: 18 });
+      expect(answer).toMatchObject({ created: false, scan_queued: false, positions: 20, passing: 4, located: 18 });
     });
 
     it('answers SOURCE_URL_INVALID for a link the registration refuses', async () => {
@@ -208,7 +238,7 @@ describe('SourcesAPIService (unit)', () => {
 
       await expect(subjectUnderTest.decide(7, SourceCandidateDecisionEnum.ADD)).resolves.toEqual({
         status: SourceCandidateStatusEnum.ADDED,
-        sourceId: 31
+        source_id: 31
       });
       expect(decisions.decide).toHaveBeenCalledWith(7, SourceCandidateDecisionEnum.ADD);
     });
@@ -219,7 +249,7 @@ describe('SourcesAPIService (unit)', () => {
 
       await expect(subjectUnderTest.decide(7, SourceCandidateDecisionEnum.IGNORE)).resolves.toEqual({
         status: SourceCandidateStatusEnum.IGNORED,
-        sourceId: null
+        source_id: null
       });
     });
 

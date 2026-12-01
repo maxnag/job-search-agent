@@ -13,7 +13,7 @@ export interface IVacancyApplyProfile {
    *
    * @var {number}
    */
-  readonly profileId: number;
+  readonly profile_id: number;
 
   /**
    * Profile
@@ -34,14 +34,14 @@ export interface IVacancyApplyProfile {
    *
    * @var {number}
    */
-  readonly resumeId: number;
+  readonly resume_id: number;
 
   /**
    * File name of the resume version
    *
    * @var {string}
    */
-  readonly fileName: string;
+  readonly file_name: string;
 
   /**
    * Contacts of the version; null — it was read before contacts were kept
@@ -107,7 +107,7 @@ export interface IVacancyCardApplication {
    *
    * @var {number}
    */
-  readonly applicationId: number;
+  readonly application_id: number;
 
   /**
    * Current status
@@ -128,5 +128,5 @@ export interface IVacancyCardApplication {
    *
    * @var {string}
    */
-  readonly appliedAt: string;
+  readonly applied_at: string;
 }

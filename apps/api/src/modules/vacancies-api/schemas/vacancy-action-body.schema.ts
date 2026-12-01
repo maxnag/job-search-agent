@@ -10,12 +10,13 @@ export const vacancyActionBodySchema = z
   .object({
     kind: z.enum(VacancyActionKindEnum),
     channel: z.enum(ApplicationChannelEnum).optional(),
-    profileId: z.number().int().positive().optional()
+    profile_id: z.number().int().positive().optional()
   })
-  .refine(body => body.kind === VacancyActionKindEnum.APPLIED || (body.channel === undefined && body.profileId === undefined), {
-    message: 'channel and profileId go only with applied',
+  .refine(body => body.kind === VacancyActionKindEnum.APPLIED || (body.channel === undefined && body.profile_id === undefined), {
+    message: 'channel and profile_id go only with applied',
     path: ['kind']
-  });
+  })
+  .transform(({ profile_id, ...body }) => ({ ...body, profileId: profile_id }));
 
 /**
  * Parsed body of `POST /api/vacancies/:id/actions`

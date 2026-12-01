@@ -50,7 +50,7 @@ describe('HealthService (unit)', () => {
       status: 'ok',
       version: '1.2.3',
       checks: { postgres: 'up', redis: 'up', llm: 'up' },
-      llm: { provider: LLMProviderEnum.ANTHROPIC, missingModels: [], missingSettings: [] }
+      llm: { provider: LLMProviderEnum.ANTHROPIC, missing_models: [], missing_settings: [] }
     });
   });
 
@@ -84,7 +84,7 @@ describe('HealthService (unit)', () => {
     await expect(service.check()).resolves.toMatchObject({
       status: 'ok',
       checks: { llm: 'down' },
-      llm: { missingSettings: [LLMStepEnum.MAIL] }
+      llm: { missing_settings: [LLMStepEnum.MAIL] }
     });
   });
 });

@@ -2,9 +2,10 @@ import { Injectable } from '@nestjs/common';
 import { and, asc, eq, isNotNull, ne, sql } from 'drizzle-orm';
 
 import { sources, vacancies } from '@job-agent/db';
-import { type IVacancyFilterOptions, VacancyStageEnum } from '@job-agent/shared';
+import { VacancyStageEnum } from '@job-agent/shared';
 
 import { DatabaseService } from '../../database/services/database.service.js';
+import type { IVacancyFilterValues } from '../interfaces/vacancy-filter-values.interface.js';
 
 /**
  * Reads the values the filters of the list of vacancies offer
@@ -20,9 +21,9 @@ export class VacancyFilterOptionsRepository {
    * The sources, countries and cities the open vacancies have — a source switched off since stays while its vacancies
    * are open; a city comes with its country
    *
-   * @returns {Promise<IVacancyFilterOptions>}
+   * @returns {Promise<IVacancyFilterValues>}
    */
-  async findAll(): Promise<IVacancyFilterOptions> {
+  async findAll(): Promise<IVacancyFilterValues> {
     const { db } = this.databaseService;
     const open = ne(vacancies.vacancy_stage, VacancyStageEnum.CLOSED);
     const [sourceRows, countryRows, cityRows] = await Promise.all([

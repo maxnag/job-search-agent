@@ -50,7 +50,7 @@ describe('applications actions', () => {
   describe('addEventAction', () => {
     it('sends the status to the API, counts one more saved and renders the applications and the vacancies anew', async () => {
       await expect(
-        addEventAction(BEFORE, form({ applicationId: '12', status: 'interview', at: '2026-11-25', note: ' call ' }))
+        addEventAction(BEFORE, form({ application_id: '12', status: 'interview', at: '2026-11-25', note: ' call ' }))
       ).resolves.toEqual({ errors: {}, saved: 3 });
       expect(applicationsAPI.addEvent).toHaveBeenCalledWith(12, {
         status: ApplicationStatusEnum.INTERVIEW,
@@ -62,7 +62,7 @@ describe('applications actions', () => {
     });
 
     it('checks the form again and sends nothing it would refuse', async () => {
-      await expect(addEventAction(BEFORE, form({ applicationId: '12', status: 'offer', at: '2026-11-30' }))).resolves.toEqual({
+      await expect(addEventAction(BEFORE, form({ application_id: '12', status: 'offer', at: '2026-11-30' }))).resolves.toEqual({
         errors: { at: ApplicationEventErrorEnum.DAY_IN_FUTURE },
         saved: 2
       });
@@ -70,7 +70,7 @@ describe('applications actions', () => {
     });
 
     it('fails the form for an application that is no number', async () => {
-      await expect(addEventAction(BEFORE, form({ applicationId: 'x', status: 'offer', at: '2026-11-25' }))).resolves.toEqual({
+      await expect(addEventAction(BEFORE, form({ application_id: 'x', status: 'offer', at: '2026-11-25' }))).resolves.toEqual({
         errors: { form: ApplicationEventErrorEnum.FAILED },
         saved: 2
       });
@@ -79,7 +79,7 @@ describe('applications actions', () => {
     it('says the status was not saved when the API fails', async () => {
       vi.mocked(applicationsAPI.addEvent).mockRejectedValue(new APIClientError(APIErrorCodeEnum.API_UNAVAILABLE, 'down'));
 
-      await expect(addEventAction(BEFORE, form({ applicationId: '12', status: 'offer', at: '2026-11-25' }))).resolves.toEqual({
+      await expect(addEventAction(BEFORE, form({ application_id: '12', status: 'offer', at: '2026-11-25' }))).resolves.toEqual({
         errors: { form: ApplicationEventErrorEnum.FAILED },
         saved: 2
       });
@@ -89,20 +89,20 @@ describe('applications actions', () => {
     it('does not swallow an error that is not about the API', async () => {
       vi.mocked(applicationsAPI.addEvent).mockRejectedValue(new RangeError('bug'));
 
-      await expect(addEventAction(BEFORE, form({ applicationId: '12', status: 'offer', at: '2026-11-25' }))).rejects.toThrow(RangeError);
+      await expect(addEventAction(BEFORE, form({ application_id: '12', status: 'offer', at: '2026-11-25' }))).rejects.toThrow(RangeError);
     });
   });
 
   describe('setChannelAction', () => {
     it('sends the channel and answers no failure', async () => {
-      await expect(setChannelAction(true, form({ applicationId: '12', channel: 'email' }))).resolves.toBe(false);
+      await expect(setChannelAction(true, form({ application_id: '12', channel: 'email' }))).resolves.toBe(false);
       expect(applicationsAPI.setChannel).toHaveBeenCalledWith(12, ApplicationChannelEnum.EMAIL);
       expect(revalidatePath).toHaveBeenCalledWith('/[locale]/applications', 'layout');
     });
 
     it.each([
-      ['an unknown channel', { applicationId: '12', channel: 'ats' }],
-      ['an application that is no number', { applicationId: 'x', channel: 'email' }]
+      ['an unknown channel', { application_id: '12', channel: 'ats' }],
+      ['an application that is no number', { application_id: 'x', channel: 'email' }]
     ])('fails without a request for %s', async (_case, fields) => {
       await expect(setChannelAction(false, form(fields))).resolves.toBe(true);
       expect(applicationsAPI.setChannel).not.toHaveBeenCalled();
@@ -111,13 +111,13 @@ describe('applications actions', () => {
     it('fails when the API fails', async () => {
       vi.mocked(applicationsAPI.setChannel).mockRejectedValue(new APIClientError(APIErrorCodeEnum.API_ERROR, 'boom'));
 
-      await expect(setChannelAction(false, form({ applicationId: '12', channel: 'email' }))).resolves.toBe(true);
+      await expect(setChannelAction(false, form({ application_id: '12', channel: 'email' }))).resolves.toBe(true);
     });
 
     it('does not swallow an error that is not about the API', async () => {
       vi.mocked(applicationsAPI.setChannel).mockRejectedValue(new RangeError('bug'));
 
-      await expect(setChannelAction(false, form({ applicationId: '12', channel: 'email' }))).rejects.toThrow(RangeError);
+      await expect(setChannelAction(false, form({ application_id: '12', channel: 'email' }))).rejects.toThrow(RangeError);
     });
   });
 });

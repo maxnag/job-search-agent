@@ -1,4 +1,4 @@
-import type { CompanySortEnum, ICompanySource, SortOrderEnum } from '@job-agent/shared';
+import type { CompanySortEnum, SortOrderEnum } from '@job-agent/shared';
 
 /**
  * Which companies to list: every condition given must hold
@@ -74,6 +74,25 @@ export interface ICompanyPageRequest {
 }
 
 /**
+ * A source the vacancies of a company come from
+ */
+export interface ICompanyRowSource {
+  /**
+   * Source id
+   *
+   * @var {number}
+   */
+  readonly sourceId: number;
+
+  /**
+   * Source name
+   *
+   * @var {string}
+   */
+  readonly name: string;
+}
+
+/**
  * A company as the repository reads it
  */
 export interface ICompanyRow {
@@ -143,9 +162,9 @@ export interface ICompanyRow {
   /**
    * Sources
    *
-   * @var {ICompanySource[]}
+   * @var {ICompanyRowSource[]}
    */
-  readonly sources: ICompanySource[];
+  readonly sources: ICompanyRowSource[];
 
   /**
    * When a vacancy was last seen

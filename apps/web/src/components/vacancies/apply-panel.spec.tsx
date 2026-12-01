@@ -133,8 +133,8 @@ describe('ApplyPanel', () => {
 
       const form = vi.mocked(fillApplyFormAction).mock.calls[0]?.[1];
 
-      expect(form?.get('vacancyId')).toBe('7');
-      expect(form?.get('profileId')).toBe('1');
+      expect(form?.get('vacancy_id')).toBe('7');
+      expect(form?.get('profile_id')).toBe('1');
     });
 
     it('says nothing is missing when every field was found', async () => {

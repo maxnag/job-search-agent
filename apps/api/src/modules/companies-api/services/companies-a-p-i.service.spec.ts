@@ -64,7 +64,26 @@ describe('CompaniesAPIService (unit)', () => {
         { query: 'acme', countries: ['IL'], matched: true, closed: undefined },
         { page: 2, pageSize: 25, sort: CompanySortEnum.MATCHED, order: SortOrderEnum.DESC }
       );
-      expect(page).toEqual({ total: 1, page: 2, pageSize: 25, companies: [{ ...ROW, lastSeenAt: '2026-11-28T06:00:00.000Z' }] });
+      expect(page).toEqual({
+        total: 1,
+        page: 2,
+        page_size: 25,
+        companies: [
+          {
+            company_key: 'acme',
+            name: 'Acme',
+            vacancies: 12,
+            closed: 0,
+            fit: 2,
+            almost: 3,
+            interested: 1,
+            applied: 0,
+            countries: ['IL'],
+            sources: [{ source_id: 3, name: 'Acme' }],
+            last_seen_at: '2026-11-28T06:00:00.000Z'
+          }
+        ]
+      });
     });
   });
 
@@ -72,7 +91,7 @@ describe('CompaniesAPIService (unit)', () => {
     it('reads one company with its closed vacancies counted', async () => {
       repository.findPage.mockResolvedValue({ total: 1, companies: [ROW] });
 
-      await expect(subjectUnderTest.findOne('acme')).resolves.toMatchObject({ companyKey: 'acme', name: 'Acme' });
+      await expect(subjectUnderTest.findOne('acme')).resolves.toMatchObject({ company_key: 'acme', name: 'Acme' });
       expect(repository.findPage).toHaveBeenCalledWith(
         { companyKey: 'acme', closed: true },
         expect.objectContaining({ page: 1, pageSize: 1 })

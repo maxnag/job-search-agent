@@ -10,7 +10,7 @@ export interface IApplyFormRequest {
    *
    * @var {number}
    */
-  readonly profileId: number;
+  readonly profile_id: number;
 }
 
 /**

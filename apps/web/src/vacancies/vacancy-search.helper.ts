@@ -62,7 +62,7 @@ export function toVacancyQuery(search: VacancySearchType, defaults: IVacancySear
     ['verdict', search.verdict, defaults.verdict],
     ['country', search.country, defaults.country],
     ['level', search.level, defaults.level],
-    ['lastAction', search.lastAction, defaults.lastAction]
+    ['last_action', search.lastAction, defaults.lastAction]
   ];
 
   for (const [key, values, defaults] of lists) {
@@ -80,10 +80,10 @@ export function toVacancyQuery(search: VacancySearchType, defaults: IVacancySear
   }
 
   const single: [string, string | number | boolean | undefined][] = [
-    ['sourceId', search.sourceId],
+    ['source_id', search.sourceId],
     ['city', search.city],
-    ['workMode', search.workMode],
-    ['sinceDays', search.sinceDays === defaults.sinceDays ? undefined : (search.sinceDays ?? '')],
+    ['work_mode', search.workMode],
+    ['since_days', search.sinceDays === defaults.sinceDays ? undefined : (search.sinceDays ?? '')],
     ['q', search.q],
     ['reason', search.reason],
     ['company', search.company],
@@ -91,7 +91,7 @@ export function toVacancyQuery(search: VacancySearchType, defaults: IVacancySear
     ['sort', search.sort === VacancySortEnum.FIRST_SEEN_AT ? undefined : search.sort],
     ['order', search.order === SortOrderEnum.DESC ? undefined : search.order],
     ['page', search.page === 1 ? undefined : search.page],
-    ['pageSize', search.pageSize === DEFAULT_VACANCY_PAGE_SIZE ? undefined : search.pageSize]
+    ['page_size', search.pageSize === DEFAULT_VACANCY_PAGE_SIZE ? undefined : search.pageSize]
   ];
 
   for (const [key, value] of single) {
@@ -120,7 +120,7 @@ export function toVacancyAPIQuery(search: VacancySearchType, companyKey?: string
     ['verdict', search.verdict],
     ['country', search.country],
     ['level', search.level],
-    ['lastAction', search.lastAction]
+    ['last_action', search.lastAction]
   ] as const) {
     for (const value of values) {
       query.append(key, value);
@@ -128,19 +128,19 @@ export function toVacancyAPIQuery(search: VacancySearchType, companyKey?: string
   }
 
   const single: [string, string | number | boolean | undefined][] = [
-    ['sourceId', search.sourceId],
+    ['source_id', search.sourceId],
     ['city', search.city],
-    ['workMode', search.workMode],
-    ['sinceDays', search.sinceDays],
+    ['work_mode', search.workMode],
+    ['since_days', search.sinceDays],
     ['q', search.q],
     ['reason', search.reason],
     ['company', search.company],
-    ['companyKey', companyKey],
+    ['company_key', companyKey],
     ['closed', search.closed],
     ['sort', search.sort],
     ['order', search.order],
     ['page', search.page],
-    ['pageSize', search.pageSize]
+    ['page_size', search.pageSize]
   ];
 
   for (const [key, value] of single) {
@@ -161,7 +161,7 @@ export function toVacancyAPIQuery(search: VacancySearchType, companyKey?: string
  * @returns {string}
  */
 export function sourceVacanciesHref(sourceId: number): string {
-  const search = parseVacancySearch({ sourceId: String(sourceId) }, { ...VACANCY_SEARCH_NONE, country: DEFAULT_COUNTRIES });
+  const search = parseVacancySearch({ source_id: String(sourceId) }, { ...VACANCY_SEARCH_NONE, country: DEFAULT_COUNTRIES });
 
   return `/vacancies?${toVacancyQuery(search).toString()}`;
 }

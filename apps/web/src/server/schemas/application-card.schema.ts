@@ -5,38 +5,55 @@ import { ApplicationChannelEnum, ApplicationStatusEnum, type IApplicationCard, V
 /**
  * Answer of `GET /api/applications/:id` and of the writes to an application — the application with its history
  */
-export const applicationCardSchema = z.object({
-  applicationId: z.number().int(),
-  status: z.enum(ApplicationStatusEnum),
-  channel: z.enum(ApplicationChannelEnum).nullable(),
-  appliedAt: z.string(),
-  statusAt: z.string(),
-  vacancy: z.object({
-    vacancyId: z.number().int(),
-    title: z.string(),
-    company: z.string(),
-    companyKey: z.string(),
-    city: z.string().nullable(),
-    country: z.string().nullable(),
-    stage: z.enum(VacancyStageEnum),
-    applyURL: z.string()
-  }),
-  resume: z
-    .object({
-      resumeId: z.number().int(),
-      profile: z.string(),
-      fileName: z.string()
-    })
-    .nullable(),
-  events: z.array(
-    z.object({
-      applicationEventId: z.number().int(),
-      status: z.enum(ApplicationStatusEnum),
-      at: z.string(),
-      note: z.string().nullable()
-    })
-  )
-}) satisfies z.ZodType<IApplicationCard>;
+export const applicationCardSchema = z
+  .object({
+    application_id: z.number().int(),
+    status: z.enum(ApplicationStatusEnum),
+    channel: z.enum(ApplicationChannelEnum).nullable(),
+    applied_at: z.string(),
+    status_at: z.string(),
+    vacancy: z
+      .object({
+        vacancy_id: z.number().int(),
+        title: z.string(),
+        company: z.string(),
+        company_key: z.string(),
+        city: z.string().nullable(),
+        country: z.string().nullable(),
+        stage: z.enum(VacancyStageEnum),
+        apply_url: z.string()
+      })
+      .transform(({ vacancy_id, company_key, apply_url, ...vacancy }) => ({
+        ...vacancy,
+        vacancyId: vacancy_id,
+        companyKey: company_key,
+        applyURL: apply_url
+      })),
+    resume: z
+      .object({
+        resume_id: z.number().int(),
+        profile: z.string(),
+        file_name: z.string()
+      })
+      .transform(resume => ({ resumeId: resume.resume_id, profile: resume.profile, fileName: resume.file_name }))
+      .nullable(),
+    events: z.array(
+      z
+        .object({
+          application_event_id: z.number().int(),
+          status: z.enum(ApplicationStatusEnum),
+          at: z.string(),
+          note: z.string().nullable()
+        })
+        .transform(({ application_event_id, ...event }) => ({ ...event, applicationEventId: application_event_id }))
+    )
+  })
+  .transform(({ application_id, applied_at, status_at, ...card }) => ({
+    ...card,
+    applicationId: application_id,
+    appliedAt: applied_at,
+    statusAt: status_at
+  })) satisfies z.ZodType<unknown, IApplicationCard>;
 
 /**
  * Validated application with its history

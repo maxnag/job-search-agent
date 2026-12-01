@@ -46,7 +46,7 @@ describe('recordAction', () => {
   it('sends the press to the API and renders the vacancies anew with the stored choice', async () => {
     vi.mocked(vacanciesAPI.recordAction).mockResolvedValue({ kind: VacancyActionKindEnum.APPLIED, recorded: true, applicationId: 12 });
 
-    await expect(recordAction(BEFORE, press({ vacancyId: '7', kind: 'applied' }))).resolves.toEqual({
+    await expect(recordAction(BEFORE, press({ vacancy_id: '7', kind: 'applied' }))).resolves.toEqual({
       kind: VacancyActionKindEnum.APPLIED,
       failed: false
     });
@@ -62,8 +62,8 @@ describe('recordAction', () => {
   it('sends applied with the channel and the profile of the window; empty fields are not told', async () => {
     vi.mocked(vacanciesAPI.recordAction).mockResolvedValue({ kind: VacancyActionKindEnum.APPLIED, recorded: true, applicationId: 12 });
 
-    await recordAction(BEFORE, press({ vacancyId: '7', kind: 'applied', channel: 'email', profileId: '2' }));
-    await recordAction(BEFORE, press({ vacancyId: '7', kind: 'applied', channel: '', profileId: '' }));
+    await recordAction(BEFORE, press({ vacancy_id: '7', kind: 'applied', channel: 'email', profile_id: '2' }));
+    await recordAction(BEFORE, press({ vacancy_id: '7', kind: 'applied', channel: '', profile_id: '' }));
 
     expect(vacanciesAPI.recordAction).toHaveBeenNthCalledWith(1, 7, {
       kind: VacancyActionKindEnum.APPLIED,
@@ -80,15 +80,15 @@ describe('recordAction', () => {
   it('keeps the choice as it was and says so when the API fails', async () => {
     vi.mocked(vacanciesAPI.recordAction).mockRejectedValue(new APIClientError(APIErrorCodeEnum.API_UNAVAILABLE, 'down'));
 
-    await expect(recordAction(BEFORE, press({ vacancyId: '7', kind: 'applied' }))).resolves.toEqual({ ...BEFORE, failed: true });
+    await expect(recordAction(BEFORE, press({ vacancy_id: '7', kind: 'applied' }))).resolves.toEqual({ ...BEFORE, failed: true });
     expect(revalidatePath).not.toHaveBeenCalled();
   });
 
   it.each([
-    ['an unknown choice', { vacancyId: '7', kind: 'maybe' }],
-    ['a vacancy that is no number', { vacancyId: 'seven', kind: 'applied' }],
-    ['an unknown channel', { vacancyId: '7', kind: 'applied', channel: 'ats' }],
-    ['a profile that is no number', { vacancyId: '7', kind: 'applied', profileId: 'lead' }]
+    ['an unknown choice', { vacancy_id: '7', kind: 'maybe' }],
+    ['a vacancy that is no number', { vacancy_id: 'seven', kind: 'applied' }],
+    ['an unknown channel', { vacancy_id: '7', kind: 'applied', channel: 'ats' }],
+    ['a profile that is no number', { vacancy_id: '7', kind: 'applied', profile_id: 'lead' }]
   ])('sends nothing for %s', async (_case, fields) => {
     await expect(recordAction(BEFORE, press(fields))).resolves.toEqual({ ...BEFORE, failed: true });
     expect(vacanciesAPI.recordAction).not.toHaveBeenCalled();
@@ -97,7 +97,7 @@ describe('recordAction', () => {
   it('does not swallow an error that is not about the API', async () => {
     vi.mocked(vacanciesAPI.recordAction).mockRejectedValue(new RangeError('bug'));
 
-    await expect(recordAction(BEFORE, press({ vacancyId: '7', kind: 'applied' }))).rejects.toThrow(RangeError);
+    await expect(recordAction(BEFORE, press({ vacancy_id: '7', kind: 'applied' }))).rejects.toThrow(RangeError);
   });
 });
 
@@ -118,13 +118,13 @@ describe('fillApplyFormAction', () => {
 
     vi.mocked(vacanciesAPI.fillApplyForm).mockResolvedValue(answer);
 
-    await expect(fillApplyFormAction(BEFORE, press({ vacancyId: '7', profileId: '3' }))).resolves.toEqual({ answer, error: null });
-    expect(vacanciesAPI.fillApplyForm).toHaveBeenCalledWith(7, { profileId: 3 });
+    await expect(fillApplyFormAction(BEFORE, press({ vacancy_id: '7', profile_id: '3' }))).resolves.toEqual({ answer, error: null });
+    expect(vacanciesAPI.fillApplyForm).toHaveBeenCalledWith(7, 3);
   });
 
   it.each([
-    ['no profile', { vacancyId: '7' }],
-    ['a vacancy id that is not a number', { vacancyId: 'seven', profileId: '3' }]
+    ['no profile', { vacancy_id: '7' }],
+    ['a vacancy id that is not a number', { vacancy_id: 'seven', profile_id: '3' }]
   ])('fails a request with %s without asking the API', async (_case, fields) => {
     await expect(fillApplyFormAction(BEFORE, press(fields))).resolves.toEqual({ answer: null, error: ApplyFormErrorEnum.FAILED });
     expect(vacanciesAPI.fillApplyForm).not.toHaveBeenCalled();
@@ -143,12 +143,12 @@ describe('fillApplyFormAction', () => {
   ])('tells the refusal %s (%s) as %s', async (apiCode, code, error) => {
     vi.mocked(vacanciesAPI.fillApplyForm).mockRejectedValue(new APIClientError(code, 'refused', undefined, apiCode));
 
-    await expect(fillApplyFormAction(BEFORE, press({ vacancyId: '7', profileId: '3' }))).resolves.toEqual({ answer: null, error });
+    await expect(fillApplyFormAction(BEFORE, press({ vacancy_id: '7', profile_id: '3' }))).resolves.toEqual({ answer: null, error });
   });
 
   it('lets a failure that is not of the API through', async () => {
     vi.mocked(vacanciesAPI.fillApplyForm).mockRejectedValue(new TypeError('bug'));
 
-    await expect(fillApplyFormAction(BEFORE, press({ vacancyId: '7', profileId: '3' }))).rejects.toThrow(TypeError);
+    await expect(fillApplyFormAction(BEFORE, press({ vacancy_id: '7', profile_id: '3' }))).rejects.toThrow(TypeError);
   });
 });

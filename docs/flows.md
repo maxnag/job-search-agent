@@ -239,7 +239,7 @@ sequenceDiagram
   Owner->>Web: Card of a vacancy → panel Apply
   Web->>API: GET /api/vacancies/:id (apply.profiles, apply.autofill)
   Owner->>Web: Fill in the form (not on a phone)
-  Web->>API: POST /api/vacancies/:id/apply-form { profileId }
+  Web->>API: POST /api/vacancies/:id/apply-form { profile_id }
   API->>Browser: New tab, own profile (APPLY_BROWSER_PROFILE_DIR)
   Browser->>Form: Open the posting form, or the career page and its embedded form
   API->>Form: Name, e-mail, phone, country, city, LinkedIn, GitHub, PDF of the current resume
