@@ -32,6 +32,7 @@ ranges, the lockfile holds the versions below. Peer compatibility was checked by
 | Tests | Vitest + `unplugin-swc` (`@swc/core`) | 5.1.1, 2.0.0 (1.16.22) | host |
 | Web tests | Testing Library (`react`, `dom`, `user-event`) + `jsdom`, the Vitest project `web` | 16.3.3, 10.4.2, 14.6.13 + 31.0.1 | host |
 | Lint / format | ESLint, `typescript-eslint`, Prettier | 10.15.0, 8.73.0, 3.10.1 | host |
+| Git hooks | husky: pre-commit → lint-staged, commit-msg → commitlint, post-checkout / post-merge / post-rewrite → `pnpm install` when the manifests changed | 9.1.7 | host |
 | Database | PostgreSQL + pgvector | `pgvector/pgvector:0.8.7-pg18` | Docker |
 | Redis | official image, AOF on | `redis:8.12.0` | Docker |
 | Log store / UI | Loki / Grafana | `grafana/loki:3.7.10` / `grafana/grafana:13.3.1` | Docker |

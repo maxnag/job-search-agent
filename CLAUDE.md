@@ -23,7 +23,7 @@ Job Search Agent collects vacancies from career pages and from job-alert e-mails
 
 ```bash
 docker compose up -d                   # postgres, redis, loki, grafana (http://localhost:3003)
-pnpm install                           # respects minimumReleaseAge (7 days)
+pnpm install                           # respects minimumReleaseAge (7 days); git hooks rerun it when a switch, pull or rebase changes the manifests
 pnpm db:migrate && pnpm db:migrate:test  # apply migrations to the dev and the test database
 pnpm db:seed                           # reference data and default llm_settings, idempotent; db:seed:dev — demo data
 # every command below: --help for its options and examples, needs neither the database nor Redis

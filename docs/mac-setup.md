@@ -81,8 +81,7 @@ Everything else — the ports, the keys, `WEB_API_URL` — comes from `.env`.
 
 ```bash
 pnpm mac:stop
-git pull
-pnpm install
+git pull           # a git hook runs pnpm install when the manifests changed
 pnpm db:migrate
 pnpm mac:start     # builds anew
 ```

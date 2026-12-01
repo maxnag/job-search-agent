@@ -1,0 +1,2 @@
+#!/bin/sh
+sh scripts/install-deps-if-changed.sh ORIG_HEAD HEAD
