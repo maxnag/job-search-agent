@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.15.4](https://github.com/maxnag/job-search-agent/compare/v0.15.3...v0.15.4) (2026-12-01)
+
+
+### Bug Fixes
+
+* send snake_case names in the input and answers of MCP tools ([#63](https://github.com/maxnag/job-search-agent/issues/63)) ([d391b96](https://github.com/maxnag/job-search-agent/commit/d391b9664d3223dd35b7aa1b13c113cafe53c258))
+
 ## [0.15.3](https://github.com/maxnag/job-search-agent/compare/v0.15.2...v0.15.3) (2026-12-01)
 
 
