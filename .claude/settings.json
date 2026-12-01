@@ -15,6 +15,9 @@
     "ask": ["Bash(ollama rm *)"],
     "defaultMode": "acceptEdits"
   },
+  "enableAllProjectMcpServers": true,
+  "enabledMcpjsonServers": ["jobs-db"],
   "language": "en-US",
+  "outputStyle": "Concise",
   "autoMemoryDirectory": "./docs/memory"
 }
