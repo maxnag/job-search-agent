@@ -14,6 +14,8 @@ paths:
       The migration that creates a table ends with
       `CREATE TRIGGER <table>_set_dt_update BEFORE UPDATE ON <table> FOR EACH ROW EXECUTE FUNCTION set_dt_update();`
 - [ ] Raw SQL only through the `sql` template (`sql.identifier()` for names)
+- [ ] A JSONB column stores snake_case keys at every level; a domain type is written and read through one pair of
+      helpers and an interface of the stored shape (`toStoredVacancyData` / `readVacancyData`, `IStoredVacancyData`)
 
 ## Migrations
 
@@ -24,6 +26,10 @@ paths:
 - [ ] What the schema cannot describe (extensions, functions, triggers) goes into
       `pnpm db:generate --custom --name <what-it-does>` — an empty SQL file in the same chain, written by hand
 - [ ] Migrations run only by `pnpm db:migrate`; the test database `job_agent_test` by `pnpm db:migrate:test`
+- [ ] A data migration touches only the rows still in the old shape, so a second run changes nothing; one that only
+      renames keys switches the `<table>_set_dt_update` trigger off and back on — it is not a change of the row. It
+      gets an e2e of its own in `packages/db/src/migrations/`, and before the working database it runs on a copy
+      restored from the dump
 
 ## Test database
 

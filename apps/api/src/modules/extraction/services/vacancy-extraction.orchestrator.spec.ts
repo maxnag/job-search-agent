@@ -139,7 +139,21 @@ describe('VacancyExtractionOrchestrator (unit)', () => {
       vacancy_work_mode: WorkModeEnum.HYBRID,
       vacancy_checked_at: expect.any(Date) as Date
     });
-    expect(values?.vacancy_data).toMatchObject({ title: 'Backend Developer', model: 'claude-haiku-5-5' });
+    expect(values?.vacancy_data).toEqual({
+      title: 'Backend Developer',
+      company: 'Northwind',
+      level: null,
+      country: 'IL',
+      city: 'Haifa',
+      work_mode: 'hybrid',
+      required_languages: [{ key: 'typescript', name: 'TypeScript', is_unknown: false }],
+      preferred_languages: [],
+      frameworks: [],
+      years_required: null,
+      hebrew: 'none',
+      summary: 'Builds the API.',
+      model: 'claude-haiku-5-5'
+    });
     expect(matching.matchVacancy).toHaveBeenCalledWith(
       expect.objectContaining({ vacancy_id: 7, vacancy_stage: VacancyStageEnum.EXTRACTED })
     );

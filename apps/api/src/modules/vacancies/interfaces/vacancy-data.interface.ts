@@ -27,7 +27,8 @@ export interface IVacancySkill {
 }
 
 /**
- * `vacancies.vacancy_data`: what the vacancy page says, normalized — the matching code reads it
+ * What the vacancy page says, normalized — the matching code reads it; `vacancy_data` stores it as
+ * `IStoredVacancyData`
  */
 export interface IVacancyData {
   /**
