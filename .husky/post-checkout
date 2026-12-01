@@ -1,0 +1,2 @@
+[ "$3" = "1" ] || exit 0
+sh scripts/install-deps-if-changed.sh "$1" "$2"

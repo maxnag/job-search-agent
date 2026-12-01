@@ -1,0 +1,2 @@
+[ "$1" = "rebase" ] || exit 0
+sh scripts/install-deps-if-changed.sh ORIG_HEAD HEAD
