@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.15.1](https://github.com/maxnag/job-search-agent/compare/v0.15.0...v0.15.1) (2026-12-01)
+
+
+### Bug Fixes
+
+* **deps:** update cross-spawn to 7.1.2 for GHSA-ghv9-86vm-4v8m ([#54](https://github.com/maxnag/job-search-agent/issues/54)) ([00209cc](https://github.com/maxnag/job-search-agent/commit/00209cccb827093f9d7d6ee02126cb296edfe209))
+
 ## [0.15.0](https://github.com/maxnag/job-search-agent/compare/v0.14.0...v0.15.0) (2026-11-29)
 
 
