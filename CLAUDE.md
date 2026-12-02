@@ -2,8 +2,8 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-> **Last synced commit:** `9fdbb09` (release 0.15.5)
-> Run `git log 9fdbb09..HEAD --stat` to see what changed since this doc was last updated.
+> **Last synced commit:** `45eaef9` (PR title check and secret scan)
+> Run `git log 45eaef9..HEAD --stat` to see what changed since this doc was last updated.
 > Plus run `git status --short` and also include these changes when docs update.
 > Keep this file under 200 lines — detail belongs in `docs/`, `.claude/rules/` (path-scoped) or a skill.
 
@@ -48,14 +48,16 @@ pnpm test                              # Vitest unit tests; env from .env.exampl
 pnpm test:e2e                          # repositories against job_agent_test (db:migrate:test first)
 npx playwright install chromium        # once per machine; no build for the Linux → RENDER_BROWSER_CHANNEL=chrome
 ollama pull qwen3.8:27b-mlx            # Mac only, then LLM_PROVIDER=ollama
+brew install gitleaks                  # once per machine that commits: pre-commit blocks the commit without it
 ```
 
 **Checks before a PR** (`pr-ready`): the scripts above, in order — `lint:fix`, `prettier:fix`, `typecheck`, `build`,
 `test`. Never `test:e2e` or anything that touches real sites, Gmail, Telegram or Ollama.
 
-**Releases:** the `commit-msg` hook (commitlint) rejects a subject that is not a Conventional Commit. Merging the
-release PR of release-please bumps every `package.json` and tags `vX.Y.Z`; no image is built — the project runs only
-on the owner's machine (ADR-024).
+**Releases:** the `commit-msg` hook (commitlint) rejects a subject that is not a Conventional Commit, the CI job
+`pr-title` a pull request title that is not one — the squash commit takes the title. Merging the release PR of
+release-please bumps every `package.json` and tags `vX.Y.Z`; no image is built — the project runs only on the
+owner's machine (ADR-024).
 
 ## Architecture
 

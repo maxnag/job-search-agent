@@ -32,7 +32,8 @@ ranges, the lockfile holds the versions below. Peer compatibility was checked by
 | Tests | Vitest + `unplugin-swc` (`@swc/core`) | 5.1.1, 2.0.0 (1.16.22) | host |
 | Web tests | Testing Library (`react`, `dom`, `user-event`) + `jsdom`, the Vitest project `web` | 16.3.3, 10.4.2, 14.6.13 + 31.0.1 | host |
 | Lint / format | ESLint, `typescript-eslint`, Prettier | 10.15.0, 8.73.0, 3.10.1 | host |
-| Git hooks | husky: pre-commit → lint-staged, commit-msg → commitlint, post-checkout / post-merge / post-rewrite → `pnpm install` when the manifests changed | 9.1.7 | host |
+| Git hooks | husky: pre-commit → gitleaks, then lint-staged, commit-msg → commitlint, post-checkout / post-merge / post-rewrite → `pnpm install` when the manifests changed | 9.1.7 | host |
+| Secret scan | gitleaks: the staged files in pre-commit (blocks the commit when gitleaks is missing), the whole history in CI; `.gitleaksignore` lists reviewed false positives by fingerprint | 8.30.1 | host, CI |
 | Database | PostgreSQL + pgvector | `pgvector/pgvector:0.8.7-pg18` | Docker |
 | Redis | official image, AOF on | `redis:8.12.0` | Docker |
 | Log store / UI | Loki / Grafana | `grafana/loki:3.7.10` / `grafana/grafana:13.3.1` | Docker |
@@ -58,6 +59,9 @@ ranges, the lockfile holds the versions below. Peer compatibility was checked by
   first. Its TypeScript resolves modules as a bundler (`@/` alias, no `.js` extension); `pnpm typecheck` runs
   `next typegen` before `tsc --noEmit`, so the route types exist. It reads `.env` through `--env-file-if-exists` and
   never exposes a variable to the browser (ADR-025)
+- **CI:** the pull request workflow has one required check `checks`, which collects `changes`, `build` (install,
+  audit, typecheck, lint, format, tests; skipped for docs-only changes), `pr-title` (Conventional Commits) and
+  `secrets` (gitleaks over the history); a change of the title reruns the workflow
 - **Build scripts:** pnpm runs install scripts only for the packages listed in `allowBuilds` (`pnpm-workspace.yaml`)
 - **Removed from scope:** RAG, embeddings, Qdrant, MySQL, `@nestjs/schedule`. RAG may return later for cover letters
   (pgvector + OpenAI `text-embedding-3-large`, `dimensions` 1536)
