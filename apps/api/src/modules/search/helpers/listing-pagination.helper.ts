@@ -242,7 +242,7 @@ function pageMarks(url: URL): Map<string, number> {
  *
  * @returns {number}
  */
-function currentNumber(key: string, current: ReadonlyMap<string, number>, linked: ReadonlyArray<ReadonlyMap<string, number>>): number {
+function currentNumber(key: string, current: ReadonlyMap<string, number>, linked: readonly ReadonlyMap<string, number>[]): number {
   const own = current.get(key);
 
   if (own !== undefined) {

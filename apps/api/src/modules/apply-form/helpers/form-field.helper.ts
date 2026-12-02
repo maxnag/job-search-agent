@@ -129,7 +129,7 @@ export async function selectSuggestion(
  *
  * @returns {IFormFillReport}
  */
-export function fillReport(results: ReadonlyArray<readonly [ApplyFormFieldEnum, boolean | null]>): IFormFillReport {
+export function fillReport(results: readonly (readonly [ApplyFormFieldEnum, boolean | null])[]): IFormFillReport {
   return {
     filled: results.filter(([, result]) => result === true).map(([field]) => field),
     missing: results.filter(([, result]) => result === false).map(([field]) => field)

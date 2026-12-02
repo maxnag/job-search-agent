@@ -2,8 +2,8 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-> **Last synced commit:** `61545ef` (release 0.15.4)
-> Run `git log 7645d31..HEAD --stat` to see what changed since this doc was last updated.
+> **Last synced commit:** `9fdbb09` (release 0.15.5)
+> Run `git log 9fdbb09..HEAD --stat` to see what changed since this doc was last updated.
 > Plus run `git status --short` and also include these changes when docs update.
 > Keep this file under 200 lines — detail belongs in `docs/`, `.claude/rules/` (path-scoped) or a skill.
 
@@ -93,6 +93,8 @@ apps/web/            Next.js web UI: server components call the API, the browser
 packages/shared/     shared enums and registries: queue, job and scheduler names, log constants
 packages/db/         Drizzle schema, SQL migrations, seeds, client
 packages/mcp/        MCP wiring: the stdio server factory, server names, tool answer helpers
+eslint/              shared ESLint rules, copied unchanged; the project's own rules go to eslint.config.mjs
+prettier/            shared Prettier options; the project's import groups go to prettier.config.mjs
 docker/              Postgres init, Loki config, Grafana provisioning and dashboard
 docker-compose.yml   postgres, redis, loki, grafana
 .github/             CI, release-please, dependabot
