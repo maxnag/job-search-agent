@@ -54,14 +54,12 @@ installed version live in `node_modules/next/dist/docs` — read them before wri
 
 ## Files and names
 
-- [ ] File names are kebab-case with the shared acronym rule (`a-p-i-status.tsx`);
-      a component is PascalCase, its props are a non-exported `I…Props` interface in the same file with `Readonly`
+- [ ] A component is PascalCase, its props are a non-exported `I…Props` interface in the same file with `Readonly`
       properties
 - [ ] Routes are folders of `src/app/[locale]/`; `page.tsx`, `layout.tsx`, `loading.tsx`, `error.tsx`,
       `not-found.tsx` keep the names Next expects
 - [ ] Imports use the `@/` alias for `src/`; relative imports carry no extension — the web resolves modules as a
       bundler, not as `nodenext`
-- [ ] JSDoc on every component, hook and exported function, by the shared code style
 
 ## Lists and forms
 

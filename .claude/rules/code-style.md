@@ -15,4 +15,4 @@ paths:
 
 - [ ] Queue names, job names, scheduler ids and Redis keys live in one registry in `packages/shared` — never a
       literal at the call site
-- [ ] Shared enums live in `packages/shared`; an enum one module uses lives in that module's `enums/`
+- [ ] The shared library of contracts is `packages/shared`
