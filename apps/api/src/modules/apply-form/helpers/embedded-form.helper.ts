@@ -7,7 +7,7 @@ import { ATSKindEnum } from '@job-agent/shared';
  *
  * @type {ReadonlyArray<readonly [ATSKindEnum, string]>}
  */
-const EMBEDDED_FORMS: ReadonlyArray<readonly [ATSKindEnum, string]> = [
+const EMBEDDED_FORMS: readonly (readonly [ATSKindEnum, string])[] = [
   [ATSKindEnum.COMEET, 'iframe[src*="comeet.co/jobs/"][src*="/apply"]'],
   [ATSKindEnum.GREENHOUSE, 'iframe#grnhse_iframe, iframe[src*="greenhouse.io/embed/job_app"]']
 ];

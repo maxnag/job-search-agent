@@ -13,7 +13,7 @@ const REFUSAL_STATUSES: ReadonlySet<number> = new Set([403, 429]);
  *
  * @type {ReadonlyArray<readonly [string, string]>}
  */
-const CHALLENGE_MARKERS: ReadonlyArray<readonly [string, string]> = [
+const CHALLENGE_MARKERS: readonly (readonly [string, string])[] = [
   ['_cf_chl_opt', 'Cloudflare challenge'],
   ['captcha-delivery.com', 'DataDome captcha'],
   ['px-captcha', 'PerimeterX captcha']

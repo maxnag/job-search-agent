@@ -148,7 +148,7 @@ export class ApplyFormPagesHarness {
    *
    * @var {Array<(form: IReceivedForm) => void>}
    */
-  private readonly waiting: Array<(form: IReceivedForm) => void> = [];
+  private readonly waiting: ((form: IReceivedForm) => void)[] = [];
 
   /**
    * Start the browser

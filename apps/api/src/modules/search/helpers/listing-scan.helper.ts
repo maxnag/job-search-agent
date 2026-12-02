@@ -96,7 +96,7 @@ const UNKNOWN_COUNTRY = '';
  *
  * @returns {VacancyRowType | undefined}
  */
-function sameVacancy(rows: ReadonlyArray<VacancyRowType> | undefined, country: string): VacancyRowType | undefined {
+function sameVacancy(rows: readonly VacancyRowType[] | undefined, country: string): VacancyRowType | undefined {
   const unknown = rows?.find(row => row.vacancy_dedup_country === UNKNOWN_COUNTRY);
 
   if (country === UNKNOWN_COUNTRY) {
