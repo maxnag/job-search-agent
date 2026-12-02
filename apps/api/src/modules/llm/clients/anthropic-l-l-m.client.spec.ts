@@ -11,7 +11,18 @@ const sdk = vi.hoisted(() => ({ create: vi.fn(), retrieve: vi.fn(), options: vi.
 
 vi.mock('@anthropic-ai/sdk', () => ({
   default: class {
+    /**
+     * Fake Messages API
+     *
+     * @var {object}
+     */
     messages = { create: sdk.create };
+
+    /**
+     * Fake Models API
+     *
+     * @var {object}
+     */
     models = { retrieve: sdk.retrieve };
 
     constructor(options: unknown) {

@@ -75,7 +75,7 @@ describe('normalizeResumeSkills', () => {
   it('takes the kind of a known skill from the dictionary, not from the LLM', () => {
     const skills = normalizeResumeSkills(extraction({ positions: [], claimed_skills: [{ name: 'PHP', kind: SkillKindEnum.TOOL }] }), NOW);
 
-    expect(skills[0]?.kind).toBe(SkillKindEnum.PROGRAMMING_LANGUAGE);
+    expect(skills[0]?.kind).toBe('programming_language');
   });
 
   it('keeps the LLM kind and the unknown flag for a skill the dictionary lacks', () => {

@@ -439,7 +439,7 @@ describe('JobMailReadOrchestrator (unit)', () => {
 
       const preview = await subjectUnderTest.preview();
 
-      expect(preview.messages[0]?.kind).toBe(JobMailKindEnum.JOB_ALERT);
+      expect(preview.messages[0]?.kind).toBe('job_alert');
     });
   });
 });

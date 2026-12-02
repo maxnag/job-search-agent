@@ -2,7 +2,9 @@ import { VacancyStageEnum } from '@job-agent/shared';
 
 import { vacancyDedupKey } from '../../vacancies/helpers/vacancy-key.helper.js';
 import type { IListingScanPlan, IVacancyUpdate } from '../../vacancies/interfaces/listing-scan-plan.interface.js';
-import type { VacancyInsertType, VacancyRowType, VacancyUpdateType } from '../../vacancies/interfaces/vacancy-row.interface.js';
+import type { VacancyInsertType } from '../../vacancies/interfaces/vacancy-insert.interface.js';
+import type { VacancyRowType } from '../../vacancies/interfaces/vacancy-row.interface.js';
+import type { VacancyUpdateType } from '../../vacancies/interfaces/vacancy-update.interface.js';
 import type { IListingScanRequest } from '../interfaces/listing-scan-request.interface.js';
 import type { IScreenedPosition } from '../interfaces/screened-position.interface.js';
 

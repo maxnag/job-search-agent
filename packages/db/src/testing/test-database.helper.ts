@@ -2,7 +2,8 @@ import { getTableName, sql } from 'drizzle-orm';
 import type { PgTable } from 'drizzle-orm/pg-core';
 
 import { createDatabaseConnection } from '../client.js';
-import type { DatabaseExecutor, IDatabaseConnection } from '../interfaces/database-connection.interface.js';
+import type { IDatabaseConnection } from '../interfaces/database-connection.interface.js';
+import type { DatabaseExecutor } from '../interfaces/database-executor.interface.js';
 
 /**
  * Suffix every database an e2e test may write to ends with

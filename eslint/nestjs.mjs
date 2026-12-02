@@ -1,5 +1,5 @@
 import { within } from './files.mjs';
-import { numberCast, tooManyParams } from './restrictions.mjs';
+import { numberCast, promiseConstructor, tooManyParams } from './restrictions.mjs';
 
 const DECORATED = ':not(:has(> :has(> Decorator)))';
 
@@ -17,7 +17,7 @@ export default function nestjs({ dir = '.' } = {}) {
     {
       files: within(dir, ['**/controllers/**/*.ts', '**/*.controller.ts']),
       ignores: ['**/*.{spec,e2e-spec}.ts'],
-      rules: { 'no-restricted-syntax': ['error', ...handlers, numberCast] }
+      rules: { 'no-restricted-syntax': ['error', ...handlers, numberCast, promiseConstructor] }
     }
   ];
 }

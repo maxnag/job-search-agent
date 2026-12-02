@@ -10,7 +10,8 @@ import type { IReportMatch, IReportVacancy } from '../../report/interfaces/vacan
 import { VacancyReportRepository } from '../../report/repositories/vacancy-report.repository.js';
 import { READ_ONLY_TOOL, UNTRUSTED_TEXT_NOTE } from '../helpers/jobs-db-tool.constants.js';
 import { capRows, limitInput, sinceDaysInput, totalOutput } from '../helpers/jobs-db-tool.helper.js';
-import type { IJobsDBTool, IToolAnswer, IToolRunner } from '../interfaces/jobs-db-tool.interface.js';
+import type { IJobsDBTool, IToolAnswer } from '../interfaces/jobs-db-tool.interface.js';
+import type { IToolRunner } from '../interfaces/tool-runner.interface.js';
 
 /**
  * Name of the tool

@@ -1,18 +1,6 @@
-import type { NodePgDatabase, NodePgQueryResultHKT } from 'drizzle-orm/node-postgres';
-import type { PgDatabase } from 'drizzle-orm/pg-core';
 import type { Pool } from 'pg';
 
-import type * as schema from '../schema/index.js';
-
-/**
- * Drizzle database bound to the project schema
- */
-export type Database = NodePgDatabase<typeof schema>;
-
-/**
- * Anything that runs queries against the project schema: the database or a transaction
- */
-export type DatabaseExecutor = PgDatabase<NodePgQueryResultHKT, typeof schema>;
+import type { Database } from './database.interface.js';
 
 /**
  * Options of a database connection

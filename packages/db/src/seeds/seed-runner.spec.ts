@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { Database, DatabaseExecutor } from '../interfaces/database-connection.interface.js';
+import type { DatabaseExecutor } from '../interfaces/database-executor.interface.js';
+import type { Database } from '../interfaces/database.interface.js';
 import { runSeeds } from './seed-runner.js';
 import type { ISeedSet } from './seed-set.interface.js';
 

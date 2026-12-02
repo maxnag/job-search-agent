@@ -7,7 +7,8 @@ import { VacancyActionKindEnum } from '@job-agent/shared';
 import { VacancyActionService } from '../../notify/services/vacancy-action.service.js';
 import { JobsDBErrorCodeEnum } from '../enums/jobs-db-error-code.enum.js';
 import { JobsDBToolError } from '../errors/jobs-db-tool.error.js';
-import type { IJobsDBTool, IToolAnswer, IToolRunner } from '../interfaces/jobs-db-tool.interface.js';
+import type { IJobsDBTool, IToolAnswer } from '../interfaces/jobs-db-tool.interface.js';
+import type { IToolRunner } from '../interfaces/tool-runner.interface.js';
 import { JobsDBRepository } from '../repositories/jobs-db.repository.js';
 
 /**

@@ -138,7 +138,7 @@ describe('VacancyActions', () => {
       });
       expect(sent()?.get('vacancy_id')).toBe('7');
       expect(sent()?.get('kind')).toBe('applied');
-      expect(sent()?.get('channel')).toBe(ApplicationChannelEnum.EMAIL);
+      expect(sent()?.get('channel')).toBe('email');
       expect(sent()?.get('profile_id')).toBe('');
     });
 
@@ -174,7 +174,7 @@ describe('VacancyActions', () => {
         expect(recordAction).toHaveBeenCalledTimes(1);
       });
       expect(sent()?.get('profile_id')).toBe('2');
-      expect(sent()?.get('channel')).toBe(ApplicationChannelEnum.LINKEDIN);
+      expect(sent()?.get('channel')).toBe('linkedin');
     });
 
     it('stores nothing when the window is cancelled', async () => {

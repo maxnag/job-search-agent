@@ -8,7 +8,7 @@ import { ATSKindEnum, SourceCandidateStatusEnum } from '@job-agent/shared';
 import { testDatabaseProvider } from '../../../../test/test-database.provider.js';
 import { insertSource } from '../../../../test/vacancy-fixtures.js';
 import { DatabaseService } from '../../database/services/database.service.js';
-import type { SourceCandidateInsertType } from '../interfaces/source-candidate-row.interface.js';
+import type { SourceCandidateInsertType } from '../interfaces/source-candidate-insert.interface.js';
 import { SourceCandidateRepository } from './source-candidate.repository.js';
 
 /**

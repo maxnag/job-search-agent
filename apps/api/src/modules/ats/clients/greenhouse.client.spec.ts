@@ -3,7 +3,7 @@ import { Logger } from '@nestjs/common';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { ATSKindEnum, SourceFetchModeEnum } from '@job-agent/shared';
+import { SourceFetchModeEnum } from '@job-agent/shared';
 
 import { CrawlPaceEnum } from '../../crawler/enums/crawl-pace.enum.js';
 import { CrawlerService } from '../../crawler/services/crawler.service.js';
@@ -60,7 +60,7 @@ describe('GreenhouseClient (unit)', () => {
 
   it('should be defined', () => {
     expect(subjectUnderTest).toBeDefined();
-    expect(subjectUnderTest.kind).toBe(ATSKindEnum.GREENHOUSE);
+    expect(subjectUnderTest.kind).toBe('greenhouse');
   });
 
   describe('listPositions', () => {

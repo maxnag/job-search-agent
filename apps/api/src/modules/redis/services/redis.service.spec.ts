@@ -9,14 +9,34 @@ const redis = vi.hoisted(() => ({ ping: vi.fn(), quit: vi.fn(), disconnect: vi.f
 
 vi.mock('ioredis', () => ({
   Redis: class {
+    /**
+     * Fake `ping`
+     *
+     * @var {Mock}
+     */
     ping = redis.ping;
-    quit = redis.quit;
-    disconnect = redis.disconnect;
-    on = redis.on;
 
     /**
+     * Fake `quit`
      *
+     * @var {Mock}
      */
+    quit = redis.quit;
+
+    /**
+     * Fake `disconnect`
+     *
+     * @var {Mock}
+     */
+    disconnect = redis.disconnect;
+
+    /**
+     * Fake `on`
+     *
+     * @var {Mock}
+     */
+    on = redis.on;
+
     /**
      * Status of the fake connection
      *

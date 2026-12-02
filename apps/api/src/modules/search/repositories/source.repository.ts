@@ -5,7 +5,8 @@ import { sources } from '@job-agent/db';
 import { SourceFetchModeEnum, SourceStatusEnum } from '@job-agent/shared';
 
 import { DatabaseService } from '../../database/services/database.service.js';
-import type { SourceInsertType, SourceRowType } from '../interfaces/source-row.interface.js';
+import type { SourceInsertType } from '../interfaces/source-insert.interface.js';
+import type { SourceRowType } from '../interfaces/source-row.interface.js';
 
 /**
  * Data access of the career pages

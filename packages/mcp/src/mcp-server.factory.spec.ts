@@ -9,8 +9,18 @@ const mcp = vi.hoisted(() => ({ info: vi.fn(), connect: vi.fn(), close: vi.fn(),
 
 vi.mock('@modelcontextprotocol/sdk/server/mcp.js', () => ({
   McpServer: class {
+    /**
+     * Fake `connect`
+     *
+     * @var {Mock}
+     */
     connect = mcp.connect;
 
+    /**
+     * Fake `close`
+     *
+     * @var {Mock}
+     */
     close = mcp.close;
 
     constructor(info: unknown) {

@@ -59,7 +59,7 @@ describe('SourceCandidateService (unit)', () => {
 
   describe('decide', () => {
     it('adds the board as an ATS source by its canonical link and queues its first scan', async () => {
-      await expect(subjectUnderTest.decide(5, SourceCandidateDecisionEnum.ADD)).resolves.toBe(SourceCandidateStatusEnum.ADDED);
+      await expect(subjectUnderTest.decide(5, SourceCandidateDecisionEnum.ADD)).resolves.toBe('added');
 
       expect(sources.create).toHaveBeenCalledWith({
         source_url: BOARD_URL,
@@ -91,7 +91,7 @@ describe('SourceCandidateService (unit)', () => {
     });
 
     it('ignores the board without a source', async () => {
-      await expect(subjectUnderTest.decide(5, SourceCandidateDecisionEnum.IGNORE)).resolves.toBe(SourceCandidateStatusEnum.IGNORED);
+      await expect(subjectUnderTest.decide(5, SourceCandidateDecisionEnum.IGNORE)).resolves.toBe('ignored');
 
       expect(candidates.markDecided).toHaveBeenCalledWith(5, SourceCandidateStatusEnum.IGNORED, null);
       expect(sources.create).not.toHaveBeenCalled();
@@ -101,7 +101,7 @@ describe('SourceCandidateService (unit)', () => {
     it('lets an ignored board be added after all', async () => {
       candidates.findOne.mockResolvedValue({ ...CANDIDATE, source_candidate_status: SourceCandidateStatusEnum.IGNORED });
 
-      await expect(subjectUnderTest.decide(5, SourceCandidateDecisionEnum.ADD)).resolves.toBe(SourceCandidateStatusEnum.ADDED);
+      await expect(subjectUnderTest.decide(5, SourceCandidateDecisionEnum.ADD)).resolves.toBe('added');
       expect(scans.queueScan).toHaveBeenCalledWith(31);
     });
 
@@ -110,7 +110,7 @@ describe('SourceCandidateService (unit)', () => {
       async decision => {
         candidates.findOne.mockResolvedValue({ ...CANDIDATE, source_candidate_status: SourceCandidateStatusEnum.ADDED, source_id: 31 });
 
-        await expect(subjectUnderTest.decide(5, decision)).resolves.toBe(SourceCandidateStatusEnum.ADDED);
+        await expect(subjectUnderTest.decide(5, decision)).resolves.toBe('added');
         expect(candidates.markDecided).not.toHaveBeenCalled();
         expect(sources.create).not.toHaveBeenCalled();
         expect(scans.queueScan).not.toHaveBeenCalled();

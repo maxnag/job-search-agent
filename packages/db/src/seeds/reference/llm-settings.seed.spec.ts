@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { LLMProviderEnum, LLMStepEnum } from '@job-agent/shared';
 
-import type { DatabaseExecutor } from '../../interfaces/database-connection.interface.js';
+import type { DatabaseExecutor } from '../../interfaces/database-executor.interface.js';
 import { llmSettings } from '../../schema/llm-settings.table.js';
 import { llmSettingsSeed } from './llm-settings.seed.js';
 

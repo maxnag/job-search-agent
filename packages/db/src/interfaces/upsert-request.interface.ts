@@ -1,6 +1,6 @@
 import type { PgColumn, PgInsertValue, PgTable } from 'drizzle-orm/pg-core';
 
-import type { DatabaseExecutor } from './database-connection.interface.js';
+import type { DatabaseExecutor } from './database-executor.interface.js';
 
 /**
  * Rows to insert or update by their natural key

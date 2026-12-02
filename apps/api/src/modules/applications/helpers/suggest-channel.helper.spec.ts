@@ -1,7 +1,5 @@
 import { describe, expect, it } from 'vitest';
 
-import { ApplicationChannelEnum } from '@job-agent/shared';
-
 import { suggestChannel } from './suggest-channel.helper.js';
 
 describe('suggestChannel', () => {
@@ -10,7 +8,7 @@ describe('suggestChannel', () => {
     ['a subdomain of LinkedIn', 'https://www.linkedin.com/jobs/view/7'],
     ['a country host of LinkedIn in capitals', 'https://IL.LinkedIn.com/jobs/view/7']
   ])('suggests linkedin for %s', (_case, url) => {
-    expect(suggestChannel(url)).toBe(ApplicationChannelEnum.LINKEDIN);
+    expect(suggestChannel(url)).toBe('linkedin');
   });
 
   it.each([
@@ -25,7 +23,7 @@ describe('suggestChannel', () => {
     ['Indeed', 'https://il.indeed.com/viewjob?jk=7'],
     ['Glassdoor', 'https://www.glassdoor.com/job-listing/7']
   ])('suggests platform for %s', (_case, url) => {
-    expect(suggestChannel(url)).toBe(ApplicationChannelEnum.PLATFORM);
+    expect(suggestChannel(url)).toBe('platform');
   });
 
   it.each([
@@ -35,6 +33,6 @@ describe('suggestChannel', () => {
     ['a platform name in the path only', 'https://careers.example.com/linkedin.com/7'],
     ['an address that is no URL', 'not a link']
   ])('suggests form for %s', (_case, url) => {
-    expect(suggestChannel(url)).toBe(ApplicationChannelEnum.FORM);
+    expect(suggestChannel(url)).toBe('form');
   });
 });

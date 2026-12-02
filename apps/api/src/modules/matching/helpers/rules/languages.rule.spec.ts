@@ -58,7 +58,7 @@ describe('languagesRule', () => {
   });
 
   it('judges by the required languages only when there are some, a matching preferred one aside', () => {
-    expect(languagesRule(asking([JAVA], [TYPESCRIPT]), RESUME).effect).toBe(VacancyMatchVerdictEnum.NO_FIT);
+    expect(languagesRule(asking([JAVA], [TYPESCRIPT]), RESUME).effect).toBe('no_fit');
   });
 
   it('judges by the preferred languages when none is required', () => {
@@ -66,7 +66,7 @@ describe('languagesRule', () => {
       effect: VacancyMatchVerdictEnum.FIT,
       message: 'matches TypeScript'
     });
-    expect(languagesRule(asking([], [JAVA]), RESUME).effect).toBe(VacancyMatchVerdictEnum.NO_FIT);
+    expect(languagesRule(asking([], [JAVA]), RESUME).effect).toBe('no_fit');
   });
 
   it('is almost when the vacancy names no programming language', () => {

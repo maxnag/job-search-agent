@@ -3,8 +3,6 @@ import { ConfigService } from '@nestjs/config';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { SourceFetchModeEnum } from '@job-agent/shared';
-
 import { createConfigMock } from '../../../../test/config-service.mock.js';
 import { CrawlErrorCodeEnum } from '../enums/crawl-error-code.enum.js';
 import { CrawlError } from '../errors/crawl.error.js';
@@ -19,6 +17,11 @@ const undici = vi.hoisted(() => ({ fetch: vi.fn<typeof fetch>(), close: vi.fn(),
 vi.mock('undici', () => ({
   fetch: undici.fetch,
   Agent: class {
+    /**
+     * Fake `close`
+     *
+     * @var {Mock}
+     */
     close = undici.close;
 
     constructor(options: unknown) {
@@ -67,7 +70,7 @@ describe('HTMLPageFetcher (unit)', () => {
 
   it('should be defined and serve the html mode', () => {
     expect(subjectUnderTest).toBeDefined();
-    expect(subjectUnderTest.mode).toBe(SourceFetchModeEnum.HTML);
+    expect(subjectUnderTest.mode).toBe('html');
   });
 
   it('requests the page as a browser, without following redirects itself, and returns it', async () => {

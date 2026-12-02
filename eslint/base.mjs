@@ -7,7 +7,8 @@ import sonarjs from 'eslint-plugin-sonarjs';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
-import { numberCast, tooManyParams } from './restrictions.mjs';
+import core from './core.mjs';
+import { enumExpectation, numberCast, promiseConstructor, tooManyParams } from './restrictions.mjs';
 
 const IGNORES = ['**/dist/**', '**/coverage/**', '**/node_modules/**', '**/migrations/**'];
 
@@ -30,6 +31,8 @@ export default function base({ rootDir, ignores = [] }) {
     jsdoc.configs['flat/recommended-typescript'],
     prettierRecommended,
     {
+      plugins: { core },
+      linterOptions: { noInlineConfig: true },
       languageOptions: {
         globals: { ...globals.node },
         parserOptions: { projectService: true, tsconfigRootDir: rootDir }
@@ -55,7 +58,15 @@ export default function base({ rootDir, ignores = [] }) {
           { blankLine: 'any', prev: ['const', 'let'], next: ['const', 'let'] },
           { blankLine: 'always', prev: ['if', 'for', 'while', 'do', 'switch', 'try'], next: '*' }
         ],
-        'no-restricted-syntax': ['error', ...tooManyParams, numberCast],
+        'no-restricted-syntax': ['error', ...tooManyParams, numberCast, promiseConstructor],
+
+        'core/dto-name': 'error',
+        'core/file-name': 'error',
+        'core/no-forbidden-locale': 'error',
+        'core/no-ticket': 'error',
+        'core/one-enum': 'error',
+        'core/one-export': 'error',
+        'core/only-jsdoc': 'error',
 
         '@typescript-eslint/no-explicit-any': 'error',
         '@typescript-eslint/no-floating-promises': 'error',
@@ -69,7 +80,8 @@ export default function base({ rootDir, ignores = [] }) {
         '@typescript-eslint/naming-convention': [
           'error',
           { selector: 'interface', format: ['PascalCase'], prefix: ['I'] },
-          { selector: 'enum', format: ['PascalCase'], suffix: ['Enum'] }
+          { selector: 'enum', format: ['PascalCase'], suffix: ['Enum'] },
+          { selector: 'enumMember', format: ['UPPER_CASE'] }
         ],
         '@typescript-eslint/adjacent-overload-signatures': 'error',
         '@typescript-eslint/array-type': 'error',
@@ -103,7 +115,11 @@ export default function base({ rootDir, ignores = [] }) {
 
         'jsdoc/require-jsdoc': [
           'error',
-          { require: { ClassDeclaration: true, MethodDefinition: true, FunctionDeclaration: true }, checkConstructors: false }
+          {
+            require: { ClassDeclaration: true, MethodDefinition: true, FunctionDeclaration: true },
+            contexts: ['PropertyDefinition'],
+            checkConstructors: false
+          }
         ],
         'jsdoc/sort-tags': [
           'error',
@@ -142,7 +158,9 @@ export default function base({ rootDir, ignores = [] }) {
     {
       files: ['**/*.{spec,test}.{ts,tsx}', '**/*.e2e-spec.ts', '**/test/**/*.{ts,tsx}'],
       rules: {
-        'no-restricted-syntax': ['error', ...tooManyParams],
+        'no-restricted-syntax': ['error', ...tooManyParams, numberCast, promiseConstructor, enumExpectation],
+        'core/one-enum': 'off',
+        'core/one-export': 'off',
         '@typescript-eslint/no-empty-function': 'off',
         '@typescript-eslint/unbound-method': 'off'
       }
