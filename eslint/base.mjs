@@ -67,6 +67,8 @@ export default function base({ rootDir, ignores = [] }) {
         'core/one-enum': 'error',
         'core/one-export': 'error',
         'core/only-jsdoc': 'error',
+        'core/property-gap': 'error',
+        'core/property-jsdoc': 'error',
 
         '@typescript-eslint/no-explicit-any': 'error',
         '@typescript-eslint/no-floating-promises': 'error',
@@ -117,7 +119,7 @@ export default function base({ rootDir, ignores = [] }) {
           'error',
           {
             require: { ClassDeclaration: true, MethodDefinition: true, FunctionDeclaration: true },
-            contexts: ['PropertyDefinition'],
+
             checkConstructors: false
           }
         ],
@@ -161,6 +163,7 @@ export default function base({ rootDir, ignores = [] }) {
         'no-restricted-syntax': ['error', ...tooManyParams, numberCast, promiseConstructor, enumExpectation],
         'core/one-enum': 'off',
         'core/one-export': 'off',
+        'core/property-jsdoc': 'off',
         '@typescript-eslint/no-empty-function': 'off',
         '@typescript-eslint/unbound-method': 'off'
       }
