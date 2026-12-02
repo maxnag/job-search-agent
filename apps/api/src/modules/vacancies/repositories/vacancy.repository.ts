@@ -7,7 +7,8 @@ import { VacancyStageEnum } from '@job-agent/shared';
 import { DatabaseService } from '../../database/services/database.service.js';
 import type { IListedVacancy } from '../interfaces/listed-vacancy.interface.js';
 import type { IListingScanPlan, IListingScanResult } from '../interfaces/listing-scan-plan.interface.js';
-import type { VacancyRowType, VacancyUpdateType } from '../interfaces/vacancy-row.interface.js';
+import type { VacancyRowType } from '../interfaces/vacancy-row.interface.js';
+import type { VacancyUpdateType } from '../interfaces/vacancy-update.interface.js';
 
 /**
  * Data access of the vacancies

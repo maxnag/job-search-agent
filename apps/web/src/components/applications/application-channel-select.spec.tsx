@@ -54,7 +54,7 @@ describe('ApplicationChannelSelect', () => {
     const form = vi.mocked(setChannelAction).mock.calls[0]?.[1];
 
     expect(form?.get('application_id')).toBe('12');
-    expect(form?.get('channel')).toBe(ApplicationChannelEnum.EMAIL);
+    expect(form?.get('channel')).toBe('email');
   });
 
   it('says the channel was not saved when the server fails', async () => {

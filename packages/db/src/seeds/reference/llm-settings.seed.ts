@@ -1,6 +1,6 @@
 import { LLMProviderEnum, LLMStepEnum } from '@job-agent/shared';
 
-import type { DatabaseExecutor } from '../../interfaces/database-connection.interface.js';
+import type { DatabaseExecutor } from '../../interfaces/database-executor.interface.js';
 import { llmSettings } from '../../schema/llm-settings.table.js';
 import type { ISeedSet } from '../seed-set.interface.js';
 import { insertMissingRows } from '../upsert.helper.js';

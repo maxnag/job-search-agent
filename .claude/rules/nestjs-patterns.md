@@ -8,7 +8,7 @@ paths:
 
 ## Modules
 
-- [ ] Every feature module lives under `apps/api/src/modules/<module-name>/`
+- [ ] Modules live under `apps/api/src/modules/`
 - [ ] Besides the shared folders, a module may have `agents/` (its LLM agents) and `prompts/` (static prompt `.md`
       files)
 - [ ] Types shared by the app and the MCP servers live in `packages/shared`, never imported across apps

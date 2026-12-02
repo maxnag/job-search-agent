@@ -9,7 +9,7 @@ describe('APIClientError', () => {
     const error = new APIClientError(APIErrorCodeEnum.API_UNAVAILABLE, 'The API is not reachable for /health', cause);
 
     expect(error).toBeInstanceOf(Error);
-    expect(error.code).toBe(APIErrorCodeEnum.API_UNAVAILABLE);
+    expect(error.code).toBe('API_UNAVAILABLE');
     expect(error.message).toBe('The API is not reachable for /health');
     expect(error.cause).toBe(cause);
     expect(error.name).toBe('APIClientError');

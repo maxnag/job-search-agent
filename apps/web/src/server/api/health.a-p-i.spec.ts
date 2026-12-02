@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { APIErrorCodeEnum } from '../a-p-i-error-code.enum';
-import { APIHealthStatusEnum } from '../a-p-i-health-status.enum';
 import { healthAPI } from './health.a-p-i';
 
 vi.mock('next/server', () => ({ connection: vi.fn(async () => Promise.resolve()) }));
@@ -44,14 +43,14 @@ describe('healthAPI.status', () => {
   it('is OK when the API answers ok', async () => {
     fetchMock.mockResolvedValue(answer(200, { status: 'ok', checks: { postgres: 'up' } }));
 
-    await expect(healthAPI.status()).resolves.toBe(APIHealthStatusEnum.OK);
+    await expect(healthAPI.status()).resolves.toBe('OK');
     expect(warnSpy).not.toHaveBeenCalled();
   });
 
   it('is DEGRADED when the API answers 503 — it runs, a dependency does not', async () => {
     fetchMock.mockResolvedValue(answer(503, { status: 'error' }));
 
-    await expect(healthAPI.status()).resolves.toBe(APIHealthStatusEnum.DEGRADED);
+    await expect(healthAPI.status()).resolves.toBe('DEGRADED');
   });
 
   it.each([
@@ -60,14 +59,14 @@ describe('healthAPI.status', () => {
   ])('is DOWN when the API is %s, and warns with the code only', async (_case, error, code) => {
     fetchMock.mockRejectedValue(error);
 
-    await expect(healthAPI.status()).resolves.toBe(APIHealthStatusEnum.DOWN);
+    await expect(healthAPI.status()).resolves.toBe('DOWN');
     expect(warnSpy).toHaveBeenCalledWith({ message: 'API health check failed', code });
   });
 
   it('is DOWN when the API answers another error status', async () => {
     fetchMock.mockResolvedValue(answer(500, { status: 'error' }));
 
-    await expect(healthAPI.status()).resolves.toBe(APIHealthStatusEnum.DOWN);
+    await expect(healthAPI.status()).resolves.toBe('DOWN');
     expect(warnSpy).toHaveBeenCalledWith({ message: 'API health check failed', code: APIErrorCodeEnum.API_ERROR });
   });
 
@@ -77,7 +76,7 @@ describe('healthAPI.status', () => {
   ])('is DOWN when the answer has %s', async (_case, body) => {
     fetchMock.mockResolvedValue(answer(200, body));
 
-    await expect(healthAPI.status()).resolves.toBe(APIHealthStatusEnum.DOWN);
+    await expect(healthAPI.status()).resolves.toBe('DOWN');
     expect(warnSpy).toHaveBeenCalledWith({
       message: 'API health check failed',
       code: APIErrorCodeEnum.API_INVALID_ANSWER
@@ -87,7 +86,7 @@ describe('healthAPI.status', () => {
   it('is DOWN when the body is not JSON', async () => {
     fetchMock.mockResolvedValue(new Response('<html></html>', { status: 200 }));
 
-    await expect(healthAPI.status()).resolves.toBe(APIHealthStatusEnum.DOWN);
+    await expect(healthAPI.status()).resolves.toBe('DOWN');
   });
 
   it('does not swallow an error that is not about the API', async () => {

@@ -4,8 +4,6 @@ import { Test, type TestingModule } from '@nestjs/testing';
 import { type Route, chromium, errors } from 'playwright';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { SourceFetchModeEnum } from '@job-agent/shared';
-
 import { createConfigMock } from '../../../../test/config-service.mock.js';
 import { BrowserChannelEnum } from '../enums/browser-channel.enum.js';
 import { AddressGuardService } from '../services/address-guard.service.js';
@@ -136,7 +134,7 @@ describe('RenderedPageFetcher (unit)', () => {
 
   it('should be defined and serve the rendered mode', () => {
     expect(subjectUnderTest).toBeDefined();
-    expect(subjectUnderTest.mode).toBe(SourceFetchModeEnum.RENDERED);
+    expect(subjectUnderTest.mode).toBe('rendered');
   });
 
   describe('fetch', () => {

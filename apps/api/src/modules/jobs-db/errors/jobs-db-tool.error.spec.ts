@@ -9,7 +9,7 @@ describe('JobsDBToolError', () => {
 
     expect(error).toBeInstanceOf(Error);
     expect(error.name).toBe('JobsDBToolError');
-    expect(error.code).toBe(JobsDBErrorCodeEnum.VACANCY_NOT_FOUND);
+    expect(error.code).toBe('VACANCY_NOT_FOUND');
     expect(error.detail).toBe('There is no vacancy 999');
     expect(error.message).toBe('VACANCY_NOT_FOUND: There is no vacancy 999');
   });

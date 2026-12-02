@@ -7,7 +7,8 @@ import type { McpServer } from '@job-agent/mcp';
 
 import { JobsDBErrorCodeEnum } from '../enums/jobs-db-error-code.enum.js';
 import { JobsDBToolError } from '../errors/jobs-db-tool.error.js';
-import type { IJobsDBTool, IToolRunner } from '../interfaces/jobs-db-tool.interface.js';
+import type { IJobsDBTool } from '../interfaces/jobs-db-tool.interface.js';
+import type { IToolRunner } from '../interfaces/tool-runner.interface.js';
 import { FindVacanciesTool } from '../tools/find-vacancies.tool.js';
 import { GetVacancyTool } from '../tools/get-vacancy.tool.js';
 import { ListApplicationsTool } from '../tools/list-applications.tool.js';

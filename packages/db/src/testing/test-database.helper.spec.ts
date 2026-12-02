@@ -1,7 +1,7 @@
 import { PgDialect } from 'drizzle-orm/pg-core';
 import { describe, expect, it, vi } from 'vitest';
 
-import type { DatabaseExecutor } from '../interfaces/database-connection.interface.js';
+import type { DatabaseExecutor } from '../interfaces/database-executor.interface.js';
 import { llmSettings } from '../schema/llm-settings.table.js';
 import { profiles } from '../schema/profiles.table.js';
 import { TEST_DATABASE_SUFFIX, assertTestDatabaseURL, openTestDatabase, truncateTables } from './test-database.helper.js';

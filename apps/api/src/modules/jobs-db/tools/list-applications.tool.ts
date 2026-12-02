@@ -8,7 +8,8 @@ import { ApplicationChannelEnum, ApplicationStatusEnum, VacancyActionKindEnum, V
 import type { IEnv } from '../../../config/env.schema.js';
 import { READ_ONLY_TOOL, UNTRUSTED_TEXT_NOTE } from '../helpers/jobs-db-tool.constants.js';
 import { capRows, isoOrNull, limitInput, sinceDaysInput, totalOutput } from '../helpers/jobs-db-tool.helper.js';
-import type { IJobsDBTool, IToolAnswer, IToolRunner } from '../interfaces/jobs-db-tool.interface.js';
+import type { IJobsDBTool, IToolAnswer } from '../interfaces/jobs-db-tool.interface.js';
+import type { IToolRunner } from '../interfaces/tool-runner.interface.js';
 import { JobsDBRepository } from '../repositories/jobs-db.repository.js';
 
 /**

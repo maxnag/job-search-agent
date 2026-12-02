@@ -32,4 +32,3 @@ paths:
 
 - [ ] Anthropic is checked by `models.retrieve`, Ollama by `GET /api/tags`; an unreachable LLM never stops the
       application from starting — `/health` reports it
-- [ ] Never log a prompt or an answer that carries an e-mail body

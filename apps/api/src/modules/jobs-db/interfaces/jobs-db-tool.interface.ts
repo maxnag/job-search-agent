@@ -1,4 +1,6 @@
-import type { CallToolResult, McpServer } from '@job-agent/mcp';
+import type { McpServer } from '@job-agent/mcp';
+
+import type { IToolRunner } from './tool-runner.interface.js';
 
 /**
  * What a tool found: the data the client gets as `structuredContent` and a one-line summary of it
@@ -18,16 +20,6 @@ export interface IToolAnswer {
    */
   readonly summary: string;
 }
-
-/**
- * Runs the work of a tool and turns its outcome into the answer of the call: the data, or an error with a code
- *
- * @param {string} tool
- * @param {() => Promise<IToolAnswer>} work
- *
- * @returns {Promise<CallToolResult>}
- */
-export type IToolRunner = (tool: string, work: () => Promise<IToolAnswer>) => Promise<CallToolResult>;
 
 /**
  * A tool of the `jobs-db` server: registers itself with its schemas, its work run by the runner

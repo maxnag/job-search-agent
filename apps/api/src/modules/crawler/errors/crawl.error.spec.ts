@@ -10,7 +10,7 @@ describe('CrawlError', () => {
 
     expect(error.message).toBe('FETCH_FAILED: example.com');
     expect(error.name).toBe('CrawlError');
-    expect(error.code).toBe(CrawlErrorCodeEnum.FETCH_FAILED);
+    expect(error.code).toBe('FETCH_FAILED');
     expect(error.cause).toBe(cause);
   });
 

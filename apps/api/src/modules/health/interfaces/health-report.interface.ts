@@ -1,9 +1,6 @@
 import type { LLMProviderEnum, LLMStepEnum } from '@job-agent/shared';
 
-/**
- * State of one dependency
- */
-export type HealthStateType = 'up' | 'down';
+import type { HealthStateType } from './health-state.interface.js';
 
 /**
  * What `GET /health` shows in production: no details of the dependencies leave the process

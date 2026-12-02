@@ -3,9 +3,8 @@ import { Logger } from '@nestjs/common';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { ATSKindEnum, SourceFetchModeEnum, WorkModeEnum } from '@job-agent/shared';
+import { SourceFetchModeEnum, WorkModeEnum } from '@job-agent/shared';
 
-import { CrawlErrorCodeEnum } from '../../crawler/enums/crawl-error-code.enum.js';
 import { CrawlError } from '../../crawler/errors/crawl.error.js';
 import { CrawlerService } from '../../crawler/services/crawler.service.js';
 import { ComeetClient } from './comeet.client.js';
@@ -69,7 +68,7 @@ describe('ComeetClient (unit)', () => {
 
   it('should be defined', () => {
     expect(subjectUnderTest).toBeDefined();
-    expect(subjectUnderTest.kind).toBe(ATSKindEnum.COMEET);
+    expect(subjectUnderTest.kind).toBe('comeet');
   });
 
   describe('listPositions', () => {
@@ -139,7 +138,7 @@ describe('ComeetClient (unit)', () => {
       const error = await subjectUnderTest.listPositions('fabrikam/A1.00B').catch((caught: unknown) => caught);
 
       expect(error).toBeInstanceOf(CrawlError);
-      expect((error as CrawlError).code).toBe(CrawlErrorCodeEnum.FETCH_HTTP_ERROR);
+      expect((error as CrawlError).code).toBe('FETCH_HTTP_ERROR');
     });
 
     it('throws ATS_RESPONSE_INVALID when the positions are not a list', async () => {

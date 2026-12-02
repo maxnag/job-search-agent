@@ -6,7 +6,8 @@ import { DatabaseService } from '../../database/services/database.service.js';
 import { LLMClient } from '../../llm/clients/l-l-m.client.js';
 import { RedisService } from '../../redis/services/redis.service.js';
 import { withTimeout } from '../helpers/with-timeout.helper.js';
-import type { HealthStateType, IHealthReport, IHealthStatus } from '../interfaces/health-report.interface.js';
+import type { IHealthReport, IHealthStatus } from '../interfaces/health-report.interface.js';
+import type { HealthStateType } from '../interfaces/health-state.interface.js';
 
 /**
  * Checks Postgres, Redis and the LLM provider, each within the health-check timeout

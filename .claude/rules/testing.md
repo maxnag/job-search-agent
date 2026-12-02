@@ -10,13 +10,12 @@ paths:
 
 ## Unit tests
 
-- [ ] External services to mock here: Postgres, Redis, the LLM providers (Anthropic, Ollama), Gmail, Telegram,
-      Playwright; a module that creates its client itself (the Anthropic SDK, `ollama`, `unpdf`, `ioredis`) — `vi.mock()`
+- [ ] External services here: Postgres, Redis, the LLM providers (Anthropic, Ollama), Gmail, Telegram, Playwright;
+      modules that create their client themselves: the Anthropic SDK, `ollama`, `unpdf`, `ioredis`
 - [ ] Runner: Vitest with `unplugin-swc` (decorator metadata for Nest DI); the env comes from `.env.example` plus
       placeholders in `vitest.config.mts`
-- [ ] Mocks from `@golevelup/ts-vitest`; a mocked class is typed `DeepMocked<T>`
-- [ ] `ConfigService`: a real one with `get` spied — the helper `createConfigMock({ NODE_ENV: 'production' })`
-      in `apps/api/test/config-service.mock.ts`
+- [ ] A mocked class is typed `DeepMocked<T>`
+- [ ] `ConfigService`: the helper `createConfigMock({ NODE_ENV: 'production' })` in `apps/api/test/config-service.mock.ts`
 - [ ] Repositories are left out of the unit coverage (`**/repositories/**`): only e2e checks them
 
 ## E2E tests
@@ -50,6 +49,4 @@ pnpm test apps/api/src/modules/resume/helpers/experience.helper.spec.ts   # one 
 
 ## Before reporting tests done
 
-- [ ] `pnpm test:coverage` — the thresholds are checked only with coverage
-- [ ] `pnpm typecheck` covers the specs (each package's `tsconfig.json` includes them)
 - [ ] Coverage thresholds sit 2 points below the measured coverage, rounded down — raise them when coverage rises

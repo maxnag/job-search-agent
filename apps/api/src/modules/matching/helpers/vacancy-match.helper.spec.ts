@@ -71,7 +71,7 @@ describe('matchVacancy', () => {
   it('is a fit when no finding lowers it, with the findings that mark it', () => {
     const result = matchVacancy(FITTING, 'Northwind', PREFERENCES, RESUME);
 
-    expect(result.verdict).toBe(VacancyMatchVerdictEnum.FIT);
+    expect(result.verdict).toBe('fit');
     expect(result.reasons).toEqual([
       {
         rule: MatchRuleEnum.LANGUAGES,
@@ -85,7 +85,7 @@ describe('matchVacancy', () => {
   it('is almost when the worst finding is almost', () => {
     const result = matchVacancy({ ...FITTING, yearsRequired: 12 }, 'Northwind', PREFERENCES, RESUME);
 
-    expect(result.verdict).toBe(VacancyMatchVerdictEnum.ALMOST);
+    expect(result.verdict).toBe('almost');
   });
 
   it('is no fit when any finding is no fit, an almost one aside', () => {
@@ -96,27 +96,23 @@ describe('matchVacancy', () => {
       RESUME
     );
 
-    expect(result.verdict).toBe(VacancyMatchVerdictEnum.NO_FIT);
+    expect(result.verdict).toBe('no_fit');
     expect(result.reasons.map(reason => reason.rule)).toEqual([MatchRuleEnum.LANGUAGES, MatchRuleEnum.HEBREW, MatchRuleEnum.EXPERIENCE]);
   });
 
   it('keeps a fit when Hebrew is only an advantage', () => {
-    expect(matchVacancy({ ...FITTING, hebrew: HebrewRequirementEnum.ADVANTAGE }, 'Northwind', PREFERENCES, RESUME).verdict).toBe(
-      VacancyMatchVerdictEnum.FIT
-    );
+    expect(matchVacancy({ ...FITTING, hebrew: HebrewRequirementEnum.ADVANTAGE }, 'Northwind', PREFERENCES, RESUME).verdict).toBe('fit');
   });
 
   it('applies the listing rules to the extracted place, level and the given company', () => {
-    expect(matchVacancy({ ...FITTING, country: 'US' }, 'Northwind', PREFERENCES, RESUME).verdict).toBe(VacancyMatchVerdictEnum.NO_FIT);
-    expect(matchVacancy({ ...FITTING, level: SeniorityLevelEnum.MIDDLE }, 'Northwind', PREFERENCES, RESUME).verdict).toBe(
-      VacancyMatchVerdictEnum.NO_FIT
-    );
-    expect(matchVacancy(FITTING, 'Contoso', PREFERENCES, RESUME).verdict).toBe(VacancyMatchVerdictEnum.NO_FIT);
+    expect(matchVacancy({ ...FITTING, country: 'US' }, 'Northwind', PREFERENCES, RESUME).verdict).toBe('no_fit');
+    expect(matchVacancy({ ...FITTING, level: SeniorityLevelEnum.MIDDLE }, 'Northwind', PREFERENCES, RESUME).verdict).toBe('no_fit');
+    expect(matchVacancy(FITTING, 'Contoso', PREFERENCES, RESUME).verdict).toBe('no_fit');
   });
 
   it('does not judge the role again — the listing already did', () => {
     const preferences: ProfilePreferencesType = { ...PREFERENCES, role_families: [RoleFamilyEnum.QA] };
 
-    expect(matchVacancy(FITTING, 'Northwind', preferences, RESUME).verdict).toBe(VacancyMatchVerdictEnum.FIT);
+    expect(matchVacancy(FITTING, 'Northwind', preferences, RESUME).verdict).toBe('fit');
   });
 });

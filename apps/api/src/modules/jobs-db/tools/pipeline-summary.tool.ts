@@ -6,7 +6,8 @@ import { VacancyActionKindEnum, VacancyMatchVerdictEnum, VacancyStageEnum } from
 
 import { READ_ONLY_TOOL } from '../helpers/jobs-db-tool.constants.js';
 import { sinceDaysInput } from '../helpers/jobs-db-tool.helper.js';
-import type { IJobsDBTool, IToolAnswer, IToolRunner } from '../interfaces/jobs-db-tool.interface.js';
+import type { IJobsDBTool, IToolAnswer } from '../interfaces/jobs-db-tool.interface.js';
+import type { IToolRunner } from '../interfaces/tool-runner.interface.js';
 import { JobsDBRepository } from '../repositories/jobs-db.repository.js';
 
 /**

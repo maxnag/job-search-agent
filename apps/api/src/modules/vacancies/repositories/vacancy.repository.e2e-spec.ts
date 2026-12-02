@@ -47,7 +47,7 @@ describe('VacancyRepository (e2e)', () => {
 
     const closed = await repository.findOne(vacancy.vacancy_id);
 
-    expect(closed?.vacancy_stage).toBe(VacancyStageEnum.CLOSED);
+    expect(closed?.vacancy_stage).toBe('closed');
     expect(closed?.vacancy_closed_at).toBeInstanceOf(Date);
     await expect(repository.findOne(999)).resolves.toBeUndefined();
   });

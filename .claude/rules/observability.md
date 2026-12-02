@@ -2,8 +2,8 @@
 
 ## Levels here
 
-- `error`: a job failed after its last retry, Ollama down, a recipe broken and the agent could not repair it
-- `warn`: a retry, a rate limit hit, a site timeout, an LLM answer repaired by validation
+- `error`: Ollama down, a recipe broken and the agent could not repair it
+- `warn`: a site timeout, an LLM answer repaired by validation
 - `log`: a search run finished (N links), an e-mail classified, a card sent
 - `debug`: each browser step, each extracted field, queue ticks
 
@@ -19,8 +19,7 @@
 
 ## Personal data
 
-- [ ] A mail is identified by its `providerId`, a vacancy by its id — never a subject, a sender address, an OAuth
-      token or the Telegram bot token
+- [ ] A mail is identified by its `providerId`, a vacancy by its id
 - [ ] On a browser failure, save the screenshot and page snapshot to the local error folder (gitignored), and log only its path
 
 ## Job errors

@@ -3,8 +3,6 @@ import { ConfigService } from '@nestjs/config';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { JobMailProviderEnum } from '@job-agent/shared';
-
 import { createConfigMock } from '../../../../test/config-service.mock.js';
 import type { IEnv } from '../../../config/env.schema.js';
 import { IMAPJobMailProvider } from './i-m-a-p-job-mail.provider.js';
@@ -21,10 +19,39 @@ const imap = vi.hoisted(() => ({
 
 vi.mock('imapflow', () => ({
   ImapFlow: class {
+    /**
+     * Fake `connect`
+     *
+     * @var {Mock}
+     */
     connect = imap.connect;
+
+    /**
+     * Fake `mailboxOpen`
+     *
+     * @var {Mock}
+     */
     mailboxOpen = imap.mailboxOpen;
+
+    /**
+     * Fake `logout`
+     *
+     * @var {Mock}
+     */
     logout = imap.logout;
+
+    /**
+     * Fake `close`
+     *
+     * @var {Mock}
+     */
     close = imap.close;
+
+    /**
+     * Fake `on`
+     *
+     * @var {Mock}
+     */
     on = imap.on;
 
     constructor(options: unknown) {
@@ -83,7 +110,7 @@ describe('IMAPJobMailProvider (unit)', () => {
 
   it('should be defined', () => {
     expect(subjectUnderTest).toBeDefined();
-    expect(subjectUnderTest.provider).toBe(JobMailProviderEnum.IMAP);
+    expect(subjectUnderTest.provider).toBe('imap');
   });
 
   describe('isConfigured', () => {

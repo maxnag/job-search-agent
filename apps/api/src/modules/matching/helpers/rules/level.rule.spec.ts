@@ -39,7 +39,7 @@ describe('levelRule', () => {
   });
 
   it.each([SeniorityLevelEnum.INTERN, SeniorityLevelEnum.JUNIOR])('drops %s for a senior profile', value => {
-    expect(levelRule(level(value), atLeast(SeniorityLevelEnum.SENIOR))?.effect).toBe(VacancyMatchVerdictEnum.NO_FIT);
+    expect(levelRule(level(value), atLeast(SeniorityLevelEnum.SENIOR))?.effect).toBe('no_fit');
   });
 
   it.each([SeniorityLevelEnum.SENIOR, SeniorityLevelEnum.STAFF, SeniorityLevelEnum.PRINCIPAL])(

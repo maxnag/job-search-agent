@@ -1,4 +1,5 @@
-import type { VacancyInsertType, VacancyUpdateType } from './vacancy-row.interface.js';
+import type { VacancyInsertType } from './vacancy-insert.interface.js';
+import type { VacancyUpdateType } from './vacancy-update.interface.js';
 
 /**
  * A change of one known vacancy decided by a scan

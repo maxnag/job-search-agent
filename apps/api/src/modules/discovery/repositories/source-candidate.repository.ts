@@ -5,7 +5,8 @@ import { sourceCandidates } from '@job-agent/db';
 import { SourceCandidateStatusEnum } from '@job-agent/shared';
 
 import { DatabaseService } from '../../database/services/database.service.js';
-import type { SourceCandidateInsertType, SourceCandidateRowType } from '../interfaces/source-candidate-row.interface.js';
+import type { SourceCandidateInsertType } from '../interfaces/source-candidate-insert.interface.js';
+import type { SourceCandidateRowType } from '../interfaces/source-candidate-row.interface.js';
 
 /**
  * Data access of the company boards the discovery found

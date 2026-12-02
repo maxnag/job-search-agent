@@ -11,7 +11,18 @@ const ollama = vi.hoisted(() => ({ chat: vi.fn(), list: vi.fn() }));
 
 vi.mock('ollama', () => ({
   Ollama: class {
+    /**
+     * Fake `chat`
+     *
+     * @var {Mock}
+     */
     chat = ollama.chat;
+
+    /**
+     * Fake `list`
+     *
+     * @var {Mock}
+     */
     list = ollama.list;
   }
 }));
