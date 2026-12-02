@@ -8,6 +8,12 @@ const DTO_FILE = /\.d-t-o\.[cm]?tsx?$/;
 
 const TICKET = /\b(?!(?:ADR|AES|BCP|CVE|ES|GPT|HMAC|HTTP|ISO|MD|RFC|RS|SHA|TLS|UTF|WCAG)-)[A-Z]{2,5}-\d+\b/;
 
+const VAR_TAG = /@var\s+\{[^}\s]/;
+
+const TYPE_TAG = /@type\b/;
+
+const PROPERTIES = ['PropertyDefinition', 'TSAbstractPropertyDefinition', 'AccessorProperty', 'TSAbstractAccessorProperty'];
+
 const COUNTED = {
   ClassDeclaration: 'class',
   TSInterfaceDeclaration: 'interface',
@@ -154,6 +160,96 @@ const noForbiddenLocale = rule('The forbidden locale is never used', { locale: '
   };
 });
 
+/**
+ * @param {import('eslint').SourceCode} sourceCode
+ * @param {object} node
+ *
+ * @returns {object | null} the JSDoc block right above the node
+ */
+function findJSDoc(sourceCode, node) {
+  const comment = sourceCode.getCommentsBefore(node).at(-1);
+  const isJSDoc = comment?.type === 'Block' && comment.value.startsWith('*');
+
+  return isJSDoc && node.loc.start.line - comment.loc.end.line <= 1 ? comment : null;
+}
+
+/**
+ * @param {string} text of a JSDoc block, without its delimiters
+ *
+ * @returns {string | null} what is wrong with it
+ */
+function findPropertyFault(text) {
+  const [description] = text.replace(/^[ \t]*\*+/gm, '').split(/^[ \t]*@/m);
+
+  if (!text.includes('\n')) {
+    return 'line';
+  }
+
+  if (!/\p{L}/u.test(description)) {
+    return 'description';
+  }
+
+  if (TYPE_TAG.test(text)) {
+    return 'type';
+  }
+
+  return VAR_TAG.test(text) ? null : 'var';
+}
+
+const propertyJSDoc = rule(
+  'Properties of classes and interfaces have a description and a type in JSDoc',
+  {
+    missing: 'A property has JSDoc with a description and `@var {type}`.',
+    line: 'The JSDoc of a property takes several lines: a description, a blank line, `@var {type}`.',
+    description: 'The JSDoc of a property needs a description.',
+    type: 'Use `@var {type}` instead of `@type`.',
+    var: 'The JSDoc of a property needs `@var {type}`.'
+  },
+  context => {
+    /**
+     * @param {object} node
+     */
+    function check(node) {
+      const comment = findJSDoc(context.sourceCode, node);
+      const messageId = comment ? findPropertyFault(comment.value) : 'missing';
+
+      if (messageId) {
+        context.report({ node: node.key ?? node, messageId });
+      }
+    }
+
+    return { ...Object.fromEntries(PROPERTIES.map(type => [type, check])), 'TSInterfaceBody > TSPropertySignature': check };
+  }
+);
+
+const propertyGap = {
+  meta: {
+    type: 'layout',
+    docs: { description: 'A blank line stands between the properties of a class' },
+    fixable: 'whitespace',
+    schema: [],
+    messages: { gap: 'A blank line stands between the properties of a class.' }
+  },
+  create: context => ({
+    ClassBody({ body }) {
+      for (const [index, node] of body.entries()) {
+        const previous = body[index - 1];
+
+        if (!previous || !PROPERTIES.includes(node.type) || !PROPERTIES.includes(previous.type)) {
+          continue;
+        }
+
+        const last = context.sourceCode.getLastToken(previous);
+        const next = context.sourceCode.getTokenAfter(last, { includeComments: true });
+
+        if (next.loc.start.line - last.loc.end.line < 2) {
+          context.report({ node: node.key ?? node, messageId: 'gap', fix: fixer => fixer.insertTextAfter(last, '\n') });
+        }
+      }
+    }
+  })
+};
+
 /** Rules of the shared instructions that no published plugin checks */
 export default {
   meta: { name: 'core' },
@@ -164,6 +260,8 @@ export default {
     'no-ticket': noTicket,
     'one-enum': oneEnum,
     'one-export': oneExport,
-    'only-jsdoc': onlyJSDoc
+    'only-jsdoc': onlyJSDoc,
+    'property-gap': propertyGap,
+    'property-jsdoc': propertyJSDoc
   }
 };
