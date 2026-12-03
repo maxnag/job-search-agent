@@ -5,6 +5,8 @@ import { useDisclosure } from '@mantine/hooks';
 import { useTranslations } from 'next-intl';
 import { Suspense } from 'react';
 
+import { Link } from '@/i18n/navigation';
+
 import { ColorSchemeToggle } from './color-scheme-toggle';
 import { LocaleSwitcher } from './locale-switcher';
 import { NavLinks } from './nav-links';
@@ -44,9 +46,9 @@ interface IAppLayoutProps {
 const PHONE_NAVBAR_BREAKPOINT_PX = 10_000;
 
 /**
- * Frame of every page: header with the API state, language and theme, the menu of the sections, the content. A client
- * component because the menu opens and closes on a phone (`useDisclosure` keeps that state). A phone is told by the
- * server from its `User-Agent`, so its layout does not change when it is turned
+ * Frame of every page: header with the name that opens the vacancies, the API state, language and theme, the menu of
+ * the sections, the content. A client component because the menu opens and closes on a phone (`useDisclosure` keeps
+ * that state). A phone is told by the server from its `User-Agent`, so its layout does not change when it is turned
  *
  * @param {IAppLayoutProps} props
  *
@@ -66,7 +68,9 @@ export function AppLayout({ apiStatus, children, phone }: Readonly<IAppLayoutPro
           <Group gap="sm" wrap="nowrap">
             <Burger opened={opened} onClick={toggle} hiddenFrom={phone ? undefined : 'sm'} size="sm" aria-label={t('nav.menu')} />
             <Title order={4} style={{ whiteSpace: 'nowrap' }}>
-              {phone ? t('app.shortTitle') : t('app.title')}
+              <Link href="/vacancies" onClick={close} style={{ color: 'inherit', textDecoration: 'none' }}>
+                {phone ? t('app.shortTitle') : t('app.title')}
+              </Link>
             </Title>
           </Group>
           <Group gap="sm" wrap="nowrap">

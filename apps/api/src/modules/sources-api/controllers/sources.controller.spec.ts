@@ -63,7 +63,7 @@ describe('SourcesController (unit)', () => {
 
     expect(service.findAll).toHaveBeenCalledWith(
       { active: true, countries: ['IL', 'UA'] },
-      { sort: SourceSortEnum.NAME, order: SortOrderEnum.ASC }
+      { sort: SourceSortEnum.ID, order: SortOrderEnum.DESC }
     );
   });
 
@@ -86,6 +86,13 @@ describe('SourcesController (unit)', () => {
     await subjectUnderTest.create({ url: ANSWER.source.url }, response);
 
     expect(response.status).toHaveBeenCalledWith(status);
+  });
+
+  it('switches a source', async () => {
+    service.update.mockResolvedValue({ source_id: 29, is_active: false });
+
+    await expect(subjectUnderTest.update(29, { isActive: false })).resolves.toEqual({ source_id: 29, is_active: false });
+    expect(service.update).toHaveBeenCalledWith(29, { isActive: false });
   });
 
   it('applies a decision about a candidate', async () => {

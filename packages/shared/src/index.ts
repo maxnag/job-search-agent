@@ -39,6 +39,7 @@ export * from './sources/source-fetch-mode.enum.js';
 export * from './sources/source-list.interface.js';
 export * from './sources/source-sort.enum.js';
 export * from './sources/source-status.enum.js';
+export * from './sources/source-update-answer.interface.js';
 export * from './vacancies/hebrew-requirement.enum.js';
 export * from './vacancies/role-family.enum.js';
 export * from './vacancies/seniority-level.enum.js';

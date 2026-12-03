@@ -4,6 +4,8 @@ import type { Queue } from 'bullmq';
 
 import { JobNameEnum } from '@job-agent/shared';
 
+import type { IExtractVacancyJob } from '../interfaces/extract-vacancy-job.interface.js';
+import type { IExtractionOrigin } from '../interfaces/extraction-origin.interface.js';
 import type { ISourceBlockedJob } from '../interfaces/source-blocked-job.interface.js';
 import type { ISourceCandidateJob } from '../interfaces/source-candidate-job.interface.js';
 import type { IVacancyJob } from '../interfaces/vacancy-job.interface.js';
@@ -27,18 +29,24 @@ export class PipelineEventsService {
   ) {}
 
   /**
-   * Queue the extraction of the vacancies; one already waiting is not queued twice
+   * Queue the extraction of the vacancies; one already waiting is not queued twice, a forced one is not lost to one
+   * that is not
    *
    * @param {readonly number[]} vacancyIds
+   * @param {IExtractionOrigin} [origin]
    *
    * @returns {Promise<void>}
    */
-  async queueExtraction(vacancyIds: readonly number[]): Promise<void> {
+  async queueExtraction(vacancyIds: readonly number[], origin: IExtractionOrigin = {}): Promise<void> {
+    const suffix = origin.force ? ':force' : '';
+
     await Promise.all(
       vacancyIds.map(async vacancyId =>
-        this.extractQueue.add(JobNameEnum.EXTRACT_VACANCY, { vacancy_id: vacancyId } satisfies IVacancyJob, {
-          deduplication: { id: `${JobNameEnum.EXTRACT_VACANCY}:${vacancyId}` }
-        })
+        this.extractQueue.add(
+          JobNameEnum.EXTRACT_VACANCY,
+          { vacancy_id: vacancyId, source_id: origin.sourceId, force: origin.force } satisfies IExtractVacancyJob,
+          { deduplication: { id: `${JobNameEnum.EXTRACT_VACANCY}:${vacancyId}${suffix}` } }
+        )
       )
     );
   }

@@ -150,6 +150,7 @@ describe('JobMailReadOrchestrator (unit)', () => {
     jobMailMessages.findKnownKeys.mockResolvedValue(new Set());
     triage.classify.mockImplementation(jobMails => Promise.resolve(jobMails.map(() => JobMailKindEnum.JOB_ALERT)));
     sources.findByURL.mockResolvedValue(SOURCE);
+    sources.findOne.mockResolvedValue(SOURCE);
     listing.classify.mockResolvedValue({ positions: [BACKEND, QA], notPostings: [] });
     preferences.findAll.mockResolvedValue([
       { name: 'developer', preferences: { role_families: [RoleFamilyEnum.BACKEND], places: [], excluded_companies: [] } }
@@ -212,6 +213,18 @@ describe('JobMailReadOrchestrator (unit)', () => {
   });
 
   describe('read', () => {
+    it('does not fetch the alert of a sender switched off since the e-mails were classified', async () => {
+      sources.findOne.mockResolvedValue({ ...SOURCE, source_is_active: false });
+
+      await subjectUnderTest.read();
+
+      expect(jobMailbox.fetchMessage).not.toHaveBeenCalled();
+      expect(listing.classify).not.toHaveBeenCalled();
+      expect(jobMailMessages.create).toHaveBeenCalledWith([
+        expect.objectContaining({ job_mail_message_status: JobMailMessageStatusEnum.IGNORED, source_id: 25 })
+      ]);
+    });
+
     it('reads a job alert like a listing: links, LLM, screen, vacancies, extraction — and closes nothing', async () => {
       const summary = await subjectUnderTest.read();
 
@@ -235,7 +248,7 @@ describe('JobMailReadOrchestrator (unit)', () => {
         [25, 'Backend Developer', VacancyStageEnum.LISTED, null],
         [25, 'QA Engineer', VacancyStageEnum.SKIPPED, 'role qa is not searched']
       ]);
-      expect(events.queueExtraction).toHaveBeenCalledWith([10]);
+      expect(events.queueExtraction).toHaveBeenCalledWith([10], { sourceId: 25 });
       expect(jobMailMessages.create).toHaveBeenCalledWith([
         {
           job_mail_message_key: '<mail-1@example.com>',

@@ -90,6 +90,7 @@ interface ICandidateTableProps {
  */
 export function CandidateTable({ candidates, fetching, search, onChange }: Readonly<ICandidateTableProps>): React.JSX.Element {
   const t = useTranslations('sources.candidates');
+  const tSources = useTranslations('sources');
   const tEnums = useTranslations('enums');
   const format = useFormatter();
   const [page, setPage] = useState(1);
@@ -136,7 +137,7 @@ export function CandidateTable({ candidates, fetching, search, onChange }: Reado
         { accessor: SourceCandidateSortEnum.ID, title: t('id'), sortable: true, render: row => row.sourceCandidateId },
         {
           accessor: 'actions',
-          title: '',
+          title: tSources('actions'),
           noWrap: true,
           render: candidate => <CandidateActions sourceCandidateId={candidate.sourceCandidateId} status={candidate.status} />
         },

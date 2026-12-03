@@ -8,10 +8,10 @@ import { APIErrorCodeEnum } from '@/server/a-p-i-error-code.enum';
 import { sourcesAPI } from '@/server/api/sources.a-p-i';
 import { SourceAddErrorEnum } from '@/sources/source-add-error.enum';
 
-import { addSourceAction, decideCandidateAction } from './actions';
+import { addSourceAction, decideCandidateAction, setSourceActiveAction } from './actions';
 
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
-vi.mock('@/server/api/sources.a-p-i', () => ({ sourcesAPI: { add: vi.fn(), decideCandidate: vi.fn() } }));
+vi.mock('@/server/api/sources.a-p-i', () => ({ sourcesAPI: { add: vi.fn(), decideCandidate: vi.fn(), setActive: vi.fn() } }));
 
 const ANSWER = {
   created: true,
@@ -121,5 +121,38 @@ describe('decideCandidateAction', () => {
 
     await expect(decideCandidateAction(7, SourceCandidateDecisionEnum.IGNORE)).resolves.toBe(false);
     await expect(decideCandidateAction(7, SourceCandidateDecisionEnum.IGNORE)).rejects.toThrow('bug');
+  });
+});
+
+describe('setSourceActiveAction', () => {
+  beforeEach(() => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.mocked(sourcesAPI.setActive).mockReset();
+  });
+
+  it('switches the source and renders the section anew', async () => {
+    vi.mocked(sourcesAPI.setActive).mockResolvedValue({ sourceId: 3, isActive: false });
+
+    await expect(setSourceActiveAction(3, false)).resolves.toBe(true);
+    expect(sourcesAPI.setActive).toHaveBeenCalledWith(3, false);
+    expect(revalidatePath).toHaveBeenCalledWith('/[locale]/sources', 'page');
+  });
+
+  it('refuses a wrong id or state before the API is asked', async () => {
+    await expect(setSourceActiveAction(0, true)).resolves.toBe(false);
+    await expect(setSourceActiveAction(3, 'on' as unknown as boolean)).resolves.toBe(false);
+    expect(sourcesAPI.setActive).not.toHaveBeenCalled();
+  });
+
+  it('says a failure of the API, and passes on any other', async () => {
+    vi.mocked(sourcesAPI.setActive).mockRejectedValueOnce(new APIClientError(APIErrorCodeEnum.API_UNAVAILABLE, 'down'));
+    vi.mocked(sourcesAPI.setActive).mockRejectedValueOnce(new Error('bug'));
+
+    await expect(setSourceActiveAction(3, true)).resolves.toBe(false);
+    await expect(setSourceActiveAction(3, true)).rejects.toThrow('bug');
   });
 });

@@ -174,7 +174,7 @@ export class JobMailReadOrchestrator {
       const results: IAlertResult[] = [];
 
       for (const alert of alerts) {
-        const result = await this.readAlert(jobMailbox, alert, profiles);
+        const result = (await this.isSwitchedOff(alert)) ? this.ignoredAlert(alert) : await this.readAlert(jobMailbox, alert, profiles);
 
         await this.jobMailMessageRepository.create([result.row]);
         results.push(result);
@@ -268,13 +268,40 @@ export class JobMailReadOrchestrator {
       if (source.source_is_active) {
         alerts.push({ headers, source });
       } else {
-        ignored.push({ ...this.row(headers, kind, JobMailMessageStatusEnum.IGNORED), source_id: source.source_id });
+        ignored.push(this.ignoredAlert({ headers, source }).row);
       }
     }
 
     await this.jobMailMessageRepository.create(ignored);
 
     return alerts;
+  }
+
+  /**
+   * Whether the sender of a job alert was switched off since the e-mails were classified
+   *
+   * @param {IJobAlert} alert
+   *
+   * @returns {Promise<boolean>}
+   */
+  private async isSwitchedOff(alert: IJobAlert): Promise<boolean> {
+    const source = await this.sourceRepository.findOne(alert.source.source_id);
+
+    return source !== undefined && !source.source_is_active;
+  }
+
+  /**
+   * What a job alert of a switched-off sender writes: the e-mail recorded as ignored
+   *
+   * @param {IJobAlert} alert
+   *
+   * @returns {IAlertResult}
+   */
+  private ignoredAlert(alert: IJobAlert): IAlertResult {
+    return {
+      row: { ...this.row(alert.headers, JobMailKindEnum.JOB_ALERT, JobMailMessageStatusEnum.IGNORED), source_id: alert.source.source_id },
+      queued: 0
+    };
   }
 
   /**
@@ -347,7 +374,7 @@ export class JobMailReadOrchestrator {
       .map(vacancy => vacancy.vacancyId);
     const queued = [...new Set([...extractIds, ...plan.recheckIds])];
 
-    await this.pipelineEventsService.queueExtraction(queued);
+    await this.pipelineEventsService.queueExtraction(queued, { sourceId: alert.source.source_id });
     this.logger.debug({
       message: 'Job alert read',
       providerId: alert.headers.providerId,

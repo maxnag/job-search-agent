@@ -1,7 +1,13 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Param, ParseIntPipe, Post, Query, Res } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Param, ParseIntPipe, Patch, Post, Query, Res } from '@nestjs/common';
 import type { Response } from 'express';
 
-import type { ISourceAddAnswer, ISourceCandidateDecisionAnswer, ISourceCandidateItem, ISourceListItem } from '@job-agent/shared';
+import type {
+  ISourceAddAnswer,
+  ISourceCandidateDecisionAnswer,
+  ISourceCandidateItem,
+  ISourceListItem,
+  ISourceUpdateAnswer
+} from '@job-agent/shared';
 
 import { ZodValidationPipe } from '../../../common/pipes/zod-validation.pipe.js';
 import { type SourceAddBodyType, sourceAddBodySchema } from '../schemas/source-add-body.schema.js';
@@ -11,10 +17,12 @@ import {
 } from '../schemas/source-candidate-decision-body.schema.js';
 import { type SourceCandidateListQueryType, sourceCandidateListQuerySchema } from '../schemas/source-candidate-list-query.schema.js';
 import { type SourceListQueryType, sourceListQuerySchema } from '../schemas/source-list-query.schema.js';
+import { type SourceUpdateBodyType, sourceUpdateBodySchema } from '../schemas/source-update-body.schema.js';
 import { SourcesAPIService } from '../services/sources-a-p-i.service.js';
 
 /**
- * The sources for the web UI: the list, the boards the discovery found, a new career page
+ * The sources for the web UI: the list, the boards the discovery found, a new career page, the switch
+ * of a source
  */
 @Controller('api/sources')
 export class SourcesController {
@@ -97,5 +105,24 @@ export class SourcesController {
     response.status(answer.created ? HttpStatus.CREATED : HttpStatus.OK);
 
     return answer;
+  }
+
+  /**
+   * Switch a source on or off
+   *
+   * @param {number} sourceId
+   * @param {SourceUpdateBodyType} body
+   *
+   * @throws {BadRequestException} `REQUEST_INVALID` for a wrong body
+   * @throws {NotFoundException} `SOURCE_NOT_FOUND` if there is no such source
+   *
+   * @returns {Promise<ISourceUpdateAnswer>}
+   */
+  @Patch(':id')
+  async update(
+    @Param('id', ParseIntPipe) sourceId: number,
+    @Body(new ZodValidationPipe(sourceUpdateBodySchema)) body: SourceUpdateBodyType
+  ): Promise<ISourceUpdateAnswer> {
+    return this.sourcesAPIService.update(sourceId, body);
   }
 }

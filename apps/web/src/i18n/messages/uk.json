@@ -310,6 +310,11 @@
     }
   },
   "sources": {
+    "actions": "Дії",
+    "switch": {
+      "label": "Джерело {name} увімкнено",
+      "failed": "Не збережено. Можливо, API зупинено."
+    },
     "tabs": {
       "sources": "Джерела",
       "candidates": "Кандидати"

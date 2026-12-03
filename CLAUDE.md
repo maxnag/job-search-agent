@@ -2,8 +2,8 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-> **Last synced commit:** `bf15ea8` (release 0.16.0)
-> Run `git log bf15ea8..HEAD --stat` to see what changed since this doc was last updated.
+> **Last synced commit:** `775b25e` (sources through MCP)
+> Run `git log 775b25e..HEAD --stat` to see what changed since this doc was last updated.
 > Plus run `git status --short` and also include these changes when docs update.
 > Keep this file under 200 lines — detail belongs in `docs/`, `.claude/rules/` (path-scoped) or a skill.
 
@@ -30,7 +30,7 @@ pnpm db:seed                           # reference data and default llm_settings
 pnpm cv:import <file> --profile <name> # resume → new version of a profile (PDF); re-matches vacancies; the web uploads too
 pnpm sources:add <url> [--name <company>]  # add a career page or an ATS board; a board is read once, a page must answer 200; the web and MCP add too
 pnpm sources:discover [--dry-run]      # find ATS boards by web search, cards to Telegram; --dry-run stores nothing
-pnpm sources:scan [--source <id>] [--force]  # scan career pages now; the running API extracts what was queued
+pnpm sources:scan [--source <id>] [--force]  # scan career pages now; the running API extracts what was queued; --force — a stopped or switched-off source too
 pnpm vacancies:report [options]        # positions with stage and reason; filters by source, stage, verdict, reason, …
 pnpm job-mail:read [--hours n] [--dry-run]  # read the job-alert e-mails now; --dry-run shows the kinds and links, stores nothing
 pnpm db:generate --name <what-it-does> # SQL migration from the schema; add --custom for a hand-written one
@@ -82,7 +82,7 @@ job alerts   ─► email queue  ─► (LLM tells the kind by headers) ─► L
 - **Dedup** by URL and by normalized `company + title` (lowercase, legal suffixes like Ltd/Inc stripped) within one country
 - **Queues** (BullMQ, Redis): `search`, `email`, `extract` (`EXTRACT_CONCURRENCY`, `1` for Ollama — it serves one request at a time), `notify` (one message a second). Schedules are Job Schedulers (`upsertJobScheduler`); Bull Board is mounted as a NestJS route
 - **MCP servers** (ADR-023) are entry points of the API over a Nest context without queues; `jobs-db` answers the owner's questions in Claude Code / Claude Desktop — six read tools, `record_action`, the same choice a card button stores (`applied` opens the application), `add_source` and `set_source_active` (ADR-029). Logs go to stderr — stdout is the protocol. `browser`, `gmail`, `notify` come with the agents that need them
-- **Web UI** (ADR-025): Next.js is the only door to the API (`/api/vacancies`, `/api/applications`, `/api/companies`, `/api/sources`, `/api/resumes`, `/api/viewed`) — server components read it through one server-only client, the browser never knows its address; language in the address (`/en`, `/uk`), filters in the query string, Mantine; a phone is told by `User-Agent`, view choices live in `jsa-` cookies. What the owner opened is kept in `viewed_records` and shown in every list, the opened vacancies hidden by default. A source and a resume are added from the web by the same code as the commands; a company is the normalized name of the dedup key; *Applied* opens an application (ADR-027), its status is set only in the web; *Fill in the form* fills a Greenhouse / Lever / Comeet form in a visible browser on the Mac by code, never sends it (ADR-028)
+- **Web UI** (ADR-025): Next.js is the only door to the API (`/api/vacancies`, `/api/applications`, `/api/companies`, `/api/sources`, `/api/resumes`, `/api/viewed`) — server components read it through one server-only client, the browser never knows its address; language in the address (`/en`, `/uk`), filters in the query string, Mantine; a phone is told by `User-Agent`, view choices live in `jsa-` cookies. What the owner opened is kept in `viewed_records` and shown in every list, the opened vacancies hidden by default. A source and a resume are added from the web by the same code as the commands, a source is switched on and off there (a switched-off one is neither scanned nor extracted, ADR-029); a company is the normalized name of the dedup key; *Applied* opens an application (ADR-027), its status is set only in the web; *Fill in the form* fills a Greenhouse / Lever / Comeet form in a visible browser on the Mac by code, never sends it (ADR-028)
 - **Telegram cards on events** (ADR-019): a `fit` / `almost` vacancy at once, a closed or changed one the owner saw, a stopped source, a company board from discovery (*Add as a source / Ignore*); buttons *Interested / Skip / Applied* are stored, and a choice from any channel is ticked under every card of the vacancy (ADR-026). The owner sends the CV themselves
 
 Details: [docs/project-brief.md](docs/project-brief.md), decisions: [docs/decisions.md](docs/decisions.md).

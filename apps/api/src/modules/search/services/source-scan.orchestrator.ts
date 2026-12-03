@@ -157,7 +157,7 @@ export class SourceScanOrchestrator {
   }
 
   /**
-   * Scan one source
+   * Scan one source; one switched off is not scanned unless forced — asked before the fetch and again before the LLM
    *
    * @param {IScanSourceRequest} request
    *
@@ -193,7 +193,7 @@ export class SourceScanOrchestrator {
         return this.summary(source.source_id, SourceScanOutcomeEnum.BLOCKED);
       }
 
-      return this.processListing(source, async profiles =>
+      return this.processListing(source, request, async profiles =>
         this.atsListingService.classify(
           source,
           board,
@@ -212,7 +212,24 @@ export class SourceScanOrchestrator {
       return this.summary(source.source_id, SourceScanOutcomeEnum.BLOCKED);
     }
 
-    return this.processListing(source, async () => this.readCareerPage(source, listing));
+    return this.processListing(source, request, async () => this.readCareerPage(source, listing, request));
+  }
+
+  /**
+   * Whether the source of a scan is switched off now; a forced scan never asks
+   *
+   * @param {IScanSourceRequest} request
+   *
+   * @returns {Promise<boolean>}
+   */
+  private async isSwitchedOff(request: IScanSourceRequest): Promise<boolean> {
+    if (request.force) {
+      return false;
+    }
+
+    const source = await this.sourceRepository.findOne(request.sourceId);
+
+    return source !== undefined && !source.source_is_active;
   }
 
   /**
@@ -222,15 +239,16 @@ export class SourceScanOrchestrator {
    *
    * @param {SourceRowType} source
    * @param {IListingLinks} listing
+   * @param {IScanSourceRequest} request
    *
    * @throws {Error} `LLM_OUTPUT_SCHEMA_INVALID` or a transient LLM / database error of the plain HTML reading
    *
    * @returns {Promise<IListingExtraction>}
    */
-  private async readCareerPage(source: SourceRowType, listing: IListingLinks): Promise<IListingExtraction> {
+  private async readCareerPage(source: SourceRowType, listing: IListingLinks, request: IScanSourceRequest): Promise<IListingExtraction> {
     const read = await this.readLinks(source, listing);
 
-    if (source.source_fetch_mode !== SourceFetchModeEnum.HTML || read.positions.length > 0) {
+    if (source.source_fetch_mode !== SourceFetchModeEnum.HTML || read.positions.length > 0 || (await this.isSwitchedOff(request))) {
       return read;
     }
 
@@ -382,9 +400,11 @@ export class SourceScanOrchestrator {
   }
 
   /**
-   * Classify, screen and write the positions of a fetched listing, queue what follows; a failure marks the source
+   * Classify, screen and write the positions of a fetched listing, queue what follows; a failure marks the source. A source
+   * switched off meanwhile is left as it is
    *
    * @param {SourceRowType} source
+   * @param {IScanSourceRequest} request
    * @param {(profiles: readonly IProfilePreferencesEntry[]) => Promise<IListingExtraction>} extract
    *
    * @throws {Error} `LLM_OUTPUT_SCHEMA_INVALID`, `PROFILE_PREFERENCES_INVALID` or a transient LLM / database error
@@ -393,10 +413,17 @@ export class SourceScanOrchestrator {
    */
   private async processListing(
     source: SourceRowType,
+    request: IScanSourceRequest,
     extract: (profiles: readonly IProfilePreferencesEntry[]) => Promise<IListingExtraction>
   ): Promise<ISourceScanSummary> {
+    if (await this.isSwitchedOff(request)) {
+      this.logger.debug({ message: 'Source switched off during its scan', sourceId: source.source_id });
+
+      return this.summary(source.source_id, SourceScanOutcomeEnum.SKIPPED);
+    }
+
     try {
-      return await this.writeListing(source, extract);
+      return await this.writeListing(source, request, extract);
     } catch (error) {
       await this.sourceRepository.markFailed(source.source_id, (error as Error).message);
 
@@ -408,12 +435,14 @@ export class SourceScanOrchestrator {
    * Screen and write the positions of a listing, queue what follows
    *
    * @param {SourceRowType} source
+   * @param {IScanSourceRequest} request
    * @param {(profiles: readonly IProfilePreferencesEntry[]) => Promise<IListingExtraction>} extract
    *
    * @returns {Promise<ISourceScanSummary>}
    */
   private async writeListing(
     source: SourceRowType,
+    request: IScanSourceRequest,
     extract: (profiles: readonly IProfilePreferencesEntry[]) => Promise<IListingExtraction>
   ): Promise<ISourceScanSummary> {
     const profiles = await this.profilePreferencesService.findAll();
@@ -434,7 +463,10 @@ export class SourceScanOrchestrator {
     const extractIds = written.filter(vacancy => vacancy.stage === VacancyStageEnum.LISTED).map(vacancy => vacancy.vacancyId);
 
     await this.rememberNotPostings(source.source_id, listing);
-    await this.pipelineEventsService.queueExtraction([...extractIds, ...plan.recheckIds]);
+    await this.pipelineEventsService.queueExtraction([...extractIds, ...plan.recheckIds], {
+      sourceId: source.source_id,
+      force: request.force
+    });
     await this.pipelineEventsService.vacanciesClosed(result.closedIds);
     await this.sourceRepository.markScanned(source.source_id);
 

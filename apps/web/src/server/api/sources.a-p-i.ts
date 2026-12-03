@@ -11,6 +11,7 @@ import {
 } from '../schemas/source-candidate-decision-answer.schema';
 import { type SourceCandidateListType, sourceCandidateListSchema } from '../schemas/source-candidate-list.schema';
 import { type SourceListType, sourceListSchema } from '../schemas/source-list.schema';
+import { type SourceUpdateAnswerType, sourceUpdateAnswerSchema } from '../schemas/source-update-answer.schema';
 import { requestJSON } from './request';
 
 /**
@@ -50,6 +51,19 @@ export const sourcesAPI = {
       body: { url, name },
       timeoutMs: webEnv.WEB_API_SLOW_TIMEOUT_MS
     }),
+
+  /**
+   * Switch a source on or off
+   *
+   * @param {number} sourceId
+   * @param {boolean} isActive
+   *
+   * @throws {APIClientError} If the API fails, has no such source or answers in an unknown shape
+   *
+   * @returns {Promise<SourceUpdateAnswerType>}
+   */
+  setActive: async (sourceId: number, isActive: boolean): Promise<SourceUpdateAnswerType> =>
+    requestJSON(`/api/sources/${sourceId}`, sourceUpdateAnswerSchema, { method: 'PATCH', body: { is_active: isActive } }),
 
   /**
    * The company boards the discovery found

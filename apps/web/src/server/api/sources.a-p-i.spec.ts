@@ -42,6 +42,14 @@ describe('sourcesAPI', () => {
     expect(fetchMock.mock.calls[1]?.[0]).toEqual(new URL('http://127.0.0.1:3000/api/sources/candidates'));
   });
 
+  it('switches a source', async () => {
+    fetchMock.mockResolvedValueOnce(answer(200, { source_id: 3, is_active: false }));
+
+    await expect(sourcesAPI.setActive(3, false)).resolves.toEqual({ sourceId: 3, isActive: false });
+    expect(fetchMock.mock.calls[0]?.[0]).toEqual(new URL('http://127.0.0.1:3000/api/sources/3'));
+    expect(fetchMock.mock.calls[0]?.[1]).toMatchObject({ method: 'PATCH', body: JSON.stringify({ is_active: false }) });
+  });
+
   it('reads a source and a candidate from the names of the API', async () => {
     fetchMock.mockResolvedValueOnce(
       answer(200, [

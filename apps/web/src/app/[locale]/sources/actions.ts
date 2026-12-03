@@ -99,3 +99,41 @@ export async function decideCandidateAction(sourceCandidateId: number, decision:
     throw error;
   }
 }
+
+/**
+ * The switch of a source as the table sends it
+ */
+const switchSchema = z.object({ sourceId: z.number().int().positive(), isActive: z.boolean() });
+
+/**
+ * Server Action of the switch of a source. The section renders anew with the new state
+ *
+ * @param {number} sourceId
+ * @param {boolean} isActive
+ *
+ * @throws {Error} If something other than the API fails
+ *
+ * @returns {Promise<boolean>} False when the source was not switched
+ */
+export async function setSourceActiveAction(sourceId: number, isActive: boolean): Promise<boolean> {
+  const fields = switchSchema.safeParse({ sourceId, isActive });
+
+  if (!fields.success) {
+    return false;
+  }
+
+  try {
+    await sourcesAPI.setActive(fields.data.sourceId, fields.data.isActive);
+    revalidatePath('/[locale]/sources', 'page');
+
+    return true;
+  } catch (error) {
+    if (error instanceof APIClientError) {
+      console.warn({ message: 'Source not switched', code: error.code, apiCode: error.apiCode, sourceId });
+
+      return false;
+    }
+
+    throw error;
+  }
+}

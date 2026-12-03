@@ -19,7 +19,11 @@ vi.mock('@/i18n/navigation', async importOriginal => ({
   usePathname: () => '/sources'
 }));
 
-vi.mock('@/app/[locale]/sources/actions', () => ({ addSourceAction: vi.fn(), decideCandidateAction: vi.fn() }));
+vi.mock('@/app/[locale]/sources/actions', () => ({
+  addSourceAction: vi.fn(),
+  decideCandidateAction: vi.fn(),
+  setSourceActiveAction: vi.fn()
+}));
 
 vi.mock('@/app/[locale]/actions', () => ({ markViewedAction: vi.fn(async () => Promise.resolve()) }));
 
@@ -70,6 +74,8 @@ describe('SourcesView', () => {
     const row = screen.getByRole('link', { name: /Acme/ }).closest('tr') as HTMLElement;
 
     expect(screen.getByRole('link', { name: /Acme/ }).getAttribute('target')).toBe('_blank');
+    expect(screen.getByRole('columnheader', { name: 'Actions' })).toBeDefined();
+    expect(within(row).getByRole<HTMLInputElement>('switch', { name: 'Source Acme is on' }).checked).toBe(true);
     expect(within(row).getByText('ATS board')).toBeDefined();
     expect(within(row).getByText('Blocked by the site')).toBeDefined();
     expect(within(row).getByRole('link', { name: '12' }).getAttribute('href')).toContain('/en/vacancies?');
@@ -87,6 +93,8 @@ describe('SourcesView', () => {
     renderWithProviders(
       <SourcesView search={parseSourceSearch({ tab: 'candidates' })} sources={[]} candidates={CANDIDATES} phone={false} />
     );
+
+    expect(screen.getByRole('columnheader', { name: 'Actions' })).toBeDefined();
 
     const added = screen.getByText('Company 1').closest('tr') as HTMLElement;
 
@@ -127,7 +135,7 @@ describe('SourcesView', () => {
 
     await userEvent.click(screen.getByText('ID'));
 
-    expect(replace).toHaveBeenLastCalledWith('/sources?sort=id', { scroll: false });
+    expect(replace).toHaveBeenLastCalledWith('/sources?order=asc', { scroll: false });
   });
 
   it('sorts the candidates by id through the address, from the first page', async () => {

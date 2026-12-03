@@ -11,7 +11,7 @@ import { createConfigMock } from '../../../../test/config-service.mock.js';
 import { CrawlErrorCodeEnum } from '../../crawler/enums/crawl-error-code.enum.js';
 import { CrawlError } from '../../crawler/errors/crawl.error.js';
 import { RedisService } from '../../redis/services/redis.service.js';
-import type { IVacancyJob } from '../../vacancies/interfaces/vacancy-job.interface.js';
+import type { IExtractVacancyJob } from '../../vacancies/interfaces/extract-vacancy-job.interface.js';
 import { VacancyExtractionOutcomeEnum } from '../enums/vacancy-extraction-outcome.enum.js';
 import { VacancyExtractionOrchestrator } from '../services/vacancy-extraction.orchestrator.js';
 import { ExtractConsumer } from './extract.consumer.js';
@@ -20,17 +20,15 @@ import { ExtractConsumer } from './extract.consumer.js';
  * An extract job
  *
  * @param {JobNameEnum} name
+ * @param {IExtractVacancyJob} data
  *
- * @returns {Job<IVacancyJob, unknown, JobNameEnum>}
+ * @returns {Job<IExtractVacancyJob, unknown, JobNameEnum>}
  */
-function job(name: JobNameEnum = JobNameEnum.EXTRACT_VACANCY): Job<IVacancyJob, unknown, JobNameEnum> {
-  return createMock<Job<IVacancyJob, unknown, JobNameEnum>>({
-    id: '1',
-    name,
-    data: { vacancy_id: 7 },
-    attemptsMade: 3,
-    opts: { attempts: 3 }
-  });
+function job(
+  name: JobNameEnum = JobNameEnum.EXTRACT_VACANCY,
+  data: IExtractVacancyJob = { vacancy_id: 7 }
+): Job<IExtractVacancyJob, unknown, JobNameEnum> {
+  return { id: '1', name, data, attemptsMade: 3, opts: { attempts: 3 } } as Job<IExtractVacancyJob, unknown, JobNameEnum>;
 }
 
 describe('ExtractConsumer (unit)', () => {
@@ -75,7 +73,15 @@ describe('ExtractConsumer (unit)', () => {
       orchestrator.extract.mockResolvedValue({ vacancyId: 7, outcome: VacancyExtractionOutcomeEnum.EXTRACTED });
 
       await expect(subjectUnderTest.process(job())).resolves.toEqual({ vacancy_id: 7, outcome: 'extracted' });
-      expect(orchestrator.extract).toHaveBeenCalledWith(7);
+      expect(orchestrator.extract).toHaveBeenCalledWith(7, { sourceId: undefined, force: undefined });
+    });
+
+    it('passes on the source that asked and whether it is forced', async () => {
+      orchestrator.extract.mockResolvedValue({ vacancyId: 7, outcome: VacancyExtractionOutcomeEnum.EXTRACTED });
+
+      await subjectUnderTest.process(job(JobNameEnum.EXTRACT_VACANCY, { vacancy_id: 7, source_id: 3, force: true }));
+
+      expect(orchestrator.extract).toHaveBeenCalledWith(7, { sourceId: 3, force: true });
     });
 
     it('refuses an unknown job for good', async () => {

@@ -14,6 +14,7 @@ import { sourceVacanciesHref } from '@/vacancies/vacancy-search.helper';
 
 import { VERDICT_COLORS } from '../vacancies/verdict-badges';
 import { ExternalRecordLink } from '../viewed/external-record-link';
+import { SourceActiveSwitch } from './source-active-switch';
 import { SourceStatusBadge } from './source-status-badge';
 
 /**
@@ -73,6 +74,7 @@ interface ISourceTableProps {
  */
 export function SourceTable({ sources, fetching, search, onChange }: Readonly<ISourceTableProps>): React.JSX.Element {
   const t = useTranslations('sources.table');
+  const tSources = useTranslations('sources');
   const tEnums = useTranslations('enums');
   const format = useFormatter();
   const sortStatus: DataTableSortStatus<SourceRowType> = {
@@ -103,6 +105,12 @@ export function SourceTable({ sources, fetching, search, onChange }: Readonly<IS
       noRecordsText={t('empty')}
       columns={[
         { accessor: SourceSortEnum.ID, title: t('id'), sortable: true, render: row => row.sourceId },
+        {
+          accessor: 'actions',
+          title: tSources('actions'),
+          noWrap: true,
+          render: source => <SourceActiveSwitch sourceId={source.sourceId} name={source.name} isActive={source.isActive} />
+        },
         {
           accessor: SourceSortEnum.NAME,
           title: t('name'),

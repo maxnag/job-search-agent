@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { and, eq, exists, inArray, isNotNull, isNull, lt, ne, or, sql } from 'drizzle-orm';
 
-import { vacancies, vacancyActions, vacancyMatches } from '@job-agent/db';
+import { sources, vacancies, vacancyActions, vacancyMatches } from '@job-agent/db';
 import { VacancyStageEnum } from '@job-agent/shared';
 
 import { DatabaseService } from '../../database/services/database.service.js';
@@ -110,7 +110,7 @@ export class VacancyRepository {
 
   /**
    * Vacancies still waiting for a description: listed, never read from a company board, searched before `before` and
-   * fewer than `maxSearches` times
+   * fewer than `maxSearches` times, their source switched on
    *
    * @param {Date} before
    * @param {number} maxSearches
@@ -121,14 +121,32 @@ export class VacancyRepository {
     const rows = await this.databaseService.db
       .select({ vacancyId: vacancies.vacancy_id })
       .from(vacancies)
+      .innerJoin(sources, eq(sources.source_id, vacancies.source_id))
       .where(
         and(
+          eq(sources.source_is_active, true),
           eq(vacancies.vacancy_stage, VacancyStageEnum.LISTED),
           isNull(vacancies.vacancy_text_url),
           lt(vacancies.vacancy_text_searched_at, before),
           lt(vacancies.vacancy_text_searches, maxSearches)
         )
       );
+
+    return rows.map(row => row.vacancyId);
+  }
+
+  /**
+   * Vacancies of a source listed and not extracted yet
+   *
+   * @param {number} sourceId
+   *
+   * @returns {Promise<number[]>}
+   */
+  async findListedIds(sourceId: number): Promise<number[]> {
+    const rows = await this.databaseService.db
+      .select({ vacancyId: vacancies.vacancy_id })
+      .from(vacancies)
+      .where(and(eq(vacancies.source_id, sourceId), eq(vacancies.vacancy_stage, VacancyStageEnum.LISTED)));
 
     return rows.map(row => row.vacancyId);
   }

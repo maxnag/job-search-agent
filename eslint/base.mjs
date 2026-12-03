@@ -50,7 +50,7 @@ export default function base({ rootDir, ignores = [] }) {
           'error',
           { code: 140, ignoreStrings: true, ignoreTemplateLiterals: true, ignoreUrls: true, ignoreRegExpLiterals: true }
         ],
-        'no-inline-comments': 'error',
+        'no-inline-comments': ['error', { ignorePattern: '^\\*' }],
         'padding-line-between-statements': [
           'error',
           { blankLine: 'always', prev: '*', next: ['return', 'if', 'for', 'while', 'do', 'switch', 'try', 'class', 'function'] },

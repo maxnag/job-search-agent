@@ -20,8 +20,11 @@ import { SourceCandidateService } from '../../discovery/services/source-candidat
 import { SourceRegistrationErrorCodeEnum } from '../../search/enums/source-registration-error-code.enum.js';
 import { SourceRegistrationError } from '../../search/errors/source-registration.error.js';
 import type { SourceRowType } from '../../search/interfaces/source-row.interface.js';
+import { SourceRepository } from '../../search/repositories/source.repository.js';
 import { SourceRegistrationService } from '../../search/services/source-registration.service.js';
 import { SourceScanOrchestrator } from '../../search/services/source-scan.orchestrator.js';
+import { VacancyRepository } from '../../vacancies/repositories/vacancy.repository.js';
+import { PipelineEventsService } from '../../vacancies/services/pipeline-events.service.js';
 import { SourceListRepository } from '../repositories/source-list.repository.js';
 import { SourcesAPIService } from './sources-a-p-i.service.js';
 
@@ -40,6 +43,9 @@ describe('SourcesAPIService (unit)', () => {
   let decisions: DeepMocked<SourceCandidateService>;
   let list: DeepMocked<SourceListRepository>;
   let candidates: DeepMocked<SourceCandidateRepository>;
+  let events: DeepMocked<PipelineEventsService>;
+  let sources: DeepMocked<SourceRepository>;
+  let vacancies: DeepMocked<VacancyRepository>;
 
   beforeEach(async () => {
     registration = createMock<SourceRegistrationService>();
@@ -47,6 +53,9 @@ describe('SourcesAPIService (unit)', () => {
     decisions = createMock<SourceCandidateService>();
     list = createMock<SourceListRepository>();
     candidates = createMock<SourceCandidateRepository>();
+    events = createMock<PipelineEventsService>();
+    sources = createMock<SourceRepository>();
+    vacancies = createMock<VacancyRepository>();
     moduleFixture = await Test.createTestingModule({
       providers: [
         SourcesAPIService,
@@ -54,7 +63,10 @@ describe('SourcesAPIService (unit)', () => {
         { provide: SourceScanOrchestrator, useValue: scans },
         { provide: SourceCandidateService, useValue: decisions },
         { provide: SourceListRepository, useValue: list },
-        { provide: SourceCandidateRepository, useValue: candidates }
+        { provide: SourceCandidateRepository, useValue: candidates },
+        { provide: PipelineEventsService, useValue: events },
+        { provide: SourceRepository, useValue: sources },
+        { provide: VacancyRepository, useValue: vacancies }
       ]
     }).compile();
 
@@ -264,6 +276,39 @@ describe('SourcesAPIService (unit)', () => {
       registration.add.mockRejectedValue(new Error('database down'));
 
       await expect(subjectUnderTest.create({ url: SOURCE.source_url })).rejects.toThrow('database down');
+    });
+  });
+
+  describe('update', () => {
+    it('switches a source off and queues nothing', async () => {
+      sources.setActive.mockResolvedValue({ ...SOURCE, source_is_active: false });
+
+      await expect(subjectUnderTest.update(29, { isActive: false })).resolves.toEqual({ source_id: 29, is_active: false });
+      expect(sources.setActive).toHaveBeenCalledWith(29, false);
+      expect(events.queueExtraction).not.toHaveBeenCalled();
+    });
+
+    it('leaves the vacancies of a career page switched on to its scan', async () => {
+      sources.setActive.mockResolvedValue({ ...SOURCE, source_is_active: true });
+
+      await subjectUnderTest.update(29, { isActive: true });
+
+      expect(events.queueExtraction).not.toHaveBeenCalled();
+    });
+
+    it('queues the waiting vacancies of a sender of job alerts switched on', async () => {
+      sources.setActive.mockResolvedValue({ ...SOURCE, source_is_active: true, source_fetch_mode: SourceFetchModeEnum.JOB_MAIL });
+      vacancies.findListedIds.mockResolvedValue([7, 8]);
+
+      await subjectUnderTest.update(29, { isActive: true });
+
+      expect(events.queueExtraction).toHaveBeenCalledWith([7, 8]);
+    });
+
+    it('answers SOURCE_NOT_FOUND for a source that does not exist', async () => {
+      sources.setActive.mockResolvedValue(undefined);
+
+      await expect(subjectUnderTest.update(99, { isActive: true })).rejects.toMatchObject({ response: { code: 'SOURCE_NOT_FOUND' } });
     });
   });
 

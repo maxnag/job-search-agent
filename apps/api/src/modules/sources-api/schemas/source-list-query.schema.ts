@@ -13,8 +13,8 @@ export const sourceListQuerySchema = z
     fetch_mode: z.enum(SourceFetchModeEnum).optional(),
     active: z.stringbool().optional(),
     country: queryList(z.string().trim().length(2)),
-    sort: z.enum(SourceSortEnum).default(SourceSortEnum.NAME),
-    order: z.enum(SortOrderEnum).default(SortOrderEnum.ASC)
+    sort: z.enum(SourceSortEnum).default(SourceSortEnum.ID),
+    order: z.enum(SortOrderEnum).default(SortOrderEnum.DESC)
   })
   .transform(({ fetch_mode, ...query }) => ({ ...query, fetchMode: fetch_mode }));
 
