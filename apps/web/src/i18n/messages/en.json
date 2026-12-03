@@ -310,6 +310,11 @@
     }
   },
   "sources": {
+    "actions": "Actions",
+    "switch": {
+      "label": "Source {name} is on",
+      "failed": "Not saved. The API may be stopped."
+    },
     "tabs": {
       "sources": "Sources",
       "candidates": "Candidates"

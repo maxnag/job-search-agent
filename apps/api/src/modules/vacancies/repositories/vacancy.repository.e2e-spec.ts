@@ -83,7 +83,20 @@ describe('VacancyRepository (e2e)', () => {
       vacancy_stage: VacancyStageEnum.CLOSED
     });
 
+    const off = await insertSource(database, { source_is_active: false });
+
+    await insertVacancy(database, off.source_id, { vacancy_text_searched_at: earlier, vacancy_text_searches: 1 });
+
     await expect(repository.findTextSearchDue(before, 3)).resolves.toEqual([due.vacancy_id]);
+  });
+
+  it('finds the vacancies of a source listed and not extracted yet', async () => {
+    const listed = await insertVacancy(database, sourceId, { vacancy_stage: VacancyStageEnum.LISTED });
+
+    await insertVacancy(database, sourceId, { vacancy_stage: VacancyStageEnum.EXTRACTED });
+    await insertVacancy(database, (await insertSource(database)).source_id, { vacancy_stage: VacancyStageEnum.LISTED });
+
+    await expect(repository.findListedIds(sourceId)).resolves.toEqual([listed.vacancy_id]);
   });
 
   it('lists the open vacancies of a source only', async () => {

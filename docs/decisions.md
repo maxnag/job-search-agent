@@ -703,6 +703,12 @@ list to work through. There is no production: the UI lives on the owner's machin
   a source show them
 - Every list with an id is sorted by the API (`sort`, `order`), the order kept in the address; companies have no id
 
+**Amended with the switch of a source (2026-12-03):**
+- `PATCH /api/sources/:id` changes the owner's switch alone, with no confirmation — the same press undoes it. Both
+  tables of the section have a column *Actions* right after the id: the switch of a source, *Add* / *Ignore* of a
+  candidate. The sources start with the newest (`id`, `desc`)
+- The name in the header opens `/vacancies`
+
 ---
 
 ## ADR-026: A choice is ticked under every Telegram message of its vacancy
@@ -824,6 +830,13 @@ model call it, so every check has to live in code.
   looks like one vacancy (`looks_like_posting`), is added and said in the answer. Both are guesses
 - **Refusals carry a code:** `SOURCE_URL_INVALID`, `SOURCE_BOARD_UNREADABLE`, `SOURCE_PAGE_UNREADABLE`
 - **`set_source_active`** changes the owner's switch alone, never the status the crawler sets; nothing is deleted
+- **A switched-off source is not worked on.** The switch is read from the database before every job and again before
+  the LLM of a scan and of an extraction; a request already sent to the LLM is not stopped. A skipped vacancy stays
+  `listed`. A job of `extract` carries the source that listed the vacancy, so a vacancy two sources list is extracted
+  while one of them is on. `--force` passes the switch from the scan to the extraction. The headers of e-mails are
+  still classified for every sender — a recruiter may write from the same domain
+- **Switched on again:** a page or a board queues its `listed` vacancies at its next scan; a sender of job alerts has
+  no scan, so the web queues them at once — MCP, without queues, does not
 - **No queues in MCP:** the registration is a module without Redis (`SourceRegistrationModule`). The first scan of a
   source added through MCP waits for the schedule; the web queues it at once
 

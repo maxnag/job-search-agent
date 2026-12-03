@@ -83,7 +83,7 @@ describe('VacancyExtractionOrchestrator (unit)', () => {
     postings.isEnabled.mockReturnValue(true);
     registry.findOne.mockReturnValue(atsClient);
     vacancies.findOne.mockResolvedValue(VACANCY);
-    sources.findOne.mockResolvedValue({ source_fetch_mode: SourceFetchModeEnum.RENDERED } as SourceRowType);
+    sources.findOne.mockResolvedValue({ source_is_active: true, source_fetch_mode: SourceFetchModeEnum.RENDERED } as SourceRowType);
     crawler.fetchPage.mockResolvedValue({
       url: VACANCY.vacancy_url,
       status: 200,
@@ -167,6 +167,46 @@ describe('VacancyExtractionOrchestrator (unit)', () => {
     await subjectUnderTest.extract(7);
 
     expect(crawler.fetchPage).toHaveBeenCalledWith(VACANCY.vacancy_url, SourceFetchModeEnum.HTML);
+  });
+
+  describe('a switched-off source', () => {
+    const OFF = { source_fetch_mode: SourceFetchModeEnum.HTML, source_is_active: false } as SourceRowType;
+    const ON = { source_fetch_mode: SourceFetchModeEnum.HTML, source_is_active: true } as SourceRowType;
+
+    it('leaves its vacancy as it is — no request, no LLM', async () => {
+      sources.findOne.mockResolvedValue(OFF);
+
+      await expect(subjectUnderTest.extract(7)).resolves.toEqual({ vacancyId: 7, outcome: VacancyExtractionOutcomeEnum.SKIPPED });
+      expect(sources.findOne).toHaveBeenCalledWith(1);
+      expect(crawler.fetchPage).not.toHaveBeenCalled();
+      expect(extraction.extract).not.toHaveBeenCalled();
+      expect(vacancies.update).not.toHaveBeenCalled();
+    });
+
+    it('is asked again before the LLM', async () => {
+      sources.findOne.mockResolvedValueOnce(ON).mockResolvedValueOnce(ON).mockResolvedValue(OFF);
+
+      await expect(subjectUnderTest.extract(7)).resolves.toMatchObject({ outcome: VacancyExtractionOutcomeEnum.SKIPPED });
+      expect(crawler.fetchPage).toHaveBeenCalled();
+      expect(extraction.extract).not.toHaveBeenCalled();
+      expect(vacancies.update).not.toHaveBeenCalled();
+    });
+
+    it('is extracted when forced', async () => {
+      sources.findOne.mockResolvedValue(OFF);
+
+      await expect(subjectUnderTest.extract(7, { force: true })).resolves.toMatchObject({
+        outcome: VacancyExtractionOutcomeEnum.EXTRACTED
+      });
+    });
+
+    it('does not hold a vacancy another, switched-on source listed', async () => {
+      sources.findOne.mockImplementation(sourceId => Promise.resolve(sourceId === 2 ? ON : OFF));
+
+      await expect(subjectUnderTest.extract(7, { sourceId: 2 })).resolves.toMatchObject({
+        outcome: VacancyExtractionOutcomeEnum.EXTRACTED
+      });
+    });
   });
 
   it('refuses an unknown vacancy', async () => {
@@ -263,6 +303,7 @@ describe('VacancyExtractionOrchestrator (unit)', () => {
 
   describe('a vacancy of an applicant tracking system board', () => {
     const ATS_SOURCE = {
+      source_is_active: true,
       source_id: 1,
       source_url: 'https://jobs.lever.co/Contoso',
       source_fetch_mode: SourceFetchModeEnum.ATS
@@ -309,6 +350,7 @@ describe('VacancyExtractionOrchestrator (unit)', () => {
     const NO_TEXT_REASON = 'no description yet: the vacancy is not on a board of its company (Comeet, Greenhouse, Lever)';
 
     const JOB_MAIL_SOURCE = {
+      source_is_active: true,
       source_id: 25,
       source_url: 'mailto:@jobs.example.com',
       source_fetch_mode: SourceFetchModeEnum.JOB_MAIL

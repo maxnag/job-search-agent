@@ -49,6 +49,16 @@ describe('PipelineEventsService (unit)', () => {
     ]);
   });
 
+  it('names the source that asked, a forced extraction apart from one that is not', async () => {
+    await subjectUnderTest.queueExtraction([7], { sourceId: 3, force: true });
+
+    expect(extractQueue.add).toHaveBeenCalledWith(
+      JobNameEnum.EXTRACT_VACANCY,
+      { vacancy_id: 7, source_id: 3, force: true },
+      { deduplication: { id: `${JobNameEnum.EXTRACT_VACANCY}:7:force` } }
+    );
+  });
+
   it('queues nothing for no vacancy', async () => {
     await subjectUnderTest.queueExtraction([]);
     await subjectUnderTest.vacanciesMatched([]);

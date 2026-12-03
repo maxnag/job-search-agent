@@ -1,7 +1,8 @@
-import { SortOrderEnum, SourceCandidateSortEnum, SourceCandidateStatusEnum, SourceSortEnum } from '@job-agent/shared';
+import { SortOrderEnum, SourceCandidateSortEnum, SourceCandidateStatusEnum } from '@job-agent/shared';
 
 import { DEFAULT_COUNTRIES } from '@/search/default-countries.constants';
 
+import { DEFAULT_SOURCE_ORDER } from './source-order.constants';
 import { type SourceSearchType, sourceSearchSchema } from './source-search.schema';
 import { SourceTabEnum } from './source-tab.enum';
 
@@ -32,8 +33,8 @@ export function toSourceQuery(search: SourceSearchType): URLSearchParams {
     ['fetch_mode', search.fetchMode],
     ['active', search.active === true ? undefined : (search.active ?? '')],
     ['candidate_status', search.candidateStatus === SourceCandidateStatusEnum.PROPOSED ? undefined : (search.candidateStatus ?? '')],
-    ['sort', search.sort === SourceSortEnum.NAME ? undefined : search.sort],
-    ['order', search.order === SortOrderEnum.ASC ? undefined : search.order],
+    ['sort', search.sort === DEFAULT_SOURCE_ORDER.sort ? undefined : search.sort],
+    ['order', search.order === DEFAULT_SOURCE_ORDER.order ? undefined : search.order],
     ['candidate_sort', search.candidateSort === SourceCandidateSortEnum.CHECKED_AT ? undefined : search.candidateSort],
     ['candidate_order', search.candidateOrder === SortOrderEnum.DESC ? undefined : search.candidateOrder]
   ];

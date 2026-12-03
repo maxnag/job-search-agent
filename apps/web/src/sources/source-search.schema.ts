@@ -9,6 +9,7 @@ import {
   SourceStatusEnum
 } from '@job-agent/shared';
 
+import { DEFAULT_SOURCE_ORDER } from './source-order.constants';
 import { SourceTabEnum } from './source-tab.enum';
 
 /**
@@ -37,8 +38,8 @@ export const sourceSearchSchema = z
       .optional()
       .transform(value => (value === undefined ? SourceCandidateStatusEnum.PROPOSED : value || undefined))
       .catch(SourceCandidateStatusEnum.PROPOSED),
-    sort: z.enum(SourceSortEnum).default(SourceSortEnum.NAME).catch(SourceSortEnum.NAME),
-    order: z.enum(SortOrderEnum).default(SortOrderEnum.ASC).catch(SortOrderEnum.ASC),
+    sort: z.enum(SourceSortEnum).default(DEFAULT_SOURCE_ORDER.sort).catch(DEFAULT_SOURCE_ORDER.sort),
+    order: z.enum(SortOrderEnum).default(DEFAULT_SOURCE_ORDER.order).catch(DEFAULT_SOURCE_ORDER.order),
     candidate_sort: z.enum(SourceCandidateSortEnum).default(SourceCandidateSortEnum.CHECKED_AT).catch(SourceCandidateSortEnum.CHECKED_AT),
     candidate_order: z.enum(SortOrderEnum).default(SortOrderEnum.DESC).catch(SortOrderEnum.DESC)
   })

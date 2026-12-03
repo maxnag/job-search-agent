@@ -1,14 +1,16 @@
 import { BadRequestException, Injectable, Logger, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 
-import type {
-  ISourceAddAnswer,
-  ISourceCandidateDecisionAnswer,
-  ISourceCandidateItem,
-  ISourceListItem,
-  SourceCandidateDecisionEnum,
-  SourceCandidateSortEnum,
-  SourceCandidateStatusEnum,
-  SourceSortEnum
+import {
+  type ISourceAddAnswer,
+  type ISourceCandidateDecisionAnswer,
+  type ISourceCandidateItem,
+  type ISourceListItem,
+  type ISourceUpdateAnswer,
+  type SourceCandidateDecisionEnum,
+  type SourceCandidateSortEnum,
+  type SourceCandidateStatusEnum,
+  SourceFetchModeEnum,
+  type SourceSortEnum
 } from '@job-agent/shared';
 
 import type { ISortRequest } from '../../../common/interfaces/sort-request.interface.js';
@@ -18,15 +20,20 @@ import { SourceCandidateService } from '../../discovery/services/source-candidat
 import { SourceRegistrationErrorCodeEnum } from '../../search/enums/source-registration-error-code.enum.js';
 import { SourceRegistrationError } from '../../search/errors/source-registration.error.js';
 import type { ISourceRegistrationResult } from '../../search/interfaces/source-registration.interface.js';
+import { SourceRepository } from '../../search/repositories/source.repository.js';
 import { SourceRegistrationService } from '../../search/services/source-registration.service.js';
 import { SourceScanOrchestrator } from '../../search/services/source-scan.orchestrator.js';
+import { VacancyRepository } from '../../vacancies/repositories/vacancy.repository.js';
+import { PipelineEventsService } from '../../vacancies/services/pipeline-events.service.js';
 import { SourcesAPIErrorCodeEnum } from '../enums/sources-a-p-i-error-code.enum.js';
 import type { ISourceListFilter } from '../interfaces/source-list-filter.interface.js';
 import { SourceListRepository } from '../repositories/source-list.repository.js';
 import type { SourceAddBodyType } from '../schemas/source-add-body.schema.js';
+import type { SourceUpdateBodyType } from '../schemas/source-update-body.schema.js';
 
 /**
- * What the web UI reads and writes about the sources: the list, the discovery candidates, a new career page
+ * What the web UI reads and writes about the sources: the list, the discovery candidates, a new career page,
+ * the switch of a source
  */
 @Injectable()
 export class SourcesAPIService {
@@ -41,15 +48,21 @@ export class SourcesAPIService {
    * @param {SourceRegistrationService} sourceRegistrationService
    * @param {SourceScanOrchestrator} sourceScanOrchestrator
    * @param {SourceCandidateService} sourceCandidateService
+   * @param {PipelineEventsService} pipelineEventsService
    * @param {SourceListRepository} sourceListRepository
    * @param {SourceCandidateRepository} sourceCandidateRepository
+   * @param {SourceRepository} sourceRepository
+   * @param {VacancyRepository} vacancyRepository
    */
   constructor(
     private readonly sourceRegistrationService: SourceRegistrationService,
     private readonly sourceScanOrchestrator: SourceScanOrchestrator,
     private readonly sourceCandidateService: SourceCandidateService,
+    private readonly pipelineEventsService: PipelineEventsService,
     private readonly sourceListRepository: SourceListRepository,
-    private readonly sourceCandidateRepository: SourceCandidateRepository
+    private readonly sourceCandidateRepository: SourceCandidateRepository,
+    private readonly sourceRepository: SourceRepository,
+    private readonly vacancyRepository: VacancyRepository
   ) {}
 
   /**
@@ -173,6 +186,33 @@ export class SourcesAPIService {
       similar: (result.similar ?? []).map(other => ({ source_id: other.source_id, name: other.source_name, url: other.source_url })),
       looks_like_posting: result.looksLikePosting ?? false
     };
+  }
+
+  /**
+   * Switch a source on or off. A source switched on is scanned by the schedule, which queues its waiting vacancies
+   * again; a sender of job alerts has no scan, so its waiting vacancies are queued here
+   *
+   * @param {number} sourceId
+   * @param {SourceUpdateBodyType} body
+   *
+   * @throws {NotFoundException} `SOURCE_NOT_FOUND` if there is no such source
+   *
+   * @returns {Promise<ISourceUpdateAnswer>}
+   */
+  async update(sourceId: number, body: SourceUpdateBodyType): Promise<ISourceUpdateAnswer> {
+    const source = await this.sourceRepository.setActive(sourceId, body.isActive);
+
+    if (!source) {
+      throw new NotFoundException({ code: SourcesAPIErrorCodeEnum.SOURCE_NOT_FOUND, message: `There is no source ${sourceId}` });
+    }
+
+    if (source.source_is_active && source.source_fetch_mode === SourceFetchModeEnum.JOB_MAIL) {
+      await this.pipelineEventsService.queueExtraction(await this.vacancyRepository.findListedIds(sourceId));
+    }
+
+    this.logger.log({ message: 'Source switched', sourceId, isActive: source.source_is_active });
+
+    return { source_id: source.source_id, is_active: source.source_is_active };
   }
 
   /**

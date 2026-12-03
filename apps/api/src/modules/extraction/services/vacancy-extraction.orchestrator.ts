@@ -15,6 +15,7 @@ import { toStoredVacancyData } from '../../matching/helpers/vacancy-data.helper.
 import { VacancyMatchingService } from '../../matching/services/vacancy-matching.service.js';
 import type { SourceRowType } from '../../search/interfaces/source-row.interface.js';
 import { SourceRepository } from '../../search/repositories/source.repository.js';
+import type { IExtractionOrigin } from '../../vacancies/interfaces/extraction-origin.interface.js';
 import type { VacancyRowType } from '../../vacancies/interfaces/vacancy-row.interface.js';
 import { VacancyRepository } from '../../vacancies/repositories/vacancy.repository.js';
 import { PipelineEventsService } from '../../vacancies/services/pipeline-events.service.js';
@@ -124,9 +125,11 @@ export class VacancyExtractionOrchestrator {
   ) {}
 
   /**
-   * Extract one vacancy
+   * Extract one vacancy; the vacancy of a switched-off source waits at its stage unless forced — asked before anything
+   * is requested and again before the LLM
    *
    * @param {number} vacancyId
+   * @param {IExtractionOrigin} [origin]
    *
    * @throws {Error} `VACANCY_NOT_FOUND` if there is no such vacancy
    * @throws {CrawlError} If the page was not fetched for a reason that neither closes nor skips the vacancy
@@ -134,7 +137,7 @@ export class VacancyExtractionOrchestrator {
    *
    * @returns {Promise<IVacancyExtractionSummary>}
    */
-  async extract(vacancyId: number): Promise<IVacancyExtractionSummary> {
+  async extract(vacancyId: number, origin: IExtractionOrigin = {}): Promise<IVacancyExtractionSummary> {
     const vacancy = await this.vacancyRepository.findOne(vacancyId);
 
     if (!vacancy) {
@@ -144,6 +147,10 @@ export class VacancyExtractionOrchestrator {
     if (!EXTRACTABLE_STAGES.has(vacancy.vacancy_stage)) {
       this.logger.debug({ message: 'Vacancy not extracted', vacancyId, stage: vacancy.vacancy_stage });
 
+      return { vacancyId, outcome: VacancyExtractionOutcomeEnum.SKIPPED };
+    }
+
+    if (await this.isSwitchedOff(vacancy, origin)) {
       return { vacancyId, outcome: VacancyExtractionOutcomeEnum.SKIPPED };
     }
 
@@ -159,7 +166,32 @@ export class VacancyExtractionOrchestrator {
       return { vacancyId, outcome: page.outcome };
     }
 
-    return this.processPage(readable, page.html);
+    return this.processPage(readable, page.html, origin);
+  }
+
+  /**
+   * Whether the source that asked for the vacancy is switched off now
+   *
+   * @param {VacancyRowType} vacancy
+   * @param {IExtractionOrigin} origin
+   *
+   * @returns {Promise<boolean>}
+   */
+  private async isSwitchedOff(vacancy: VacancyRowType, origin: IExtractionOrigin): Promise<boolean> {
+    if (origin.force) {
+      return false;
+    }
+
+    const sourceId = origin.sourceId ?? vacancy.source_id;
+    const source = await this.sourceRepository.findOne(sourceId);
+
+    if (!source || source.source_is_active) {
+      return false;
+    }
+
+    this.logger.debug({ message: 'Vacancy of a switched-off source not extracted', vacancyId: vacancy.vacancy_id, sourceId });
+
+    return true;
   }
 
   /**
@@ -322,10 +354,11 @@ export class VacancyExtractionOrchestrator {
    *
    * @param {VacancyRowType} vacancy
    * @param {string} html
+   * @param {IExtractionOrigin} origin
    *
    * @returns {Promise<IVacancyExtractionSummary>}
    */
-  private async processPage(vacancy: VacancyRowType, html: string): Promise<IVacancyExtractionSummary> {
+  private async processPage(vacancy: VacancyRowType, html: string, origin: IExtractionOrigin): Promise<IVacancyExtractionSummary> {
     const vacancyId = vacancy.vacancy_id;
     const text = vacancyPageText(html, this.configService.get('VACANCY_TEXT_MAX_CHARS', { infer: true }));
     const hash = textHash(text);
@@ -336,6 +369,10 @@ export class VacancyExtractionOrchestrator {
       this.logger.debug({ message: 'Vacancy unchanged', vacancyId });
 
       return { vacancyId, outcome: VacancyExtractionOutcomeEnum.UNCHANGED };
+    }
+
+    if (await this.isSwitchedOff(vacancy, origin)) {
+      return { vacancyId, outcome: VacancyExtractionOutcomeEnum.SKIPPED };
     }
 
     const { data, model } = await this.vacancyExtractionService.extract(text);

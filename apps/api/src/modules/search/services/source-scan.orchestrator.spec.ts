@@ -261,7 +261,7 @@ describe('SourceScanOrchestrator (unit)', () => {
         ['Backend Developer', VacancyStageEnum.LISTED, null],
         ['QA Engineer', VacancyStageEnum.SKIPPED, 'role qa is not searched']
       ]);
-      expect(events.queueExtraction).toHaveBeenCalledWith([10]);
+      expect(events.queueExtraction).toHaveBeenCalledWith([10], { sourceId: 1, force: undefined });
       expect(events.vacanciesClosed).toHaveBeenCalledWith([]);
       expect(sources.markScanned).toHaveBeenCalledWith(1);
       expect(summary).toEqual({
@@ -299,9 +299,46 @@ describe('SourceScanOrchestrator (unit)', () => {
 
       const summary = await subjectUnderTest.scan({ sourceId: 1 });
 
-      expect(events.queueExtraction).toHaveBeenCalledWith([5]);
+      expect(events.queueExtraction).toHaveBeenCalledWith([5], { sourceId: 1, force: undefined });
       expect(events.vacanciesClosed).toHaveBeenCalledWith([8]);
       expect(summary).toMatchObject({ closed: 1, queued: 1 });
+    });
+
+    it('asks again before the LLM whether the source is still switched on', async () => {
+      sources.findOne.mockResolvedValueOnce(SOURCE).mockResolvedValue({ ...SOURCE, source_is_active: false });
+
+      await expect(subjectUnderTest.scan({ sourceId: 1 })).resolves.toMatchObject({ outcome: SourceScanOutcomeEnum.SKIPPED });
+      expect(pages.read).toHaveBeenCalled();
+      expect(listing.extract).not.toHaveBeenCalled();
+      expect(vacancies.applyScan).not.toHaveBeenCalled();
+      expect(sources.markFailed).not.toHaveBeenCalled();
+    });
+
+    it('does not open the browser for a source switched off while its page was read', async () => {
+      listing.extract.mockResolvedValue({
+        pages: 1,
+        links: 3,
+        positions: [],
+        reused: 0,
+        ignoredURLs: [],
+        notPostings: [],
+        gaps: []
+      });
+      sources.findOne
+        .mockResolvedValueOnce(SOURCE)
+        .mockResolvedValueOnce(SOURCE)
+        .mockResolvedValue({ ...SOURCE, source_is_active: false });
+
+      await subjectUnderTest.scan({ sourceId: 1 });
+
+      expect(pages.read).toHaveBeenCalledTimes(1);
+    });
+
+    it('scans a switched-off source when forced and hands the force on to the extraction', async () => {
+      sources.findOne.mockResolvedValue({ ...SOURCE, source_is_active: false });
+
+      await expect(subjectUnderTest.scan({ sourceId: 1, force: true })).resolves.toMatchObject({ outcome: SourceScanOutcomeEnum.SCANNED });
+      expect(events.queueExtraction).toHaveBeenCalledWith([10], { sourceId: 1, force: true });
     });
 
     it('refuses an unknown source', async () => {
@@ -415,7 +452,7 @@ describe('SourceScanOrchestrator (unit)', () => {
       const summary = await subjectUnderTest.scan({ sourceId: 1 });
 
       expect(vacancies.applyScan.mock.calls[0]?.[0]).toMatchObject({ closeIds: [], recheckIds: [8] });
-      expect(events.queueExtraction).toHaveBeenCalledWith([10, 8]);
+      expect(events.queueExtraction).toHaveBeenCalledWith([10, 8], { sourceId: 1, force: undefined });
       expect(warn).toHaveBeenCalledWith({
         message: 'Listing is incomplete, nothing closed',
         sourceId: 1,
