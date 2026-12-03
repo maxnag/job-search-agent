@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.17.0](https://github.com/maxnag/job-search-agent/compare/v0.16.0...v0.17.0) (2026-12-03)
+
+
+### Features
+
+* add sources and switch them on or off through MCP ([#75](https://github.com/maxnag/job-search-agent/issues/75)) ([775b25e](https://github.com/maxnag/job-search-agent/commit/775b25ed521fb1161e40dacd55bf59bef70c17a0))
+
 ## [0.16.0](https://github.com/maxnag/job-search-agent/compare/v0.15.5...v0.16.0) (2026-12-03)
 
 
