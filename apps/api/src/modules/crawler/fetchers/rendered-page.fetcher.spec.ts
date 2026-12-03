@@ -26,11 +26,17 @@ const USER_AGENT = 'Mozilla/5.0 (fictional)';
  */
 interface IFakePage {
   readonly goto: ReturnType<typeof vi.fn>;
+
   readonly waitForLoadState: ReturnType<typeof vi.fn>;
+
   readonly waitForFunction: ReturnType<typeof vi.fn>;
+
   readonly locator: ReturnType<typeof vi.fn>;
+
   readonly mouse: { readonly wheel: ReturnType<typeof vi.fn> };
+
   readonly url: ReturnType<typeof vi.fn>;
+
   readonly content: ReturnType<typeof vi.fn>;
 }
 

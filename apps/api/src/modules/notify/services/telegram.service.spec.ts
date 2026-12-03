@@ -55,10 +55,15 @@ function telegramError(description: string): GrammyError {
  */
 interface IFakeBot {
   readonly callbackQuery: ReturnType<typeof vi.fn>;
+
   readonly catch: ReturnType<typeof vi.fn>;
+
   readonly start: ReturnType<typeof vi.fn>;
+
   readonly stop: ReturnType<typeof vi.fn>;
+
   readonly isRunning: ReturnType<typeof vi.fn>;
+
   readonly api: { readonly sendMessage: ReturnType<typeof vi.fn>; readonly editMessageReplyMarkup: ReturnType<typeof vi.fn> };
 }
 
@@ -254,8 +259,11 @@ describe('TelegramService (unit)', () => {
      */
     interface IPress {
       readonly chatId?: number;
+
       readonly data: string;
+
       readonly current?: InlineKeyboard;
+
       readonly editError?: Error;
     }
 
@@ -264,6 +272,7 @@ describe('TelegramService (unit)', () => {
      */
     interface IFakeContext {
       readonly answerCallbackQuery: ReturnType<typeof vi.fn>;
+
       readonly editMessageReplyMarkup: ReturnType<typeof vi.fn>;
     }
 
