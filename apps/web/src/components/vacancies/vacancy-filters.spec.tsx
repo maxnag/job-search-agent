@@ -99,6 +99,38 @@ describe('VacancyFilters', () => {
     ).toEqual(['IL, Haifa', 'Remote']);
   });
 
+  it('offers the cities of the default countries first, then the others', async () => {
+    const cities = [
+      { country: 'GB', city: 'Haifa' },
+      { country: 'GB', city: 'London' },
+      { country: 'IL', city: 'Haifa' },
+      { country: null, city: 'Remote' },
+      { country: 'UA', city: 'Kyiv' }
+    ];
+
+    renderWithProviders(
+      <VacancyFilters
+        search={parseVacancySearch({})}
+        options={{ ...OPTIONS, cities }}
+        compact={false}
+        ofCompany={false}
+        onChange={vi.fn()}
+      />
+    );
+
+    const city = screen.getByRole('combobox', { name: 'City' });
+
+    await userEvent.click(city);
+
+    const listbox = document.getElementById(city.getAttribute('aria-controls') ?? '') as HTMLElement;
+
+    expect(
+      within(listbox)
+        .getAllByRole('option', { hidden: true })
+        .map(option => option.textContent)
+    ).toEqual(['IL, Haifa', 'UA, Kyiv', 'GB, London', 'Remote']);
+  });
+
   it('drops a company filter through its badge', async () => {
     const onChange = vi.fn();
 

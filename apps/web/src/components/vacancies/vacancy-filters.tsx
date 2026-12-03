@@ -18,8 +18,9 @@ import { VACANCY_PERIODS, type VacancySearchType } from '@/vacancies/vacancy-sea
 const TOOLTIP_EVENTS = { hover: true, focus: true, touch: true };
 
 /**
- * Entries of the city select: `IL, Tel Aviv` — the country first, so the list reads grouped by country. The value is
- * the city alone, as the address and the API take it; a city name met in two countries is offered once
+ * Entries of the city select: `IL, Tel Aviv` — the country first, so the list reads grouped by country, the default
+ * countries before the others. The value is the city alone, as the address and the API take it; a city name met in two
+ * countries is offered once, with the default country
  *
  * @param {VacancyFilterOptionsType['cities']} cities
  *
@@ -27,8 +28,12 @@ const TOOLTIP_EVENTS = { hover: true, focus: true, touch: true };
  */
 function cityOptions(cities: VacancyFilterOptionsType['cities']): { value: string; label: string }[] {
   const seen = new Set<string>();
+  const ordered = [
+    ...DEFAULT_COUNTRIES.flatMap(country => cities.filter(city => city.country === country)),
+    ...cities.filter(({ country }) => country === null || !DEFAULT_COUNTRIES.includes(country))
+  ];
 
-  return cities.flatMap(({ country, city }) => {
+  return ordered.flatMap(({ country, city }) => {
     if (seen.has(city)) {
       return [];
     }
