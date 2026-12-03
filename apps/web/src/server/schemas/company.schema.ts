@@ -19,12 +19,14 @@ export const companySchema = z
     sources: z.array(
       z.object({ source_id: z.number().int(), name: z.string() }).transform(source => ({ sourceId: source.source_id, name: source.name }))
     ),
-    last_seen_at: z.string()
+    last_seen_at: z.string(),
+    is_viewed: z.boolean()
   })
-  .transform(({ company_key, last_seen_at, ...company }) => ({
+  .transform(({ company_key, last_seen_at, is_viewed, ...company }) => ({
     ...company,
     companyKey: company_key,
-    lastSeenAt: last_seen_at
+    lastSeenAt: last_seen_at,
+    isViewed: is_viewed
   })) satisfies z.ZodType<unknown, ICompanySummary>;
 
 /**

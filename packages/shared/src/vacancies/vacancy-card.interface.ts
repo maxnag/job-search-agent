@@ -293,4 +293,11 @@ export interface IVacancyCard {
    * @var {IVacancyApply}
    */
   readonly apply: IVacancyApply;
+
+  /**
+   * The owner opened it
+   *
+   * @var {boolean}
+   */
+  readonly is_viewed: boolean;
 }

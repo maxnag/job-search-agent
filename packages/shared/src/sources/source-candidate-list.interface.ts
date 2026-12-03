@@ -114,4 +114,11 @@ export interface ISourceCandidateItem {
    * @var {ISourceCandidateSource | null}
    */
   readonly source: ISourceCandidateSource | null;
+
+  /**
+   * The owner opened it
+   *
+   * @var {boolean}
+   */
+  readonly is_viewed: boolean;
 }

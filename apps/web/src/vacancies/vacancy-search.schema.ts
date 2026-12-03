@@ -25,7 +25,7 @@ export const VACANCY_PERIODS: readonly number[] = [1, 3, 7, 14, 30];
 
 /**
  * What the list shows when its address names no filter: open positions in Israel and Ukraine, senior and above, that
- * fit or almost fit, not skipped by the owner, found in the last three days. A filter the owner clears is kept in the
+ * fit or almost fit, not skipped and not opened by the owner, found in the last three days. A filter the owner clears is kept in the
  * address as an empty value (`country=`), so "any" stays apart from "the default"
  */
 export const VACANCY_SEARCH_DEFAULTS: IVacancySearchDefaults = {
@@ -34,7 +34,8 @@ export const VACANCY_SEARCH_DEFAULTS: IVacancySearchDefaults = {
   country: DEFAULT_COUNTRIES,
   level: [SeniorityLevelEnum.SENIOR, SeniorityLevelEnum.STAFF, SeniorityLevelEnum.PRINCIPAL],
   lastAction: [VacancyLastActionEnum.INTERESTED, VacancyLastActionEnum.APPLIED, VacancyLastActionEnum.NONE],
-  sinceDays: 3
+  sinceDays: 3,
+  viewed: false
 };
 
 /**
@@ -52,7 +53,8 @@ export const VACANCY_SEARCH_NONE: IVacancySearchDefaults = {
   country: [],
   level: [],
   lastAction: [],
-  sinceDays: undefined
+  sinceDays: undefined,
+  viewed: true
 };
 
 /**
@@ -141,6 +143,11 @@ export function createVacancySearchSchema(defaults: IVacancySearchDefaults) {
         .transform(() => true)
         .optional()
         .catch(undefined),
+      viewed: z
+        .enum(['true', 'false'])
+        .optional()
+        .transform(value => (value === undefined ? defaults.viewed : value === 'true'))
+        .catch(defaults.viewed),
       sort: z.enum(VacancySortEnum).default(VacancySortEnum.FIRST_SEEN_AT).catch(VacancySortEnum.FIRST_SEEN_AT),
       order: z.enum(SortOrderEnum).default(SortOrderEnum.DESC).catch(SortOrderEnum.DESC),
       page: z.coerce.number().int().positive().default(1).catch(1),

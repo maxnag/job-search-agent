@@ -122,7 +122,7 @@ export function SourcesView({ search, sources, candidates, phone }: Readonly<ISo
             />
             <AddSourceForm phone={phone} />
           </Group>
-          <SourceTable sources={sources} fetching={isPending} />
+          <SourceTable sources={sources} fetching={isPending} search={search} onChange={update} />
         </Stack>
       </Tabs.Panel>
       <Tabs.Panel value={SourceTabEnum.CANDIDATES}>
@@ -138,7 +138,7 @@ export function SourcesView({ search, sources, candidates, phone }: Readonly<ISo
               clearable
             />
           </Group>
-          <CandidateTable candidates={candidates} fetching={isPending} />
+          <CandidateTable candidates={candidates} fetching={isPending} search={search} onChange={update} />
         </Stack>
       </Tabs.Panel>
     </Tabs>

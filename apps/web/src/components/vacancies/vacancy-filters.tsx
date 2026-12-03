@@ -1,6 +1,6 @@
 'use client';
 
-import { Badge, CloseButton, Group, MultiSelect, Pill, Select, SimpleGrid, Switch, Text, Tooltip } from '@mantine/core';
+import { Badge, CloseButton, Group, MultiSelect, Pill, Select, SimpleGrid, Stack, Switch, Text, Tooltip } from '@mantine/core';
 import { useTranslations } from 'next-intl';
 
 import { SeniorityLevelEnum, VacancyLastActionEnum, VacancyMatchVerdictEnum, VacancyStageEnum, WorkModeEnum } from '@job-agent/shared';
@@ -70,6 +70,13 @@ interface IVacancyFiltersProps {
    * @var {boolean}
    */
   readonly compact: boolean;
+
+  /**
+   * The list of one company page: it always shows the opened vacancies, so their switch is not there
+   *
+   * @var {boolean}
+   */
+  readonly ofCompany: boolean;
 }
 
 /**
@@ -80,7 +87,7 @@ interface IVacancyFiltersProps {
  *
  * @returns {React.JSX.Element}
  */
-export function VacancyFilters({ search, options, compact, onChange }: Readonly<IVacancyFiltersProps>): React.JSX.Element {
+export function VacancyFilters({ search, options, compact, ofCompany, onChange }: Readonly<IVacancyFiltersProps>): React.JSX.Element {
   const t = useTranslations('vacancies.filters');
   const tEnums = useTranslations('enums');
   const any = t('any');
@@ -208,13 +215,22 @@ export function VacancyFilters({ search, options, compact, onChange }: Readonly<
         onApply={reason => onChange({ reason })}
       />
       <Group gap="sm" align="flex-end" wrap="wrap">
-        <Switch
-          size={size}
-          label={t('closed')}
-          checked={search.closed === true}
-          onChange={event => onChange({ closed: event.currentTarget.checked || undefined })}
-          mb={8}
-        />
+        <Stack gap="xs" mb={8}>
+          <Switch
+            size={size}
+            label={t('closed')}
+            checked={search.closed === true}
+            onChange={event => onChange({ closed: event.currentTarget.checked || undefined })}
+          />
+          {ofCompany ? null : (
+            <Switch
+              size={size}
+              label={t('viewed')}
+              checked={search.viewed}
+              onChange={event => onChange({ viewed: event.currentTarget.checked })}
+            />
+          )}
+        </Stack>
         {search.company ? (
           <Badge
             variant="light"

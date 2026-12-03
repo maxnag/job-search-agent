@@ -37,7 +37,8 @@ const VACANCY: IJobsDBVacancy = {
   data: { skills: ['TypeScript'] },
   firstSeenAt: new Date('2026-11-20T08:00:00.000Z'),
   lastSeenAt: new Date('2026-11-24T08:00:00.000Z'),
-  closedAt: null
+  closedAt: null,
+  isViewed: false
 };
 
 describe('GetVacancyTool (unit)', () => {
@@ -80,7 +81,8 @@ describe('GetVacancyTool (unit)', () => {
     repository.findVacancy.mockResolvedValue({
       ...VACANCY,
       stage: VacancyStageEnum.CLOSED,
-      closedAt: new Date('2026-11-25T08:00:00.000Z')
+      closedAt: new Date('2026-11-25T08:00:00.000Z'),
+      isViewed: false
     });
     repository.findVacancyMatches.mockResolvedValue([
       { profileName: 'developer', verdict: VacancyMatchVerdictEnum.NO_FIT, reasons: findings, notifiedAt: null },

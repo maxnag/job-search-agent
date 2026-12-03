@@ -637,7 +637,8 @@ list to work through. There is no production: the UI lives on the owner's machin
 - The REST endpoints of the UI live under `/api/…` (`/api/vacancies`: the page of a filter, the values of the
   filters, the card, the owner's choice); `/health` and Bull Board stay where they were. A query or a body is
   validated by a Zod schema in a pipe — `400` with the code `REQUEST_INVALID`
-- The defaults of the list (Israel and Ukraine, senior and above, `fit` / `almost`, not skipped, the last three days)
+- The defaults of the list (Israel and Ukraine, senior and above, `fit` / `almost`, not skipped, not opened, the last three
+  days)
   belong to the web: an address without a filter means the default, an emptied filter is written as an empty value
   (`country=`) and means "any". The API knows no defaults of the page
 - A phone is told by the server from its `User-Agent`, not by the width: the layout of a phone does not change when it
@@ -686,6 +687,19 @@ list to work through. There is no production: the UI lives on the owner's machin
   under way in `DEFAULT_COUNTRIES`, the latest change first
 - The filters of every list fold behind one button (`FilterPanel`) and share the cookie of the fold, per kind of device
 - A day is picked with `@mantine/dates` (`dayjs`), the first day of the week Monday, the language of the address
+
+**Amended with the opened records (2026-12-03):**
+- `viewed_records` keeps what the owner opened in the web — a vacancy, an application, a company, a source, a source
+  candidate, a resume — one row per record, with the time of the first opening. A database and not the browser: what
+  was opened on one device shows as opened on every other; `:visited` would not, and it forgets a card whose address
+  carries other filters. The key is text, as a company has no id
+- `POST /api/viewed` only writes the mark; every list and card reads it in its own query (`is_viewed`). A page of ours
+  marks its record once the browser shows it, a link that leads outside marks on the press; a record already marked
+  sends nothing
+- The list of `/vacancies` hides the opened vacancies unless asked (`viewed=true` in its address). The default belongs
+  to the web, `GET /api/vacancies` hides them only for `viewed=false`. A company page and the link behind the count of
+  a source show them
+- Every list with an id is sorted by the API (`sort`, `order`), the order kept in the address; companies have no id
 
 ---
 

@@ -29,7 +29,8 @@ const VACANCY: IJobsDBVacancy = {
   data: null,
   firstSeenAt: new Date('2026-11-20T08:00:00.000Z'),
   lastSeenAt: new Date('2026-11-24T08:00:00.000Z'),
-  closedAt: null
+  closedAt: null,
+  isViewed: false
 };
 
 describe('RecordActionTool (unit)', () => {

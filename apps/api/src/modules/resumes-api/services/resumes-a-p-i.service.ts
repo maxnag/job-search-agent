@@ -12,8 +12,15 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 
-import { type IResumeUploadAnswer, type IResumeUploadSummary, type IResumeVersion, SkillKindEnum } from '@job-agent/shared';
+import {
+  type IResumeUploadAnswer,
+  type IResumeUploadSummary,
+  type IResumeVersion,
+  type ResumeSortEnum,
+  SkillKindEnum
+} from '@job-agent/shared';
 
+import type { ISortRequest } from '../../../common/interfaces/sort-request.interface.js';
 import type { IEnv } from '../../../config/env.schema.js';
 import { VacancyMatchingService } from '../../matching/services/vacancy-matching.service.js';
 import { storagePath } from '../../resume/helpers/storage-path.helper.js';
@@ -84,12 +91,14 @@ export class ResumesAPIService {
   ) {}
 
   /**
-   * Every version of every profile, the latest uploaded first
+   * Every version of every profile, in the order asked for
+   *
+   * @param {ISortRequest<ResumeSortEnum>} request
    *
    * @returns {Promise<IResumeVersion[]>}
    */
-  async findVersions(): Promise<IResumeVersion[]> {
-    const rows = await this.resumeListRepository.findVersions();
+  async findVersions(request: ISortRequest<ResumeSortEnum>): Promise<IResumeVersion[]> {
+    const rows = await this.resumeListRepository.findVersions(request);
 
     return rows.map(row => ({
       resume_id: row.resumeId,
@@ -99,7 +108,8 @@ export class ResumesAPIService {
       is_current: row.isCurrent,
       experience_years: row.experienceYears,
       model: row.model,
-      has_contacts: row.hasContacts
+      has_contacts: row.hasContacts,
+      is_viewed: row.isViewed
     }));
   }
 

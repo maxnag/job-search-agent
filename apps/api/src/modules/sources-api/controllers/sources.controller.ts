@@ -34,9 +34,9 @@ export class SourcesController {
    */
   @Get()
   async findAll(@Query(new ZodValidationPipe(sourceListQuerySchema)) query: SourceListQueryType): Promise<ISourceListItem[]> {
-    const { country, ...filter } = query;
+    const { country, sort, order, ...filter } = query;
 
-    return this.sourcesAPIService.findAll({ ...filter, countries: country });
+    return this.sourcesAPIService.findAll({ ...filter, countries: country }, { sort, order });
   }
 
   /**
@@ -44,7 +44,7 @@ export class SourcesController {
    *
    * @param {SourceCandidateListQueryType} query
    *
-   * @throws {BadRequestException} `REQUEST_INVALID` for an unknown status
+   * @throws {BadRequestException} `REQUEST_INVALID` for a wrong value of the query
    *
    * @returns {Promise<ISourceCandidateItem[]>}
    */
@@ -52,7 +52,7 @@ export class SourcesController {
   async findCandidates(
     @Query(new ZodValidationPipe(sourceCandidateListQuerySchema)) query: SourceCandidateListQueryType
   ): Promise<ISourceCandidateItem[]> {
-    return this.sourcesAPIService.findCandidates(query.status);
+    return this.sourcesAPIService.findCandidates({ sort: query.sort, order: query.order }, query.status);
   }
 
   /**

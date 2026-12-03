@@ -37,6 +37,7 @@ const CARD: VacancyCardType = {
   firstSeenAt: '2026-11-20T18:43:00.000Z',
   lastSeenAt: '2026-11-21T09:05:00.000Z',
   closedAt: null,
+  isViewed: false,
   extraction: {
     summary: 'Builds the services of a fictional shop.',
     programmingLanguages: [

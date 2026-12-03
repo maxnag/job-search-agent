@@ -1,10 +1,23 @@
 import { Injectable } from '@nestjs/common';
-import { asc, desc, eq, sql } from 'drizzle-orm';
+import { type AnyColumn, asc, desc, eq, sql } from 'drizzle-orm';
 
-import { profiles, resumes } from '@job-agent/db';
+import { profiles, resumes, viewedRecords } from '@job-agent/db';
+import { ResumeSortEnum, SortOrderEnum, ViewedKindEnum } from '@job-agent/shared';
 
+import type { ISortRequest } from '../../../common/interfaces/sort-request.interface.js';
 import { DatabaseService } from '../../database/services/database.service.js';
+import { isViewed, viewedJoin } from '../../viewed-api/helpers/viewed-record.helper.js';
 import type { IResumeVersionRow } from '../interfaces/resume-version-row.interface.js';
+
+/**
+ * The column each sort of the versions orders by
+ *
+ * @type {Readonly<Record<ResumeSortEnum, AnyColumn>>}
+ */
+const VERSION_SORTS: Readonly<Record<ResumeSortEnum, AnyColumn>> = {
+  [ResumeSortEnum.ID]: resumes.resume_id,
+  [ResumeSortEnum.UPLOADED_AT]: resumes.dt_create
+};
 
 /**
  * Reads the resume versions and the profiles for the web UI — never the text of a resume
@@ -17,11 +30,15 @@ export class ResumeListRepository {
   constructor(private readonly databaseService: DatabaseService) {}
 
   /**
-   * Every version of every profile, the latest uploaded first
+   * Every version of every profile, in the order asked for
+   *
+   * @param {ISortRequest<ResumeSortEnum>} request
    *
    * @returns {Promise<IResumeVersionRow[]>}
    */
-  async findVersions(): Promise<IResumeVersionRow[]> {
+  async findVersions(request: ISortRequest<ResumeSortEnum>): Promise<IResumeVersionRow[]> {
+    const direction = request.order === SortOrderEnum.ASC ? asc : desc;
+
     return this.databaseService.db
       .select({
         resumeId: resumes.resume_id,
@@ -31,11 +48,13 @@ export class ResumeListRepository {
         isCurrent: resumes.resume_is_current,
         experienceYears: resumes.resume_experience_years,
         model: resumes.resume_llm_model,
-        hasContacts: sql<boolean>`${resumes.resume_data} ? 'contacts'`
+        hasContacts: sql<boolean>`${resumes.resume_data} ? 'contacts'`,
+        isViewed: isViewed()
       })
       .from(resumes)
       .innerJoin(profiles, eq(profiles.profile_id, resumes.profile_id))
-      .orderBy(desc(resumes.dt_create), desc(resumes.resume_id));
+      .leftJoin(viewedRecords, viewedJoin(ViewedKindEnum.RESUME, resumes.resume_id))
+      .orderBy(direction(VERSION_SORTS[request.sort]), direction(resumes.resume_id));
   }
 
   /**

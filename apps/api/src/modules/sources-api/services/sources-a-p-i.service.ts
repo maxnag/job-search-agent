@@ -6,9 +6,12 @@ import type {
   ISourceCandidateItem,
   ISourceListItem,
   SourceCandidateDecisionEnum,
-  SourceCandidateStatusEnum
+  SourceCandidateSortEnum,
+  SourceCandidateStatusEnum,
+  SourceSortEnum
 } from '@job-agent/shared';
 
+import type { ISortRequest } from '../../../common/interfaces/sort-request.interface.js';
 import { boardURL } from '../../ats/helpers/a-t-s-board.helper.js';
 import { CrawlError } from '../../crawler/errors/crawl.error.js';
 import { SourceCandidateRepository } from '../../discovery/repositories/source-candidate.repository.js';
@@ -63,14 +66,15 @@ export class SourcesAPIService {
   ) {}
 
   /**
-   * Every source the filter selects
+   * Every source the filter selects, in the order asked for
    *
    * @param {ISourceListFilter} filter
+   * @param {ISortRequest<SourceSortEnum>} request
    *
    * @returns {Promise<ISourceListItem[]>}
    */
-  async findAll(filter: ISourceListFilter): Promise<ISourceListItem[]> {
-    const rows = await this.sourceListRepository.findAll(filter);
+  async findAll(filter: ISourceListFilter, request: ISortRequest<SourceSortEnum>): Promise<ISourceListItem[]> {
+    const rows = await this.sourceListRepository.findAll(filter, request);
 
     return rows.map(row => ({
       source_id: row.sourceId,
@@ -85,19 +89,24 @@ export class SourcesAPIService {
       vacancies: row.vacancies,
       open_vacancies: row.openVacancies,
       fit: row.fit,
-      almost: row.almost
+      almost: row.almost,
+      is_viewed: row.isViewed
     }));
   }
 
   /**
-   * The boards the discovery found
+   * The boards the discovery found, in the order asked for
    *
+   * @param {ISortRequest<SourceCandidateSortEnum>} request
    * @param {SourceCandidateStatusEnum} [status]
    *
    * @returns {Promise<ISourceCandidateItem[]>}
    */
-  async findCandidates(status?: SourceCandidateStatusEnum): Promise<ISourceCandidateItem[]> {
-    const rows = await this.sourceListRepository.findCandidates(status);
+  async findCandidates(
+    request: ISortRequest<SourceCandidateSortEnum>,
+    status?: SourceCandidateStatusEnum
+  ): Promise<ISourceCandidateItem[]> {
+    const rows = await this.sourceListRepository.findCandidates(request, status);
 
     return rows.map(row => ({
       source_candidate_id: row.sourceCandidateId,
@@ -112,7 +121,8 @@ export class SourcesAPIService {
       examples: row.examples,
       checked_at: row.checkedAt.toISOString(),
       notified_at: row.notifiedAt?.toISOString() ?? null,
-      source: row.sourceId === null || row.sourceName === null ? null : { source_id: row.sourceId, name: row.sourceName }
+      source: row.sourceId === null || row.sourceName === null ? null : { source_id: row.sourceId, name: row.sourceName },
+      is_viewed: row.isViewed
     }));
   }
 

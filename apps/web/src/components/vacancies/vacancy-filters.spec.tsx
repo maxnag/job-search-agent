@@ -28,10 +28,28 @@ const OPTIONS = {
  * @returns {void}
  */
 function renderFilters(query: Record<string, string>, onChange = vi.fn()): void {
-  renderWithProviders(<VacancyFilters search={parseVacancySearch(query)} options={OPTIONS} compact={false} onChange={onChange} />);
+  renderWithProviders(
+    <VacancyFilters search={parseVacancySearch(query)} options={OPTIONS} compact={false} ofCompany={false} onChange={onChange} />
+  );
 }
 
 describe('VacancyFilters', () => {
+  it('shows the opened vacancies through a switch', async () => {
+    const onChange = vi.fn();
+
+    renderFilters({}, onChange);
+    await userEvent.click(screen.getByRole('switch', { name: 'Show viewed' }));
+
+    expect(onChange).toHaveBeenCalledWith({ viewed: true });
+  });
+
+  it('has no switch of the opened vacancies on a company page', () => {
+    renderWithProviders(<VacancyFilters search={parseVacancySearch({})} options={OPTIONS} compact={false} ofCompany onChange={vi.fn()} />);
+
+    expect(screen.queryByRole('switch', { name: 'Show viewed' })).toBeNull();
+    expect(screen.getByRole('switch', { name: 'Show closed' })).toBeDefined();
+  });
+
   it('explains the stage Skipped by filter on its chosen value', async () => {
     renderFilters({ stage: VacancyStageEnum.SKIPPED });
 
@@ -142,7 +160,7 @@ describe('VacancyFilters', () => {
   it('applies a reason a moment after the typing stops, and small fields on a phone', async () => {
     const onChange = vi.fn();
 
-    renderWithProviders(<VacancyFilters search={parseVacancySearch({})} options={OPTIONS} compact onChange={onChange} />);
+    renderWithProviders(<VacancyFilters search={parseVacancySearch({})} options={OPTIONS} compact ofCompany={false} onChange={onChange} />);
     await userEvent.type(screen.getByPlaceholderText('Hebrew, years…'), 'hebrew');
 
     await vi.waitFor(() => expect(onChange).toHaveBeenCalledWith({ reason: 'hebrew' }));

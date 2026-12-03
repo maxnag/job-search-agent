@@ -181,4 +181,11 @@ export interface IApplicationCard {
    * @var {readonly IApplicationEvent[]}
    */
   readonly events: readonly IApplicationEvent[];
+
+  /**
+   * The owner opened it
+   *
+   * @var {boolean}
+   */
+  readonly is_viewed: boolean;
 }

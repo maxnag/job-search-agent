@@ -4,7 +4,7 @@ import type { Metadata } from 'next';
 import { getFormatter, getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 
-import { VacancyStageEnum } from '@job-agent/shared';
+import { VacancyStageEnum, ViewedKindEnum } from '@job-agent/shared';
 
 import { parseApplicationSearch, toApplicationQuery } from '@/applications/application-search.helper';
 import { AnchorLink } from '@/components/anchor-link';
@@ -12,6 +12,7 @@ import { ApplicationChannelSelect } from '@/components/applications/application-
 import { ApplicationHistory } from '@/components/applications/application-history';
 import { ApplicationStatusBadge } from '@/components/applications/application-status-badge';
 import { ButtonLink } from '@/components/button-link';
+import { MarkViewed } from '@/components/viewed/mark-viewed';
 import { applicationsAPI } from '@/server/api/applications.a-p-i';
 
 /**
@@ -71,6 +72,7 @@ export default async function ApplicationPage({
 
   return (
     <Stack gap="md">
+      <MarkViewed kind={ViewedKindEnum.APPLICATION} recordKey={String(applicationId)} isViewed={application.isViewed} />
       <ButtonLink
         href={from ? `/applications?${from}` : '/applications'}
         variant="subtle"

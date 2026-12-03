@@ -3,8 +3,15 @@ import { randomUUID } from 'node:crypto';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
-import { truncateTables } from '@job-agent/db';
-import { CompanySortEnum, SortOrderEnum, VacancyActionKindEnum, VacancyMatchVerdictEnum, VacancyStageEnum } from '@job-agent/shared';
+import { truncateTables, viewedRecords } from '@job-agent/db';
+import {
+  CompanySortEnum,
+  SortOrderEnum,
+  VacancyActionKindEnum,
+  VacancyMatchVerdictEnum,
+  VacancyStageEnum,
+  ViewedKindEnum
+} from '@job-agent/shared';
 
 import { testDatabaseProvider } from '../../../../test/test-database.provider.js';
 import {
@@ -55,7 +62,7 @@ describe('CompanyRepository (e2e)', () => {
   });
 
   beforeEach(async () => {
-    await truncateTables(database.db, PIPELINE_TABLES);
+    await truncateTables(database.db, [viewedRecords, ...PIPELINE_TABLES]);
   });
 
   afterAll(async () => {
@@ -113,6 +120,15 @@ describe('CompanyRepository (e2e)', () => {
     expect(open.companies.map(company => company.companyKey)).toEqual(['acme']);
     expect(all.companies.find(company => company.companyKey === 'acme')).toMatchObject({ vacancies: 1, closed: 1 });
     expect(all.total).toBe(2);
+  });
+
+  it('tells the opened company, its vacancies counted once each', async () => {
+    const source = await insertSource(database);
+
+    await vacancyOf(source.source_id, 'Acme', 'acme');
+    await database.db.insert(viewedRecords).values({ viewed_record_kind: ViewedKindEnum.COMPANY, viewed_record_key: 'acme' });
+
+    expect((await repository.findPage({}, BY_MATCHED)).companies[0]).toMatchObject({ vacancies: 1, isViewed: true });
   });
 
   it('keeps only the companies with a fitting vacancy when asked, by country and by name', async () => {

@@ -22,7 +22,8 @@ describe('VacancyFilterSets', () => {
         sinceDays: 3,
         q: undefined,
         sourceId: undefined,
-        closed: undefined
+        closed: undefined,
+        viewed: false
       })
     );
   });
@@ -44,7 +45,7 @@ describe('VacancyFilterSets', () => {
     expect(screen.getAllByRole('button').map(button => button.textContent)).toEqual(['Clear filters']);
     await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
     expect(onChange).toHaveBeenCalledWith(
-      expect.objectContaining({ stage: [], verdict: [], country: [], level: [], lastAction: [], sinceDays: undefined })
+      expect.objectContaining({ stage: [], verdict: [], country: [], level: [], lastAction: [], sinceDays: undefined, viewed: true })
     );
   });
 });

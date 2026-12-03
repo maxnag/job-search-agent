@@ -1,11 +1,18 @@
 import { z } from 'zod';
 
-import { SourceCandidateStatusEnum, SourceFetchModeEnum, SourceStatusEnum } from '@job-agent/shared';
+import {
+  SortOrderEnum,
+  SourceCandidateSortEnum,
+  SourceCandidateStatusEnum,
+  SourceFetchModeEnum,
+  SourceSortEnum,
+  SourceStatusEnum
+} from '@job-agent/shared';
 
 import { SourceTabEnum } from './source-tab.enum';
 
 /**
- * The tab and the filters of the section sources as the address carries them; a wrong value is no filter. Only the
+ * The tab, the filters and the orders of the section sources as the address carries them; a wrong value is no filter. Only the
  * switched-on sources and the proposed candidates unless the address says otherwise — `active=`, `candidate_status=`
  * for any
  */
@@ -29,9 +36,19 @@ export const sourceSearchSchema = z
       .union([z.enum(SourceCandidateStatusEnum), z.literal('')])
       .optional()
       .transform(value => (value === undefined ? SourceCandidateStatusEnum.PROPOSED : value || undefined))
-      .catch(SourceCandidateStatusEnum.PROPOSED)
+      .catch(SourceCandidateStatusEnum.PROPOSED),
+    sort: z.enum(SourceSortEnum).default(SourceSortEnum.NAME).catch(SourceSortEnum.NAME),
+    order: z.enum(SortOrderEnum).default(SortOrderEnum.ASC).catch(SortOrderEnum.ASC),
+    candidate_sort: z.enum(SourceCandidateSortEnum).default(SourceCandidateSortEnum.CHECKED_AT).catch(SourceCandidateSortEnum.CHECKED_AT),
+    candidate_order: z.enum(SortOrderEnum).default(SortOrderEnum.DESC).catch(SortOrderEnum.DESC)
   })
-  .transform(({ fetch_mode, candidate_status, ...search }) => ({ ...search, fetchMode: fetch_mode, candidateStatus: candidate_status }));
+  .transform(({ fetch_mode, candidate_status, candidate_sort, candidate_order, ...search }) => ({
+    ...search,
+    fetchMode: fetch_mode,
+    candidateStatus: candidate_status,
+    candidateSort: candidate_sort,
+    candidateOrder: candidate_order
+  }));
 
 /**
  * The tab and the filters of the section sources

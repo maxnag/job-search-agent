@@ -2,14 +2,15 @@ import { Test, type TestingModule } from '@nestjs/testing';
 import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
-import { applicationEvents, applications, profiles, resumes, truncateTables } from '@job-agent/db';
+import { applicationEvents, applications, profiles, resumes, truncateTables, viewedRecords } from '@job-agent/db';
 import {
   ApplicationChannelEnum,
   ApplicationSortEnum,
   ApplicationStatusEnum,
   SortOrderEnum,
   VacancyMatchVerdictEnum,
-  VacancyStageEnum
+  VacancyStageEnum,
+  ViewedKindEnum
 } from '@job-agent/shared';
 
 import { testDatabaseProvider } from '../../../../test/test-database.provider.js';
@@ -41,7 +42,7 @@ describe('ApplicationRepository (e2e)', () => {
   });
 
   beforeEach(async () => {
-    await truncateTables(database.db, PIPELINE_TABLES);
+    await truncateTables(database.db, [viewedRecords, ...PIPELINE_TABLES]);
 
     sourceId = (await insertSource(database)).source_id;
   });
@@ -83,6 +84,26 @@ describe('ApplicationRepository (e2e)', () => {
 
     return page.applications.map(row => row.vacancyId);
   }
+
+  it('sorts the list by id and tells the opened application', async () => {
+    const first = await applied();
+    const second = await applied({ vacancy_title: 'Frontend Developer' });
+
+    await database.db
+      .insert(viewedRecords)
+      .values({ viewed_record_kind: ViewedKindEnum.APPLICATION, viewed_record_key: String(first.applicationId) });
+
+    await expect(listed({}, { sort: ApplicationSortEnum.ID, order: SortOrderEnum.ASC })).resolves.toEqual([
+      first.vacancyId,
+      second.vacancyId
+    ]);
+    await expect(listed({}, { sort: ApplicationSortEnum.ID, order: SortOrderEnum.DESC })).resolves.toEqual([
+      second.vacancyId,
+      first.vacancyId
+    ]);
+    await expect(repository.findOne(first.applicationId)).resolves.toMatchObject({ isViewed: true });
+    await expect(repository.findOne(second.applicationId)).resolves.toMatchObject({ isViewed: false });
+  });
 
   describe('create', () => {
     it('opens the application with its first applied event of the day', async () => {

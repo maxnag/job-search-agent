@@ -33,6 +33,7 @@ export const vacancyListQuerySchema = z
     last_action: queryList(z.enum(VacancyLastActionEnum)),
     since_days: z.coerce.number().int().positive().optional(),
     closed: z.stringbool().optional(),
+    viewed: z.stringbool().optional(),
     sort: z.enum(VacancySortEnum).default(VacancySortEnum.FIRST_SEEN_AT),
     order: z.enum(SortOrderEnum).default(SortOrderEnum.DESC),
     page: z.coerce.number().int().positive().default(1),

@@ -95,4 +95,11 @@ export interface ISourceListItem {
    * @var {number}
    */
   readonly almost: number;
+
+  /**
+   * The owner opened it
+   *
+   * @var {boolean}
+   */
+  readonly is_viewed: boolean;
 }

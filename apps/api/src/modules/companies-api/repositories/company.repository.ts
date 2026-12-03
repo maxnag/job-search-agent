@@ -1,12 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { type SQL, and, asc, desc, eq, ilike, inArray, ne, sql } from 'drizzle-orm';
 
-import { sources, vacancies, vacancyActions } from '@job-agent/db';
-import { CompanySortEnum, SortOrderEnum, VacancyActionKindEnum, VacancyStageEnum } from '@job-agent/shared';
+import { sources, vacancies, vacancyActions, viewedRecords } from '@job-agent/db';
+import { CompanySortEnum, SortOrderEnum, VacancyActionKindEnum, VacancyStageEnum, ViewedKindEnum } from '@job-agent/shared';
 
 import { DatabaseService } from '../../database/services/database.service.js';
 import { bestVerdicts } from '../../report/helpers/best-verdicts.helper.js';
 import { companyKey } from '../../report/helpers/company-key.helper.js';
+import { isGroupViewed, viewedJoin } from '../../viewed-api/helpers/viewed-record.helper.js';
 import type { ICompanyFilter, ICompanyPage, ICompanyPageRequest, ICompanyRow } from '../interfaces/company-filter.interface.js';
 
 /**
@@ -68,12 +69,14 @@ export class CompanyRepository {
         sources: sql<
           { source_id: number; name: string }[]
         >`jsonb_agg(distinct jsonb_build_object('source_id', ${sources.source_id}, 'name', ${sources.source_name}))`,
+        isViewed: isGroupViewed(),
         total: sql<number>`count(*) over ()`.mapWith(Number)
       })
       .from(vacancies)
       .innerJoin(sources, eq(sources.source_id, vacancies.source_id))
       .leftJoin(latestActions, eq(latestActions.vacancyId, vacancies.vacancy_id))
       .leftJoin(best, eq(best.vacancyId, vacancies.vacancy_id))
+      .leftJoin(viewedRecords, viewedJoin(ViewedKindEnum.COMPANY, companyKey()))
       .where(and(...this.conditions(filter)))
       .groupBy(companyKey())
       .having(filter.matched === true ? sql`count(*) filter (where ${fit} or ${almost}) > 0` : undefined)

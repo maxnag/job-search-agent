@@ -6,11 +6,14 @@ import { cookies } from 'next/headers';
 import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 
+import { ViewedKindEnum } from '@job-agent/shared';
+
 import { parseCompanySearch, toCompanyQuery } from '@/companies/company-search.helper';
 import { ButtonLink } from '@/components/button-link';
 import { CompanyHeader } from '@/components/companies/company-header';
 import { TableSkeleton } from '@/components/table-skeleton';
 import { VacancyList } from '@/components/vacancies/vacancy-list';
+import { MarkViewed } from '@/components/viewed/mark-viewed';
 import { companiesAPI } from '@/server/api/companies.a-p-i';
 import { vacanciesAPI } from '@/server/api/vacancies.a-p-i';
 import { isPhone } from '@/server/device';
@@ -103,6 +106,7 @@ export default async function CompanyPage({
 
   return (
     <Stack gap="md">
+      <MarkViewed kind={ViewedKindEnum.COMPANY} recordKey={company.companyKey} isViewed={company.isViewed} />
       <ButtonLink
         href={back ? `/companies?${back}` : '/companies'}
         variant="subtle"

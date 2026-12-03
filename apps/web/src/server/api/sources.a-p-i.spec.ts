@@ -58,7 +58,8 @@ describe('sourcesAPI', () => {
           vacancies: 16,
           open_vacancies: 12,
           fit: 2,
-          almost: 3
+          almost: 3,
+          is_viewed: false
         }
       ])
     );
@@ -77,6 +78,7 @@ describe('sourcesAPI', () => {
           examples: ['Senior Backend Engineer'],
           checked_at: '2026-11-27T10:00:00.000Z',
           notified_at: null,
+          is_viewed: false,
           source: { source_id: 31, name: 'Northwind' }
         }
       ])
@@ -96,7 +98,8 @@ describe('sourcesAPI', () => {
         vacancies: 16,
         openVacancies: 12,
         fit: 2,
-        almost: 3
+        almost: 3,
+        isViewed: false
       }
     ]);
     await expect(sourcesAPI.candidates(new URLSearchParams())).resolves.toEqual([
@@ -113,6 +116,7 @@ describe('sourcesAPI', () => {
         examples: ['Senior Backend Engineer'],
         checkedAt: '2026-11-27T10:00:00.000Z',
         notifiedAt: null,
+        isViewed: false,
         source: { sourceId: 31, name: 'Northwind' }
       }
     ]);

@@ -4,6 +4,7 @@ import { getTranslations } from 'next-intl/server';
 
 import { ResumeTable } from '@/components/resumes/resume-table';
 import { ResumeUploadForm } from '@/components/resumes/resume-upload-form';
+import { parseResumeSearch, toResumeAPIQuery } from '@/resumes/resume-search.helper';
 import { resumesAPI } from '@/server/api/resumes.a-p-i';
 import { isPhone } from '@/server/device';
 
@@ -20,14 +21,17 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /**
  * Section resumes: the upload — the same import as `pnpm cv:import` — and the uploaded versions. The latest upload of a
- * profile is its current version
+ * profile is its current version; the order of the list comes from the address
+ *
+ * @param {PageProps<'/[locale]/resumes'>} props
  *
  * @returns {Promise<React.JSX.Element>}
  */
-export default async function ResumesPage(): Promise<React.JSX.Element> {
+export default async function ResumesPage({ searchParams }: Readonly<PageProps<'/[locale]/resumes'>>): Promise<React.JSX.Element> {
+  const search = parseResumeSearch(await searchParams);
   const [t, versions, profiles, phone] = await Promise.all([
     getTranslations('pages.resumes'),
-    resumesAPI.list(),
+    resumesAPI.list(toResumeAPIQuery(search)),
     resumesAPI.profiles(),
     isPhone()
   ]);
@@ -43,7 +47,7 @@ export default async function ResumesPage(): Promise<React.JSX.Element> {
       <Group>
         <ResumeUploadForm profiles={profiles} phone={phone} />
       </Group>
-      <ResumeTable versions={versions} />
+      <ResumeTable versions={versions} search={search} />
     </Stack>
   );
 }

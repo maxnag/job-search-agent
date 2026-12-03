@@ -20,18 +20,20 @@ export const sourceCandidateListSchema = z.array(
       examples: z.array(z.string()),
       checked_at: z.string(),
       notified_at: z.string().nullable(),
+      is_viewed: z.boolean(),
       source: z
         .object({ source_id: z.number().int(), name: z.string() })
         .transform(source => ({ sourceId: source.source_id, name: source.name }))
         .nullable()
     })
-    .transform(({ source_candidate_id, ats_kind, board_url, checked_at, notified_at, ...candidate }) => ({
+    .transform(({ source_candidate_id, ats_kind, board_url, checked_at, notified_at, is_viewed, ...candidate }) => ({
       ...candidate,
       sourceCandidateId: source_candidate_id,
       atsKind: ats_kind,
       boardURL: board_url,
       checkedAt: checked_at,
-      notifiedAt: notified_at
+      notifiedAt: notified_at,
+      isViewed: is_viewed
     })) satisfies z.ZodType<unknown, ISourceCandidateItem>
 );
 

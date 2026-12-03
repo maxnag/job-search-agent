@@ -110,7 +110,8 @@ describe('JobsDBRepository (e2e)', () => {
         data: { skills: ['TypeScript'] },
         firstSeenAt: vacancy.vacancy_first_seen_at,
         lastSeenAt: vacancy.vacancy_last_seen_at,
-        closedAt: null
+        closedAt: null,
+        isViewed: false
       });
     });
 

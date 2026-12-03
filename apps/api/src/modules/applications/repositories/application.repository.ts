@@ -1,17 +1,19 @@
 import { Injectable } from '@nestjs/common';
 import { type SQL, and, asc, desc, eq, gte, ilike, inArray, isNull, or, sql } from 'drizzle-orm';
 
-import { applicationEvents, applications, profiles, resumes, vacancies, vacancyMatches } from '@job-agent/db';
+import { applicationEvents, applications, profiles, resumes, vacancies, vacancyMatches, viewedRecords } from '@job-agent/db';
 import {
   type ApplicationChannelEnum,
   ApplicationSortEnum,
   ApplicationStatusEnum,
   SortOrderEnum,
-  VacancyMatchVerdictEnum
+  VacancyMatchVerdictEnum,
+  ViewedKindEnum
 } from '@job-agent/shared';
 
 import { DatabaseService } from '../../database/services/database.service.js';
 import { companyKey } from '../../report/helpers/company-key.helper.js';
+import { isViewed, viewedJoin } from '../../viewed-api/helpers/viewed-record.helper.js';
 import type { IApplicationEventCreate } from '../interfaces/application-event-create.interface.js';
 import type { IApplicationEventRow } from '../interfaces/application-event-row.interface.js';
 import type {
@@ -57,7 +59,8 @@ const ROW_COLUMNS = {
   channel: applications.application_channel,
   appliedAt: applications.application_applied_at,
   statusAt: applications.application_status_at,
-  resumeId: applications.resume_id
+  resumeId: applications.resume_id,
+  isViewed: isViewed()
 };
 
 /**
@@ -203,6 +206,7 @@ export class ApplicationRepository {
       .select({ ...ROW_COLUMNS, total: sql<number>`count(*) over ()`.mapWith(Number) })
       .from(applications)
       .innerJoin(vacancies, eq(vacancies.vacancy_id, applications.vacancy_id))
+      .leftJoin(viewedRecords, viewedJoin(ViewedKindEnum.APPLICATION, applications.application_id))
       .where(and(...this.conditions(filter)))
       .orderBy(direction(this.sortExpression(request.sort)), direction(applications.application_id))
       .limit(request.pageSize)
@@ -322,6 +326,7 @@ export class ApplicationRepository {
       .select(ROW_COLUMNS)
       .from(applications)
       .innerJoin(vacancies, eq(vacancies.vacancy_id, applications.vacancy_id))
+      .leftJoin(viewedRecords, viewedJoin(ViewedKindEnum.APPLICATION, applications.application_id))
       .$dynamic();
   }
 
@@ -334,6 +339,10 @@ export class ApplicationRepository {
    */
   private sortExpression(sort: ApplicationSortEnum): SQL {
     switch (sort) {
+      case ApplicationSortEnum.ID: {
+        return sql`${applications.application_id}`;
+      }
+
       case ApplicationSortEnum.APPLIED_AT: {
         return sql`${applications.application_applied_at}`;
       }

@@ -4,8 +4,17 @@ import { Test, type TestingModule } from '@nestjs/testing';
 import type { Response } from 'express';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { type ISourceAddAnswer, SourceCandidateDecisionEnum, SourceCandidateStatusEnum, SourceFetchModeEnum } from '@job-agent/shared';
+import {
+  type ISourceAddAnswer,
+  SortOrderEnum,
+  SourceCandidateDecisionEnum,
+  SourceCandidateSortEnum,
+  SourceCandidateStatusEnum,
+  SourceFetchModeEnum,
+  SourceSortEnum
+} from '@job-agent/shared';
 
+import { sourceCandidateListQuerySchema } from '../schemas/source-candidate-list-query.schema.js';
 import { sourceListQuerySchema } from '../schemas/source-list-query.schema.js';
 import { SourcesAPIService } from '../services/sources-a-p-i.service.js';
 import { SourcesController } from './sources.controller.js';
@@ -50,14 +59,20 @@ describe('SourcesController (unit)', () => {
 
     await subjectUnderTest.findAll(sourceListQuerySchema.parse({ active: 'true', country: ['IL', 'UA'] }));
 
-    expect(service.findAll).toHaveBeenCalledWith({ active: true, countries: ['IL', 'UA'] });
+    expect(service.findAll).toHaveBeenCalledWith(
+      { active: true, countries: ['IL', 'UA'] },
+      { sort: SourceSortEnum.NAME, order: SortOrderEnum.ASC }
+    );
   });
 
   it('answers the candidates of a status', async () => {
     service.findCandidates.mockResolvedValue([]);
 
-    await expect(subjectUnderTest.findCandidates({ status: SourceCandidateStatusEnum.PROPOSED })).resolves.toEqual([]);
-    expect(service.findCandidates).toHaveBeenCalledWith(SourceCandidateStatusEnum.PROPOSED);
+    await expect(subjectUnderTest.findCandidates(sourceCandidateListQuerySchema.parse({ status: 'proposed' }))).resolves.toEqual([]);
+    expect(service.findCandidates).toHaveBeenCalledWith(
+      { sort: SourceCandidateSortEnum.CHECKED_AT, order: SortOrderEnum.DESC },
+      SourceCandidateStatusEnum.PROPOSED
+    );
   });
 
   it.each([

@@ -82,6 +82,13 @@ export interface IApplicationListItem {
    * @var {string}
    */
   readonly status_at: string;
+
+  /**
+   * The owner opened it
+   *
+   * @var {boolean}
+   */
+  readonly is_viewed: boolean;
 }
 
 /**

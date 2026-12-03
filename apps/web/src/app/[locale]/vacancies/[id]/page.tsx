@@ -4,8 +4,11 @@ import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 
+import { ViewedKindEnum } from '@job-agent/shared';
+
 import { ButtonLink } from '@/components/button-link';
 import { VacancyCard } from '@/components/vacancies/vacancy-card';
+import { MarkViewed } from '@/components/viewed/mark-viewed';
 import { vacanciesAPI } from '@/server/api/vacancies.a-p-i';
 import { parseVacancySearch, toVacancyQuery } from '@/vacancies/vacancy-search.helper';
 import { VACANCY_SEARCH_DEFAULTS, VACANCY_SEARCH_NONE } from '@/vacancies/vacancy-search.schema';
@@ -73,6 +76,7 @@ export default async function VacancyPage({
 
   return (
     <Stack gap="md">
+      <MarkViewed kind={ViewedKindEnum.VACANCY} recordKey={String(vacancyId)} isViewed={vacancy.isViewed} />
       <ButtonLink href={from ? `${list}?${from}` : list} variant="subtle" leftSection={<IconArrowLeft size={16} />} w="fit-content" px="xs">
         {company === undefined ? t('back') : t('backToCompany')}
       </ButtonLink>

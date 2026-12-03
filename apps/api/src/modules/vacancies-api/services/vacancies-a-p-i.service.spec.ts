@@ -77,7 +77,8 @@ const VACANCY: IJobsDBVacancy = {
   },
   firstSeenAt: FIRST_SEEN,
   lastSeenAt: FIRST_SEEN,
-  closedAt: null
+  closedAt: null,
+  isViewed: false
 };
 
 describe('VacanciesAPIService (unit)', () => {
@@ -144,7 +145,8 @@ describe('VacanciesAPIService (unit)', () => {
             skipReason: null,
             sourceName: 'Northwind',
             firstSeenAt: FIRST_SEEN,
-            lastAction: VacancyActionKindEnum.INTERESTED
+            lastAction: VacancyActionKindEnum.INTERESTED,
+            isViewed: false
           }
         ],
         matches: [
@@ -204,6 +206,7 @@ describe('VacanciesAPIService (unit)', () => {
             source: 'Northwind',
             first_seen_at: '2026-11-20T10:00:00.000Z',
             last_action: VacancyActionKindEnum.INTERESTED,
+            is_viewed: false,
             verdicts: [{ profile: 'developer', verdict: VacancyMatchVerdictEnum.ALMOST, findings: ['asks for 5 years'] }]
           }
         ]
@@ -227,7 +230,8 @@ describe('VacanciesAPIService (unit)', () => {
             skipReason: null,
             sourceName: 'Contoso',
             firstSeenAt: FIRST_SEEN,
-            lastAction: null
+            lastAction: null,
+            isViewed: false
           }
         ],
         matches: []
@@ -292,7 +296,8 @@ describe('VacanciesAPIService (unit)', () => {
         text_url: null,
         first_seen_at: '2026-11-20T10:00:00.000Z',
         last_seen_at: '2026-11-20T10:00:00.000Z',
-        closed_at: null
+        closed_at: null,
+        is_viewed: false
       });
       expect(card.application).toBeNull();
       expect(card.apply).toEqual({

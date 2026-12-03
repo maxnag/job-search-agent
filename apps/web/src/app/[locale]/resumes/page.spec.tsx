@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
+import { ResumeSortEnum, SortOrderEnum } from '@job-agent/shared';
+
 import { ResumeTable } from '@/components/resumes/resume-table';
 import { ResumeUploadForm } from '@/components/resumes/resume-upload-form';
 import { resumesAPI } from '@/server/api/resumes.a-p-i';
@@ -44,7 +46,8 @@ describe('ResumesPage', () => {
         isCurrent: true,
         experienceYears: 12.5,
         model: 'claude-haiku-5-5',
-        hasContacts: true
+        hasContacts: true,
+        isViewed: false
       }
     ];
 
@@ -52,9 +55,15 @@ describe('ResumesPage', () => {
     vi.mocked(resumesAPI.profiles).mockResolvedValue(['developer']);
     vi.mocked(isPhone).mockResolvedValue(true);
 
-    const tree = elements(await ResumesPage());
+    const tree = elements(
+      await ResumesPage({ params: Promise.resolve({ locale: 'en' }), searchParams: Promise.resolve({ sort: 'id', order: 'asc' }) })
+    );
 
     expect(tree.find(element => element.type === ResumeUploadForm)?.props).toEqual({ profiles: ['developer'], phone: true });
-    expect(tree.find(element => element.type === ResumeTable)?.props).toEqual({ versions });
+    expect(tree.find(element => element.type === ResumeTable)?.props).toEqual({
+      versions,
+      search: { sort: ResumeSortEnum.ID, order: SortOrderEnum.ASC }
+    });
+    expect(vi.mocked(resumesAPI.list).mock.calls[0]?.[0].toString()).toBe('sort=id&order=asc');
   });
 });

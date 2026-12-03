@@ -27,6 +27,7 @@ describe('applicationsAPI', () => {
     channel: null,
     appliedAt: '2026-11-20T09:00:00.000Z',
     statusAt: '2026-11-25',
+    isViewed: false,
     vacancy: {
       vacancyId: 7,
       title: 'Backend Developer',
@@ -46,6 +47,7 @@ describe('applicationsAPI', () => {
     channel: null,
     applied_at: '2026-11-20T09:00:00.000Z',
     status_at: '2026-11-25',
+    is_viewed: false,
     vacancy: {
       vacancy_id: 7,
       title: 'Backend Developer',

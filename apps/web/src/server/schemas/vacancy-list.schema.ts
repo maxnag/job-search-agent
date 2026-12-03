@@ -33,16 +33,18 @@ export const vacancyListSchema = z
           source: z.string(),
           first_seen_at: z.string(),
           last_action: z.enum(VacancyActionKindEnum).nullable(),
+          is_viewed: z.boolean(),
           verdicts: z.array(z.object({ profile: z.string(), verdict: z.enum(VacancyMatchVerdictEnum), findings: z.array(z.string()) }))
         })
-        .transform(({ vacancy_id, company_key, work_mode, skip_reason, first_seen_at, last_action, ...vacancy }) => ({
+        .transform(({ vacancy_id, company_key, work_mode, skip_reason, first_seen_at, last_action, is_viewed, ...vacancy }) => ({
           ...vacancy,
           vacancyId: vacancy_id,
           companyKey: company_key,
           workMode: work_mode,
           skipReason: skip_reason,
           firstSeenAt: first_seen_at,
-          lastAction: last_action
+          lastAction: last_action,
+          isViewed: is_viewed
         }))
     )
   })

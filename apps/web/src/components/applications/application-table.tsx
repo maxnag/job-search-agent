@@ -12,6 +12,7 @@ import { dayStart, daysSince } from '@/applications/days-since.helper';
 import { Link } from '@/i18n/navigation';
 import type { ApplicationListType } from '@/server/schemas/application-list.schema';
 
+import { RecordLink } from '../viewed/record-link';
 import { ApplicationStatusBadge } from './application-status-badge';
 
 /**
@@ -108,14 +109,15 @@ export function ApplicationTable({ list, search, fetching, onChange }: Readonly<
         }
       }}
       columns={[
+        { accessor: ApplicationSortEnum.ID, title: t('id'), sortable: true, render: application => application.applicationId },
         {
           accessor: 'title',
           title: t('title'),
           render: application => (
             <Stack gap={2}>
-              <Anchor component={Link} href={`/applications/${application.applicationId}${back}`} fw={500}>
+              <RecordLink href={`/applications/${application.applicationId}${back}`} isViewed={application.isViewed}>
                 {application.title}
-              </Anchor>
+              </RecordLink>
               {application.stage === VacancyStageEnum.CLOSED ? (
                 <Badge variant="outline" color="gray" size="xs" tt="none" w="fit-content">
                   {t('closed')}

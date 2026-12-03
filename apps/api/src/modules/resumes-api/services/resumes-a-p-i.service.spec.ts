@@ -8,7 +8,14 @@ import { ConfigService } from '@nestjs/config';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { LanguageLevelEnum, ResumeImportStatusEnum, SkillKindEnum, VacancyMatchVerdictEnum } from '@job-agent/shared';
+import {
+  LanguageLevelEnum,
+  ResumeImportStatusEnum,
+  ResumeSortEnum,
+  SkillKindEnum,
+  SortOrderEnum,
+  VacancyMatchVerdictEnum
+} from '@job-agent/shared';
 
 import { createConfigMock } from '../../../../test/config-service.mock.js';
 import { VacancyMatchingService } from '../../matching/services/vacancy-matching.service.js';
@@ -219,12 +226,13 @@ describe('ResumesAPIService (unit)', () => {
         isCurrent: true,
         experienceYears: 12.5,
         model: 'claude-haiku-5-5',
-        hasContacts: true
+        hasContacts: true,
+        isViewed: false
       }
     ]);
     list.findProfileNames.mockResolvedValue(['developer']);
 
-    await expect(subjectUnderTest.findVersions()).resolves.toEqual([
+    await expect(subjectUnderTest.findVersions({ sort: ResumeSortEnum.ID, order: SortOrderEnum.ASC })).resolves.toEqual([
       {
         resume_id: 9,
         profile: 'developer',
@@ -233,9 +241,11 @@ describe('ResumesAPIService (unit)', () => {
         is_current: true,
         experience_years: 12.5,
         model: 'claude-haiku-5-5',
-        has_contacts: true
+        has_contacts: true,
+        is_viewed: false
       }
     ]);
+    expect(list.findVersions).toHaveBeenCalledWith({ sort: ResumeSortEnum.ID, order: SortOrderEnum.ASC });
     await expect(subjectUnderTest.findProfiles()).resolves.toEqual(['developer']);
   });
 });

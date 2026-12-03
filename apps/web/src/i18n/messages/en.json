@@ -178,6 +178,7 @@
       "reason": "Reason",
       "reasonPlaceholder": "Hebrew, years…",
       "closed": "Show closed",
+      "viewed": "Show viewed",
       "reset": "Default filters",
       "any": "Any",
       "periodDays": "{days, plural, one {Last day} other {Last # days}}",
@@ -188,6 +189,7 @@
       "clear": "Clear filters"
     },
     "table": {
+      "id": "ID",
       "title": "Title",
       "company": "Company",
       "place": "Place",
@@ -319,6 +321,7 @@
       "any": "Any"
     },
     "table": {
+      "id": "ID",
       "name": "Source",
       "fetchMode": "Kind",
       "active": "Switched on",
@@ -333,6 +336,7 @@
       "countriesHint": "Open vacancies in the countries: {countries}"
     },
     "candidates": {
+      "id": "ID",
       "company": "Company",
       "ats": "ATS",
       "board": "Board",
@@ -407,6 +411,7 @@
       "title": "Upload a resume"
     },
     "table": {
+      "id": "ID",
       "profile": "Profile",
       "fileName": "File",
       "uploadedAt": "Uploaded",
@@ -447,6 +452,7 @@
       "days": "last {days} days"
     },
     "table": {
+      "id": "ID",
       "title": "Vacancy",
       "company": "Company",
       "status": "Status",

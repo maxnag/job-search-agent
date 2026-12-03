@@ -76,7 +76,8 @@ export class CompaniesAPIService {
       applied: company.applied,
       countries: company.countries,
       sources: company.sources.map(source => ({ source_id: source.sourceId, name: source.name })),
-      last_seen_at: company.lastSeenAt.toISOString()
+      last_seen_at: company.lastSeenAt.toISOString(),
+      is_viewed: company.isViewed
     };
   }
 }

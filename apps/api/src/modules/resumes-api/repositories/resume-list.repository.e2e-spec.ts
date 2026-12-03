@@ -2,7 +2,8 @@ import { Test, type TestingModule } from '@nestjs/testing';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
-import { resumes, truncateTables } from '@job-agent/db';
+import { resumes, truncateTables, viewedRecords } from '@job-agent/db';
+import { ResumeSortEnum, SortOrderEnum, ViewedKindEnum } from '@job-agent/shared';
 
 import { testDatabaseProvider } from '../../../../test/test-database.provider.js';
 import { PIPELINE_TABLES, insertProfileWithResume, insertResume } from '../../../../test/vacancy-fixtures.js';
@@ -10,6 +11,7 @@ import { DatabaseService } from '../../database/services/database.service.js';
 import { ResumeListRepository } from './resume-list.repository.js';
 
 describe('ResumeListRepository (e2e)', () => {
+  const LATEST = { sort: ResumeSortEnum.UPLOADED_AT, order: SortOrderEnum.DESC };
   let moduleFixture: TestingModule;
   let repository: ResumeListRepository;
   let database: DatabaseService;
@@ -21,7 +23,7 @@ describe('ResumeListRepository (e2e)', () => {
   });
 
   beforeEach(async () => {
-    await truncateTables(database.db, PIPELINE_TABLES);
+    await truncateTables(database.db, [viewedRecords, ...PIPELINE_TABLES]);
   });
 
   afterAll(async () => {
@@ -38,7 +40,7 @@ describe('ResumeListRepository (e2e)', () => {
       .set({ dt_create: new Date('2026-11-20T10:00:00Z') })
       .where(eq(resumes.resume_id, older));
 
-    const versions = await repository.findVersions();
+    const versions = await repository.findVersions(LATEST);
 
     expect(versions.map(version => version.profile)).toEqual(['designer', 'developer', 'developer']);
     expect(versions.find(version => version.resumeId === newer)).toMatchObject({
@@ -48,6 +50,22 @@ describe('ResumeListRepository (e2e)', () => {
     });
     expect(versions.at(-1)).toMatchObject({ resumeId: older, isCurrent: false });
     await expect(repository.findProfileNames()).resolves.toEqual(['designer', 'developer']);
+  });
+
+  it('sorts by id in either direction and tells the opened version', async () => {
+    const { profileId, resumeId: first } = await insertProfileWithResume(database, 'developer', { isCurrent: false });
+    const second = await insertResume(database, profileId);
+
+    await database.db.insert(viewedRecords).values({ viewed_record_kind: ViewedKindEnum.RESUME, viewed_record_key: String(first) });
+
+    const ascending = await repository.findVersions({ sort: ResumeSortEnum.ID, order: SortOrderEnum.ASC });
+    const descending = await repository.findVersions({ sort: ResumeSortEnum.ID, order: SortOrderEnum.DESC });
+
+    expect(ascending.map(version => [version.resumeId, version.isViewed])).toEqual([
+      [first, true],
+      [second, false]
+    ]);
+    expect(descending.map(version => version.resumeId)).toEqual([second, first]);
   });
 
   it('tells which versions keep contacts', async () => {
@@ -63,7 +81,7 @@ describe('ResumeListRepository (e2e)', () => {
       })
       .where(eq(resumes.resume_id, withContacts));
 
-    const versions = await repository.findVersions();
+    const versions = await repository.findVersions(LATEST);
 
     expect(versions.find(version => version.resumeId === withContacts)?.hasContacts).toBe(true);
     expect(versions.find(version => version.resumeId === without)?.hasContacts).toBe(false);

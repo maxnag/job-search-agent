@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import { SourceCandidateStatusEnum, SourceFetchModeEnum, SourceStatusEnum } from '@job-agent/shared';
+import {
+  SortOrderEnum,
+  SourceCandidateSortEnum,
+  SourceCandidateStatusEnum,
+  SourceFetchModeEnum,
+  SourceSortEnum,
+  SourceStatusEnum
+} from '@job-agent/shared';
 
 import { parseSourceSearch, toCandidateAPIQuery, toSourceAPIQuery, toSourceQuery } from './source-search.helper';
 import { SourceTabEnum } from './source-tab.enum';
@@ -10,7 +17,11 @@ describe('parseSourceSearch', () => {
     expect(parseSourceSearch({})).toEqual({
       tab: SourceTabEnum.SOURCES,
       active: true,
-      candidateStatus: SourceCandidateStatusEnum.PROPOSED
+      candidateStatus: SourceCandidateStatusEnum.PROPOSED,
+      sort: SourceSortEnum.NAME,
+      order: SortOrderEnum.ASC,
+      candidateSort: SourceCandidateSortEnum.CHECKED_AT,
+      candidateOrder: SortOrderEnum.DESC
     });
   });
 
@@ -24,8 +35,31 @@ describe('parseSourceSearch', () => {
       status: SourceStatusEnum.BLOCKED,
       fetchMode: undefined,
       active: false,
-      candidateStatus: SourceCandidateStatusEnum.PROPOSED
+      candidateStatus: SourceCandidateStatusEnum.PROPOSED,
+      sort: SourceSortEnum.NAME,
+      order: SortOrderEnum.ASC,
+      candidateSort: SourceCandidateSortEnum.CHECKED_AT,
+      candidateOrder: SortOrderEnum.DESC
     });
+  });
+});
+
+describe('the orders', () => {
+  it('take the defaults for unknown values', () => {
+    expect(parseSourceSearch({ sort: 'nope', order: 'nope', candidate_sort: 'nope', candidate_order: 'nope' })).toMatchObject({
+      sort: SourceSortEnum.NAME,
+      order: SortOrderEnum.ASC,
+      candidateSort: SourceCandidateSortEnum.CHECKED_AT,
+      candidateOrder: SortOrderEnum.DESC
+    });
+  });
+
+  it('go to the API with each list', () => {
+    const search = parseSourceSearch({ sort: 'id', order: 'desc', candidate_sort: 'id', candidate_order: 'asc' });
+
+    expect(toSourceAPIQuery(search).get('sort')).toBe('id');
+    expect(toSourceAPIQuery(search).get('order')).toBe('desc');
+    expect(toCandidateAPIQuery(search).toString()).toBe('sort=id&order=asc&status=proposed');
   });
 });
 
@@ -51,7 +85,11 @@ describe('toSourceQuery', () => {
       ...parseSourceSearch({}),
       status: SourceStatusEnum.OK,
       active: false,
-      candidateStatus: SourceCandidateStatusEnum.EMPTY
+      candidateStatus: SourceCandidateStatusEnum.EMPTY,
+      sort: SourceSortEnum.ID,
+      order: SortOrderEnum.DESC,
+      candidateSort: SourceCandidateSortEnum.ID,
+      candidateOrder: SortOrderEnum.ASC
     };
 
     expect(parseSourceSearch(Object.fromEntries(toSourceQuery(search)))).toEqual(search);

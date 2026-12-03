@@ -78,6 +78,13 @@
       "when": 1796149969408,
       "tag": "0010_rename-vacancy-data-keys-to-snake-case",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796285801077,
+      "tag": "0011_viewed-records",
+      "breakpoints": true
     }
   ]
 }

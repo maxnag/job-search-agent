@@ -137,6 +137,13 @@ export interface IReportPageVacancy {
    * @var {VacancyActionKindEnum | null}
    */
   readonly lastAction: VacancyActionKindEnum | null;
+
+  /**
+   * The owner opened it
+   *
+   * @var {boolean}
+   */
+  readonly isViewed: boolean;
 }
 
 /**
