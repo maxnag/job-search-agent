@@ -5,6 +5,10 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ATSKindEnum, SourceFetchModeEnum, WorkModeEnum } from '@job-agent/shared';
 
 import type { IATSPosition } from '../../ats/interfaces/a-t-s-client.interface.js';
+import { CrawlErrorCodeEnum } from '../../crawler/enums/crawl-error-code.enum.js';
+import { CrawlError } from '../../crawler/errors/crawl.error.js';
+import { CrawlerService } from '../../crawler/services/crawler.service.js';
+import { SourceRegistrationErrorCodeEnum } from '../enums/source-registration-error-code.enum.js';
 import type { SourceRowType } from '../interfaces/source-row.interface.js';
 import { SourceRepository } from '../repositories/source.repository.js';
 import { ATSListingService } from './a-t-s-listing.service.js';
@@ -48,17 +52,21 @@ describe('SourceRegistrationService (unit)', () => {
   let moduleFixture: TestingModule;
   let subjectUnderTest: SourceRegistrationService;
   let listings: DeepMocked<ATSListingService>;
+  let crawler: DeepMocked<CrawlerService>;
   let preferences: DeepMocked<ProfilePreferencesService>;
   let sources: DeepMocked<SourceRepository>;
 
   beforeEach(async () => {
     listings = createMock<ATSListingService>();
+    crawler = createMock<CrawlerService>();
     preferences = createMock<ProfilePreferencesService>();
     sources = createMock<SourceRepository>();
     listings.fetchBoard.mockResolvedValue({ company: 'Contoso Ltd', positions: [position('IL'), position(null), position('US')] });
     listings.countPassing.mockReturnValue(1);
     preferences.findAll.mockResolvedValue([]);
+    crawler.fetchPage.mockResolvedValue({ url: 'https://northwind.example/careers', status: 200, headers: {}, html: '' });
     sources.findByURL.mockResolvedValue(undefined);
+    sources.findAll.mockResolvedValue([]);
     sources.create.mockImplementation(values =>
       Promise.resolve(source({ source_url: values.source_url, source_name: values.source_name }))
     );
@@ -66,6 +74,7 @@ describe('SourceRegistrationService (unit)', () => {
       providers: [
         SourceRegistrationService,
         { provide: ATSListingService, useValue: listings },
+        { provide: CrawlerService, useValue: crawler },
         { provide: ProfilePreferencesService, useValue: preferences },
         { provide: SourceRepository, useValue: sources }
       ]
@@ -132,10 +141,29 @@ describe('SourceRegistrationService (unit)', () => {
       expect(sources.create).not.toHaveBeenCalled();
     });
 
-    it('lets a board that cannot be read fail the command, adding nothing', async () => {
-      listings.fetchBoard.mockRejectedValue(new Error('HTTP 404'));
+    it.each([
+      ['not fetched', new CrawlError(CrawlErrorCodeEnum.FETCH_HTTP_ERROR, 'HTTP 404')],
+      ['of an unknown shape', new Error('ATS_RESPONSE_INVALID: no jobs')]
+    ])('throws SOURCE_BOARD_UNREADABLE for a board %s, adding nothing', async (_case, cause) => {
+      listings.fetchBoard.mockRejectedValue(cause);
 
-      await expect(subjectUnderTest.add({ url: BOARD_URL })).rejects.toThrow('HTTP 404');
+      await expect(subjectUnderTest.add({ url: BOARD_URL })).rejects.toMatchObject({
+        code: SourceRegistrationErrorCodeEnum.SOURCE_BOARD_UNREADABLE,
+        cause
+      });
+      expect(sources.create).not.toHaveBeenCalled();
+    });
+
+    it('never asks for the page of a board', async () => {
+      await subjectUnderTest.add({ url: BOARD_URL });
+
+      expect(crawler.fetchPage).not.toHaveBeenCalled();
+    });
+
+    it('passes on any other failure of the board', async () => {
+      listings.fetchBoard.mockRejectedValue(new Error('bug'));
+
+      await expect(subjectUnderTest.add({ url: BOARD_URL })).rejects.toThrow('bug');
       expect(sources.create).not.toHaveBeenCalled();
     });
   });
@@ -153,11 +181,71 @@ describe('SourceRegistrationService (unit)', () => {
       expect(result.board).toBeUndefined();
     });
 
-    it('returns the existing source when the link is already stored', async () => {
+    it('names the similar sources and an address that looks like one vacancy', async () => {
+      const other = source({ source_id: 2, source_url: 'https://northwind.example/careers', source_name: 'Northwind' });
+
+      sources.findAll.mockResolvedValue([other]);
+
+      await expect(subjectUnderTest.add({ url: 'https://northwind.example/jobs/123' })).resolves.toMatchObject({
+        created: true,
+        similar: [other],
+        looksLikePosting: true
+      });
+    });
+
+    it.each([
+      [
+        'an error status',
+        new CrawlError(CrawlErrorCodeEnum.FETCH_HTTP_ERROR, 'h/p: HTTP 404'),
+        'the page answered with an error (HTTP 404)'
+      ],
+      ['no answer', new CrawlError(CrawlErrorCodeEnum.FETCH_FAILED, 'h (html): fetch failed'), 'the site did not answer'],
+      ['a refusal', new CrawlError(CrawlErrorCodeEnum.SOURCE_BLOCKED, 'h: HTTP 403'), 'the site refused the crawler (HTTP 403)'],
+      ['robots.txt', new CrawlError(CrawlErrorCodeEnum.ROBOTS_DISALLOWED, 'h/p'), 'robots.txt of the site forbids the page'],
+      ['a private address', new CrawlError(CrawlErrorCodeEnum.PRIVATE_ADDRESS, 'h'), 'the link leads to a private address']
+    ])('throws SOURCE_PAGE_UNREADABLE for %s, adding nothing', async (_case, cause, detail) => {
+      crawler.fetchPage.mockRejectedValue(cause);
+
+      await expect(subjectUnderTest.add({ url: 'https://northwind.example/careers' })).rejects.toMatchObject({
+        code: SourceRegistrationErrorCodeEnum.SOURCE_PAGE_UNREADABLE,
+        detail,
+        cause
+      });
+      expect(sources.create).not.toHaveBeenCalled();
+    });
+
+    it('throws SOURCE_PAGE_UNREADABLE for a status other than 200', async () => {
+      crawler.fetchPage.mockResolvedValue({ url: 'https://northwind.example/careers', status: 204, headers: {}, html: '' });
+
+      await expect(subjectUnderTest.add({ url: 'https://northwind.example/careers' })).rejects.toMatchObject({
+        detail: 'the page answered HTTP 204 instead of 200'
+      });
+      expect(sources.create).not.toHaveBeenCalled();
+    });
+
+    it('passes on a failure that is not of the crawl', async () => {
+      crawler.fetchPage.mockRejectedValue(new Error('bug'));
+
+      await expect(subjectUnderTest.add({ url: 'https://northwind.example/careers' })).rejects.toThrow('bug');
+    });
+
+    it('returns the source that already has the link, without a request', async () => {
+      const existing = source({ source_id: 2, source_url: 'https://northwind.example/careers' });
+
+      sources.findByURL.mockResolvedValue(existing);
+
+      await expect(subjectUnderTest.add({ url: 'https://northwind.example/careers' })).resolves.toEqual({
+        source: existing,
+        created: false
+      });
+      expect(crawler.fetchPage).not.toHaveBeenCalled();
+    });
+
+    it('returns the source that won the link meanwhile', async () => {
       const existing = source({ source_id: 2, source_url: 'https://northwind.example/careers' });
 
       sources.create.mockResolvedValue(undefined);
-      sources.findByURL.mockResolvedValue(existing);
+      sources.findByURL.mockResolvedValueOnce(undefined).mockResolvedValue(existing);
 
       await expect(subjectUnderTest.add({ url: 'https://northwind.example/careers', name: 'Northwind' })).resolves.toEqual({
         source: existing,

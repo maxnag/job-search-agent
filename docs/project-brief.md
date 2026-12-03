@@ -17,9 +17,9 @@ How each part works, step by step: [flows.md](flows.md).
 
 1. **The resume** — `pnpm cv:import <file> --profile <name>`. The LLM extracts skills (with a kind and years),
    experience and spoken languages; the latest version of a profile's resume is the source of truth for matching
-2. **Vacancies** — from career pages and ATS boards (rows of `sources`: added with `pnpm sources:add`, or proposed by
-   the discovery and added by the owner's press; filters may sit in the URL) and from job-alert e-mails, extracted into
-   the same fields and compared with the profile by code
+2. **Vacancies** — from career pages and ATS boards (rows of `sources`: added with `pnpm sources:add`, in the web or
+   through MCP (ADR-029), or proposed by the discovery and added by the owner's press; filters may sit in the URL) and
+   from job-alert e-mails, extracted into the same fields and compared with the profile by code
 
 ## Architecture
 
@@ -28,7 +28,8 @@ everywhere else. The LLM does not evaluate vacancies — it only understands tex
 
 Both channels converge into one extraction and one set of filters. Agent tools are MCP servers, and the same
 servers plug into Claude Code and Claude Desktop to ask about the owner's applications in plain words. The first one,
-`jobs-db`, reads the vacancies, verdicts, choices and sources and records a choice like a card button (ADR-023);
+`jobs-db`, reads the vacancies, verdicts, choices and sources, records a choice like a card button (ADR-023), adds a
+source and switches one on or off (ADR-029);
 `browser`, `gmail` and `notify` come with the agents that need them.
 
 **LinkedIn and Glassdoor are not scraped:** it violates their terms and risks the account. Their vacancies

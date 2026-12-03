@@ -54,6 +54,32 @@ export interface ISourceAddBoard {
 }
 
 /**
+ * A source that looks like the same company as the one added
+ */
+export interface ISourceAddSimilar {
+  /**
+   * Source id
+   *
+   * @var {number}
+   */
+  readonly source_id: number;
+
+  /**
+   * Name
+   *
+   * @var {string}
+   */
+  readonly name: string;
+
+  /**
+   * Listing page or board
+   *
+   * @var {string}
+   */
+  readonly url: string;
+}
+
+/**
  * What adding a source by its link did
  */
 export interface ISourceAddAnswer {
@@ -105,4 +131,18 @@ export interface ISourceAddAnswer {
    * @var {number | null}
    */
   readonly located: number | null;
+
+  /**
+   * Other sources that look like the same company as a new one
+   *
+   * @var {readonly ISourceAddSimilar[]}
+   */
+  readonly similar: readonly ISourceAddSimilar[];
+
+  /**
+   * The address of a new page looks like one vacancy, not a list — a guess
+   *
+   * @var {boolean}
+   */
+  readonly looks_like_posting: boolean;
 }

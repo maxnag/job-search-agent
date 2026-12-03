@@ -578,6 +578,8 @@ cannot import the application, so servers inside `packages/mcp` would duplicate 
 **Amendment (2026-11-29):** `record_action` with `applied` opens the application of the vacancy (ADR-027);
 `list_applications` carries its status, channel and day of the status — read-only, statuses change only in the web
 
+**Amendment (2026-12-03):** two more writes, `add_source` and `set_source_active` (ADR-029)
+
 **Consequences:**
 - (+) One filter for the command and the tool; the queries are the API's own, covered by its e2e tests
 - (+) The owner's questions need no SQL and no new UI; a choice made in a conversation counts like a button
@@ -656,7 +658,7 @@ list to work through. There is no production: the UI lives on the owner's machin
   vacancy counts as `fit` when it fits the current resume of some profile, as `almost` when it almost fits some and
   fits none. A company page is the list of vacancies with its key and no defaults
 - `/api/sources` — the sources with their counts and the discovery candidates (ADR-021 amendment); a career page is
-  added by the same registration as `sources:add`, and its first scan is queued at once
+  added by the same registration as `sources:add` (ADR-029), and its first scan is queued at once
 - `/api/resumes` — the versions, a new upload (ADR-016 amendment) and the PDF of a version, streamed through a route of
   the web, so the browser still never talks to the API
 - **One way to add from the web:** a button opens a window with a form (`FormModal`). The form is checked by one Zod
@@ -801,3 +803,33 @@ deciding which questions to answer, is not the agent's job (ADR-002).
 - (−) The selectors follow the markup of the boards — a redesign needs a change of a filler
 - (−) Only on the machine with a screen; from the phone the owner copies the contacts as before
 
+---
+
+## ADR-029: A source is added by one registration from the web, the command and MCP; MCP switches it on and off
+
+**Status:** Accepted (extends ADR-023)
+
+**Context:** the owner gives links to add in a conversation, while ADR-023 allows `jobs-db` one write. A registration
+that makes no request for a plain page stores a link that does not exist. A description of a tool does not make a
+model call it, so every check has to live in code.
+
+**Decision:**
+- **`SourceRegistrationService.add()` is the only way** a link becomes a source, for the web form, `sources:add` and the
+  MCP tool `add_source`. Candidates of the discovery and senders of job alerts are stored apart: their board is
+  already read, or they have no page
+- **A page is added only when it answers 200**, redirects followed. It is requested once by the polite crawler in the
+  mode `html` (no browser), so `robots.txt`, the pauses and the ban on private addresses hold (ADR-017, ADR-020). A
+  known link is found in the database first and not requested
+- **Warnings never refuse:** a new source that looks like the company of another one (`similar`), or an address that
+  looks like one vacancy (`looks_like_posting`), is added and said in the answer. Both are guesses
+- **Refusals carry a code:** `SOURCE_URL_INVALID`, `SOURCE_BOARD_UNREADABLE`, `SOURCE_PAGE_UNREADABLE`
+- **`set_source_active`** changes the owner's switch alone, never the status the crawler sets; nothing is deleted
+- **No queues in MCP:** the registration is a module without Redis (`SourceRegistrationModule`). The first scan of a
+  source added through MCP waits for the schedule; the web queues it at once
+
+**Consequences:**
+- (+) The same link gets the same answer wherever it is added
+- (+) A wrong address is refused at once instead of failing at every scan
+- (−) A site that is down, or lets no crawler in, cannot be added
+- (−) Adding a page takes seconds: the pause between `robots.txt` and the page
+- (−) An answer of 200 does not say the page has vacancies; that shows at the scan

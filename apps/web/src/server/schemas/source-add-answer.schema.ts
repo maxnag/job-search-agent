@@ -15,9 +15,19 @@ export const sourceAddAnswerSchema = z
     board: z.object({ kind: z.enum(ATSKindEnum), board: z.string() }).nullable(),
     positions: z.number().int().nullable(),
     passing: z.number().int().nullable(),
-    located: z.number().int().nullable()
+    located: z.number().int().nullable(),
+    similar: z.array(
+      z
+        .object({ source_id: z.number().int(), name: z.string(), url: z.string() })
+        .transform(({ source_id, ...source }) => ({ ...source, sourceId: source_id }))
+    ),
+    looks_like_posting: z.boolean()
   })
-  .transform(({ scan_queued, ...answer }) => ({ ...answer, scanQueued: scan_queued })) satisfies z.ZodType<unknown, ISourceAddAnswer>;
+  .transform(({ scan_queued, looks_like_posting, ...answer }) => ({
+    ...answer,
+    scanQueued: scan_queued,
+    looksLikePosting: looks_like_posting
+  })) satisfies z.ZodType<unknown, ISourceAddAnswer>;
 
 /**
  * Validated answer of `POST /api/sources`

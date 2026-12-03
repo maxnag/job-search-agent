@@ -14,11 +14,11 @@ import {
   SourceStatusEnum
 } from '@job-agent/shared';
 
-import { CrawlErrorCodeEnum } from '../../crawler/enums/crawl-error-code.enum.js';
-import { CrawlError } from '../../crawler/errors/crawl.error.js';
 import type { SourceCandidateRowType } from '../../discovery/interfaces/source-candidate-row.interface.js';
 import { SourceCandidateRepository } from '../../discovery/repositories/source-candidate.repository.js';
 import { SourceCandidateService } from '../../discovery/services/source-candidate.service.js';
+import { SourceRegistrationErrorCodeEnum } from '../../search/enums/source-registration-error-code.enum.js';
+import { SourceRegistrationError } from '../../search/errors/source-registration.error.js';
 import type { SourceRowType } from '../../search/interfaces/source-row.interface.js';
 import { SourceRegistrationService } from '../../search/services/source-registration.service.js';
 import { SourceScanOrchestrator } from '../../search/services/source-scan.orchestrator.js';
@@ -205,7 +205,23 @@ describe('SourcesAPIService (unit)', () => {
         board: null,
         positions: null,
         passing: null,
-        located: null
+        located: null,
+        similar: [],
+        looks_like_posting: false
+      });
+    });
+
+    it('names the similar sources and an address that looks like one vacancy', async () => {
+      registration.add.mockResolvedValue({
+        source: SOURCE,
+        created: true,
+        similar: [{ ...SOURCE, source_id: 3, source_url: 'https://jobs.lever.co/example' }],
+        looksLikePosting: true
+      });
+
+      await expect(subjectUnderTest.create({ url: SOURCE.source_url })).resolves.toMatchObject({
+        similar: [{ source_id: 3, name: 'Example', url: 'https://jobs.lever.co/example' }],
+        looks_like_posting: true
       });
     });
 
@@ -226,19 +242,19 @@ describe('SourcesAPIService (unit)', () => {
     });
 
     it('answers SOURCE_URL_INVALID for a link the registration refuses', async () => {
-      registration.add.mockRejectedValue(new Error('SOURCE_URL_INVALID: mailto:x is not an http(s) link'));
+      registration.add.mockRejectedValue(new SourceRegistrationError(SourceRegistrationErrorCodeEnum.SOURCE_URL_INVALID, 'mailto:x'));
 
       await expect(subjectUnderTest.create({ url: 'mailto:x' })).rejects.toThrow(BadRequestException);
     });
 
     it.each([
-      ['a board not fetched', new CrawlError(CrawlErrorCodeEnum.FETCH_FAILED, 'timeout')],
-      ['a board answer of an unknown shape', new Error('ATS_RESPONSE_INVALID: no jobs')]
-    ])('answers SOURCE_BOARD_UNREADABLE for %s, and adds nothing', async (_case, error) => {
-      registration.add.mockRejectedValue(error);
+      ['a board', SourceRegistrationErrorCodeEnum.SOURCE_BOARD_UNREADABLE],
+      ['a page', SourceRegistrationErrorCodeEnum.SOURCE_PAGE_UNREADABLE]
+    ])('answers the code of %s not read, and adds nothing', async (_case, code) => {
+      registration.add.mockRejectedValue(new SourceRegistrationError(code, 'timeout'));
 
       await expect(subjectUnderTest.create({ url: 'https://jobs.lever.co/nobody' })).rejects.toMatchObject({
-        response: { code: 'SOURCE_BOARD_UNREADABLE' }
+        response: { code }
       });
       await expect(subjectUnderTest.create({ url: 'https://jobs.lever.co/nobody' })).rejects.toThrow(UnprocessableEntityException);
       expect(scans.queueScan).not.toHaveBeenCalled();

@@ -9,6 +9,7 @@ import { JobsDBErrorCodeEnum } from '../enums/jobs-db-error-code.enum.js';
 import { JobsDBToolError } from '../errors/jobs-db-tool.error.js';
 import type { IJobsDBTool } from '../interfaces/jobs-db-tool.interface.js';
 import type { IToolRunner } from '../interfaces/tool-runner.interface.js';
+import { AddSourceTool } from '../tools/add-source.tool.js';
 import { FindVacanciesTool } from '../tools/find-vacancies.tool.js';
 import { GetVacancyTool } from '../tools/get-vacancy.tool.js';
 import { ListApplicationsTool } from '../tools/list-applications.tool.js';
@@ -16,16 +17,19 @@ import { ListSourceCandidatesTool } from '../tools/list-source-candidates.tool.j
 import { ListSourcesTool } from '../tools/list-sources.tool.js';
 import { PipelineSummaryTool } from '../tools/pipeline-summary.tool.js';
 import { RecordActionTool } from '../tools/record-action.tool.js';
+import { SetSourceActiveTool } from '../tools/set-source-active.tool.js';
 import { JobsDBToolsService } from './jobs-db-tools.service.js';
 
 const TOOLS = [
+  AddSourceTool,
   FindVacanciesTool,
   GetVacancyTool,
   ListApplicationsTool,
-  PipelineSummaryTool,
-  ListSourcesTool,
   ListSourceCandidatesTool,
-  RecordActionTool
+  ListSourcesTool,
+  PipelineSummaryTool,
+  RecordActionTool,
+  SetSourceActiveTool
 ] as const;
 
 describe('JobsDBToolsService (unit)', () => {

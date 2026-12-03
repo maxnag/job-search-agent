@@ -62,7 +62,7 @@ describe('RecordActionTool (unit)', () => {
     expect(moduleFixture.get(RecordActionTool)).toBeDefined();
   });
 
-  it('registers as the one tool that writes — not destructive, idempotent', () => {
+  it('registers as a tool that writes — not destructive, idempotent', () => {
     expect(tool.name).toBe('record_action');
     expect(tool.annotations).toEqual({ readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false });
     expect(tool.description).toContain('never infer a choice');

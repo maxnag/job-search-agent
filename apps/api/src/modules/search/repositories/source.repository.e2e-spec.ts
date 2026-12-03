@@ -85,6 +85,19 @@ describe('SourceRepository (e2e)', () => {
     await expect(repository.findOne(other.source_id)).resolves.toMatchObject({ source_fetch_mode: SourceFetchModeEnum.HTML });
   });
 
+  it('switches one source off and on, its status and the others untouched', async () => {
+    const source = await insertSource(database, { source_status: SourceStatusEnum.BLOCKED });
+    const other = await insertSource(database);
+
+    await expect(repository.setActive(source.source_id, false)).resolves.toMatchObject({
+      source_is_active: false,
+      source_status: SourceStatusEnum.BLOCKED
+    });
+    await expect(repository.findOne(other.source_id)).resolves.toMatchObject({ source_is_active: true });
+    await expect(repository.setActive(source.source_id, true)).resolves.toMatchObject({ source_is_active: true });
+    await expect(repository.setActive(999_999, false)).resolves.toBeUndefined();
+  });
+
   it('records a failure, keeping the status unless one is given', async () => {
     const source = await insertSource(database);
 

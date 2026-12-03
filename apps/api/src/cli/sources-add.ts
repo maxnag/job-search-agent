@@ -59,6 +59,16 @@ function resultLines(result: ISourceRegistrationResult): string {
     lines.push(`   ${result.positions} positions, ${passing}` + paint('dim', note));
   }
 
+  if (result.similar?.length) {
+    const similar = result.similar.map(other => `#${other.source_id} ${other.source_name}`).join(', ');
+
+    lines.push(paint('yellow', `   looks like the same company as ${similar}`));
+  }
+
+  if (result.looksLikePosting) {
+    lines.push(paint('yellow', '   the address looks like one vacancy, not a list'));
+  }
+
   lines.push(paint('cyan', `Scan it now: pnpm sources:scan --source ${source.source_id}`));
 
   return lines.join('\n') + '\n';

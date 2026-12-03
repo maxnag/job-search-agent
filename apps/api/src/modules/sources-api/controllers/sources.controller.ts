@@ -82,7 +82,8 @@ export class SourcesController {
    * @param {Response} response
    *
    * @throws {BadRequestException} `REQUEST_INVALID` or `SOURCE_URL_INVALID` for a wrong link
-   * @throws {UnprocessableEntityException} `SOURCE_BOARD_UNREADABLE` if a board was not read
+   * @throws {UnprocessableEntityException} `SOURCE_BOARD_UNREADABLE` if a board was not read, `SOURCE_PAGE_UNREADABLE` if
+   * a page did not answer 200
    *
    * @returns {Promise<ISourceAddAnswer>}
    */

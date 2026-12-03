@@ -26,7 +26,9 @@ const ANSWER: ISourceAddAnswer = {
   board: null,
   positions: null,
   passing: null,
-  located: null
+  located: null,
+  similar: [],
+  looks_like_posting: false
 };
 
 describe('SourcesController (unit)', () => {

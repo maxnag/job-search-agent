@@ -13,9 +13,10 @@ import type {
 
 import type { ISortRequest } from '../../../common/interfaces/sort-request.interface.js';
 import { boardURL } from '../../ats/helpers/a-t-s-board.helper.js';
-import { CrawlError } from '../../crawler/errors/crawl.error.js';
 import { SourceCandidateRepository } from '../../discovery/repositories/source-candidate.repository.js';
 import { SourceCandidateService } from '../../discovery/services/source-candidate.service.js';
+import { SourceRegistrationErrorCodeEnum } from '../../search/enums/source-registration-error-code.enum.js';
+import { SourceRegistrationError } from '../../search/errors/source-registration.error.js';
 import type { ISourceRegistrationResult } from '../../search/interfaces/source-registration.interface.js';
 import { SourceRegistrationService } from '../../search/services/source-registration.service.js';
 import { SourceScanOrchestrator } from '../../search/services/source-scan.orchestrator.js';
@@ -23,20 +24,6 @@ import { SourcesAPIErrorCodeEnum } from '../enums/sources-a-p-i-error-code.enum.
 import type { ISourceListFilter } from '../interfaces/source-list-filter.interface.js';
 import { SourceListRepository } from '../repositories/source-list.repository.js';
 import type { SourceAddBodyType } from '../schemas/source-add-body.schema.js';
-
-/**
- * Code at the start of the message of an error the registration throws for a link that is not http(s)
- *
- * @type {string}
- */
-const URL_INVALID_PREFIX = 'SOURCE_URL_INVALID';
-
-/**
- * Code at the start of the message of an error the registration throws for a board answer of an unknown shape
- *
- * @type {string}
- */
-const ATS_RESPONSE_INVALID_PREFIX = 'ATS_RESPONSE_INVALID';
 
 /**
  * What the web UI reads and writes about the sources: the list, the discovery candidates, a new career page
@@ -158,7 +145,8 @@ export class SourcesAPIService {
    * @param {SourceAddBodyType} body
    *
    * @throws {BadRequestException} `SOURCE_URL_INVALID` if the link is not an http(s) URL
-   * @throws {UnprocessableEntityException} `SOURCE_BOARD_UNREADABLE` if a board was not read — nothing is added
+   * @throws {UnprocessableEntityException} `SOURCE_BOARD_UNREADABLE` if a board was not read, `SOURCE_PAGE_UNREADABLE` if
+   * a page did not answer 200 — nothing is added
    *
    * @returns {Promise<ISourceAddAnswer>}
    */
@@ -181,7 +169,9 @@ export class SourcesAPIService {
       board: result.board ?? null,
       positions: result.positions ?? null,
       passing: result.passing ?? null,
-      located: result.located ?? null
+      located: result.located ?? null,
+      similar: (result.similar ?? []).map(other => ({ source_id: other.source_id, name: other.source_name, url: other.source_url })),
+      looks_like_posting: result.looksLikePosting ?? false
     };
   }
 
@@ -191,7 +181,8 @@ export class SourcesAPIService {
    * @param {SourceAddBodyType} body
    *
    * @throws {BadRequestException} `SOURCE_URL_INVALID` if the link is not an http(s) URL
-   * @throws {UnprocessableEntityException} `SOURCE_BOARD_UNREADABLE` if a board was not read
+   * @throws {UnprocessableEntityException} `SOURCE_BOARD_UNREADABLE` if a board was not read, `SOURCE_PAGE_UNREADABLE` if
+   * a page did not answer 200
    *
    * @returns {Promise<ISourceRegistrationResult>}
    */
@@ -199,20 +190,29 @@ export class SourcesAPIService {
     try {
       return await this.sourceRegistrationService.add({ url: body.url, name: body.name });
     } catch (error) {
-      if (error instanceof Error && error.message.startsWith(URL_INVALID_PREFIX)) {
+      if (!(error instanceof SourceRegistrationError)) {
+        throw error;
+      }
+
+      if (error.code === SourceRegistrationErrorCodeEnum.SOURCE_URL_INVALID) {
         throw new BadRequestException({ code: SourcesAPIErrorCodeEnum.SOURCE_URL_INVALID, message: 'The link is not an http(s) URL' });
       }
 
-      if (error instanceof CrawlError || (error instanceof Error && error.message.startsWith(ATS_RESPONSE_INVALID_PREFIX))) {
-        this.logger.warn({ message: 'Board not read, source not added', error: error.message });
+      if (error.code === SourceRegistrationErrorCodeEnum.SOURCE_PAGE_UNREADABLE) {
+        this.logger.warn({ message: 'Page not read, source not added', error: error.message });
 
         throw new UnprocessableEntityException(
-          { code: SourcesAPIErrorCodeEnum.SOURCE_BOARD_UNREADABLE, message: 'The board was not read' },
+          { code: SourcesAPIErrorCodeEnum.SOURCE_PAGE_UNREADABLE, message: `The page was not read: ${error.detail}` },
           { cause: error }
         );
       }
 
-      throw error;
+      this.logger.warn({ message: 'Board not read, source not added', error: error.message });
+
+      throw new UnprocessableEntityException(
+        { code: SourcesAPIErrorCodeEnum.SOURCE_BOARD_UNREADABLE, message: 'The board was not read' },
+        { cause: error }
+      );
     }
   }
 }

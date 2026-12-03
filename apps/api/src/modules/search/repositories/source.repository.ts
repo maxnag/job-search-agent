@@ -125,6 +125,24 @@ export class SourceRepository {
   }
 
   /**
+   * Switch a source on or off; `undefined` when there is no such source
+   *
+   * @param {number} sourceId
+   * @param {boolean} isActive
+   *
+   * @returns {Promise<SourceRowType | undefined>}
+   */
+  async setActive(sourceId: number, isActive: boolean): Promise<SourceRowType | undefined> {
+    const [row] = await this.databaseService.db
+      .update(sources)
+      .set({ source_is_active: isActive })
+      .where(eq(sources.source_id, sourceId))
+      .returning();
+
+    return row;
+  }
+
+  /**
    * A scan failed; a status is given when the crawler stops the source until the owner resets it
    *
    * @param {number} sourceId

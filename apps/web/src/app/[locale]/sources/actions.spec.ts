@@ -20,7 +20,9 @@ const ANSWER = {
   board: null,
   positions: null,
   passing: null,
-  located: null
+  located: null,
+  similar: [],
+  looksLikePosting: false
 };
 
 /**
@@ -73,6 +75,7 @@ describe('addSourceAction', () => {
 
   it.each([
     ['SOURCE_BOARD_UNREADABLE', SourceAddErrorEnum.BOARD_UNREADABLE],
+    ['SOURCE_PAGE_UNREADABLE', SourceAddErrorEnum.PAGE_UNREADABLE],
     ['SOURCE_URL_INVALID', SourceAddErrorEnum.URL_INVALID],
     [undefined, SourceAddErrorEnum.FAILED]
   ])('tells why the API refused the link — %s', async (apiCode, error) => {

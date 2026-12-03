@@ -8,7 +8,7 @@ paths:
 
 # MCP Servers
 
-Why the servers look like this: ADR-023 in [docs/decisions.md](../../docs/decisions.md).
+Why the servers look like this: ADR-023 and ADR-029 in [docs/decisions.md](../../docs/decisions.md).
 
 ## Where the code lives
 
@@ -42,8 +42,8 @@ Why the servers look like this: ADR-023 in [docs/decisions.md](../../docs/decisi
 
 ## What may be written and returned
 
-- [ ] Writes are only the ones the ADR lists (`record_action`); never a delete, never a change of a vacancy, a source,
-      a profile or a setting. A new write is a new ADR
+- [ ] Writes are only the ones the ADRs list (`record_action`, `add_source`, `set_source_active`); never a delete, never
+      a change of a vacancy, a profile or a setting, nor of a source beyond its switch. A new write is a new ADR
 - [ ] A write tool is called only when the owner asks for it in the conversation — its description says so
 - [ ] Never returned: secrets, `llm_settings`, the body, subject or address of an e-mail
 
