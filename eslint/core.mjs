@@ -164,13 +164,34 @@ const noForbiddenLocale = rule('The forbidden locale is never used', { locale: '
  * @param {import('eslint').SourceCode} sourceCode
  * @param {object} node
  *
- * @returns {object | null} the JSDoc block right above the node
+ * @returns {object | null} the JSDoc block right above the node; a trailing comment of the line before belongs to
+ * that line's code, not to the node
  */
 function findJSDoc(sourceCode, node) {
   const comment = sourceCode.getCommentsBefore(node).at(-1);
   const isJSDoc = comment?.type === 'Block' && comment.value.startsWith('*');
+  const tokenBefore = comment ? sourceCode.getTokenBefore(comment) : null;
+  const isTrailing = tokenBefore !== null && tokenBefore.loc.end.line === comment.loc.start.line;
 
-  return isJSDoc && node.loc.start.line - comment.loc.end.line <= 1 ? comment : null;
+  return isJSDoc && !isTrailing && node.loc.start.line - comment.loc.end.line <= 1 ? comment : null;
+}
+
+/**
+ * @param {import('eslint').SourceCode} sourceCode
+ * @param {object} token
+ *
+ * @returns {object} the token itself or the last comment that trails it on its line
+ */
+function endOfLine(sourceCode, token) {
+  let end = token;
+  let after = sourceCode.getTokenAfter(end, { includeComments: true });
+
+  while (after && after.loc.start.line === end.loc.end.line && (after.type === 'Block' || after.type === 'Line')) {
+    end = after;
+    after = sourceCode.getTokenAfter(end, { includeComments: true });
+  }
+
+  return end;
 }
 
 /**
@@ -265,7 +286,7 @@ const memberGap = {
           continue;
         }
 
-        const last = context.sourceCode.getLastToken(previous);
+        const last = endOfLine(context.sourceCode, context.sourceCode.getLastToken(previous));
         const next = context.sourceCode.getTokenAfter(last, { includeComments: true });
 
         if (next.loc.start.line - last.loc.end.line < 2) {
