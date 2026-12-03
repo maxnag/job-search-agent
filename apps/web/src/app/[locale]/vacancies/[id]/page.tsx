@@ -1,4 +1,4 @@
-import { Stack } from '@mantine/core';
+import { Box, Stack } from '@mantine/core';
 import { IconArrowLeft } from '@tabler/icons-react';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
@@ -12,6 +12,13 @@ import { MarkViewed } from '@/components/viewed/mark-viewed';
 import { vacanciesAPI } from '@/server/api/vacancies.a-p-i';
 import { parseVacancySearch, toVacancyQuery } from '@/vacancies/vacancy-search.helper';
 import { VACANCY_SEARCH_DEFAULTS, VACANCY_SEARCH_NONE } from '@/vacancies/vacancy-search.schema';
+
+/**
+ * Layer of the bar with the way back: over the card, under the header of the application, the windows and the lists
+ *
+ * @type {number}
+ */
+const STICKY_BAR_Z_INDEX = 10;
 
 /**
  * The vacancy id of the address; undefined for anything but a positive whole number
@@ -77,9 +84,16 @@ export default async function VacancyPage({
   return (
     <Stack gap="md">
       <MarkViewed kind={ViewedKindEnum.VACANCY} recordKey={String(vacancyId)} isViewed={vacancy.isViewed} />
-      <ButtonLink href={from ? `${list}?${from}` : list} variant="subtle" leftSection={<IconArrowLeft size={16} />} w="fit-content" px="xs">
-        {company === undefined ? t('back') : t('backToCompany')}
-      </ButtonLink>
+      <Box pos="sticky" top="var(--app-shell-header-height)" bg="var(--mantine-color-body)" py={4} style={{ zIndex: STICKY_BAR_Z_INDEX }}>
+        <ButtonLink
+          href={from ? `${list}?${from}` : list}
+          variant="subtle"
+          leftSection={<IconArrowLeft size={16} />}
+          w="fit-content"
+          px="xs">
+          {company === undefined ? t('back') : t('backToCompany')}
+        </ButtonLink>
+      </Box>
       <VacancyCard vacancy={vacancy} />
     </Stack>
   );
