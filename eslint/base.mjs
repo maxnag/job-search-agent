@@ -8,7 +8,7 @@ import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
 import core from './core.mjs';
-import { enumExpectation, numberCast, promiseConstructor, tooManyParams } from './restrictions.mjs';
+import { enumExpectation, numberCast, promiseConstructor, runnerGlobals, tooManyParams } from './restrictions.mjs';
 
 const IGNORES = ['**/dist/**', '**/coverage/**', '**/node_modules/**', '**/migrations/**'];
 
@@ -160,7 +160,7 @@ export default function base({ rootDir, ignores = [] }) {
     {
       files: ['**/*.{spec,test}.{ts,tsx}', '**/*.e2e-spec.ts', '**/test/**/*.{ts,tsx}'],
       rules: {
-        'no-restricted-syntax': ['error', ...tooManyParams, numberCast, promiseConstructor, enumExpectation],
+        'no-restricted-syntax': ['error', ...tooManyParams, ...runnerGlobals, numberCast, promiseConstructor, enumExpectation],
         'core/one-enum': 'off',
         'core/one-export': 'off',
         'core/property-jsdoc': 'off',

@@ -30,3 +30,13 @@ export const enumExpectation = {
   selector: 'CallExpression[callee.property.name=/^(toBe|toEqual|toStrictEqual)$/] > MemberExpression.arguments[object.name=/Enum$/]',
   message: 'Assert the literal, not the enum the code returns.'
 };
+
+const RUNNER_GLOBALS = 'describe|it|test|expect|jest|vi|beforeAll|beforeEach|afterAll|afterEach|fit|xit|xtest|fdescribe|xdescribe';
+
+export const runnerGlobals = [
+  `VariableDeclaration[declare=true] > VariableDeclarator[id.name=/^(${RUNNER_GLOBALS})$/]`,
+  `TSDeclareFunction[declare=true][id.name=/^(${RUNNER_GLOBALS})$/]`
+].map(selector => ({
+  selector,
+  message: 'Do not declare a global of the test runner: the lint rules stop recognizing its calls.'
+}));
