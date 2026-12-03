@@ -12,6 +12,7 @@ export const applicationCardSchema = z
     channel: z.enum(ApplicationChannelEnum).nullable(),
     applied_at: z.string(),
     status_at: z.string(),
+    is_viewed: z.boolean(),
     vacancy: z
       .object({
         vacancy_id: z.number().int(),
@@ -48,11 +49,12 @@ export const applicationCardSchema = z
         .transform(({ application_event_id, ...event }) => ({ ...event, applicationEventId: application_event_id }))
     )
   })
-  .transform(({ application_id, applied_at, status_at, ...card }) => ({
+  .transform(({ application_id, applied_at, status_at, is_viewed, ...card }) => ({
     ...card,
     applicationId: application_id,
     appliedAt: applied_at,
-    statusAt: status_at
+    statusAt: status_at,
+    isViewed: is_viewed
   })) satisfies z.ZodType<unknown, IApplicationCard>;
 
 /**

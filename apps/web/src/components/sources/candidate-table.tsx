@@ -1,17 +1,25 @@
 'use client';
 
-import { Anchor, Badge, Group, List, ListItem, Spoiler, Text } from '@mantine/core';
-import { IconExternalLink } from '@tabler/icons-react';
-import { DataTable } from 'mantine-datatable';
+import { Badge, List, ListItem, Spoiler, Text } from '@mantine/core';
+import { DataTable, type DataTableSortStatus } from 'mantine-datatable';
 import { useFormatter, useTranslations } from 'next-intl';
 import { useState } from 'react';
 
-import { DEFAULT_VACANCY_PAGE_SIZE, SourceCandidateStatusEnum, VACANCY_PAGE_SIZES } from '@job-agent/shared';
+import {
+  DEFAULT_VACANCY_PAGE_SIZE,
+  SortOrderEnum,
+  SourceCandidateSortEnum,
+  SourceCandidateStatusEnum,
+  VACANCY_PAGE_SIZES,
+  ViewedKindEnum
+} from '@job-agent/shared';
 
 import type { SourceCandidateListType } from '@/server/schemas/source-candidate-list.schema';
+import type { SourceSearchType } from '@/sources/source-search.schema';
 import { sourceVacanciesHref } from '@/vacancies/vacancy-search.helper';
 
 import { AnchorLink } from '../anchor-link';
+import { ExternalRecordLink } from '../viewed/external-record-link';
 import { CandidateActions } from './candidate-actions';
 
 /**
@@ -32,6 +40,13 @@ const STATUS_COLORS: Readonly<Record<SourceCandidateStatusEnum, string>> = {
 };
 
 /**
+ * Columns the API can sort by
+ *
+ * @type {ReadonlySet<string>}
+ */
+const SORTABLE: ReadonlySet<string> = new Set(Object.values(SourceCandidateSortEnum));
+
+/**
  * Props of the table of candidates
  */
 interface ICandidateTableProps {
@@ -48,6 +63,20 @@ interface ICandidateTableProps {
    * @var {boolean}
    */
   readonly fetching: boolean;
+
+  /**
+   * The filters and the order of the section
+   *
+   * @var {SourceSearchType}
+   */
+  readonly search: SourceSearchType;
+
+  /**
+   * Open the section with its order changed
+   *
+   * @var {(changes: Partial<SourceSearchType>) => void}
+   */
+  readonly onChange: (changes: Partial<SourceSearchType>) => void;
 }
 
 /**
@@ -59,12 +88,16 @@ interface ICandidateTableProps {
  *
  * @returns {React.JSX.Element}
  */
-export function CandidateTable({ candidates, fetching }: Readonly<ICandidateTableProps>): React.JSX.Element {
+export function CandidateTable({ candidates, fetching, search, onChange }: Readonly<ICandidateTableProps>): React.JSX.Element {
   const t = useTranslations('sources.candidates');
   const tEnums = useTranslations('enums');
   const format = useFormatter();
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(DEFAULT_VACANCY_PAGE_SIZE);
+  const sortStatus: DataTableSortStatus<CandidateRowType> = {
+    columnAccessor: search.candidateSort,
+    direction: search.candidateOrder === SortOrderEnum.ASC ? 'asc' : 'desc'
+  };
   const records = candidates.slice((page - 1) * pageSize, page * pageSize);
 
   return (
@@ -76,6 +109,16 @@ export function CandidateTable({ candidates, fetching }: Readonly<ICandidateTabl
       minHeight={180}
       idAccessor="sourceCandidateId"
       records={records}
+      sortStatus={sortStatus}
+      onSortStatusChange={status => {
+        if (SORTABLE.has(String(status.columnAccessor))) {
+          setPage(1);
+          onChange({
+            candidateSort: status.columnAccessor as SourceCandidateSortEnum,
+            candidateOrder: status.direction === 'asc' ? SortOrderEnum.ASC : SortOrderEnum.DESC
+          });
+        }
+      }}
       fetching={fetching}
       noRecordsText={t('empty')}
       totalRecords={candidates.length}
@@ -90,6 +133,7 @@ export function CandidateTable({ candidates, fetching }: Readonly<ICandidateTabl
       recordsPerPageLabel={t('perPage')}
       paginationText={({ from, to, totalRecords }) => t('pagination', { from, to, total: totalRecords })}
       columns={[
+        { accessor: SourceCandidateSortEnum.ID, title: t('id'), sortable: true, render: row => row.sourceCandidateId },
         {
           accessor: 'actions',
           title: '',
@@ -102,11 +146,14 @@ export function CandidateTable({ candidates, fetching }: Readonly<ICandidateTabl
           accessor: 'board',
           title: t('board'),
           render: candidate => (
-            <Anchor href={candidate.boardURL} target="_blank" rel="noopener noreferrer" size="sm">
-              <Group gap={4} component="span" wrap="nowrap">
-                {candidate.board} <IconExternalLink size={14} />
-              </Group>
-            </Anchor>
+            <ExternalRecordLink
+              href={candidate.boardURL}
+              kind={ViewedKindEnum.SOURCE_CANDIDATE}
+              recordKey={String(candidate.sourceCandidateId)}
+              isViewed={candidate.isViewed}
+              size="sm">
+              {candidate.board}
+            </ExternalRecordLink>
           )
         },
         {
@@ -159,8 +206,9 @@ export function CandidateTable({ candidates, fetching }: Readonly<ICandidateTabl
           )
         },
         {
-          accessor: 'checkedAt',
+          accessor: SourceCandidateSortEnum.CHECKED_AT,
           title: t('checkedAt'),
+          sortable: true,
           render: candidate => (
             <Text size="sm" c="dimmed" style={{ whiteSpace: 'nowrap' }}>
               {format.dateTime(new Date(candidate.checkedAt), 'dateTime')}

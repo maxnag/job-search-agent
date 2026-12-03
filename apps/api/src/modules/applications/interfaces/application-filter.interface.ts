@@ -194,6 +194,13 @@ export interface IApplicationRow {
    * @var {number | null}
    */
   readonly resumeId: number | null;
+
+  /**
+   * The owner opened it
+   *
+   * @var {boolean}
+   */
+  readonly isViewed: boolean;
 }
 
 /**

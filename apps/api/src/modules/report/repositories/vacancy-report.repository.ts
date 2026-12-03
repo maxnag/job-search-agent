@@ -1,11 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { type AnyColumn, type SQL, and, asc, count, desc, eq, exists, gte, ilike, inArray, isNull, lte, ne, or, sql } from 'drizzle-orm';
 
-import { profiles, resumes, sources, vacancies, vacancyActions, vacancyMatches } from '@job-agent/db';
-import { SortOrderEnum, VacancyLastActionEnum, VacancySortEnum, VacancyStageEnum } from '@job-agent/shared';
+import { profiles, resumes, sources, vacancies, vacancyActions, vacancyMatches, viewedRecords } from '@job-agent/db';
+import { SortOrderEnum, VacancyLastActionEnum, VacancySortEnum, VacancyStageEnum, ViewedKindEnum } from '@job-agent/shared';
 
 import { DatabaseService } from '../../database/services/database.service.js';
 import type { IMatchReason } from '../../matching/interfaces/match-reason.interface.js';
+import { isViewed, viewedJoin } from '../../viewed-api/helpers/viewed-record.helper.js';
 import { companyKey } from '../helpers/company-key.helper.js';
 import type { IVacancyReportFilter } from '../interfaces/vacancy-report-filter.interface.js';
 import type { IVacancyReportPage, IVacancyReportPageRequest } from '../interfaces/vacancy-report-page.interface.js';
@@ -24,6 +25,7 @@ const LIKE_SPECIAL = /[\\%_]/g;
  * @type {Readonly<Record<VacancySortEnum, AnyColumn>>}
  */
 const SORT_COLUMNS: Readonly<Record<VacancySortEnum, AnyColumn>> = {
+  [VacancySortEnum.ID]: vacancies.vacancy_id,
   [VacancySortEnum.FIRST_SEEN_AT]: vacancies.vacancy_first_seen_at,
   [VacancySortEnum.TITLE]: vacancies.vacancy_title,
   [VacancySortEnum.COMPANY]: vacancies.vacancy_company
@@ -140,7 +142,11 @@ export class VacancyReportRepository {
       .from(vacancyActions)
       .orderBy(asc(vacancyActions.vacancy_id), desc(vacancyActions.vacancy_action_id))
       .as('latest_actions');
-    const where = and(...this.vacancyConditions(filter), this.lastActionCondition(latestActions.kind, filter.lastActions));
+    const where = and(
+      ...this.vacancyConditions(filter),
+      this.lastActionCondition(latestActions.kind, filter.lastActions),
+      filter.viewed === false ? isNull(viewedRecords.viewed_record_id) : undefined
+    );
     const direction = request.order === SortOrderEnum.ASC ? asc : desc;
     const [rows, [counted]] = await Promise.all([
       db
@@ -157,16 +163,23 @@ export class VacancyReportRepository {
           skipReason: vacancies.vacancy_skip_reason,
           sourceName: sources.source_name,
           firstSeenAt: vacancies.vacancy_first_seen_at,
-          lastAction: latestActions.kind
+          lastAction: latestActions.kind,
+          isViewed: isViewed()
         })
         .from(vacancies)
         .innerJoin(sources, eq(sources.source_id, vacancies.source_id))
         .leftJoin(latestActions, eq(latestActions.vacancyId, vacancies.vacancy_id))
+        .leftJoin(viewedRecords, viewedJoin(ViewedKindEnum.VACANCY, vacancies.vacancy_id))
         .where(where)
         .orderBy(direction(SORT_COLUMNS[request.sort]), desc(vacancies.vacancy_id))
         .limit(request.pageSize)
         .offset((request.page - 1) * request.pageSize),
-      db.select({ total: count() }).from(vacancies).leftJoin(latestActions, eq(latestActions.vacancyId, vacancies.vacancy_id)).where(where)
+      db
+        .select({ total: count() })
+        .from(vacancies)
+        .leftJoin(latestActions, eq(latestActions.vacancyId, vacancies.vacancy_id))
+        .leftJoin(viewedRecords, viewedJoin(ViewedKindEnum.VACANCY, vacancies.vacancy_id))
+        .where(where)
     ]);
     const vacancyIds = rows.map(row => row.vacancyId);
     const matches =

@@ -18,6 +18,7 @@ import { ResumesAPIModule } from './modules/resumes-api/resumes-a-p-i.module.js'
 import { SearchWorkerModule } from './modules/search/search-worker.module.js';
 import { SourcesAPIModule } from './modules/sources-api/sources-a-p-i.module.js';
 import { VacanciesAPIModule } from './modules/vacancies-api/vacancies-a-p-i.module.js';
+import { ViewedAPIModule } from './modules/viewed-api/viewed-a-p-i.module.js';
 
 /**
  * Root module of the API
@@ -39,7 +40,8 @@ import { VacanciesAPIModule } from './modules/vacancies-api/vacancies-a-p-i.modu
     CompaniesAPIModule,
     SourcesAPIModule,
     ResumesAPIModule,
-    ApplicationsAPIModule
+    ApplicationsAPIModule,
+    ViewedAPIModule
   ]
 })
 export class AppModule {}

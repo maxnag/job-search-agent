@@ -57,4 +57,11 @@ export interface IResumeVersion {
    * @var {boolean}
    */
   readonly has_contacts: boolean;
+
+  /**
+   * The owner opened it
+   *
+   * @var {boolean}
+   */
+  readonly is_viewed: boolean;
 }

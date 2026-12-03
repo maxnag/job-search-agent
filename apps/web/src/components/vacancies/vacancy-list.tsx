@@ -18,14 +18,17 @@ import { VacancyTable } from './vacancy-table';
  * How many filters of the search are in force — an empty list or a missing value is no filter
  *
  * @param {VacancySearchType} search
+ * @param {IVacancySearchDefaults} defaults Those of the list — showing the opened vacancies counts when it is not one of them
  *
  * @returns {number}
  */
-function countFilters(search: VacancySearchType): number {
+function countFilters(search: VacancySearchType, defaults: IVacancySearchDefaults): number {
   const lists = [search.stage, search.verdict, search.country, search.level, search.lastAction];
   const values = [search.sourceId, search.city, search.workMode, search.sinceDays, search.q, search.reason, search.company, search.closed];
 
-  return lists.filter(values => values.length > 0).length + values.filter(value => value !== undefined).length;
+  const viewed = search.viewed === defaults.viewed ? 0 : 1;
+
+  return lists.filter(values => values.length > 0).length + values.filter(value => value !== undefined).length + viewed;
 }
 
 /**
@@ -96,11 +99,11 @@ export function VacancyList({ list, options, search, phone, filtersOpened, compa
     <Stack gap="md">
       <FilterPanel
         label={t('toggle')}
-        count={countFilters(search)}
+        count={countFilters(search, defaults)}
         phone={phone}
         initiallyOpened={filtersOpened}
         aside={<VacancyFilterSets ofCompany={companyKey !== undefined} onChange={update} />}>
-        <VacancyFilters search={search} options={options} compact={phone} onChange={update} />
+        <VacancyFilters search={search} options={options} compact={phone} ofCompany={companyKey !== undefined} onChange={update} />
       </FilterPanel>
       <VacancyTable list={list} search={search} defaults={defaults} companyKey={companyKey} fetching={isPending} onChange={update} />
     </Stack>

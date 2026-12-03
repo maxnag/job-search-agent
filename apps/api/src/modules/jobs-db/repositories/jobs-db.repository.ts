@@ -1,13 +1,24 @@
 import { Injectable } from '@nestjs/common';
 import { type AnyColumn, type SQL, and, asc, count, desc, eq, gte, isNotNull, ne, sql } from 'drizzle-orm';
 
-import { applications, profiles, resumes, sourceCandidates, sources, vacancies, vacancyActions, vacancyMatches } from '@job-agent/db';
-import { type SourceCandidateStatusEnum, VacancyStageEnum } from '@job-agent/shared';
+import {
+  applications,
+  profiles,
+  resumes,
+  sourceCandidates,
+  sources,
+  vacancies,
+  vacancyActions,
+  vacancyMatches,
+  viewedRecords
+} from '@job-agent/db';
+import { type SourceCandidateStatusEnum, VacancyStageEnum, ViewedKindEnum } from '@job-agent/shared';
 
 import { DatabaseService } from '../../database/services/database.service.js';
 import type { SourceCandidateRowType } from '../../discovery/interfaces/source-candidate-row.interface.js';
 import type { IMatchReason } from '../../matching/interfaces/match-reason.interface.js';
 import { companyKey } from '../../report/helpers/company-key.helper.js';
+import { isViewed, viewedJoin } from '../../viewed-api/helpers/viewed-record.helper.js';
 import type { IJobsDBApplication, IJobsDBApplicationFilter } from '../interfaces/jobs-db-application.interface.js';
 import type { IJobsDBPipelineCounts } from '../interfaces/jobs-db-pipeline.interface.js';
 import type { IJobsDBSource, IJobsDBSourceFilter } from '../interfaces/jobs-db-source.interface.js';
@@ -50,10 +61,12 @@ export class JobsDBRepository {
         data: vacancies.vacancy_data,
         firstSeenAt: vacancies.vacancy_first_seen_at,
         lastSeenAt: vacancies.vacancy_last_seen_at,
-        closedAt: vacancies.vacancy_closed_at
+        closedAt: vacancies.vacancy_closed_at,
+        isViewed: isViewed()
       })
       .from(vacancies)
       .innerJoin(sources, eq(sources.source_id, vacancies.source_id))
+      .leftJoin(viewedRecords, viewedJoin(ViewedKindEnum.VACANCY, vacancies.vacancy_id))
       .where(eq(vacancies.vacancy_id, vacancyId))
       .limit(1);
 

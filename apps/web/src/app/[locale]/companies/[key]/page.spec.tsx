@@ -2,6 +2,7 @@ import { cookies } from 'next/headers';
 import { Suspense } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
+import { ButtonLink } from '@/components/button-link';
 import { CompanyHeader } from '@/components/companies/company-header';
 import { VacancyList } from '@/components/vacancies/vacancy-list';
 import { companiesAPI } from '@/server/api/companies.a-p-i';
@@ -27,7 +28,8 @@ const COMPANY = {
   applied: 0,
   countries: ['IL'],
   sources: [{ sourceId: 3, name: 'Acme' }],
-  lastSeenAt: '2026-11-28T06:00:00.000Z'
+  lastSeenAt: '2026-11-28T06:00:00.000Z',
+  isViewed: false
 };
 
 /**
@@ -64,7 +66,7 @@ describe('CompanyPage', () => {
 
     const page = await renderPage('acme', { from: 'matched=false', verdict: 'fit' });
     const children = (page.props as { children: React.JSX.Element[] }).children;
-    const back = children[0] as React.JSX.Element;
+    const back = children.find(child => child.type === ButtonLink) as React.JSX.Element;
     const head = children.find(child => child.type === CompanyHeader);
 
     expect((back.props as { href: string }).href).toBe('/companies?matched=false');

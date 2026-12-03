@@ -97,6 +97,13 @@ export interface ICompanySummary {
    * @var {string}
    */
   readonly last_seen_at: string;
+
+  /**
+   * The owner opened it
+   *
+   * @var {boolean}
+   */
+  readonly is_viewed: boolean;
 }
 
 /**

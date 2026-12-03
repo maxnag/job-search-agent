@@ -138,6 +138,13 @@ export interface IJobsDBVacancy {
    * @var {Date | null}
    */
   readonly closedAt: Date | null;
+
+  /**
+   * The owner opened it
+   *
+   * @var {boolean}
+   */
+  readonly isViewed: boolean;
 }
 
 /**

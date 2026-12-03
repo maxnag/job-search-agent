@@ -32,7 +32,8 @@ const ROW: IApplicationRow = {
   channel: ApplicationChannelEnum.FORM,
   appliedAt: new Date('2026-11-21T09:00:00Z'),
   statusAt: '2026-11-25',
-  resumeId: 5
+  resumeId: 5,
+  isViewed: false
 };
 
 const QUERY = applicationListQuerySchema.parse({ page: '2' });
@@ -95,7 +96,8 @@ describe('ApplicationsAPIService (unit)', () => {
             status: ApplicationStatusEnum.INTERVIEW,
             channel: ApplicationChannelEnum.FORM,
             applied_at: '2026-11-21T09:00:00.000Z',
-            status_at: '2026-11-25'
+            status_at: '2026-11-25',
+            is_viewed: false
           }
         ]
       });
@@ -139,6 +141,7 @@ describe('ApplicationsAPIService (unit)', () => {
         channel: ApplicationChannelEnum.FORM,
         applied_at: '2026-11-21T09:00:00.000Z',
         status_at: '2026-11-25',
+        is_viewed: false,
         vacancy: {
           vacancy_id: 7,
           title: 'Backend Developer',

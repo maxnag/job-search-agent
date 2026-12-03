@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -37,6 +37,7 @@ const LIST: VacancyListType = {
       source: 'Northwind',
       firstSeenAt: '2026-11-20T18:43:00.000Z',
       lastAction: VacancyActionKindEnum.INTERESTED,
+      isViewed: false,
       verdicts: [{ profile: 'developer', verdict: VacancyMatchVerdictEnum.FIT, findings: [] }]
     }
   ]
@@ -121,6 +122,15 @@ describe('VacancyList', () => {
     expect(await screen.findByText('role design is not searched')).toBeDefined();
     await userEvent.hover(second as HTMLElement);
     expect(await screen.findByText(/Screened out by the code/)).toBeDefined();
+  });
+
+  it('counts the shown opened vacancies as one more filter', () => {
+    renderList();
+    expect(screen.getByRole('button', { name: /^Filters/ }).textContent).toContain('6');
+    cleanup();
+
+    renderList({ query: { viewed: 'true' } });
+    expect(screen.getByRole('button', { name: /^Filters/ }).textContent).toContain('7');
   });
 
   it('links the company of a row to its page', () => {

@@ -1,22 +1,32 @@
 'use client';
 
 import { Anchor, Badge, Group, Text, Tooltip } from '@mantine/core';
-import { IconExternalLink } from '@tabler/icons-react';
-import { DataTable } from 'mantine-datatable';
+import { DataTable, type DataTableSortStatus } from 'mantine-datatable';
 import { useFormatter, useTranslations } from 'next-intl';
+
+import { SortOrderEnum, SourceSortEnum, ViewedKindEnum } from '@job-agent/shared';
 
 import { Link } from '@/i18n/navigation';
 import { DEFAULT_COUNTRIES } from '@/search/default-countries.constants';
 import type { SourceListType } from '@/server/schemas/source-list.schema';
+import type { SourceSearchType } from '@/sources/source-search.schema';
 import { sourceVacanciesHref } from '@/vacancies/vacancy-search.helper';
 
 import { VERDICT_COLORS } from '../vacancies/verdict-badges';
+import { ExternalRecordLink } from '../viewed/external-record-link';
 import { SourceStatusBadge } from './source-status-badge';
 
 /**
  * A row of the table
  */
 type SourceRowType = SourceListType[number];
+
+/**
+ * Columns the API can sort by
+ *
+ * @type {ReadonlySet<string>}
+ */
+const SORTABLE: ReadonlySet<string> = new Set(Object.values(SourceSortEnum));
 
 /**
  * Props of the table of sources
@@ -35,6 +45,20 @@ interface ISourceTableProps {
    * @var {boolean}
    */
   readonly fetching: boolean;
+
+  /**
+   * The filters and the order of the section
+   *
+   * @var {SourceSearchType}
+   */
+  readonly search: SourceSearchType;
+
+  /**
+   * Open the section with its order changed
+   *
+   * @var {(changes: Partial<SourceSearchType>) => void}
+   */
+  readonly onChange: (changes: Partial<SourceSearchType>) => void;
 }
 
 /**
@@ -47,10 +71,14 @@ interface ISourceTableProps {
  *
  * @returns {React.JSX.Element}
  */
-export function SourceTable({ sources, fetching }: Readonly<ISourceTableProps>): React.JSX.Element {
+export function SourceTable({ sources, fetching, search, onChange }: Readonly<ISourceTableProps>): React.JSX.Element {
   const t = useTranslations('sources.table');
   const tEnums = useTranslations('enums');
   const format = useFormatter();
+  const sortStatus: DataTableSortStatus<SourceRowType> = {
+    columnAccessor: search.sort,
+    direction: search.order === SortOrderEnum.ASC ? 'asc' : 'desc'
+  };
   const date = (value: string | null): string => (value === null ? '—' : format.dateTime(new Date(value), 'dateTime'));
 
   return (
@@ -62,18 +90,31 @@ export function SourceTable({ sources, fetching }: Readonly<ISourceTableProps>):
       minHeight={180}
       idAccessor="sourceId"
       records={[...sources]}
+      sortStatus={sortStatus}
+      onSortStatusChange={status => {
+        if (SORTABLE.has(String(status.columnAccessor))) {
+          onChange({
+            sort: status.columnAccessor as SourceSortEnum,
+            order: status.direction === 'asc' ? SortOrderEnum.ASC : SortOrderEnum.DESC
+          });
+        }
+      }}
       fetching={fetching}
       noRecordsText={t('empty')}
       columns={[
+        { accessor: SourceSortEnum.ID, title: t('id'), sortable: true, render: row => row.sourceId },
         {
-          accessor: 'name',
+          accessor: SourceSortEnum.NAME,
           title: t('name'),
+          sortable: true,
           render: source => (
-            <Anchor href={source.url} target="_blank" rel="noopener noreferrer" fw={500}>
-              <Group gap={4} component="span" wrap="nowrap">
-                {source.name} <IconExternalLink size={14} />
-              </Group>
-            </Anchor>
+            <ExternalRecordLink
+              href={source.url}
+              kind={ViewedKindEnum.SOURCE}
+              recordKey={String(source.sourceId)}
+              isViewed={source.isViewed}>
+              {source.name}
+            </ExternalRecordLink>
           )
         },
         { accessor: 'fetchMode', title: t('fetchMode'), render: source => tEnums(`fetchMode.${source.fetchMode}`) },

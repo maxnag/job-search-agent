@@ -1,6 +1,6 @@
 'use client';
 
-import { Badge, CloseButton, Group, MultiSelect, Pill, Select, SimpleGrid, Switch, Text, Tooltip } from '@mantine/core';
+import { Badge, CloseButton, Group, MultiSelect, Pill, Select, SimpleGrid, Stack, Switch, Text, Tooltip } from '@mantine/core';
 import { useTranslations } from 'next-intl';
 
 import { SeniorityLevelEnum, VacancyLastActionEnum, VacancyMatchVerdictEnum, VacancyStageEnum, WorkModeEnum } from '@job-agent/shared';
@@ -18,8 +18,9 @@ import { VACANCY_PERIODS, type VacancySearchType } from '@/vacancies/vacancy-sea
 const TOOLTIP_EVENTS = { hover: true, focus: true, touch: true };
 
 /**
- * Entries of the city select: `IL, Tel Aviv` — the country first, so the list reads grouped by country. The value is
- * the city alone, as the address and the API take it; a city name met in two countries is offered once
+ * Entries of the city select: `IL, Tel Aviv` — the country first, so the list reads grouped by country, the default
+ * countries before the others. The value is the city alone, as the address and the API take it; a city name met in two
+ * countries is offered once, with the default country
  *
  * @param {VacancyFilterOptionsType['cities']} cities
  *
@@ -27,8 +28,12 @@ const TOOLTIP_EVENTS = { hover: true, focus: true, touch: true };
  */
 function cityOptions(cities: VacancyFilterOptionsType['cities']): { value: string; label: string }[] {
   const seen = new Set<string>();
+  const ordered = [
+    ...DEFAULT_COUNTRIES.flatMap(country => cities.filter(city => city.country === country)),
+    ...cities.filter(({ country }) => country === null || !DEFAULT_COUNTRIES.includes(country))
+  ];
 
-  return cities.flatMap(({ country, city }) => {
+  return ordered.flatMap(({ country, city }) => {
     if (seen.has(city)) {
       return [];
     }
@@ -70,6 +75,13 @@ interface IVacancyFiltersProps {
    * @var {boolean}
    */
   readonly compact: boolean;
+
+  /**
+   * The list of one company page: it always shows the opened vacancies, so their switch is not there
+   *
+   * @var {boolean}
+   */
+  readonly ofCompany: boolean;
 }
 
 /**
@@ -80,7 +92,7 @@ interface IVacancyFiltersProps {
  *
  * @returns {React.JSX.Element}
  */
-export function VacancyFilters({ search, options, compact, onChange }: Readonly<IVacancyFiltersProps>): React.JSX.Element {
+export function VacancyFilters({ search, options, compact, ofCompany, onChange }: Readonly<IVacancyFiltersProps>): React.JSX.Element {
   const t = useTranslations('vacancies.filters');
   const tEnums = useTranslations('enums');
   const any = t('any');
@@ -208,13 +220,22 @@ export function VacancyFilters({ search, options, compact, onChange }: Readonly<
         onApply={reason => onChange({ reason })}
       />
       <Group gap="sm" align="flex-end" wrap="wrap">
-        <Switch
-          size={size}
-          label={t('closed')}
-          checked={search.closed === true}
-          onChange={event => onChange({ closed: event.currentTarget.checked || undefined })}
-          mb={8}
-        />
+        <Stack gap="xs" mb={8}>
+          <Switch
+            size={size}
+            label={t('closed')}
+            checked={search.closed === true}
+            onChange={event => onChange({ closed: event.currentTarget.checked || undefined })}
+          />
+          {ofCompany ? null : (
+            <Switch
+              size={size}
+              label={t('viewed')}
+              checked={search.viewed}
+              onChange={event => onChange({ viewed: event.currentTarget.checked })}
+            />
+          )}
+        </Stack>
         {search.company ? (
           <Badge
             variant="light"

@@ -23,15 +23,17 @@ export const applicationListSchema = z
           status: z.enum(ApplicationStatusEnum),
           channel: z.enum(ApplicationChannelEnum).nullable(),
           applied_at: z.string(),
-          status_at: z.string()
+          status_at: z.string(),
+          is_viewed: z.boolean()
         })
-        .transform(({ application_id, vacancy_id, company_key, applied_at, status_at, ...application }) => ({
+        .transform(({ application_id, vacancy_id, company_key, applied_at, status_at, is_viewed, ...application }) => ({
           ...application,
           applicationId: application_id,
           vacancyId: vacancy_id,
           companyKey: company_key,
           appliedAt: applied_at,
-          statusAt: status_at
+          statusAt: status_at,
+          isViewed: is_viewed
         }))
     )
   })

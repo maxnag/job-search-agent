@@ -7,8 +7,9 @@ import { NotFoundException } from '@nestjs/common';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { type IResumeUploadAnswer, ResumeImportStatusEnum } from '@job-agent/shared';
+import { type IResumeUploadAnswer, ResumeImportStatusEnum, ResumeSortEnum, SortOrderEnum } from '@job-agent/shared';
 
+import { resumeListQuerySchema } from '../schemas/resume-list-query.schema.js';
 import { ResumesAPIService } from '../services/resumes-a-p-i.service.js';
 import { ResumesController } from './resumes.controller.js';
 
@@ -42,7 +43,8 @@ describe('ResumesController (unit)', () => {
     service.findVersions.mockResolvedValue([]);
     service.findProfiles.mockResolvedValue(['developer']);
 
-    await expect(subjectUnderTest.findVersions()).resolves.toEqual([]);
+    await expect(subjectUnderTest.findVersions(resumeListQuerySchema.parse({}))).resolves.toEqual([]);
+    expect(service.findVersions).toHaveBeenCalledWith({ sort: ResumeSortEnum.UPLOADED_AT, order: SortOrderEnum.DESC });
     await expect(subjectUnderTest.findProfiles()).resolves.toEqual(['developer']);
   });
 

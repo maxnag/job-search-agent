@@ -40,13 +40,14 @@ describe('resumesAPI', () => {
           is_current: true,
           experience_years: 12.5,
           model: 'claude-haiku-5-5',
-          has_contacts: false
+          has_contacts: false,
+          is_viewed: false
         }
       ])
     );
     fetchMock.mockResolvedValueOnce(answer(200, ['developer']));
 
-    await expect(resumesAPI.list()).resolves.toEqual([
+    await expect(resumesAPI.list(new URLSearchParams('sort=id&order=asc'))).resolves.toEqual([
       {
         resumeId: 9,
         profile: 'developer',
@@ -55,11 +56,12 @@ describe('resumesAPI', () => {
         isCurrent: true,
         experienceYears: 12.5,
         model: 'claude-haiku-5-5',
-        hasContacts: false
+        hasContacts: false,
+        isViewed: false
       }
     ]);
     await expect(resumesAPI.profiles()).resolves.toEqual(['developer']);
-    expect(fetchMock.mock.calls[0]?.[0]).toEqual(new URL('http://127.0.0.1:3000/api/resumes'));
+    expect(fetchMock.mock.calls[0]?.[0]).toEqual(new URL('http://127.0.0.1:3000/api/resumes?sort=id&order=asc'));
     expect(fetchMock.mock.calls[1]?.[0]).toEqual(new URL('http://127.0.0.1:3000/api/resumes/profiles'));
   });
 

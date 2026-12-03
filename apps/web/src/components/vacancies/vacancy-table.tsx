@@ -12,6 +12,7 @@ import type { IVacancySearchDefaults } from '@/vacancies/vacancy-search-defaults
 import { toVacancyQuery } from '@/vacancies/vacancy-search.helper';
 import type { VacancySearchType } from '@/vacancies/vacancy-search.schema';
 
+import { RecordLink } from '../viewed/record-link';
 import { VerdictBadges } from './verdict-badges';
 
 /**
@@ -132,17 +133,17 @@ export function VacancyTable({ list, search, defaults, companyKey, fetching, onC
         }
       }}
       columns={[
+        { accessor: VacancySortEnum.ID, title: t('id'), sortable: true, render: vacancy => vacancy.vacancyId },
         {
           accessor: VacancySortEnum.TITLE,
           title: t('title'),
           sortable: true,
           render: vacancy => (
-            <Anchor
-              component={Link}
+            <RecordLink
               href={cardQuery ? `/vacancies/${vacancy.vacancyId}?${cardQuery}` : `/vacancies/${vacancy.vacancyId}`}
-              fw={500}>
+              isViewed={vacancy.isViewed}>
               {vacancy.title}
-            </Anchor>
+            </RecordLink>
           )
         },
         {

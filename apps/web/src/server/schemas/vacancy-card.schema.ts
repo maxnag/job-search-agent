@@ -36,6 +36,7 @@ export const vacancyCardSchema = z
     first_seen_at: z.string(),
     last_seen_at: z.string(),
     closed_at: z.string().nullable(),
+    is_viewed: z.boolean(),
     extraction: z
       .object({
         summary: z.string(),
@@ -97,17 +98,20 @@ export const vacancyCardSchema = z
       autofill: z.object({ ats: z.enum(ATSKindEnum).nullable() }).nullable()
     })
   })
-  .transform(({ vacancy_id, company_key, work_mode, skip_reason, text_url, first_seen_at, last_seen_at, closed_at, ...card }) => ({
-    ...card,
-    vacancyId: vacancy_id,
-    companyKey: company_key,
-    workMode: work_mode,
-    skipReason: skip_reason,
-    textURL: text_url,
-    firstSeenAt: first_seen_at,
-    lastSeenAt: last_seen_at,
-    closedAt: closed_at
-  })) satisfies z.ZodType<unknown, IVacancyCard>;
+  .transform(
+    ({ vacancy_id, company_key, work_mode, skip_reason, text_url, first_seen_at, last_seen_at, closed_at, is_viewed, ...card }) => ({
+      ...card,
+      vacancyId: vacancy_id,
+      companyKey: company_key,
+      workMode: work_mode,
+      skipReason: skip_reason,
+      textURL: text_url,
+      firstSeenAt: first_seen_at,
+      lastSeenAt: last_seen_at,
+      closedAt: closed_at,
+      isViewed: is_viewed
+    })
+  ) satisfies z.ZodType<unknown, IVacancyCard>;
 
 /**
  * Validated answer of `GET /api/vacancies/:id`

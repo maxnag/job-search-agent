@@ -1,6 +1,6 @@
 'use client';
 
-import { Anchor, Badge, Group, Text } from '@mantine/core';
+import { Badge, Group, Text } from '@mantine/core';
 import { DataTable, type DataTableSortStatus } from 'mantine-datatable';
 import { useFormatter, useTranslations } from 'next-intl';
 
@@ -8,10 +8,10 @@ import { CompanySortEnum, SortOrderEnum, VACANCY_PAGE_SIZES } from '@job-agent/s
 
 import { toCompanyQuery } from '@/companies/company-search.helper';
 import type { CompanySearchType } from '@/companies/company-search.schema';
-import { Link } from '@/i18n/navigation';
 import type { CompanyListType } from '@/server/schemas/company-list.schema';
 
 import { VERDICT_COLORS } from '../vacancies/verdict-badges';
+import { RecordLink } from '../viewed/record-link';
 
 /**
  * A row of the table
@@ -111,9 +111,9 @@ export function CompanyTable({ list, search, fetching, onChange }: Readonly<ICom
           title: t('name'),
           sortable: true,
           render: company => (
-            <Anchor component={Link} href={`/companies/${encodeURIComponent(company.companyKey)}${back}`} fw={500}>
+            <RecordLink href={`/companies/${encodeURIComponent(company.companyKey)}${back}`} isViewed={company.isViewed}>
               {company.name}
-            </Anchor>
+            </RecordLink>
           )
         },
         { accessor: CompanySortEnum.VACANCIES, title: t('vacancies'), sortable: true, textAlign: 'right' },

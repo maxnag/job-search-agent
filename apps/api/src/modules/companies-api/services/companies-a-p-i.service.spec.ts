@@ -20,7 +20,8 @@ const ROW: ICompanyRow = {
   applied: 0,
   countries: ['IL'],
   sources: [{ sourceId: 3, name: 'Acme' }],
-  lastSeenAt: new Date('2026-11-28T06:00:00Z')
+  lastSeenAt: new Date('2026-11-28T06:00:00Z'),
+  isViewed: false
 };
 
 describe('CompaniesAPIService (unit)', () => {
@@ -80,7 +81,8 @@ describe('CompaniesAPIService (unit)', () => {
             applied: 0,
             countries: ['IL'],
             sources: [{ source_id: 3, name: 'Acme' }],
-            last_seen_at: '2026-11-28T06:00:00.000Z'
+            last_seen_at: '2026-11-28T06:00:00.000Z',
+            is_viewed: false
           }
         ]
       });

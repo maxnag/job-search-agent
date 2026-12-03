@@ -21,6 +21,8 @@ vi.mock('@/i18n/navigation', async importOriginal => ({
 
 vi.mock('@/app/[locale]/sources/actions', () => ({ addSourceAction: vi.fn(), decideCandidateAction: vi.fn() }));
 
+vi.mock('@/app/[locale]/actions', () => ({ markViewedAction: vi.fn(async () => Promise.resolve()) }));
+
 const SOURCES: SourceListType = [
   {
     sourceId: 3,
@@ -35,7 +37,8 @@ const SOURCES: SourceListType = [
     vacancies: 16,
     openVacancies: 12,
     fit: 2,
-    almost: 3
+    almost: 3,
+    isViewed: false
   }
 ];
 
@@ -52,6 +55,7 @@ const CANDIDATES: SourceCandidateListType = Array.from({ length: 30 }, (_, index
   examples: ['Senior Backend Engineer'],
   checkedAt: '2026-11-27T10:00:00.000Z',
   notifiedAt: null,
+  isViewed: false,
   source: index === 0 ? { sourceId: 31, name: 'Company 1' } : null
 }));
 
@@ -116,6 +120,26 @@ describe('SourcesView', () => {
     fireEvent.click(await screen.findByRole('option', { name: 'Nothing fitting', hidden: true }));
 
     expect(replace).toHaveBeenLastCalledWith('/sources?tab=candidates&candidate_status=empty', { scroll: false });
+  });
+
+  it('sorts the sources by id through the address', async () => {
+    renderWithProviders(<SourcesView search={parseSourceSearch({})} sources={SOURCES} candidates={[]} phone={false} />);
+
+    await userEvent.click(screen.getByText('ID'));
+
+    expect(replace).toHaveBeenLastCalledWith('/sources?sort=id', { scroll: false });
+  });
+
+  it('sorts the candidates by id through the address, from the first page', async () => {
+    renderWithProviders(
+      <SourcesView search={parseSourceSearch({ tab: 'candidates' })} sources={[]} candidates={CANDIDATES} phone={false} />
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: '2' }));
+    await userEvent.click(screen.getByText('ID'));
+
+    expect(replace).toHaveBeenLastCalledWith('/sources?tab=candidates&candidate_sort=id', { scroll: false });
+    expect(await screen.findByText('Company 1')).toBeDefined();
   });
 
   it('shows the last error of a source on its status', async () => {

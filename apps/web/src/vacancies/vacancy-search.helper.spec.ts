@@ -18,6 +18,30 @@ import { VACANCY_SEARCH_DEFAULTS, VACANCY_SEARCH_NONE, VACANCY_SEARCH_NOT_FIT } 
  */
 const DEFAULTS = parseVacancySearch({});
 
+describe('the opened vacancies', () => {
+  it('are hidden by default, shown when asked, and a wrong value is the default', () => {
+    expect(DEFAULTS.viewed).toBe(false);
+    expect(parseVacancySearch({ viewed: 'true' }).viewed).toBe(true);
+    expect(parseVacancySearch({ viewed: 'nope' }).viewed).toBe(false);
+    expect(parseVacancySearch({}, VACANCY_SEARCH_NONE).viewed).toBe(true);
+  });
+
+  it('are written into the address only against the default of the list', () => {
+    expect(toVacancyQuery(DEFAULTS).has('viewed')).toBe(false);
+    expect(toVacancyQuery({ ...DEFAULTS, viewed: true }).get('viewed')).toBe('true');
+    expect(toVacancyQuery(parseVacancySearch({}, VACANCY_SEARCH_NONE), VACANCY_SEARCH_NONE).has('viewed')).toBe(false);
+  });
+
+  it('are asked of the API only to be hidden', () => {
+    expect(toVacancyAPIQuery(DEFAULTS).get('viewed')).toBe('false');
+    expect(toVacancyAPIQuery({ ...DEFAULTS, viewed: true }).has('viewed')).toBe(false);
+  });
+
+  it('show behind the count of a source', () => {
+    expect(new URLSearchParams(sourceVacanciesHref(3).split('?')[1]).get('viewed')).toBe('true');
+  });
+});
+
 describe('parseVacancySearch', () => {
   it('gives the defaults for an address without filters', () => {
     expect(DEFAULTS).toEqual({
@@ -27,6 +51,7 @@ describe('parseVacancySearch', () => {
       level: [SeniorityLevelEnum.SENIOR, SeniorityLevelEnum.STAFF, SeniorityLevelEnum.PRINCIPAL],
       lastAction: [VacancyLastActionEnum.INTERESTED, VacancyLastActionEnum.APPLIED, VacancyLastActionEnum.NONE],
       sinceDays: 3,
+      viewed: false,
       sort: VacancySortEnum.FIRST_SEEN_AT,
       order: SortOrderEnum.DESC,
       page: 1,

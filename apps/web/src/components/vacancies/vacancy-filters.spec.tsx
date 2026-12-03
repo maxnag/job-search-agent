@@ -28,10 +28,28 @@ const OPTIONS = {
  * @returns {void}
  */
 function renderFilters(query: Record<string, string>, onChange = vi.fn()): void {
-  renderWithProviders(<VacancyFilters search={parseVacancySearch(query)} options={OPTIONS} compact={false} onChange={onChange} />);
+  renderWithProviders(
+    <VacancyFilters search={parseVacancySearch(query)} options={OPTIONS} compact={false} ofCompany={false} onChange={onChange} />
+  );
 }
 
 describe('VacancyFilters', () => {
+  it('shows the opened vacancies through a switch', async () => {
+    const onChange = vi.fn();
+
+    renderFilters({}, onChange);
+    await userEvent.click(screen.getByRole('switch', { name: 'Show viewed' }));
+
+    expect(onChange).toHaveBeenCalledWith({ viewed: true });
+  });
+
+  it('has no switch of the opened vacancies on a company page', () => {
+    renderWithProviders(<VacancyFilters search={parseVacancySearch({})} options={OPTIONS} compact={false} ofCompany onChange={vi.fn()} />);
+
+    expect(screen.queryByRole('switch', { name: 'Show viewed' })).toBeNull();
+    expect(screen.getByRole('switch', { name: 'Show closed' })).toBeDefined();
+  });
+
   it('explains the stage Skipped by filter on its chosen value', async () => {
     renderFilters({ stage: VacancyStageEnum.SKIPPED });
 
@@ -79,6 +97,38 @@ describe('VacancyFilters', () => {
         .getAllByRole('option', { hidden: true })
         .map(option => option.textContent)
     ).toEqual(['IL, Haifa', 'Remote']);
+  });
+
+  it('offers the cities of the default countries first, then the others', async () => {
+    const cities = [
+      { country: 'GB', city: 'Haifa' },
+      { country: 'GB', city: 'London' },
+      { country: 'IL', city: 'Haifa' },
+      { country: null, city: 'Remote' },
+      { country: 'UA', city: 'Kyiv' }
+    ];
+
+    renderWithProviders(
+      <VacancyFilters
+        search={parseVacancySearch({})}
+        options={{ ...OPTIONS, cities }}
+        compact={false}
+        ofCompany={false}
+        onChange={vi.fn()}
+      />
+    );
+
+    const city = screen.getByRole('combobox', { name: 'City' });
+
+    await userEvent.click(city);
+
+    const listbox = document.getElementById(city.getAttribute('aria-controls') ?? '') as HTMLElement;
+
+    expect(
+      within(listbox)
+        .getAllByRole('option', { hidden: true })
+        .map(option => option.textContent)
+    ).toEqual(['IL, Haifa', 'UA, Kyiv', 'GB, London', 'Remote']);
   });
 
   it('drops a company filter through its badge', async () => {
@@ -142,7 +192,7 @@ describe('VacancyFilters', () => {
   it('applies a reason a moment after the typing stops, and small fields on a phone', async () => {
     const onChange = vi.fn();
 
-    renderWithProviders(<VacancyFilters search={parseVacancySearch({})} options={OPTIONS} compact onChange={onChange} />);
+    renderWithProviders(<VacancyFilters search={parseVacancySearch({})} options={OPTIONS} compact ofCompany={false} onChange={onChange} />);
     await userEvent.type(screen.getByPlaceholderText('Hebrew, years…'), 'hebrew');
 
     await vi.waitFor(() => expect(onChange).toHaveBeenCalledWith({ reason: 'hebrew' }));

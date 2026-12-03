@@ -33,8 +33,9 @@ function propsFor(id: string, query: Record<string, string> = {}): PageProps<'/[
  */
 function backLink(page: React.JSX.Element): string | undefined {
   const children = (page.props as { children: React.JSX.Element[] }).children;
+  const links = children.map(child => (child.props as { children?: React.JSX.Element }).children);
 
-  return (children.find(child => child.type === ButtonLink)?.props as { href?: string } | undefined)?.href;
+  return (links.find(link => link?.type === ButtonLink)?.props as { href?: string } | undefined)?.href;
 }
 
 describe('VacancyPage', () => {

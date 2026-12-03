@@ -94,6 +94,13 @@ export interface ISourceListRow {
    * @var {number}
    */
   readonly almost: number;
+
+  /**
+   * The owner opened it
+   *
+   * @var {boolean}
+   */
+  readonly isViewed: boolean;
 }
 
 /**
@@ -190,4 +197,11 @@ export interface ISourceCandidateRow {
    * @var {string | null}
    */
   readonly sourceName: string | null;
+
+  /**
+   * The owner opened it
+   *
+   * @var {boolean}
+   */
+  readonly isViewed: boolean;
 }

@@ -46,4 +46,11 @@ export interface IVacancySearchDefaults {
    * @var {number | undefined}
    */
   readonly sinceDays: number | undefined;
+
+  /**
+   * The vacancies the owner opened show too
+   *
+   * @var {boolean}
+   */
+  readonly viewed: boolean;
 }

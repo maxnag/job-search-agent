@@ -29,7 +29,8 @@ describe('companiesAPI', () => {
     applied: 0,
     countries: ['IL'],
     sources: [{ sourceId: 3, name: 'Acme' }],
-    lastSeenAt: '2026-11-28T06:00:00.000Z'
+    lastSeenAt: '2026-11-28T06:00:00.000Z',
+    isViewed: false
   };
   const COMPANY_BODY = {
     company_key: 'acme',
@@ -42,7 +43,8 @@ describe('companiesAPI', () => {
     applied: 0,
     countries: ['IL'],
     sources: [{ source_id: 3, name: 'Acme' }],
-    last_seen_at: '2026-11-28T06:00:00.000Z'
+    last_seen_at: '2026-11-28T06:00:00.000Z',
+    is_viewed: false
   };
 
   beforeEach(() => {

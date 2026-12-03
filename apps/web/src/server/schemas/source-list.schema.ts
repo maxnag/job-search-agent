@@ -20,7 +20,8 @@ export const sourceListSchema = z.array(
       vacancies: z.number().int().nonnegative(),
       open_vacancies: z.number().int().nonnegative(),
       fit: z.number().int().nonnegative(),
-      almost: z.number().int().nonnegative()
+      almost: z.number().int().nonnegative(),
+      is_viewed: z.boolean()
     })
     .transform(source => ({
       sourceId: source.source_id,
@@ -35,7 +36,8 @@ export const sourceListSchema = z.array(
       vacancies: source.vacancies,
       openVacancies: source.open_vacancies,
       fit: source.fit,
-      almost: source.almost
+      almost: source.almost,
+      isViewed: source.is_viewed
     })) satisfies z.ZodType<unknown, ISourceListItem>
 );
 

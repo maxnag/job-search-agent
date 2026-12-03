@@ -21,7 +21,8 @@ const ROW: ApplicationListType['applications'][number] = {
   status: ApplicationStatusEnum.INTERVIEW,
   channel: ApplicationChannelEnum.LINKEDIN,
   appliedAt: '2026-11-20T09:00:00.000Z',
-  statusAt: '2026-11-25'
+  statusAt: '2026-11-25',
+  isViewed: false
 };
 
 /**

@@ -1,12 +1,13 @@
 import { createReadStream } from 'node:fs';
 
-import { Body, Controller, Get, Param, ParseIntPipe, Post, StreamableFile, UploadedFile, UseInterceptors } from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseIntPipe, Post, Query, StreamableFile, UploadedFile, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 
 import type { IResumeUploadAnswer, IResumeVersion } from '@job-agent/shared';
 
 import { ZodValidationPipe } from '../../../common/pipes/zod-validation.pipe.js';
 import type { IUploadedFile } from '../interfaces/uploaded-file.interface.js';
+import { type ResumeListQueryType, resumeListQuerySchema } from '../schemas/resume-list-query.schema.js';
 import { type ResumeUploadBodyType, resumeUploadBodySchema } from '../schemas/resume-upload-body.schema.js';
 import { ResumesAPIService } from '../services/resumes-a-p-i.service.js';
 
@@ -21,13 +22,17 @@ export class ResumesController {
   constructor(private readonly resumesAPIService: ResumesAPIService) {}
 
   /**
-   * Every version of every profile, the latest uploaded first
+   * Every version of every profile, the latest uploaded first unless the query asks for another order
+   *
+   * @param {ResumeListQueryType} query
+   *
+   * @throws {BadRequestException} `REQUEST_INVALID` for a wrong value of the query
    *
    * @returns {Promise<IResumeVersion[]>}
    */
   @Get()
-  async findVersions(): Promise<IResumeVersion[]> {
-    return this.resumesAPIService.findVersions();
+  async findVersions(@Query(new ZodValidationPipe(resumeListQuerySchema)) query: ResumeListQueryType): Promise<IResumeVersion[]> {
+    return this.resumesAPIService.findVersions(query);
   }
 
   /**

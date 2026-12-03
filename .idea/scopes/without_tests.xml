@@ -1,0 +1,3 @@
+<component name="DependencyValidationManager">
+  <scope name="without tests" pattern="!file[job-search-agent]:*.spec.ts&amp;&amp;!file[job-search-agent]:*.spec.tsx" />
+</component>

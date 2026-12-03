@@ -131,6 +131,13 @@ export interface IVacancyListItem {
    * @var {readonly IVacancyListVerdict[]}
    */
   readonly verdicts: readonly IVacancyListVerdict[];
+
+  /**
+   * The owner opened it
+   *
+   * @var {boolean}
+   */
+  readonly is_viewed: boolean;
 }
 
 /**

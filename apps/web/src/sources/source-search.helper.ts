@@ -1,4 +1,4 @@
-import { SourceCandidateStatusEnum } from '@job-agent/shared';
+import { SortOrderEnum, SourceCandidateSortEnum, SourceCandidateStatusEnum, SourceSortEnum } from '@job-agent/shared';
 
 import { DEFAULT_COUNTRIES } from '@/search/default-countries.constants';
 
@@ -31,7 +31,11 @@ export function toSourceQuery(search: SourceSearchType): URLSearchParams {
     ['status', search.status],
     ['fetch_mode', search.fetchMode],
     ['active', search.active === true ? undefined : (search.active ?? '')],
-    ['candidate_status', search.candidateStatus === SourceCandidateStatusEnum.PROPOSED ? undefined : (search.candidateStatus ?? '')]
+    ['candidate_status', search.candidateStatus === SourceCandidateStatusEnum.PROPOSED ? undefined : (search.candidateStatus ?? '')],
+    ['sort', search.sort === SourceSortEnum.NAME ? undefined : search.sort],
+    ['order', search.order === SortOrderEnum.ASC ? undefined : search.order],
+    ['candidate_sort', search.candidateSort === SourceCandidateSortEnum.CHECKED_AT ? undefined : search.candidateSort],
+    ['candidate_order', search.candidateOrder === SortOrderEnum.DESC ? undefined : search.candidateOrder]
   ];
 
   for (const [key, value] of values) {
@@ -61,7 +65,9 @@ export function toSourceAPIQuery(search: SourceSearchType): URLSearchParams {
   for (const [key, value] of [
     ['status', search.status],
     ['fetch_mode', search.fetchMode],
-    ['active', search.active]
+    ['active', search.active],
+    ['sort', search.sort],
+    ['order', search.order]
   ] as const) {
     if (value !== undefined) {
       query.set(key, String(value));
@@ -79,5 +85,11 @@ export function toSourceAPIQuery(search: SourceSearchType): URLSearchParams {
  * @returns {URLSearchParams}
  */
 export function toCandidateAPIQuery(search: SourceSearchType): URLSearchParams {
-  return new URLSearchParams(search.candidateStatus === undefined ? {} : { status: search.candidateStatus });
+  const query = new URLSearchParams({ sort: search.candidateSort, order: search.candidateOrder });
+
+  if (search.candidateStatus !== undefined) {
+    query.set('status', search.candidateStatus);
+  }
+
+  return query;
 }

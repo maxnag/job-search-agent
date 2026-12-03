@@ -65,6 +65,9 @@ installed version live in `node_modules/next/dist/docs` — read them before wri
 
 - [ ] One list of vacancies for every page — `VacancyList` takes the defaults of its page (`VACANCY_SEARCH_DEFAULTS`,
       none on a company page); a page never copies the list to change its defaults
+- [ ] The API orders a list (`sort`, `order`), never the browser; the order lives in the address
+- [ ] A record is opened through `RecordLink` (a page of ours, which renders `MarkViewed`) or `ExternalRecordLink`
+      (a site, a board, a PDF); a record already opened sends no mark again
 - [ ] A default shared by several lists is one constant — the countries are `DEFAULT_COUNTRIES`
       (`src/search/default-countries.constants.ts`), never a literal `['IL', 'UA']`
 - [ ] The filters of a list fold behind `FilterPanel` (`components/filter-panel.tsx`) — one cookie `jsa-filters-open`

@@ -14,16 +14,18 @@ import { NOT_FOUND, requestJSON, requestRaw } from './request';
  */
 export const resumesAPI = {
   /**
-   * Every uploaded resume version, the latest first
+   * Every uploaded resume version, in the order the query asks for
+   *
+   * @param {URLSearchParams} query
    *
    * @throws {APIClientError} If the API fails or answers in an unknown shape
    *
    * @returns {Promise<ResumeVersionListType>}
    */
-  list: async (): Promise<ResumeVersionListType> => {
+  list: async (query: URLSearchParams): Promise<ResumeVersionListType> => {
     await connection();
 
-    return requestJSON('/api/resumes', resumeVersionListSchema);
+    return requestJSON(`/api/resumes?${query.toString()}`, resumeVersionListSchema);
   },
 
   /**

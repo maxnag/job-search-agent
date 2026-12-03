@@ -85,6 +85,7 @@ export class ApplicationsAPIService {
       channel: row.channel,
       applied_at: row.appliedAt.toISOString(),
       status_at: row.statusAt,
+      is_viewed: row.isViewed,
       vacancy: {
         vacancy_id: row.vacancyId,
         title: row.title,
@@ -173,7 +174,8 @@ export class ApplicationsAPIService {
       status: row.status,
       channel: row.channel,
       applied_at: row.appliedAt.toISOString(),
-      status_at: row.statusAt
+      status_at: row.statusAt,
+      is_viewed: row.isViewed
     };
   }
 

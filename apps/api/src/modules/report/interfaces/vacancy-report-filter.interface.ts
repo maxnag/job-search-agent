@@ -129,4 +129,11 @@ export interface IVacancyReportFilter {
    * @var {boolean}
    */
   readonly closed?: boolean;
+
+  /**
+   * false — only the positions the owner has not opened; anything else — all of them. Read by the page of the list only
+   *
+   * @var {boolean}
+   */
+  readonly viewed?: boolean;
 }

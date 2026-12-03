@@ -15,7 +15,8 @@ export const resumeVersionListSchema = z.array(
       is_current: z.boolean(),
       experience_years: z.number().nullable(),
       model: z.string(),
-      has_contacts: z.boolean()
+      has_contacts: z.boolean(),
+      is_viewed: z.boolean()
     })
     .transform(version => ({
       resumeId: version.resume_id,
@@ -25,7 +26,8 @@ export const resumeVersionListSchema = z.array(
       isCurrent: version.is_current,
       experienceYears: version.experience_years,
       model: version.model,
-      hasContacts: version.has_contacts
+      hasContacts: version.has_contacts,
+      isViewed: version.is_viewed
     })) satisfies z.ZodType<unknown, IResumeVersion>
 );
 

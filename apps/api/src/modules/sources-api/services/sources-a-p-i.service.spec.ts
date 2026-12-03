@@ -5,9 +5,12 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import {
   ATSKindEnum,
+  SortOrderEnum,
   SourceCandidateDecisionEnum,
+  SourceCandidateSortEnum,
   SourceCandidateStatusEnum,
   SourceFetchModeEnum,
+  SourceSortEnum,
   SourceStatusEnum
 } from '@job-agent/shared';
 
@@ -82,13 +85,20 @@ describe('SourcesAPIService (unit)', () => {
           vacancies: 16,
           openVacancies: 12,
           fit: 2,
-          almost: 3
+          almost: 3,
+          isViewed: false
         }
       ]);
 
-      const sources = await subjectUnderTest.findAll({ active: true, countries: ['IL'] });
+      const sources = await subjectUnderTest.findAll(
+        { active: true, countries: ['IL'] },
+        { sort: SourceSortEnum.ID, order: SortOrderEnum.DESC }
+      );
 
-      expect(list.findAll).toHaveBeenCalledWith({ active: true, countries: ['IL'] });
+      expect(list.findAll).toHaveBeenCalledWith(
+        { active: true, countries: ['IL'] },
+        { sort: SourceSortEnum.ID, order: SortOrderEnum.DESC }
+      );
       expect(sources).toEqual([
         {
           source_id: 3,
@@ -103,7 +113,8 @@ describe('SourcesAPIService (unit)', () => {
           vacancies: 16,
           open_vacancies: 12,
           fit: 2,
-          almost: 3
+          almost: 3,
+          is_viewed: false
         }
       ]);
     });
@@ -125,7 +136,8 @@ describe('SourcesAPIService (unit)', () => {
           checkedAt: new Date('2026-11-27T10:00:00Z'),
           notifiedAt: null,
           sourceId: 31,
-          sourceName: 'Northwind'
+          sourceName: 'Northwind',
+          isViewed: false
         },
         {
           sourceCandidateId: 8,
@@ -140,13 +152,20 @@ describe('SourcesAPIService (unit)', () => {
           checkedAt: new Date('2026-11-27T10:00:00Z'),
           notifiedAt: new Date('2026-11-27T10:01:00Z'),
           sourceId: null,
-          sourceName: null
+          sourceName: null,
+          isViewed: false
         }
       ]);
 
-      const [added, proposed] = await subjectUnderTest.findCandidates(SourceCandidateStatusEnum.PROPOSED);
+      const [added, proposed] = await subjectUnderTest.findCandidates(
+        { sort: SourceCandidateSortEnum.ID, order: SortOrderEnum.DESC },
+        SourceCandidateStatusEnum.PROPOSED
+      );
 
-      expect(list.findCandidates).toHaveBeenCalledWith(SourceCandidateStatusEnum.PROPOSED);
+      expect(list.findCandidates).toHaveBeenCalledWith(
+        { sort: SourceCandidateSortEnum.ID, order: SortOrderEnum.DESC },
+        SourceCandidateStatusEnum.PROPOSED
+      );
       expect(added).toEqual({
         source_candidate_id: 7,
         ats_kind: 'lever',
@@ -160,7 +179,8 @@ describe('SourcesAPIService (unit)', () => {
         examples: ['Senior Backend Engineer'],
         checked_at: '2026-11-27T10:00:00.000Z',
         notified_at: null,
-        source: { source_id: 31, name: 'Northwind' }
+        source: { source_id: 31, name: 'Northwind' },
+        is_viewed: false
       });
       expect(proposed).toMatchObject({
         board_url: 'https://job-boards.greenhouse.io/contoso',

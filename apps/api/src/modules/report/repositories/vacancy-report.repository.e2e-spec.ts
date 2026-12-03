@@ -2,7 +2,7 @@ import { Test, type TestingModule } from '@nestjs/testing';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
-import { truncateTables, vacancies } from '@job-agent/db';
+import { truncateTables, vacancies, viewedRecords } from '@job-agent/db';
 import {
   SeniorityLevelEnum,
   SortOrderEnum,
@@ -13,6 +13,7 @@ import {
   VacancyMatchVerdictEnum,
   VacancySortEnum,
   VacancyStageEnum,
+  ViewedKindEnum,
   WorkModeEnum
 } from '@job-agent/shared';
 
@@ -55,7 +56,7 @@ describe('VacancyReportRepository (e2e)', () => {
   });
 
   beforeEach(async () => {
-    await truncateTables(database.db, PIPELINE_TABLES);
+    await truncateTables(database.db, [viewedRecords, ...PIPELINE_TABLES]);
   });
 
   afterAll(async () => {
@@ -321,6 +322,23 @@ describe('VacancyReportRepository (e2e)', () => {
       expect(second.total).toBe(5);
       expect(second.vacancies.map(vacancy => vacancy.vacancyId)).toEqual([ids[2], ids[1]]);
       await expect(repository.findPage({}, { ...NEWEST, page: 4, pageSize: 2 })).resolves.toMatchObject({ total: 5, vacancies: [] });
+    });
+
+    it('hides the opened positions when asked, from the page and from the count', async () => {
+      const opened = (await insertVacancy(database, sourceId)).vacancy_id;
+      const fresh = (await insertVacancy(database, sourceId, { vacancy_title: 'Frontend Developer' })).vacancy_id;
+
+      await database.db.insert(viewedRecords).values({ viewed_record_kind: ViewedKindEnum.VACANCY, viewed_record_key: String(opened) });
+
+      const all = await repository.findPage({}, { ...NEWEST, sort: VacancySortEnum.ID, order: SortOrderEnum.ASC });
+      const hidden = await repository.findPage({ viewed: false }, NEWEST);
+
+      expect(all.vacancies.map(vacancy => [vacancy.vacancyId, vacancy.isViewed])).toEqual([
+        [opened, true],
+        [fresh, false]
+      ]);
+      expect(hidden).toMatchObject({ total: 1, vacancies: [{ vacancyId: fresh }] });
+      await expect(page({ viewed: true }, { ...NEWEST, sort: VacancySortEnum.ID })).resolves.toEqual([fresh, opened]);
     });
 
     it('sorts by title or company in either direction', async () => {

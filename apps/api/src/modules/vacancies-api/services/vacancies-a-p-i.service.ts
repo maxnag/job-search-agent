@@ -92,6 +92,7 @@ export class VacanciesAPIService {
         source: vacancy.sourceName,
         first_seen_at: vacancy.firstSeenAt.toISOString(),
         last_action: vacancy.lastAction,
+        is_viewed: vacancy.isViewed,
         verdicts: (matches.get(vacancy.vacancyId) ?? []).map(match => ({
           profile: match.profileName,
           verdict: match.verdict,
@@ -152,6 +153,7 @@ export class VacanciesAPIService {
       first_seen_at: vacancy.firstSeenAt.toISOString(),
       last_seen_at: vacancy.lastSeenAt.toISOString(),
       closed_at: vacancy.closedAt?.toISOString() ?? null,
+      is_viewed: vacancy.isViewed,
       extraction: this.extraction(vacancy.data),
       matches: matches.map(match => ({
         profile: match.profileName,

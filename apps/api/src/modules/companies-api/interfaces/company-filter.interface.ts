@@ -172,6 +172,13 @@ export interface ICompanyRow {
    * @var {Date}
    */
   readonly lastSeenAt: Date;
+
+  /**
+   * The owner opened it
+   *
+   * @var {boolean}
+   */
+  readonly isViewed: boolean;
 }
 
 /**
