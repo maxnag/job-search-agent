@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.16.0](https://github.com/maxnag/job-search-agent/compare/v0.15.5...v0.16.0) (2026-12-03)
+
+
+### Features
+
+* mark opened records and show ids in the lists ([#72](https://github.com/maxnag/job-search-agent/issues/72)) ([979dea3](https://github.com/maxnag/job-search-agent/commit/979dea3fd1e54c3e35c2c7e7c9af802d2288ce81))
+
 ## [0.15.5](https://github.com/maxnag/job-search-agent/compare/v0.15.4...v0.15.5) (2026-12-01)
 
 
