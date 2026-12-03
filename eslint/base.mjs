@@ -62,12 +62,12 @@ export default function base({ rootDir, ignores = [] }) {
 
         'core/dto-name': 'error',
         'core/file-name': 'error',
+        'core/member-gap': 'error',
         'core/no-forbidden-locale': 'error',
         'core/no-ticket': 'error',
         'core/one-enum': 'error',
         'core/one-export': 'error',
         'core/only-jsdoc': 'error',
-        'core/property-gap': 'error',
         'core/property-jsdoc': 'error',
 
         '@typescript-eslint/no-explicit-any': 'error',

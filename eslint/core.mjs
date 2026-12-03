@@ -222,20 +222,46 @@ const propertyJSDoc = rule(
   }
 );
 
-const propertyGap = {
+const CALLS = ['TSCallSignatureDeclaration', 'TSConstructSignatureDeclaration'];
+
+/**
+ * @param {object} context
+ * @param {object} previous member of a class or an interface
+ * @param {object} node the member after it
+ *
+ * @returns {boolean} the first one is an overload signature, which stays next to the signature that follows it
+ */
+function isOverloadSignature(context, previous, node) {
+  if (previous.type === 'MethodDefinition') {
+    return previous.value.type === 'TSEmptyBodyFunctionExpression';
+  }
+
+  if (previous.type !== node.type) {
+    return false;
+  }
+
+  const isSameMethod =
+    previous.type === 'TSMethodSignature' &&
+    previous.kind === node.kind &&
+    context.sourceCode.getText(previous.key) === context.sourceCode.getText(node.key);
+
+  return isSameMethod || CALLS.includes(previous.type);
+}
+
+const memberGap = {
   meta: {
     type: 'layout',
-    docs: { description: 'A blank line stands between the properties of a class' },
+    docs: { description: 'A blank line stands between the members of a class and of an interface' },
     fixable: 'whitespace',
     schema: [],
-    messages: { gap: 'A blank line stands between the properties of a class.' }
+    messages: { gap: 'A blank line stands between the members of a class and of an interface.' }
   },
   create: context => ({
-    ClassBody({ body }) {
+    'ClassBody, TSInterfaceBody'({ body }) {
       for (const [index, node] of body.entries()) {
         const previous = body[index - 1];
 
-        if (!previous || !PROPERTIES.includes(node.type) || !PROPERTIES.includes(previous.type)) {
+        if (!previous || isOverloadSignature(context, previous, node)) {
           continue;
         }
 
@@ -260,8 +286,8 @@ export default {
     'no-ticket': noTicket,
     'one-enum': oneEnum,
     'one-export': oneExport,
+    'member-gap': memberGap,
     'only-jsdoc': onlyJSDoc,
-    'property-gap': propertyGap,
     'property-jsdoc': propertyJSDoc
   }
 };
