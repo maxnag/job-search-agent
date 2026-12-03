@@ -133,7 +133,8 @@ flowchart TD
 
 - A refusal (`robots.txt`, 403, 429, a captcha) marks the source `blocked` / `blocked_by_robots` and sends a card;
   any other failure keeps its status for the next scan
-- A source is added from the web or `sources:add`: a board link becomes `ats`, any other page `html`
+- A source is added from the web, `sources:add` or the MCP tool `add_source` by one registration: a board link becomes
+  `ats`, any other page `html` if it answers 200 (ADR-029)
 
 ## 4. Job-alert e-mails
 

@@ -143,18 +143,20 @@ describe('jobs-db MCP server over stdio (e2e)', () => {
     }
   });
 
-  it('lists the seven tools', async () => {
+  it('lists the nine tools', async () => {
     const answer = await request('tools/list');
     const tools = (answer.result?.tools ?? []) as { name: string }[];
 
     expect(tools.map(tool => tool.name)).toEqual([
+      'add_source',
       'find_vacancies',
       'get_vacancy',
       'list_applications',
-      'pipeline_summary',
-      'list_sources',
       'list_source_candidates',
-      'record_action'
+      'list_sources',
+      'pipeline_summary',
+      'record_action',
+      'set_source_active'
     ]);
   });
 

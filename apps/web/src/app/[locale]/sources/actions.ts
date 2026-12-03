@@ -19,7 +19,8 @@ import { validateSourceForm } from '@/sources/source-form.validator';
 const ERRORS: Readonly<Record<string, SourceAddErrorEnum>> = {
   REQUEST_INVALID: SourceAddErrorEnum.URL_INVALID,
   SOURCE_URL_INVALID: SourceAddErrorEnum.URL_INVALID,
-  SOURCE_BOARD_UNREADABLE: SourceAddErrorEnum.BOARD_UNREADABLE
+  SOURCE_BOARD_UNREADABLE: SourceAddErrorEnum.BOARD_UNREADABLE,
+  SOURCE_PAGE_UNREADABLE: SourceAddErrorEnum.PAGE_UNREADABLE
 };
 
 /**

@@ -66,4 +66,18 @@ export interface ISourceRegistrationResult {
    * @var {number | undefined}
    */
   readonly located?: number;
+
+  /**
+   * Other sources that look like the same company, for a new source
+   *
+   * @var {SourceRowType[] | undefined}
+   */
+  readonly similar?: readonly SourceRowType[];
+
+  /**
+   * The address of a new page looks like one vacancy, not a list
+   *
+   * @var {boolean | undefined}
+   */
+  readonly looksLikePosting?: boolean;
 }

@@ -86,7 +86,7 @@ export class ListSourceCandidatesTool implements IJobsDBTool {
         description:
           'Company boards on Comeet, Greenhouse or Lever that the discovery found by web search, with how many of their ' +
           'positions fit the profiles and what the owner decided. Latest checked first. Use it for "which companies did ' +
-          `discovery suggest". Adding a board is the owner's button in Telegram, not a tool. ${UNTRUSTED_TEXT_NOTE}`,
+          `discovery suggest". Deciding about a candidate is the owner's button in Telegram or the web, not a tool. ${UNTRUSTED_TEXT_NOTE}`,
         inputSchema: INPUT,
         outputSchema: OUTPUT,
         annotations: READ_ONLY_TOOL

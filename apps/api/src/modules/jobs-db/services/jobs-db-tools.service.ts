@@ -5,6 +5,7 @@ import { type CallToolResult, type McpServer, toolError, toolResult } from '@job
 import { JobsDBErrorCodeEnum } from '../enums/jobs-db-error-code.enum.js';
 import { JobsDBToolError } from '../errors/jobs-db-tool.error.js';
 import type { IJobsDBTool, IToolAnswer } from '../interfaces/jobs-db-tool.interface.js';
+import { AddSourceTool } from '../tools/add-source.tool.js';
 import { FindVacanciesTool } from '../tools/find-vacancies.tool.js';
 import { GetVacancyTool } from '../tools/get-vacancy.tool.js';
 import { ListApplicationsTool } from '../tools/list-applications.tool.js';
@@ -12,6 +13,7 @@ import { ListSourceCandidatesTool } from '../tools/list-source-candidates.tool.j
 import { ListSourcesTool } from '../tools/list-sources.tool.js';
 import { PipelineSummaryTool } from '../tools/pipeline-summary.tool.js';
 import { RecordActionTool } from '../tools/record-action.tool.js';
+import { SetSourceActiveTool } from '../tools/set-source-active.tool.js';
 
 /**
  * The tools of the `jobs-db` MCP server: registers them and answers every call — the data, or an error with a code;
@@ -34,31 +36,37 @@ export class JobsDBToolsService {
   private readonly tools: readonly IJobsDBTool[];
 
   /**
+   * @param {AddSourceTool} addSourceTool
    * @param {FindVacanciesTool} findVacanciesTool
    * @param {GetVacancyTool} getVacancyTool
    * @param {ListApplicationsTool} listApplicationsTool
-   * @param {PipelineSummaryTool} pipelineSummaryTool
-   * @param {ListSourcesTool} listSourcesTool
    * @param {ListSourceCandidatesTool} listSourceCandidatesTool
+   * @param {ListSourcesTool} listSourcesTool
+   * @param {PipelineSummaryTool} pipelineSummaryTool
    * @param {RecordActionTool} recordActionTool
+   * @param {SetSourceActiveTool} setSourceActiveTool
    */
   constructor(
+    addSourceTool: AddSourceTool,
     findVacanciesTool: FindVacanciesTool,
     getVacancyTool: GetVacancyTool,
     listApplicationsTool: ListApplicationsTool,
-    pipelineSummaryTool: PipelineSummaryTool,
-    listSourcesTool: ListSourcesTool,
     listSourceCandidatesTool: ListSourceCandidatesTool,
-    recordActionTool: RecordActionTool
+    listSourcesTool: ListSourcesTool,
+    pipelineSummaryTool: PipelineSummaryTool,
+    recordActionTool: RecordActionTool,
+    setSourceActiveTool: SetSourceActiveTool
   ) {
     this.tools = [
+      addSourceTool,
       findVacanciesTool,
       getVacancyTool,
       listApplicationsTool,
-      pipelineSummaryTool,
-      listSourcesTool,
       listSourceCandidatesTool,
-      recordActionTool
+      listSourcesTool,
+      pipelineSummaryTool,
+      recordActionTool,
+      setSourceActiveTool
     ];
   }
 

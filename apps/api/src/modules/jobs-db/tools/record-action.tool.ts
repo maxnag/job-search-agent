@@ -42,7 +42,7 @@ const OUTPUT = {
 };
 
 /**
- * `record_action` — the one write of the server: the owner's choice about a vacancy, as a card button stores it
+ * `record_action` — the owner's choice about a vacancy, as a card button stores it
  */
 @Injectable()
 export class RecordActionTool implements IJobsDBTool {

@@ -55,7 +55,9 @@ describe('AddSourceForm', () => {
         board: null,
         positions: null,
         passing: null,
-        located: null
+        located: null,
+        similar: [{ sourceId: 3, name: 'Acme', url: 'https://jobs.lever.co/acme' }],
+        looksLikePosting: true
       },
       error: null
     });
@@ -65,16 +67,22 @@ describe('AddSourceForm', () => {
 
     expect(await screen.findByText('Added: Example (HTML page)')).toBeDefined();
     expect(screen.getByText('Its first scan is queued.')).toBeDefined();
+    expect(screen.getByText('Looks like the same company as: #3 Acme')).toBeDefined();
+    expect(screen.getByText('The address looks like one vacancy, not a list.')).toBeDefined();
     expect(screen.getByLabelText<HTMLInputElement>(/Link to the career page/).value).toBe('https://careers.example.com/jobs');
   });
 
-  it('shows why the API refused the link', async () => {
-    vi.mocked(addSourceAction).mockResolvedValue({ answer: null, error: SourceAddErrorEnum.BOARD_UNREADABLE });
+  it.each([
+    [SourceAddErrorEnum.BOARD_UNREADABLE, 'The board was not read — nothing added.'],
+    [SourceAddErrorEnum.PAGE_UNREADABLE, 'We could not open this page. Check the link or try again later. The source was not added.'],
+    [SourceAddErrorEnum.FAILED, 'The source was not added. The API may be stopped.']
+  ])('shows why the API refused the link — %s', async (error, text) => {
+    vi.mocked(addSourceAction).mockResolvedValue({ answer: null, error });
     await open();
     await userEvent.type(screen.getByLabelText(/Link to the career page/), 'https://jobs.lever.co/nobody');
     await userEvent.click(screen.getByRole('button', { name: 'Add' }));
 
-    expect(await screen.findByText('The board was not read — nothing added.')).toBeDefined();
+    expect(await screen.findByText(text)).toBeDefined();
   });
 
   it('says a name too long under the name', async () => {
@@ -96,7 +104,9 @@ describe('AddSourceForm', () => {
         board: { kind: ATSKindEnum.LEVER, board: 'acme' },
         positions: 20,
         passing: 4,
-        located: 18
+        located: 18,
+        similar: [],
+        looksLikePosting: false
       },
       error: null
     });
@@ -107,5 +117,7 @@ describe('AddSourceForm', () => {
     expect(await screen.findByText('Already a source: Acme')).toBeDefined();
     expect(screen.getByText('20 positions, 4 pass the company and place screening')).toBeDefined();
     expect(screen.queryByText('Its first scan is queued.')).toBeNull();
+    expect(screen.queryByText(/Looks like the same company/)).toBeNull();
+    expect(screen.queryByText(/looks like one vacancy/)).toBeNull();
   });
 });

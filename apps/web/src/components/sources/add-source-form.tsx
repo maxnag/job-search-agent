@@ -26,6 +26,17 @@ const INITIAL: ISourceAddState = { answer: null, error: null };
 const URL_ERRORS: ReadonlySet<SourceAddErrorEnum> = new Set([SourceAddErrorEnum.URL_REQUIRED, SourceAddErrorEnum.URL_INVALID]);
 
 /**
+ * Errors shown under the form
+ *
+ * @type {ReadonlySet<SourceAddErrorEnum>}
+ */
+const FORM_ERRORS: ReadonlySet<SourceAddErrorEnum> = new Set([
+  SourceAddErrorEnum.BOARD_UNREADABLE,
+  SourceAddErrorEnum.PAGE_UNREADABLE,
+  SourceAddErrorEnum.FAILED
+]);
+
+/**
  * Props of the form
  */
 interface ISourceFormProps {
@@ -100,7 +111,7 @@ function SourceForm({ onBusyChange }: Readonly<ISourceFormProps>): React.JSX.Ele
         <Text size="xs" c="dimmed">
           {t('atsHint')}
         </Text>
-        {error === SourceAddErrorEnum.BOARD_UNREADABLE || error === SourceAddErrorEnum.FAILED ? (
+        {error && FORM_ERRORS.has(error) ? (
           <Alert color="red" variant="light">
             {t(`errors.${error}`)}
           </Alert>
@@ -117,6 +128,16 @@ function SourceForm({ onBusyChange }: Readonly<ISourceFormProps>): React.JSX.Ele
                 <Text size="sm">{t('board', { positions: answer.positions, passing: answer.passing ?? 0 })}</Text>
               )}
               {answer.scanQueued ? <Text size="sm">{t('scanQueued')}</Text> : null}
+              {answer.similar.length === 0 ? null : (
+                <Text size="sm" c="orange">
+                  {t('similar', { sources: answer.similar.map(source => `#${source.sourceId} ${source.name}`).join(', ') })}
+                </Text>
+              )}
+              {answer.looksLikePosting ? (
+                <Text size="sm" c="orange">
+                  {t('looksLikePosting')}
+                </Text>
+              ) : null}
             </Stack>
           </Alert>
         ) : null}
