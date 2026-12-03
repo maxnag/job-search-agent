@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.18.0](https://github.com/maxnag/job-search-agent/compare/v0.17.0...v0.18.0) (2026-12-03)
+
+
+### Features
+
+* switch sources on and off in the web ([#77](https://github.com/maxnag/job-search-agent/issues/77)) ([390088b](https://github.com/maxnag/job-search-agent/commit/390088bbb672537fb89547fb47369d0436ee4ec0))
+
 ## [0.17.0](https://github.com/maxnag/job-search-agent/compare/v0.16.0...v0.17.0) (2026-12-03)
 
 
