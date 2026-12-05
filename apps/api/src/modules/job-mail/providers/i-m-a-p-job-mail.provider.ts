@@ -9,8 +9,9 @@ import type { IJobMailProvider } from '../interfaces/job-mail-provider.interface
 import { IMAPJobMailbox } from './i-m-a-p-job.mailbox.js';
 
 /**
- * A mailbox over IMAP with a password — an app password of Gmail. The host, port, folder and account come from the
- * environment; nothing here knows Gmail. The connection is TLS only and the folder is opened by `EXAMINE`
+ * A mailbox over IMAP with a password — an app password of Gmail. The host, port, folders and account come from the
+ * environment; nothing here knows Gmail. The connection is TLS only; the folder is opened by `EXAMINE` for reading, by
+ * `SELECT` when the handled e-mails are to be archived
  */
 @Injectable()
 export class IMAPJobMailProvider implements IJobMailProvider {
@@ -45,7 +46,10 @@ export class IMAPJobMailProvider implements IJobMailProvider {
   }
 
   /**
-   * Connect and open the folder `JOB_MAIL_IMAP_MAILBOX` read-only
+   * Connect and open the folder `JOB_MAIL_IMAP_MAILBOX` — read-only, or writable to archive the handled e-mails to
+   * `JOB_MAIL_IMAP_DONE_MAILBOX`
+   *
+   * @param {boolean} writable
    *
    * @throws {Error} `JOB_MAIL_NOT_CONFIGURED` if the account or the password is not set
    * @throws {Error} `JOB_MAIL_AUTH_FAILED` if the server refuses the account or the password — a retry would not help
@@ -53,7 +57,7 @@ export class IMAPJobMailProvider implements IJobMailProvider {
    *
    * @returns {Promise<IMAPJobMailbox>}
    */
-  async open(): Promise<IMAPJobMailbox> {
+  async open(writable: boolean): Promise<IMAPJobMailbox> {
     const user = this.configService.get('JOB_MAIL_IMAP_USER', { infer: true });
     const pass = this.configService.get('JOB_MAIL_IMAP_PASSWORD', { infer: true });
 
@@ -93,11 +97,12 @@ export class IMAPJobMailProvider implements IJobMailProvider {
     const jobMailbox = this.configService.get('JOB_MAIL_IMAP_MAILBOX', { infer: true });
 
     try {
-      const folder = await client.mailboxOpen(jobMailbox, { readOnly: true });
+      const folder = await client.mailboxOpen(jobMailbox, { readOnly: !writable });
+      const doneMailbox = this.configService.get('JOB_MAIL_IMAP_DONE_MAILBOX', { infer: true }) ?? null;
 
-      return new IMAPJobMailbox(client, folder.uidValidity);
+      return new IMAPJobMailbox(client, folder.uidValidity, { writable, doneMailbox });
     } catch (error) {
-      await new IMAPJobMailbox(client, 0n).close();
+      await new IMAPJobMailbox(client, 0n, { writable: false, doneMailbox: null }).close();
 
       throw new Error(`JOB_MAIL_CONNECTION_FAILED: folder "${jobMailbox}" not opened — ${(error as Error).message}`, { cause: error });
     }

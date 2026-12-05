@@ -20,6 +20,7 @@ How each part works, step by step: [flows.md](flows.md).
 2. **Vacancies** — from career pages and ATS boards (rows of `sources`: added with `pnpm sources:add`, in the web or
    through MCP (ADR-029), or proposed by the discovery and added by the owner's press; filters may sit in the URL) and
    from job-alert e-mails, extracted into the same fields and compared with the profile by code
+3. **Replies to applications** — e-mails of companies about an application, read for the status they name
 
 ## Architecture
 
@@ -94,14 +95,18 @@ times a day. On failure a screenshot and a page snapshot are saved.
 
 ### Mail, extraction, matching, notifications
 
-**Mail** (ADR-022) is read over IMAP, read-only, for the last `JOB_MAIL_LOOKBACK_HOURS`; each e-mail once. The `mail`
+**Mail** (ADR-022, ADR-031) is read over IMAP for the last `JOB_MAIL_LOOKBACK_HOURS`; each e-mail once. The `mail`
 step tells its kind from the headers only — sender name, domain, subject:
 
 | E-mail kind | Action |
 |---|---|
-| Job alert (LinkedIn, Glassdoor, AllJobs, a company's own mailing …) | body fetched, links read like a listing → screen → `extract`; LinkedIn / Glassdoor vacancies take their description from the company's ATS board |
-| Recruiter letter | recorded, body not read |
-| Anything else | recorded, body not read |
+| Job alert (LinkedIn, Glassdoor, AllJobs, a company's own mailing …) | body fetched, links read like a listing → screen → `extract`; LinkedIn / Glassdoor vacancies take their description from the company's ATS board; then archived |
+| Reply about an application (`recruiter`) | body read by the `mail_reply` step: kind, company, position, day, one sentence; code ties it to an application opened before it (or within a day after) and writes the status it names into the history (`application_events`, source `mail`); a Telegram notice without buttons; then archived |
+| Anything else | recorded, body not read, left as it was |
+
+Archived: marked as read and moved to `JOB_MAIL_IMAP_DONE_MAILBOX`; nothing else in the mailbox is ever changed.
+`job_mail_messages` keeps per e-mail its kind, status, the counters of a job alert, and for a reply its kind and
+application — never a subject, a body or an address.
 
 **Extraction** (the `extract` step of the configured provider — Qwen 27B through Ollama's `format`, or Claude Haiku;
 JSON by schema): open or closed, title, company, level, country, city, work mode, programming languages required or
@@ -127,10 +132,11 @@ extracted vacancy without the LLM.
 
 **Telegram cards, on events:** a `fit` or `almost` vacancy at once, with buttons *Interested*, *Skip*, *Applied*;
 a closed or changed vacancy the owner already saw; a stopped source; a company board the latest discovery run found,
-with *Add as a source* / *Ignore*. `no_fit` is never sent. Presses are stored and
+with *Add as a source* / *Ignore*; a reply about an application, without buttons. `no_fit` is never sent. Presses are stored and
 used to tune the rules; a choice made by a button, in the web UI or through the MCP server is ticked under every
 message of its vacancy (ADR-026). The owner sends the CV themselves; *Applied* from any channel opens an application,
-whose status — a reply, an interview, an offer, a refusal — the owner keeps in the web (ADR-027). On the Mac, a form
+whose status — a reply, an interview, an offer, a refusal — the owner keeps in the web, and code writes the ones a
+reply in the mailbox names (ADR-027, ADR-031). On the Mac, a form
 of Greenhouse, Lever or Comeet — on its board or in a frame of a career page — is filled in by code in a visible
 browser from the chosen resume; the owner checks it and sends it (ADR-028).
 

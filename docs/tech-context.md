@@ -18,7 +18,7 @@ ranges, the lockfile holds the versions below. Peer compatibility was checked by
 | LLM | Anthropic SDK / Ollama client | 1.12.0 / 0.6.4 | API / host (Mac) |
 | Browser | Playwright (Chromium), cheerio | 1.65.1, 1.2.0 | host |
 | HTTP of the crawler | `undici` — an `Agent` whose `lookup` refuses a private address (ADR-020) | 7.30.2 | host |
-| Mail | `imapflow` (IMAP, read-only by code), `mailparser` (MIME) | 2.12.2, 3.15.0 | host |
+| Mail | `imapflow` (IMAP; the only write is marking and moving a handled e-mail), `mailparser` (MIME) | 2.12.2, 3.15.0 | host |
 | Telegram | grammY | 1.48.0 | API |
 | Command output | `cli-table3` (tables), `util.styleText` of Node (colours) | 0.6.5 | host |
 | Command line | `util.parseArgs` of Node as a lexer; `parseCLI` builds the parsing, help and "Did you mean" from one `ICLISpec` | — | host |
@@ -140,6 +140,7 @@ Secrets live in `.env` (gitignored); every key is listed in `.env.example`. The 
 | `DISCOVER_MAX_CARDS` | most board cards waiting for the owner's decision at once |
 | `JOB_MAIL_PROVIDER` | adapter of the mailbox: `imap` |
 | `JOB_MAIL_IMAP_HOST`, `JOB_MAIL_IMAP_PORT`, `JOB_MAIL_IMAP_MAILBOX` | IMAP server over TLS and the folder read (`imap.gmail.com`, `993`, `INBOX`) |
+| `JOB_MAIL_IMAP_DONE_MAILBOX` | folder a handled job alert or reply is moved to, after it is marked as read — the path of a Gmail label as Gmail shows it (`JobSearch/Done`), created by hand; empty — only marked. A dry run says whether the server has it |
 | `JOB_MAIL_IMAP_USER`, `JOB_MAIL_IMAP_PASSWORD` | the mailbox and its app password (Gmail: 2-Step Verification on, then an app password); either empty — no mail reading, the API runs without it |
 | `JOB_MAIL_LOOKBACK_HOURS`, `JOB_MAIL_MAX_MESSAGES` | window of one reading and most e-mails it looks at |
 | `JOB_MAIL_INTERVAL_MINUTES` | how often the mailbox is read |

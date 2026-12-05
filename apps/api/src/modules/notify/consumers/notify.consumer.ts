@@ -11,6 +11,8 @@ import { QueueWorkerHost } from '../../queues/consumers/queue-worker.host.js';
 import { jobErrorOptions, toJobError } from '../../queues/helpers/job-error.helper.js';
 import { logJobFailure } from '../../queues/helpers/job-failure.helper.js';
 import { RedisService } from '../../redis/services/redis.service.js';
+import type { IMailReplaySummaryJob } from '../../vacancies/interfaces/mail-replay-summary-job.interface.js';
+import type { IMailReplyJob } from '../../vacancies/interfaces/mail-reply-job.interface.js';
 import type { ISourceBlockedJob } from '../../vacancies/interfaces/source-blocked-job.interface.js';
 import type { ISourceCandidateJob } from '../../vacancies/interfaces/source-candidate-job.interface.js';
 import type { IVacancyJob } from '../../vacancies/interfaces/vacancy-job.interface.js';
@@ -128,6 +130,10 @@ export class NotifyConsumer extends QueueWorkerHost {
 
       case JobNameEnum.JOB_MAIL_DISABLED:
         return this.notificationService.sendJobMailDisabled();
+      case JobNameEnum.MAIL_REPLY:
+        return this.notificationService.sendMailReply(job.data as IMailReplyJob);
+      case JobNameEnum.MAIL_REPLAY_SUMMARY:
+        return this.notificationService.sendMailReplaySummary(job.data as IMailReplaySummaryJob);
       case JobNameEnum.SOURCE_CANDIDATE:
         return this.notificationService.sendSourceCandidate(data.source_candidate_id ?? 0);
       case JobNameEnum.NOTIFY_PENDING:

@@ -61,7 +61,7 @@ export default defineConfig({
         'apps/web/src/i18n/navigation.ts',
         'apps/web/src/app/**/loading.tsx'
       ],
-      thresholds: { statements: 95, branches: 92, functions: 95, lines: 95 }
+      thresholds: { statements: 96, branches: 92, functions: 95, lines: 96 }
     }
   }
 });

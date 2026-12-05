@@ -5,8 +5,13 @@ import 'reflect-metadata';
 import { JobMailKindEnum } from '@job-agent/shared';
 
 import { senderDomain } from '../modules/job-mail/helpers/job-mail-address.helper.js';
-import type { IJobMailPreview, IJobMailPreviewMessage } from '../modules/job-mail/interfaces/job-mail-preview.interface.js';
-import type { IJobMailReadSummary } from '../modules/job-mail/interfaces/job-mail-read-summary.interface.js';
+import type {
+  IJobMailDoneFolder,
+  IJobMailPreview,
+  IJobMailPreviewMessage
+} from '../modules/job-mail/interfaces/job-mail-preview.interface.js';
+import type { IJobMailReadOptions, IJobMailReadSummary } from '../modules/job-mail/interfaces/job-mail-read-summary.interface.js';
+import type { IMailReplyPreview } from '../modules/job-mail/interfaces/mail-reply-outcome.interface.js';
 import { JobMailReadOrchestrator } from '../modules/job-mail/services/job-mail-read.orchestrator.js';
 import { paint } from '../modules/report/helpers/terminal-style.helper.js';
 import type { TextFormat } from '../modules/report/interfaces/text-format.interface.js';
@@ -22,23 +27,32 @@ import type { ICLISpec } from './helpers/interfaces/c-l-i-spec.interface.js';
 const SPEC: ICLISpec = {
   command: 'job-mail:read',
   summary:
-    'Read the mailbox now: the e-mails of the last JOB_MAIL_LOOKBACK_HOURS not read before, the kind of each told by the LLM from its headers; the vacancies of every job alert are screened and queued for extraction.',
+    'Read the mailbox now: the e-mails of the last JOB_MAIL_LOOKBACK_HOURS not read before, the kind of each told by the LLM from its headers; the vacancies of every job alert are screened and queued for extraction, every reply about an application is read and its status written. A handled e-mail is marked as read and moved to JOB_MAIL_IMAP_DONE_MAILBOX.',
   options: [
     {
       name: 'dry-run',
       description: 'Read and classify every e-mail of the window, read before or not, and show the links of the job alerts; store nothing'
     },
-    { name: 'hours', value: 'n', description: 'Width of the window in hours instead of JOB_MAIL_LOOKBACK_HOURS', integer: true }
+    { name: 'hours', value: 'n', description: 'Width of the window in hours instead of JOB_MAIL_LOOKBACK_HOURS', integer: true },
+    { name: 'since', value: 'YYYY-MM-DD', description: 'Start of the window: the e-mails received from this day on' },
+    {
+      name: 'replay',
+      description:
+        'Read again every e-mail of the window not handled yet, past JOB_MAIL_MAX_MESSAGES; archive the job alerts read before; one Telegram summary instead of a message per reply. Needs --since'
+    }
   ],
   examples: [
     { args: '', description: 'Read the new e-mails of the last day, as the schedule does' },
     { args: '--hours 72', description: 'Catch up after the API was off for three days' },
     { args: '--dry-run', description: 'See the kind of every e-mail of the last day and the links of the job alerts' },
-    { args: '--dry-run --hours 72', description: 'The same for the last three days' }
+    { args: '--dry-run --hours 72', description: 'The same for the last three days' },
+    { args: '--replay --since 2026-11-12 --dry-run', description: 'See what reading the mailbox again from a day would find and write' },
+    { args: '--replay --since 2026-11-12', description: 'Read the mailbox again from a day, once' }
   ],
   notes: [
-    'Needs JOB_MAIL_IMAP_USER and JOB_MAIL_IMAP_PASSWORD (a Gmail app password) in .env. The mailbox is opened read-only.',
-    'Only the headers go to the LLM; a subject is shown here for a job alert only, the query of a link only by its parameter names.',
+    'Needs JOB_MAIL_IMAP_USER and JOB_MAIL_IMAP_PASSWORD (a Gmail app password) in .env. A dry run opens the mailbox read-only and also says whether JOB_MAIL_IMAP_DONE_MAILBOX exists.',
+    'The headers of every e-mail go to the LLM, the body of a job alert and of a reply only; a subject is shown here for a job alert only, the query of a link only by its parameter names.',
+    'A reply is tied only to an application opened before it came; a reply with none found writes nothing but the Telegram message.',
     'The queued vacancies are extracted by the running API — start it with pnpm api:dev.'
   ]
 };
@@ -46,7 +60,35 @@ const SPEC: ICLISpec = {
 const logger = new Logger('JobMailRead');
 const args = readCLI(SPEC);
 const hoursValue = args?.values.hours?.[0];
-const hours = hoursValue === undefined ? undefined : +hoursValue;
+const sinceValue = args?.values.since?.[0];
+const replay = args?.flags.has('replay') ?? false;
+
+/**
+ * A day as `YYYY-MM-DD`
+ *
+ * @type {RegExp}
+ */
+const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * The start of the window `--since` names, local midnight; null when the value is not a day
+ *
+ * @param {string} day
+ *
+ * @returns {Date | null}
+ */
+function dayStart(day: string): Date | null {
+  const start = new Date(`${day}T00:00:00`);
+
+  return DAY_PATTERN.test(day) && !Number.isNaN(start.getTime()) ? start : null;
+}
+
+const since = sinceValue === undefined ? undefined : dayStart(sinceValue);
+const options: IJobMailReadOptions = {
+  hours: hoursValue === undefined ? undefined : +hoursValue,
+  since: since ?? undefined,
+  replay
+};
 
 /**
  * Color of every kind of e-mail
@@ -95,6 +137,67 @@ function linkLine(link: ILinkCandidate, index: number): string {
 }
 
 /**
+ * What a reply says and where it would be written: kind, company, position, the status and the application, or the
+ * applications that fitted
+ *
+ * @param {IMailReplyPreview} preview
+ *
+ * @returns {string}
+ */
+function replyLine(preview: IMailReplyPreview): string {
+  const { reply, match, status } = preview;
+  const named = [reply.company ?? '(no company)', reply.position].filter(Boolean).join(' · ');
+  const day = reply.eventDate ? ' ' + paint('bold', reply.eventDate) : '';
+
+  return `    ${reply.kind} ${named}${day} ${replyTarget(match, status)}\n    ${paint('dim', reply.summary)}`;
+}
+
+/**
+ * Where a reply would be written: the application and its status, the applications that fitted, or none
+ *
+ * @param {IMailReplyPreview['match']} match
+ * @param {IMailReplyPreview['status']} status
+ *
+ * @returns {string}
+ */
+function replyTarget(match: IMailReplyPreview['match'], status: IMailReplyPreview['status']): string {
+  const { application, fitting } = match;
+
+  if (application) {
+    const written = status ? ': ' + status : '';
+
+    return paint('green', `→ application ${application.applicationId} (${application.company} · ${application.title})${written}`);
+  }
+
+  if (fitting.length > 0) {
+    return paint('yellow', '→ not one: ' + fitting.map(candidate => `${candidate.applicationId} ${candidate.title}`).join('; '));
+  }
+
+  return paint('dim', '→ no application');
+}
+
+/**
+ * The line of the done folder
+ *
+ * @param {IJobMailDoneFolder} folder
+ *
+ * @returns {string}
+ */
+function doneFolderLine(folder: IJobMailDoneFolder): string {
+  if (!folder.path) {
+    return paint('dim', 'JOB_MAIL_IMAP_DONE_MAILBOX is empty: handled e-mails are only marked as read.');
+  }
+
+  if (folder.found) {
+    return paint('green', `Done folder "${folder.path}" found.`);
+  }
+
+  const similar = folder.similar.length > 0 ? ' Similar: ' + folder.similar.map(path => `"${path}"`).join(', ') + '.' : '';
+
+  return paint('red', `Done folder "${folder.path}" not found on the server.${similar}`);
+}
+
+/**
  * The lines of one e-mail: time, kind and sender domain; the subject and the links of a job alert only
  *
  * @param {IJobMailPreviewMessage} message
@@ -105,6 +208,10 @@ function messageLines(message: IJobMailPreviewMessage): string[] {
   const time = message.headers.receivedAt.toLocaleString('sv-SE', { dateStyle: 'short', timeStyle: 'short' });
   const kind = paint(KIND_FORMATS[message.kind], message.kind.padEnd(9));
   const domain = senderDomain(message.headers.senderAddress) || 'unknown';
+
+  if (message.reply) {
+    return [`${time} ${kind} ${domain}`, replyLine(message.reply)];
+  }
 
   if (message.kind !== JobMailKindEnum.JOB_ALERT) {
     return [`${time} ${kind} ${domain}`];
@@ -127,9 +234,11 @@ function readReport(summary: IJobMailReadSummary): string {
   const failed = summary.failed > 0 ? paint('red', ', ' + summary.failed + ' failed') : '';
   const created = paint('green', summary.created + ' new');
   const lines = [
-    `${summary.mails} e-mails since ${summary.since.toLocaleString('sv-SE')}, ${summary.fresh} not read before`,
+    `${summary.mails} e-mails since ${summary.since.toLocaleString('sv-SE')}, ${summary.fresh} read now`,
     `${summary.alerts} job alerts read${failed}`,
-    `${summary.positions} positions, ${created}, ${summary.queued} queued for extraction`
+    `${summary.positions} positions, ${created}, ${summary.queued} queued for extraction`,
+    `${summary.replies} replies read, ${summary.matched} tied to an application, ${summary.statuses} statuses written`,
+    `${summary.archived} e-mails archived`
   ];
 
   return lines.join('\n') + '\n';
@@ -147,7 +256,12 @@ function report(preview: IJobMailPreview): string {
   const header = `${preview.messages.length} e-mails since ${preview.since.toLocaleString('sv-SE')}: ${counts.join(', ')}`;
 
   return (
-    [header, ...preview.messages.flatMap(message => messageLines(message)), paint('dim', 'Dry run: nothing stored.')].join('\n') + '\n'
+    [
+      header,
+      ...preview.messages.flatMap(message => messageLines(message)),
+      doneFolderLine(preview.doneFolder),
+      paint('dim', 'Dry run: nothing stored, marked or moved.')
+    ].join('\n') + '\n'
   );
 }
 
@@ -161,10 +275,16 @@ if (args) {
     if (!jobMail.isEnabled()) {
       process.stderr.write('Job mail is off: set JOB_MAIL_IMAP_USER and JOB_MAIL_IMAP_PASSWORD in .env.\n');
       process.exitCode = 1;
+    } else if (since === null) {
+      process.stderr.write(`--since takes a day as YYYY-MM-DD, not "${sinceValue}".\n`);
+      process.exitCode = 1;
+    } else if (replay && since === undefined) {
+      process.stderr.write('--replay needs --since: the day to read the mailbox again from.\n');
+      process.exitCode = 1;
     } else if (args.flags.has('dry-run')) {
-      process.stdout.write(report(await jobMail.preview(hours)));
+      process.stdout.write(report(await jobMail.preview(options)));
     } else {
-      process.stdout.write(readReport(await jobMail.read(hours)));
+      process.stdout.write(readReport(await jobMail.read(options)));
     }
   } catch (error) {
     logger.error(error instanceof Error ? error.message : 'Job mail reading failed');

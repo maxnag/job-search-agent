@@ -2,11 +2,11 @@
 
 import { Alert, Button, Card, Group, Select, Stack, Text, Textarea, Timeline, Title } from '@mantine/core';
 import { DatePickerInput } from '@mantine/dates';
-import { IconCalendar, IconPlus } from '@tabler/icons-react';
+import { IconCalendar, IconMail, IconPlus } from '@tabler/icons-react';
 import { useFormatter, useTranslations } from 'next-intl';
 import { startTransition, useActionState, useOptimistic, useState } from 'react';
 
-import { ApplicationStatusEnum } from '@job-agent/shared';
+import { ApplicationEventSourceEnum, ApplicationStatusEnum } from '@job-agent/shared';
 
 import { addEventAction } from '@/app/[locale]/applications/actions';
 import { ApplicationEventErrorEnum } from '@/applications/application-event-error.enum';
@@ -53,7 +53,8 @@ function byDay(events: readonly HistoryEventType[]): HistoryEventType[] {
 }
 
 /**
- * The history of an application as a timeline, and the form of a new status: a status, its day — today by default,
+ * The history of an application as a timeline — a status read from a reply in the mailbox is marked so —, and the form
+ * of a new status: a status, its day — today by default,
  * never after today — and a note. A new status shows in the timeline at once (optimistic) while the Server Action
  * stores it, and goes away with a note under the form if the API fails
  *
@@ -83,6 +84,7 @@ export function ApplicationHistory({ applicationId, events }: Readonly<IApplicat
         status: form.get('status') as ApplicationStatusEnum,
         at: typeof day === 'string' ? day : '',
         note: typeof text === 'string' && text ? text : null,
+        source: ApplicationEventSourceEnum.WEB,
         pending: true
       });
 
@@ -153,6 +155,12 @@ export function ApplicationHistory({ applicationId, events }: Readonly<IApplicat
                   <Text size="sm" c="dimmed">
                     {format.dateTime(dayStart(item.at), 'date')}
                   </Text>
+                  {item.source === ApplicationEventSourceEnum.MAIL ? (
+                    <Group gap={4} c="dimmed">
+                      <IconMail size={14} />
+                      <Text size="xs">{t('fromMail')}</Text>
+                    </Group>
+                  ) : null}
                   {item.pending ? (
                     <Text size="xs" c="dimmed" fs="italic">
                       {t('saving')}

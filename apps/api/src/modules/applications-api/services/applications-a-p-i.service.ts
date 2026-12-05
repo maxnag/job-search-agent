@@ -3,6 +3,7 @@ import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import {
   APPLICATION_NO_CHANNEL,
   type ApplicationChannelEnum,
+  ApplicationEventSourceEnum,
   type IApplicationCard,
   type IApplicationListItem,
   type IApplicationListPage
@@ -11,6 +12,7 @@ import {
 import { applyURL } from '../../applications/helpers/apply-url.helper.js';
 import type { IApplicationRow } from '../../applications/interfaces/application-filter.interface.js';
 import { ApplicationRepository } from '../../applications/repositories/application.repository.js';
+import { ApplicationService } from '../../applications/services/application.service.js';
 import { ApplicationsAPIErrorCodeEnum } from '../enums/applications-a-p-i-error-code.enum.js';
 import type { ApplicationEventBodyType } from '../schemas/application-event-body.schema.js';
 import type { ApplicationListQueryType } from '../schemas/application-list-query.schema.js';
@@ -29,9 +31,13 @@ export class ApplicationsAPIService {
   private readonly logger = new Logger(ApplicationsAPIService.name);
 
   /**
+   * @param {ApplicationService} applicationService
    * @param {ApplicationRepository} applicationRepository
    */
-  constructor(private readonly applicationRepository: ApplicationRepository) {}
+  constructor(
+    private readonly applicationService: ApplicationService,
+    private readonly applicationRepository: ApplicationRepository
+  ) {}
 
   /**
    * One page of the applications the query selects
@@ -101,7 +107,8 @@ export class ApplicationsAPIService {
         application_event_id: event.applicationEventId,
         status: event.status,
         at: event.at,
-        note: event.note
+        note: event.note,
+        source: event.source
       }))
     };
   }
@@ -117,18 +124,17 @@ export class ApplicationsAPIService {
    * @returns {Promise<IApplicationCard>}
    */
   async createEvent(applicationId: number, body: ApplicationEventBodyType): Promise<IApplicationCard> {
-    const created = await this.applicationRepository.createEvent({
+    const created = await this.applicationService.addEvent({
       applicationId,
       status: body.status,
       at: body.at,
-      note: body.note ?? null
+      note: body.note ?? null,
+      source: ApplicationEventSourceEnum.WEB
     });
 
     if (!created) {
       throw this.notFound(applicationId);
     }
-
-    this.logger.log({ message: 'Application status', applicationId, status: body.status });
 
     return this.findOne(applicationId);
   }

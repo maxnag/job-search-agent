@@ -5,6 +5,7 @@ import { Test, type TestingModule } from '@nestjs/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  ApplicationStatusEnum,
   JobMailKindEnum,
   JobMailMessageStatusEnum,
   JobMailProviderEnum,
@@ -23,12 +24,14 @@ import { ListingExtractionService } from '../../search/services/listing-extracti
 import { ProfilePreferencesService } from '../../search/services/profile-preferences.service.js';
 import { VacancyRepository } from '../../vacancies/repositories/vacancy.repository.js';
 import { PipelineEventsService } from '../../vacancies/services/pipeline-events.service.js';
+import { JobMailArchiveEnum } from '../enums/job-mail-archive.enum.js';
 import type { IJobMailHeaders, IJobMailMessage } from '../interfaces/job-mail-message.interface.js';
 import type { IJobMailProvider, IJobMailbox } from '../interfaces/job-mail-provider.interface.js';
 import { JobMailMessageRepository } from '../repositories/job-mail-message.repository.js';
 import { JobMailProviderRegistry } from './job-mail-provider.registry.js';
 import { JobMailReadOrchestrator } from './job-mail-read.orchestrator.js';
 import { JobMailTriageService } from './job-mail-triage.service.js';
+import { MailReplyOrchestrator } from './mail-reply.orchestrator.js';
 
 /**
  * The moment the tests run at
@@ -119,6 +122,7 @@ describe('JobMailReadOrchestrator (unit)', () => {
   let moduleFixture: TestingModule;
   let subjectUnderTest: JobMailReadOrchestrator;
   let triage: DeepMocked<JobMailTriageService>;
+  let replies: DeepMocked<MailReplyOrchestrator>;
   let listing: DeepMocked<ListingExtractionService>;
   let preferences: DeepMocked<ProfilePreferencesService>;
   let events: DeepMocked<PipelineEventsService>;
@@ -131,6 +135,7 @@ describe('JobMailReadOrchestrator (unit)', () => {
   beforeEach(async () => {
     vi.useFakeTimers({ now: NOW, toFake: ['Date'] });
     triage = createMock<JobMailTriageService>();
+    replies = createMock<MailReplyOrchestrator>();
     listing = createMock<ListingExtractionService>();
     preferences = createMock<ProfilePreferencesService>();
     events = createMock<PipelineEventsService>();
@@ -147,7 +152,9 @@ describe('JobMailReadOrchestrator (unit)', () => {
     provider.open.mockResolvedValue(jobMailbox);
     jobMailbox.listHeaders.mockResolvedValue([headers(1)]);
     jobMailbox.fetchMessage.mockImplementation(jobMail => Promise.resolve(withBody(jobMail)));
-    jobMailMessages.findKnownKeys.mockResolvedValue(new Set());
+    jobMailbox.archive.mockResolvedValue(JobMailArchiveEnum.MOVED);
+    jobMailMessages.findKnown.mockResolvedValue(new Map());
+    replies.read.mockResolvedValue({ processed: true, matched: true, status: ApplicationStatusEnum.RESPONDED });
     triage.classify.mockImplementation(jobMails => Promise.resolve(jobMails.map(() => JobMailKindEnum.JOB_ALERT)));
     sources.findByURL.mockResolvedValue(SOURCE);
     sources.findOne.mockResolvedValue(SOURCE);
@@ -169,6 +176,7 @@ describe('JobMailReadOrchestrator (unit)', () => {
       providers: [
         JobMailReadOrchestrator,
         { provide: JobMailTriageService, useValue: triage },
+        { provide: MailReplyOrchestrator, useValue: replies },
         { provide: ListingExtractionService, useValue: listing },
         { provide: ProfilePreferencesService, useValue: preferences },
         { provide: PipelineEventsService, useValue: events },
@@ -182,6 +190,7 @@ describe('JobMailReadOrchestrator (unit)', () => {
             JOB_MAIL_PROVIDER: JobMailProviderEnum.IMAP,
             JOB_MAIL_LOOKBACK_HOURS: 24,
             JOB_MAIL_MAX_MESSAGES: 100,
+            JOB_MAIL_IMAP_DONE_MAILBOX: 'Jobs/Done',
             JOB_MAIL_TEXT_RECHECK_DAYS: 7,
             JOB_MAIL_TEXT_MAX_SEARCHES: 3,
             VACANCY_RECHECK_HOURS: 24,
@@ -220,14 +229,16 @@ describe('JobMailReadOrchestrator (unit)', () => {
 
       expect(jobMailbox.fetchMessage).not.toHaveBeenCalled();
       expect(listing.classify).not.toHaveBeenCalled();
-      expect(jobMailMessages.create).toHaveBeenCalledWith([
+      expect(jobMailMessages.save).toHaveBeenCalledWith(
         expect.objectContaining({ job_mail_message_status: JobMailMessageStatusEnum.IGNORED, source_id: 25 })
-      ]);
+      );
+      expect(jobMailbox.archive).not.toHaveBeenCalled();
     });
 
-    it('reads a job alert like a listing: links, LLM, screen, vacancies, extraction — and closes nothing', async () => {
+    it('reads a job alert like a listing: links, LLM, screen, vacancies, extraction — closes nothing, archives the e-mail', async () => {
       const summary = await subjectUnderTest.read();
 
+      expect(provider.open).toHaveBeenCalledWith(true);
       expect(jobMailbox.listHeaders).toHaveBeenCalledWith(new Date('2026-11-23T12:00:00Z'), 100);
       expect(listing.classify).toHaveBeenCalledWith(
         'mailto:@jobs.example.com',
@@ -249,21 +260,20 @@ describe('JobMailReadOrchestrator (unit)', () => {
         [25, 'QA Engineer', VacancyStageEnum.SKIPPED, 'role qa is not searched']
       ]);
       expect(events.queueExtraction).toHaveBeenCalledWith([10], { sourceId: 25 });
-      expect(jobMailMessages.create).toHaveBeenCalledWith([
-        {
-          job_mail_message_key: '<mail-1@example.com>',
-          job_mail_message_provider: JobMailProviderEnum.IMAP,
-          job_mail_message_provider_id: '7:1',
-          job_mail_message_sender_domain: 'jobs.example.com',
-          job_mail_message_received_at: headers(1).receivedAt,
-          job_mail_message_kind: JobMailKindEnum.JOB_ALERT,
-          job_mail_message_status: JobMailMessageStatusEnum.PROCESSED,
-          source_id: 25,
-          job_mail_message_links: 2,
-          job_mail_message_positions: 2,
-          job_mail_message_created: 2
-        }
-      ]);
+      expect(jobMailMessages.save).toHaveBeenCalledWith({
+        job_mail_message_key: '<mail-1@example.com>',
+        job_mail_message_provider: JobMailProviderEnum.IMAP,
+        job_mail_message_provider_id: '7:1',
+        job_mail_message_sender_domain: 'jobs.example.com',
+        job_mail_message_received_at: headers(1).receivedAt,
+        job_mail_message_kind: JobMailKindEnum.JOB_ALERT,
+        job_mail_message_status: JobMailMessageStatusEnum.PROCESSED,
+        source_id: 25,
+        job_mail_message_links: 2,
+        job_mail_message_positions: 2,
+        job_mail_message_created: 2
+      });
+      expect(jobMailbox.archive).toHaveBeenCalledWith(headers(1));
       expect(summary).toEqual({
         since: new Date('2026-11-23T12:00:00Z'),
         mails: 1,
@@ -272,45 +282,105 @@ describe('JobMailReadOrchestrator (unit)', () => {
         failed: 0,
         positions: 2,
         created: 2,
-        queued: 1
+        queued: 1,
+        replies: 0,
+        matched: 0,
+        statuses: 0,
+        archived: 1
       });
+      expect(events.mailReplayed).not.toHaveBeenCalled();
       expect(jobMailbox.close).toHaveBeenCalledTimes(1);
     });
 
-    it('takes the width of the window from the argument', async () => {
-      await subjectUnderTest.read(72);
+    it('takes the width of the window from the options', async () => {
+      await subjectUnderTest.read({ hours: 72 });
 
       expect(jobMailbox.listHeaders).toHaveBeenCalledWith(new Date('2026-11-21T12:00:00Z'), 100);
     });
 
     it('never reads an e-mail twice: the known keys reach neither the LLM nor the mailbox', async () => {
-      jobMailMessages.findKnownKeys.mockResolvedValue(new Set(['<mail-1@example.com>']));
+      jobMailMessages.findKnown.mockResolvedValue(
+        new Map([['<mail-1@example.com>', { kind: JobMailKindEnum.OTHER, status: JobMailMessageStatusEnum.IGNORED }]])
+      );
 
       const summary = await subjectUnderTest.read();
 
-      expect(jobMailMessages.findKnownKeys).toHaveBeenCalledWith(['<mail-1@example.com>']);
+      expect(jobMailMessages.findKnown).toHaveBeenCalledWith(['<mail-1@example.com>']);
       expect(triage.classify).toHaveBeenCalledWith([]);
       expect(jobMailbox.fetchMessage).not.toHaveBeenCalled();
       expect(preferences.findAll).not.toHaveBeenCalled();
       expect(summary).toMatchObject({ mails: 1, fresh: 0, alerts: 0 });
     });
 
-    it('records any other kind as ignored without fetching its body', async () => {
-      jobMailbox.listHeaders.mockResolvedValue([headers(1, { senderAddress: 'hr@agency.example.org' }), headers(2)]);
-      triage.classify.mockResolvedValue([JobMailKindEnum.RECRUITER, JobMailKindEnum.OTHER]);
+    it('records any other kind as ignored without fetching its body, and leaves it in the folder', async () => {
+      triage.classify.mockResolvedValue([JobMailKindEnum.OTHER]);
 
-      await subjectUnderTest.read();
+      const summary = await subjectUnderTest.read();
 
       expect(jobMailbox.fetchMessage).not.toHaveBeenCalled();
       expect(sources.findByURL).not.toHaveBeenCalled();
-      expect(jobMailMessages.create).toHaveBeenCalledWith([
-        expect.objectContaining({
+      expect(jobMailMessages.save).toHaveBeenCalledWith(
+        expect.objectContaining({ job_mail_message_kind: 'other', job_mail_message_status: 'ignored' })
+      );
+      expect(jobMailbox.archive).not.toHaveBeenCalled();
+      expect(summary.archived).toBe(0);
+    });
+
+    it('hands a reply to the reply step with its row and archives it once read', async () => {
+      jobMailbox.listHeaders.mockResolvedValue([headers(1, { senderAddress: 'hr@agency.example.org' })]);
+      triage.classify.mockResolvedValue([JobMailKindEnum.RECRUITER]);
+
+      const summary = await subjectUnderTest.read();
+
+      expect(replies.read).toHaveBeenCalledWith({
+        jobMailbox,
+        headers: headers(1, { senderAddress: 'hr@agency.example.org' }),
+        row: expect.objectContaining({
+          job_mail_message_key: '<mail-1@example.com>',
           job_mail_message_sender_domain: 'agency.example.org',
-          job_mail_message_kind: JobMailKindEnum.RECRUITER,
-          job_mail_message_status: JobMailMessageStatusEnum.IGNORED
-        }),
-        expect.objectContaining({ job_mail_message_kind: JobMailKindEnum.OTHER, job_mail_message_status: JobMailMessageStatusEnum.IGNORED })
-      ]);
+          job_mail_message_kind: 'recruiter',
+          job_mail_message_status: 'processed'
+        }) as unknown,
+        replay: false
+      });
+      expect(sources.findByURL).not.toHaveBeenCalled();
+      expect(jobMailbox.archive).toHaveBeenCalledTimes(1);
+      expect(events.mailReplayed).not.toHaveBeenCalled();
+      expect(summary).toMatchObject({ alerts: 0, replies: 1, matched: 1, statuses: 1, failed: 0, archived: 1 });
+    });
+
+    it('counts a reply without an application or a status, and leaves a failed one in the folder', async () => {
+      jobMailbox.listHeaders.mockResolvedValue([headers(1), headers(2)]);
+      triage.classify.mockResolvedValue([JobMailKindEnum.RECRUITER, JobMailKindEnum.RECRUITER]);
+      replies.read
+        .mockResolvedValueOnce({ processed: true, matched: false, status: null })
+        .mockResolvedValueOnce({ processed: false, matched: false, status: null });
+
+      const summary = await subjectUnderTest.read();
+
+      expect(jobMailbox.archive).toHaveBeenCalledTimes(1);
+      expect(jobMailbox.archive).toHaveBeenCalledWith(headers(1));
+      expect(summary).toMatchObject({ replies: 1, matched: 0, statuses: 0, failed: 1, archived: 1 });
+    });
+
+    it('warns when the mailbox refuses to archive, and goes on', async () => {
+      const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+
+      jobMailbox.archive.mockRejectedValue(new Error('JOB_MAIL_ARCHIVE_FAILED: no such folder'));
+
+      const summary = await subjectUnderTest.read();
+
+      expect(warn).toHaveBeenCalledWith({ message: 'Job mail not archived', providerId: '7:1', code: 'JOB_MAIL_ARCHIVE_FAILED' });
+      expect(summary).toMatchObject({ alerts: 1, archived: 0 });
+    });
+
+    it('warns when the server only marked the e-mail, without moving it', async () => {
+      const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+
+      jobMailbox.archive.mockResolvedValue(JobMailArchiveEnum.SEEN_NO_MOVE);
+
+      await expect(subjectUnderTest.read()).resolves.toMatchObject({ archived: 1 });
+      expect(warn).toHaveBeenCalledWith({ message: 'Job mail not moved: the server has no MOVE', providerId: '7:1' });
     });
 
     it('records the alert of a source the owner switched off as ignored, with its source, without fetching it', async () => {
@@ -319,13 +389,13 @@ describe('JobMailReadOrchestrator (unit)', () => {
       const summary = await subjectUnderTest.read();
 
       expect(jobMailbox.fetchMessage).not.toHaveBeenCalled();
-      expect(jobMailMessages.create).toHaveBeenCalledWith([
+      expect(jobMailMessages.save).toHaveBeenCalledWith(
         expect.objectContaining({
           source_id: 25,
           job_mail_message_kind: JobMailKindEnum.JOB_ALERT,
           job_mail_message_status: JobMailMessageStatusEnum.IGNORED
         })
-      ]);
+      );
       expect(summary.alerts).toBe(0);
     });
 
@@ -384,17 +454,19 @@ describe('JobMailReadOrchestrator (unit)', () => {
 
       const summary = await subjectUnderTest.read();
 
-      expect(jobMailMessages.create).toHaveBeenCalledWith([
+      expect(jobMailMessages.save).toHaveBeenCalledWith(
         expect.objectContaining({
           job_mail_message_provider_id: '7:1',
           job_mail_message_status: JobMailMessageStatusEnum.FAILED,
           job_mail_message_error: 'JOB_MAIL_MESSAGE_GONE',
           source_id: 25
         })
-      ]);
-      expect(jobMailMessages.create).toHaveBeenCalledWith([
+      );
+      expect(jobMailMessages.save).toHaveBeenCalledWith(
         expect.objectContaining({ job_mail_message_provider_id: '7:2', job_mail_message_status: JobMailMessageStatusEnum.PROCESSED })
-      ]);
+      );
+      expect(jobMailbox.archive).toHaveBeenCalledTimes(1);
+      expect(jobMailbox.archive).toHaveBeenCalledWith(headers(2));
       expect(warn).toHaveBeenCalledWith({ message: 'Job alert failed', providerId: '7:1', code: 'JOB_MAIL_MESSAGE_GONE' });
       expect(summary).toMatchObject({ alerts: 1, failed: 1 });
     });
@@ -405,7 +477,8 @@ describe('JobMailReadOrchestrator (unit)', () => {
       listing.classify.mockRejectedValue(transient);
 
       await expect(subjectUnderTest.read()).rejects.toBe(transient);
-      expect(jobMailMessages.create).not.toHaveBeenCalledWith([expect.objectContaining({ job_mail_message_provider_id: '7:1' })]);
+      expect(jobMailMessages.save).not.toHaveBeenCalled();
+      expect(jobMailbox.archive).not.toHaveBeenCalled();
       expect(jobMailbox.close).toHaveBeenCalledTimes(1);
     });
 
@@ -427,21 +500,60 @@ describe('JobMailReadOrchestrator (unit)', () => {
     });
   });
 
+  describe('read — replay', () => {
+    it('reads the window from the day given, all of it, and again every e-mail not handled as an alert or a reply', async () => {
+      jobMailbox.listHeaders.mockResolvedValue([headers(1), headers(2), headers(3), headers(4)]);
+      jobMailMessages.findKnown.mockResolvedValue(
+        new Map([
+          ['<mail-1@example.com>', { kind: JobMailKindEnum.JOB_ALERT, status: JobMailMessageStatusEnum.PROCESSED }],
+          ['<mail-2@example.com>', { kind: JobMailKindEnum.RECRUITER, status: JobMailMessageStatusEnum.PROCESSED }],
+          ['<mail-3@example.com>', { kind: JobMailKindEnum.RECRUITER, status: JobMailMessageStatusEnum.IGNORED }]
+        ])
+      );
+      triage.classify.mockResolvedValue([JobMailKindEnum.RECRUITER, JobMailKindEnum.OTHER]);
+
+      const since = new Date('2026-11-12T00:00:00Z');
+      const summary = await subjectUnderTest.read({ since, replay: true });
+
+      expect(jobMailbox.listHeaders).toHaveBeenCalledWith(since, Number.MAX_SAFE_INTEGER);
+      expect(triage.classify).toHaveBeenCalledWith([headers(3), headers(4)]);
+      expect(replies.read).toHaveBeenCalledTimes(1);
+      expect(replies.read).toHaveBeenCalledWith(expect.objectContaining({ headers: headers(3), replay: true }));
+      expect(jobMailbox.archive.mock.calls.map(([jobMail]) => jobMail.providerId)).toEqual(['7:3', '7:1']);
+      expect(events.mailReplayed).toHaveBeenCalledWith({ replies: 1, events: 1, unmatched: 0 });
+      expect(summary).toMatchObject({ mails: 4, fresh: 2, replies: 1, archived: 2 });
+    });
+
+    it('sums the replies without an application for the summary message', async () => {
+      jobMailbox.listHeaders.mockResolvedValue([headers(1), headers(2)]);
+      triage.classify.mockResolvedValue([JobMailKindEnum.RECRUITER, JobMailKindEnum.RECRUITER]);
+      replies.read
+        .mockResolvedValueOnce({ processed: true, matched: false, status: null })
+        .mockResolvedValueOnce({ processed: true, matched: true, status: null });
+
+      await subjectUnderTest.read({ since: new Date('2026-11-12T00:00:00Z'), replay: true });
+
+      expect(events.mailReplayed).toHaveBeenCalledWith({ replies: 2, events: 0, unmatched: 1 });
+    });
+  });
+
   describe('preview', () => {
     it('classifies every e-mail of the window, read before or not, shows the links of the alerts and stores nothing', async () => {
       jobMailbox.listHeaders.mockResolvedValue([headers(1), headers(2)]);
       triage.classify.mockResolvedValue([JobMailKindEnum.JOB_ALERT, JobMailKindEnum.OTHER]);
 
-      const preview = await subjectUnderTest.preview(48);
+      const preview = await subjectUnderTest.preview({ hours: 48 });
 
+      expect(provider.open).toHaveBeenCalledWith(false);
       expect(jobMailbox.listHeaders).toHaveBeenCalledWith(new Date('2026-11-22T12:00:00Z'), 100);
-      expect(jobMailMessages.findKnownKeys).not.toHaveBeenCalled();
+      expect(jobMailMessages.findKnown).not.toHaveBeenCalled();
       expect(jobMailbox.fetchMessage).toHaveBeenCalledTimes(1);
       expect(preview.messages.map(message => [message.headers.providerId, message.kind, message.links.map(link => link.url)])).toEqual([
         ['7:1', JobMailKindEnum.JOB_ALERT, ['https://jobs.example.com/job/7', 'https://jobs.example.com/job/8']],
         ['7:2', JobMailKindEnum.OTHER, []]
       ]);
-      expect(jobMailMessages.create).not.toHaveBeenCalled();
+      expect(jobMailMessages.save).not.toHaveBeenCalled();
+      expect(jobMailbox.archive).not.toHaveBeenCalled();
       expect(vacancies.applyScan).not.toHaveBeenCalled();
       expect(listing.classify).not.toHaveBeenCalled();
       expect(jobMailbox.close).toHaveBeenCalledTimes(1);
@@ -453,6 +565,35 @@ describe('JobMailReadOrchestrator (unit)', () => {
       const preview = await subjectUnderTest.preview();
 
       expect(preview.messages[0]?.kind).toBe('job_alert');
+    });
+    it('shows what a reply says and where it would be written, and lists the whole window of a replay', async () => {
+      const reply = {
+        reply: { company: 'Northwind', position: null, kind: 'received', eventDate: null, summary: 'Application received' },
+        match: { application: null, fitting: [] },
+        status: null
+      } as unknown as Awaited<ReturnType<MailReplyOrchestrator['preview']>>;
+
+      triage.classify.mockResolvedValue([JobMailKindEnum.RECRUITER]);
+      replies.preview.mockResolvedValue(reply);
+
+      const preview = await subjectUnderTest.preview({ since: new Date('2026-11-12T00:00:00Z'), replay: true });
+
+      expect(jobMailbox.listHeaders).toHaveBeenCalledWith(new Date('2026-11-12T00:00:00Z'), Number.MAX_SAFE_INTEGER);
+      expect(replies.preview).toHaveBeenCalledWith(jobMailbox, headers(1));
+      expect(replies.read).not.toHaveBeenCalled();
+      expect(preview.messages[0]?.reply).toBe(reply);
+    });
+
+    it('tells whether the done folder exists, and the paths like it when it does not', async () => {
+      jobMailbox.listFolders.mockResolvedValue(['INBOX', 'Jobs/Done']);
+
+      await expect(subjectUnderTest.preview()).resolves.toMatchObject({ doneFolder: { path: 'Jobs/Done', found: true, similar: [] } });
+
+      jobMailbox.listFolders.mockResolvedValue(['INBOX', 'jobs/done', 'Archive/Done', 'Sent']);
+
+      await expect(subjectUnderTest.preview()).resolves.toMatchObject({
+        doneFolder: { path: 'Jobs/Done', found: false, similar: ['jobs/done', 'Archive/Done'] }
+      });
     });
   });
 });

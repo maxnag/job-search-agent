@@ -1,4 +1,4 @@
-import type { ApplicationStatusEnum } from '@job-agent/shared';
+import type { ApplicationEventSourceEnum, ApplicationStatusEnum } from '@job-agent/shared';
 
 /**
  * A status in the history of an application, as stored
@@ -31,4 +31,11 @@ export interface IApplicationEventRow {
    * @var {string | null}
    */
   readonly note: string | null;
+
+  /**
+   * Who wrote it
+   *
+   * @var {ApplicationEventSourceEnum}
+   */
+  readonly source: ApplicationEventSourceEnum;
 }

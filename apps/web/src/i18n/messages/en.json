@@ -499,6 +499,7 @@
       "notePlaceholder": "Who, what was said, the next step…",
       "save": "Add",
       "saving": "saving…",
+      "fromMail": "from a reply e-mail",
       "errors": {
         "statusRequired": "Choose a status",
         "dayInvalid": "Choose a day",

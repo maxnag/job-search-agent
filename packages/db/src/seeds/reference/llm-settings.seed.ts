@@ -36,6 +36,7 @@ const MAX_TOKENS: Readonly<Record<LLMStepEnum, number>> = {
   [LLMStepEnum.LISTING]: 8192,
   [LLMStepEnum.EXTRACT]: 4096,
   [LLMStepEnum.MAIL]: 2048,
+  [LLMStepEnum.MAIL_REPLY]: 1024,
   [LLMStepEnum.NAVIGATION]: 4096
 };
 

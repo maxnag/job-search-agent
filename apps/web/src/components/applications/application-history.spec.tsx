@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { ApplicationStatusEnum } from '@job-agent/shared';
+import { ApplicationEventSourceEnum, ApplicationStatusEnum } from '@job-agent/shared';
 
 import { addEventAction } from '@/app/[locale]/applications/actions';
 import { ApplicationEventErrorEnum } from '@/applications/application-event-error.enum';
@@ -13,8 +13,14 @@ import { ApplicationHistory } from './application-history';
 vi.mock('@/app/[locale]/applications/actions', () => ({ addEventAction: vi.fn() }));
 
 const EVENTS = [
-  { applicationEventId: 2, status: ApplicationStatusEnum.INTERVIEW, at: '2026-11-25', note: 'call with the team lead' },
-  { applicationEventId: 1, status: ApplicationStatusEnum.APPLIED, at: '2026-11-20', note: null }
+  {
+    applicationEventId: 2,
+    status: ApplicationStatusEnum.INTERVIEW,
+    at: '2026-11-25',
+    note: 'call with the team lead',
+    source: ApplicationEventSourceEnum.WEB
+  },
+  { applicationEventId: 1, status: ApplicationStatusEnum.APPLIED, at: '2026-11-20', note: null, source: ApplicationEventSourceEnum.WEB }
 ];
 
 /**
@@ -54,6 +60,32 @@ describe('ApplicationHistory', () => {
 
     expect(items).toEqual([expect.stringMatching(/^Applied/), expect.stringMatching(/^Interview.*call with the team lead$/)]);
     expect(screen.getByText('call with the team lead')).toBeDefined();
+  });
+
+  it('marks a status read from a reply e-mail, and only that one', () => {
+    renderWithProviders(
+      <ApplicationHistory
+        applicationId={12}
+        events={[
+          ...EVENTS,
+          {
+            applicationEventId: 3,
+            status: ApplicationStatusEnum.REJECTED,
+            at: '2026-11-27',
+            note: 'Rejected after review',
+            source: ApplicationEventSourceEnum.MAIL
+          }
+        ]}
+      />
+    );
+
+    const items = [...document.querySelectorAll('.mantine-Timeline-item')].map(item => item.textContent);
+
+    expect(items).toEqual([
+      expect.not.stringContaining('from a reply e-mail'),
+      expect.not.stringContaining('from a reply e-mail'),
+      expect.stringMatching(/^Rejected.*from a reply e-mail.*Rejected after review$/)
+    ]);
   });
 
   it('asks for a status before sending anything', async () => {

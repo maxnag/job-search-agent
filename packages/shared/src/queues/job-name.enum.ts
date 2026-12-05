@@ -14,5 +14,7 @@ export enum JobNameEnum {
   SOURCE_CANDIDATE = 'source-candidate',
   NOTIFY_PENDING = 'notify-pending',
   READ_JOB_MAIL = 'read-job-mail',
-  JOB_MAIL_DISABLED = 'job-mail-disabled'
+  JOB_MAIL_DISABLED = 'job-mail-disabled',
+  MAIL_REPLY = 'mail-reply',
+  MAIL_REPLAY_SUMMARY = 'mail-replay-summary'
 }

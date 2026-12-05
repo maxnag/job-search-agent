@@ -133,7 +133,7 @@ describe('IMAPJobMailProvider (unit)', () => {
 
   describe('open', () => {
     it('connects over TLS with the app password without its spaces, quietly, and opens the folder read-only', async () => {
-      await expect(subjectUnderTest.open()).resolves.toBeInstanceOf(IMAPJobMailbox);
+      await expect(subjectUnderTest.open(false)).resolves.toBeInstanceOf(IMAPJobMailbox);
 
       expect(imap.options[0]).toMatchObject({
         host: 'imap.example.com',
@@ -149,10 +149,16 @@ describe('IMAPJobMailProvider (unit)', () => {
       expect(imap.mailboxOpen).toHaveBeenCalledWith('INBOX', { readOnly: true });
     });
 
+    it('opens the folder writable, by SELECT, only when asked to archive', async () => {
+      await expect(subjectUnderTest.open(true)).resolves.toBeInstanceOf(IMAPJobMailbox);
+
+      expect(imap.mailboxOpen).toHaveBeenCalledWith('INBOX', { readOnly: false });
+    });
+
     it('warns about a connection error without its details', async () => {
       const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
 
-      await subjectUnderTest.open();
+      await subjectUnderTest.open(false);
 
       const onError = imap.on.mock.calls.find(([event]) => event === 'error')?.[1] as (error: Error) => void;
 
@@ -165,25 +171,25 @@ describe('IMAPJobMailProvider (unit)', () => {
       await moduleFixture.close();
       await compile({ ...ENV, JOB_MAIL_IMAP_PASSWORD: undefined });
 
-      await expect(subjectUnderTest.open()).rejects.toThrow('JOB_MAIL_NOT_CONFIGURED');
+      await expect(subjectUnderTest.open(false)).rejects.toThrow('JOB_MAIL_NOT_CONFIGURED');
       expect(imap.connect).not.toHaveBeenCalled();
     });
 
     it('tells a refused password from a lost connection', async () => {
       imap.connect.mockRejectedValueOnce(Object.assign(new Error('Invalid credentials'), { authenticationFailed: true }));
 
-      await expect(subjectUnderTest.open()).rejects.toThrow('JOB_MAIL_AUTH_FAILED');
+      await expect(subjectUnderTest.open(false)).rejects.toThrow('JOB_MAIL_AUTH_FAILED');
 
       imap.connect.mockRejectedValueOnce(new Error('getaddrinfo ENOTFOUND'));
 
-      await expect(subjectUnderTest.open()).rejects.toThrow('JOB_MAIL_CONNECTION_FAILED: getaddrinfo ENOTFOUND');
+      await expect(subjectUnderTest.open(false)).rejects.toThrow('JOB_MAIL_CONNECTION_FAILED: getaddrinfo ENOTFOUND');
       expect(imap.close).toHaveBeenCalledTimes(2);
     });
 
     it('logs out when the folder does not open', async () => {
       imap.mailboxOpen.mockRejectedValue(new Error('Mailbox does not exist'));
 
-      await expect(subjectUnderTest.open()).rejects.toThrow(
+      await expect(subjectUnderTest.open(false)).rejects.toThrow(
         'JOB_MAIL_CONNECTION_FAILED: folder "INBOX" not opened — Mailbox does not exist'
       );
       expect(imap.logout).toHaveBeenCalledTimes(1);

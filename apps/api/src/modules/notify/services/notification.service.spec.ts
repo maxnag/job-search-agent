@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import {
   ATSKindEnum,
+  ApplicationStatusEnum,
+  MailReplyKindEnum,
   SourceCandidateStatusEnum,
   VacancyActionKindEnum,
   VacancyMatchVerdictEnum,
@@ -192,6 +194,50 @@ describe('NotificationService (unit)', () => {
       expect(telegram.send).toHaveBeenCalledWith(expect.stringMatching(/^📭 Job mail is off/));
     });
 
+    it('sends the notice of a reply with the vacancy of its application, no buttons', async () => {
+      notifications.findVacancyNotice.mockResolvedValue(NOTICE);
+
+      await expect(
+        subjectUnderTest.sendMailReply({
+          job_mail_message_id: 90,
+          kind: MailReplyKindEnum.RECEIVED,
+          status: ApplicationStatusEnum.RESPONDED,
+          company: 'Northwind',
+          summary: 'Application received',
+          event_date: null,
+          vacancy_id: 7,
+          fitting_vacancy_ids: []
+        })
+      ).resolves.toBe(true);
+      expect(notifications.findVacancyNotice).toHaveBeenCalledWith(7);
+      expect(telegram.send).toHaveBeenCalledWith(expect.stringMatching(/^📨 Application received\n<b>Backend Developer<\/b>/));
+      expect(telegram.send.mock.calls[0]).toHaveLength(1);
+    });
+
+    it('sends the notice of a reply without an application, naming the fitting ones still there', async () => {
+      notifications.findVacancyNotice.mockResolvedValueOnce(NOTICE).mockResolvedValueOnce(undefined);
+
+      await subjectUnderTest.sendMailReply({
+        job_mail_message_id: 90,
+        kind: MailReplyKindEnum.REJECTED,
+        status: null,
+        company: 'Northwind',
+        summary: 'Rejected',
+        event_date: null,
+        vacancy_id: null,
+        fitting_vacancy_ids: [7, 8]
+      });
+
+      expect(notifications.findVacancyNotice.mock.calls).toEqual([[7], [8]]);
+      expect(telegram.send).toHaveBeenCalledWith(expect.stringContaining('No application found for it.\nApplications it may be about'));
+      expect(telegram.send).toHaveBeenCalledWith(expect.not.stringContaining('Status'));
+    });
+
+    it('sends the summary of reading the mailbox again', async () => {
+      await expect(subjectUnderTest.sendMailReplaySummary({ replies: 2, events: 1, unmatched: 1 })).resolves.toBe(true);
+      expect(telegram.send).toHaveBeenCalledWith(expect.stringMatching(/^📬 Mailbox read again/));
+    });
+
     it('sends nothing for a vacancy or source that is gone', async () => {
       notifications.findVacancyNotice.mockResolvedValue(undefined);
       notifications.findSourceNotice.mockResolvedValue(undefined);
@@ -329,6 +375,20 @@ describe('NotificationService (unit)', () => {
       await expect(subjectUnderTest.sendSourceBlocked(1)).resolves.toBe(false);
       await expect(subjectUnderTest.sendSourceCandidate(5)).resolves.toBe(false);
       await expect(subjectUnderTest.sendJobMailDisabled()).resolves.toBe(false);
+      await expect(subjectUnderTest.sendMailReplaySummary({ replies: 1, events: 1, unmatched: 0 })).resolves.toBe(false);
+      await expect(
+        subjectUnderTest.sendMailReply({
+          job_mail_message_id: 90,
+          kind: MailReplyKindEnum.RECEIVED,
+          status: null,
+          company: 'Northwind',
+          summary: 'Received',
+          event_date: null,
+          vacancy_id: 7,
+          fitting_vacancy_ids: []
+        })
+      ).resolves.toBe(false);
+      expect(notifications.findVacancyNotice).not.toHaveBeenCalled();
       await expect(subjectUnderTest.queuePending()).resolves.toBe(0);
       await expect(subjectUnderTest.syncActions(7)).resolves.toBe(0);
       expect(candidates.findOne).not.toHaveBeenCalled();

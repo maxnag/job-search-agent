@@ -17,12 +17,12 @@ import { NotifyConsumer } from './notify.consumer.js';
  * A notify job
  *
  * @param {JobNameEnum} name
- * @param {Record<string, number>} data
+ * @param {Record<string, unknown>} data
  *
- * @returns {Job<Record<string, number>, unknown, JobNameEnum>}
+ * @returns {Job<Record<string, unknown>, unknown, JobNameEnum>}
  */
-function job(name: JobNameEnum, data: Record<string, number> = {}): Job<Record<string, number>, unknown, JobNameEnum> {
-  return createMock<Job<Record<string, number>, unknown, JobNameEnum>>({ id: '1', name, data, attemptsMade: 1, opts: { attempts: 3 } });
+function job(name: JobNameEnum, data: Record<string, unknown> = {}): Job<Record<string, unknown>, unknown, JobNameEnum> {
+  return createMock<Job<Record<string, unknown>, unknown, JobNameEnum>>({ id: '1', name, data, attemptsMade: 1, opts: { attempts: 3 } });
 }
 
 /**
@@ -102,6 +102,24 @@ describe('NotifyConsumer (unit)', () => {
 
       await expect(subjectUnderTest.process(job(JobNameEnum.JOB_MAIL_DISABLED))).resolves.toBe(true);
       expect(notifications.sendJobMailDisabled).toHaveBeenCalledTimes(1);
+    });
+
+    it('sends the notice of a reply with the data of its job', async () => {
+      const reply = { job_mail_message_id: 90, kind: 'received', status: 'responded', company: 'Northwind', summary: 'Received' };
+
+      notifications.sendMailReply.mockResolvedValue(true);
+
+      await expect(subjectUnderTest.process(job(JobNameEnum.MAIL_REPLY, reply))).resolves.toBe(true);
+      expect(notifications.sendMailReply).toHaveBeenCalledWith(reply);
+    });
+
+    it('sends the summary of reading the mailbox again', async () => {
+      notifications.sendMailReplaySummary.mockResolvedValue(true);
+
+      await expect(subjectUnderTest.process(job(JobNameEnum.MAIL_REPLAY_SUMMARY, { replies: 2, events: 1, unmatched: 1 }))).resolves.toBe(
+        true
+      );
+      expect(notifications.sendMailReplaySummary).toHaveBeenCalledWith({ replies: 2, events: 1, unmatched: 1 });
     });
 
     it('sends a company board card', async () => {

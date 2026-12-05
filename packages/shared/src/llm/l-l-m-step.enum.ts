@@ -5,6 +5,7 @@ export enum LLMStepEnum {
   RESUME = 'resume',
   LISTING = 'listing',
   MAIL = 'mail',
+  MAIL_REPLY = 'mail_reply',
   EXTRACT = 'extract',
   NAVIGATION = 'navigation'
 }

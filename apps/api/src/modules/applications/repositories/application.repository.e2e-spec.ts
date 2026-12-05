@@ -2,11 +2,15 @@ import { Test, type TestingModule } from '@nestjs/testing';
 import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
-import { applicationEvents, applications, profiles, resumes, truncateTables, viewedRecords } from '@job-agent/db';
+import { applicationEvents, applications, jobMailMessages, profiles, resumes, truncateTables, viewedRecords } from '@job-agent/db';
 import {
   ApplicationChannelEnum,
+  ApplicationEventSourceEnum,
   ApplicationSortEnum,
   ApplicationStatusEnum,
+  JobMailKindEnum,
+  JobMailMessageStatusEnum,
+  JobMailProviderEnum,
   SortOrderEnum,
   VacancyMatchVerdictEnum,
   VacancyStageEnum,
@@ -164,6 +168,82 @@ describe('ApplicationRepository (e2e)', () => {
   });
 
   describe('createEvent', () => {
+    it('writes a status of the owner as from the web, unless told otherwise', async () => {
+      const { applicationId } = await applied();
+
+      await repository.createEvent({ applicationId, status: ApplicationStatusEnum.RESPONDED, at: '2026-11-21', note: null });
+
+      expect((await repository.findEvents(applicationId)).map(event => event.source as string)).toEqual(['web', 'web']);
+    });
+
+    it('writes one event at most per e-mail, with its source, and leaves the status of a second write alone', async () => {
+      const { applicationId } = await applied();
+      const [mail] = await database.db
+        .insert(jobMailMessages)
+        .values({
+          job_mail_message_key: '<reply-1@example.com>',
+          job_mail_message_provider: JobMailProviderEnum.IMAP,
+          job_mail_message_provider_id: '7:1',
+          job_mail_message_sender_domain: 'careers.example.com',
+          job_mail_message_received_at: new Date('2026-11-22T09:00:00Z'),
+          job_mail_message_kind: JobMailKindEnum.RECRUITER,
+          job_mail_message_status: JobMailMessageStatusEnum.PROCESSED,
+          application_id: applicationId
+        })
+        .returning();
+      const jobMailMessageId = mail?.job_mail_message_id ?? 0;
+      const event = {
+        applicationId,
+        status: ApplicationStatusEnum.RESPONDED,
+        at: '2026-11-22',
+        note: 'Application received',
+        source: ApplicationEventSourceEnum.MAIL,
+        jobMailMessageId
+      };
+
+      await expect(repository.createEvent(event)).resolves.toBe(true);
+      await expect(repository.createEvent({ ...event, status: ApplicationStatusEnum.OFFER, at: '2026-11-23' })).resolves.toBe(true);
+
+      expect(await repository.findEvents(applicationId)).toEqual([
+        expect.objectContaining({ status: 'applied', source: 'web' }),
+        expect.objectContaining({ status: 'responded', at: '2026-11-22', note: 'Application received', source: 'mail' })
+      ]);
+      await expect(repository.findOne(applicationId)).resolves.toMatchObject({ status: 'responded', statusAt: '2026-11-22' });
+    });
+
+    it('keeps the event when its e-mail row is deleted', async () => {
+      const { applicationId } = await applied();
+      const [mail] = await database.db
+        .insert(jobMailMessages)
+        .values({
+          job_mail_message_key: '<reply-2@example.com>',
+          job_mail_message_provider: JobMailProviderEnum.IMAP,
+          job_mail_message_provider_id: '7:2',
+          job_mail_message_sender_domain: 'careers.example.com',
+          job_mail_message_received_at: new Date('2026-11-22T09:00:00Z'),
+          job_mail_message_kind: JobMailKindEnum.RECRUITER,
+          job_mail_message_status: JobMailMessageStatusEnum.PROCESSED
+        })
+        .returning();
+
+      await repository.createEvent({
+        applicationId,
+        status: ApplicationStatusEnum.REJECTED,
+        at: '2026-11-22',
+        note: null,
+        source: ApplicationEventSourceEnum.MAIL,
+        jobMailMessageId: mail?.job_mail_message_id
+      });
+      await database.db.delete(jobMailMessages);
+
+      const [stored] = await database.db
+        .select({ jobMailMessageId: applicationEvents.job_mail_message_id, source: applicationEvents.application_event_source })
+        .from(applicationEvents)
+        .where(eq(applicationEvents.application_event_status, ApplicationStatusEnum.REJECTED));
+
+      expect(stored).toEqual({ jobMailMessageId: null, source: 'mail' });
+    });
+
     it('makes the latest status by day the current one', async () => {
       const { applicationId } = await applied();
 

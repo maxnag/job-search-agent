@@ -4,7 +4,7 @@ import { Test, type TestingModule } from '@nestjs/testing';
 import type { Queue } from 'bullmq';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { JobNameEnum, QueueNameEnum } from '@job-agent/shared';
+import { ApplicationStatusEnum, JobNameEnum, MailReplyKindEnum, QueueNameEnum } from '@job-agent/shared';
 
 import { VacancyRepository } from '../repositories/vacancy.repository.js';
 import { PipelineEventsService } from './pipeline-events.service.js';
@@ -126,6 +126,29 @@ describe('PipelineEventsService (unit)', () => {
     await subjectUnderTest.jobMailDisabled();
 
     expect(notifyQueue.add).toHaveBeenCalledWith(JobNameEnum.JOB_MAIL_DISABLED, {});
+  });
+
+  it('tells what a reply said, once per e-mail', async () => {
+    const reply = {
+      job_mail_message_id: 90,
+      kind: MailReplyKindEnum.RECEIVED,
+      status: ApplicationStatusEnum.RESPONDED,
+      company: 'Northwind',
+      summary: 'Application received',
+      event_date: null,
+      vacancy_id: 7,
+      fitting_vacancy_ids: []
+    };
+
+    await subjectUnderTest.mailReplied(reply);
+
+    expect(notifyQueue.add).toHaveBeenCalledWith('mail-reply', reply, { deduplication: { id: 'mail-reply:90' } });
+  });
+
+  it('tells in one message what reading the mailbox again found', async () => {
+    await subjectUnderTest.mailReplayed({ replies: 16, events: 15, unmatched: 1 });
+
+    expect(notifyQueue.add).toHaveBeenCalledWith('mail-replay-summary', { replies: 16, events: 15, unmatched: 1 });
   });
 
   it('offers a company board the discovery found', async () => {

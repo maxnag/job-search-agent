@@ -1,8 +1,9 @@
 import { type DeepMocked, createMock } from '@golevelup/ts-vitest';
+import { Logger } from '@nestjs/common';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { ApplicationChannelEnum, VacancyMatchVerdictEnum } from '@job-agent/shared';
+import { ApplicationChannelEnum, ApplicationEventSourceEnum, ApplicationStatusEnum, VacancyMatchVerdictEnum } from '@job-agent/shared';
 
 import type { IFittingResume } from '../interfaces/application-resume.interface.js';
 import { ApplicationRepository } from '../repositories/application.repository.js';
@@ -40,6 +41,7 @@ describe('ApplicationService (unit)', () => {
 
   afterEach(async () => {
     vi.useRealTimers();
+    vi.restoreAllMocks();
     await moduleFixture.close();
   });
 
@@ -100,5 +102,36 @@ describe('ApplicationService (unit)', () => {
     repository.create.mockRejectedValue(new Error('APPLICATION_NOT_FOUND'));
 
     await expect(subjectUnderTest.open(7)).rejects.toThrow('APPLICATION_NOT_FOUND');
+  });
+
+  describe('addEvent', () => {
+    it('writes the status through the repository and logs who wrote it', async () => {
+      const log = vi.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
+      const event = {
+        applicationId: 12,
+        status: ApplicationStatusEnum.INTERVIEW,
+        at: '2026-12-03',
+        note: 'Invited to a call',
+        source: ApplicationEventSourceEnum.MAIL,
+        jobMailMessageId: 90
+      };
+
+      repository.createEvent.mockResolvedValue(true);
+
+      await expect(subjectUnderTest.addEvent(event)).resolves.toBe(true);
+      expect(repository.createEvent).toHaveBeenCalledWith(event);
+      expect(log).toHaveBeenCalledWith({ message: 'Application status', applicationId: 12, status: 'interview', source: 'mail' });
+    });
+
+    it('answers false and logs nothing for an application that does not exist', async () => {
+      const log = vi.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
+
+      repository.createEvent.mockResolvedValue(false);
+
+      await expect(
+        subjectUnderTest.addEvent({ applicationId: 99, status: ApplicationStatusEnum.REJECTED, at: '2026-12-03', note: null })
+      ).resolves.toBe(false);
+      expect(log).not.toHaveBeenCalled();
+    });
   });
 });

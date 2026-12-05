@@ -1,7 +1,7 @@
 import { screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { ApplicationChannelEnum, ApplicationStatusEnum, VacancyStageEnum } from '@job-agent/shared';
+import { ApplicationChannelEnum, ApplicationEventSourceEnum, ApplicationStatusEnum, VacancyStageEnum } from '@job-agent/shared';
 
 import { ButtonLink } from '@/components/button-link';
 import { applicationsAPI } from '@/server/api/applications.a-p-i';
@@ -32,7 +32,9 @@ const CARD: ApplicationCardType = {
     applyURL: 'https://boards.example.com/northwind/7'
   },
   resume: { resumeId: 5, profile: 'developer', fileName: 'cv.pdf' },
-  events: [{ applicationEventId: 1, status: ApplicationStatusEnum.APPLIED, at: '2026-11-20', note: null }]
+  events: [
+    { applicationEventId: 1, status: ApplicationStatusEnum.APPLIED, at: '2026-11-20', note: null, source: ApplicationEventSourceEnum.WEB }
+  ]
 };
 
 /**

@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 
+import { ApplicationsModule } from '../applications/applications.module.js';
 import { LLMModule } from '../llm/l-l-m.module.js';
 import { SearchModule } from '../search/search.module.js';
 import { VacanciesModule } from '../vacancies/vacancies.module.js';
@@ -9,13 +10,16 @@ import { JobMailMessageRepository } from './repositories/job-mail-message.reposi
 import { JobMailProviderRegistry } from './services/job-mail-provider.registry.js';
 import { JobMailReadOrchestrator } from './services/job-mail-read.orchestrator.js';
 import { JobMailTriageService } from './services/job-mail-triage.service.js';
+import { MailReplyOrchestrator } from './services/mail-reply.orchestrator.js';
+import { MailReplyService } from './services/mail-reply.service.js';
 
 /**
- * Job alerts from the mailbox: the adapter of `JOB_MAIL_PROVIDER` reads it, the LLM tells the kind of each e-mail by
- * its headers, the links of a job alert become vacancies like the links of a listing — no worker, so a command can use it
+ * Job alerts and replies from the mailbox: the adapter of `JOB_MAIL_PROVIDER` reads it, the LLM tells the kind of each
+ * e-mail by its headers, the links of a job alert become vacancies like the links of a listing, a reply about an
+ * application writes its status — no worker, so a command can use it
  */
 @Module({
-  imports: [LLMModule, SearchModule, VacanciesModule],
+  imports: [ApplicationsModule, LLMModule, SearchModule, VacanciesModule],
   providers: [
     IMAPJobMailProvider,
     {
@@ -25,6 +29,8 @@ import { JobMailTriageService } from './services/job-mail-triage.service.js';
     },
     JobMailMessageRepository,
     JobMailTriageService,
+    MailReplyService,
+    MailReplyOrchestrator,
     JobMailReadOrchestrator
   ],
   exports: [JobMailReadOrchestrator]

@@ -3,7 +3,9 @@ import { simpleParser } from 'mailparser';
 
 import { JobMailProviderEnum } from '@job-agent/shared';
 
+import { JobMailArchiveEnum } from '../enums/job-mail-archive.enum.js';
 import { jobMailMessageKey } from '../helpers/job-mail-address.helper.js';
+import type { IIMAPJobMailboxOptions } from '../interfaces/i-m-a-p-job-mailbox-options.interface.js';
 import type { IJobMailHeaders, IJobMailMessage } from '../interfaces/job-mail-message.interface.js';
 import type { IJobMailbox } from '../interfaces/job-mail-provider.interface.js';
 
@@ -22,8 +24,23 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const PROVIDER_ID_SEPARATOR = ':';
 
 /**
- * A mailbox folder opened by `EXAMINE` over IMAP. Read only by construction: the folder is never `SELECT`ed, every
- * header and body is fetched by `BODY.PEEK` (no `\Seen` flag), and no command that changes the mailbox exists here
+ * Capability of the server to move an e-mail in one command
+ *
+ * @type {string}
+ */
+const MOVE_CAPABILITY = 'MOVE';
+
+/**
+ * Flag of an e-mail the owner has seen
+ *
+ * @type {string}
+ */
+const SEEN_FLAG = String.raw`\Seen`;
+
+/**
+ * A mailbox folder over IMAP. Every header and body is fetched by `BODY.PEEK`, so reading never marks an e-mail as
+ * read. The one command that changes the mailbox is `archive`: the `\Seen` flag, then `MOVE` to the done folder — only
+ * on a folder opened by `SELECT`; one opened by `EXAMINE` refuses it. Nothing is ever deleted, sent or flagged otherwise
  */
 export class IMAPJobMailbox implements IJobMailbox {
   /**
@@ -34,12 +51,14 @@ export class IMAPJobMailbox implements IJobMailbox {
   private closed = false;
 
   /**
-   * @param {ImapFlow} client Connected client with the folder opened read-only
+   * @param {ImapFlow} client Connected client with the folder opened
    * @param {bigint} uidValidity `UIDVALIDITY` of the folder — a UID means the same e-mail only under it
+   * @param {IIMAPJobMailboxOptions} options
    */
   constructor(
     private readonly client: ImapFlow,
-    private readonly uidValidity: bigint
+    private readonly uidValidity: bigint,
+    private readonly options: IIMAPJobMailboxOptions
   ) {}
 
   /**
@@ -89,6 +108,53 @@ export class IMAPJobMailbox implements IJobMailbox {
   }
 
   /**
+   * Mark a handled e-mail as read and move it to the done folder; without a done folder, or on a server without `MOVE`,
+   * it is only marked — never copied and deleted
+   *
+   * @param {IJobMailHeaders} headers
+   *
+   * @throws {Error} `JOB_MAIL_READ_ONLY` if the folder was opened read-only
+   * @throws {Error} `JOB_MAIL_MESSAGE_GONE` if the e-mail is not of this folder under its current `UIDVALIDITY`
+   * @throws {Error} `JOB_MAIL_ARCHIVE_FAILED` if the server refused the flag or the move
+   *
+   * @returns {Promise<JobMailArchiveEnum>}
+   */
+  async archive(headers: IJobMailHeaders): Promise<JobMailArchiveEnum> {
+    if (!this.options.writable) {
+      throw new Error('JOB_MAIL_READ_ONLY: the folder was opened for reading only');
+    }
+
+    const uid = this.uid(headers);
+
+    try {
+      await this.client.messageFlagsAdd(uid, [SEEN_FLAG], { uid: true });
+
+      if (!this.options.doneMailbox || !this.client.capabilities.has(MOVE_CAPABILITY)) {
+        return this.options.doneMailbox ? JobMailArchiveEnum.SEEN_NO_MOVE : JobMailArchiveEnum.SEEN;
+      }
+
+      const moved = await this.client.messageMove(uid, this.options.doneMailbox, { uid: true });
+
+      if (!moved) {
+        throw new Error('the server did not move it');
+      }
+
+      return JobMailArchiveEnum.MOVED;
+    } catch (error) {
+      throw new Error(`JOB_MAIL_ARCHIVE_FAILED: ${(error as Error).message}`, { cause: error });
+    }
+  }
+
+  /**
+   * Paths of every folder of the account, as the server names them
+   *
+   * @returns {Promise<string[]>}
+   */
+  async listFolders(): Promise<string[]> {
+    return (await this.client.list()).map(folder => folder.path);
+  }
+
+  /**
    * Close the connection; safe to call twice
    *
    * @returns {Promise<void>}
@@ -105,6 +171,25 @@ export class IMAPJobMailbox implements IJobMailbox {
     } catch {
       this.client.close();
     }
+  }
+
+  /**
+   * UID of an e-mail this folder listed under its current `UIDVALIDITY`
+   *
+   * @param {IJobMailHeaders} headers
+   *
+   * @throws {Error} `JOB_MAIL_MESSAGE_GONE` if the id was issued under another `UIDVALIDITY`
+   *
+   * @returns {string}
+   */
+  private uid(headers: IJobMailHeaders): string {
+    const [validity, uid] = headers.providerId.split(PROVIDER_ID_SEPARATOR);
+
+    if (validity !== String(this.uidValidity) || !uid) {
+      throw new Error(`JOB_MAIL_MESSAGE_GONE: ${headers.providerId}`);
+    }
+
+    return uid;
   }
 
   /**

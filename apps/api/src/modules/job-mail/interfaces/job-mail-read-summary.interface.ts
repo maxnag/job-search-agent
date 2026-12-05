@@ -17,7 +17,7 @@ export interface IJobMailReadSummary {
   readonly mails: number;
 
   /**
-   * E-mails not read before
+   * E-mails read now: not read before, or read again by a replay
    *
    * @var {number}
    */
@@ -57,4 +57,59 @@ export interface IJobMailReadSummary {
    * @var {number}
    */
   readonly queued: number;
+
+  /**
+   * Replies about applications read
+   *
+   * @var {number}
+   */
+  readonly replies: number;
+
+  /**
+   * Replies whose application was found
+   *
+   * @var {number}
+   */
+  readonly matched: number;
+
+  /**
+   * Statuses written into applications
+   *
+   * @var {number}
+   */
+  readonly statuses: number;
+
+  /**
+   * Handled e-mails marked as read, moved to the done folder when one is set
+   *
+   * @var {number}
+   */
+  readonly archived: number;
+}
+
+/**
+ * Which e-mails one reading takes
+ */
+export interface IJobMailReadOptions {
+  /**
+   * Width of the window in hours, `JOB_MAIL_LOOKBACK_HOURS` by default
+   *
+   * @var {number | undefined}
+   */
+  readonly hours?: number;
+
+  /**
+   * Start of the window instead of the hours
+   *
+   * @var {Date | undefined}
+   */
+  readonly since?: Date;
+
+  /**
+   * Read again every e-mail of the window not handled yet, past `JOB_MAIL_MAX_MESSAGES`; the handled job alerts still
+   * in the folder are archived, and the owner gets one summary instead of a message per reply
+   *
+   * @var {boolean | undefined}
+   */
+  readonly replay?: boolean;
 }
