@@ -147,6 +147,19 @@ describe('ListingExtractionService (unit)', () => {
     expect(positions[0]?.company).toBe('Contoso');
   });
 
+  it('leaves out a position without a company when there is no company to take for it', async () => {
+    llm.generateBySchema.mockResolvedValue({
+      data: {
+        positions: [listed({ link: 0 }), listed({ link: 1, title: 'QA Engineer', company: 'Contoso' }), listed({ link: 2, company: '  ' })]
+      },
+      model: 'm'
+    });
+
+    const { positions } = await subjectUnderTest.classify(LISTING.url, LISTING.candidates, undefined, false);
+
+    expect(positions.map(position => [position.title, position.company])).toEqual([['QA Engineer', 'Contoso']]);
+  });
+
   it('ignores a number the page does not have and a link named twice', async () => {
     llm.generateBySchema.mockResolvedValue({
       data: {

@@ -558,6 +558,10 @@ body of a `recruiter` e-mail is fetched and sent to the LLM; the folder is opene
 `EXAMINE` for a dry run. The one change the adapter makes is `archive`: the `\Seen` flag on a handled job alert or reply,
 then `MOVE` to `JOB_MAIL_IMAP_DONE_MAILBOX`. Nothing is deleted, sent or flagged otherwise; `other` stays as it was
 
+**Amendment (2026-12-05) — LinkedIn and Glassdoor:** the description of such a vacancy is no longer looked up on the
+company's ATS board; the vacancy comes as a card without a description (ADR-032). The cards of a LinkedIn alert are read
+from its plain text by code, and the sender of an alert is never taken as the company of its positions
+
 ## ADR-023: MCP servers are entry points of the API; reads plus one write
 
 **Status:** Accepted
@@ -936,3 +940,37 @@ was lost. The handled e-mails stayed unread in the inbox, and the owner could no
 - (+) A reply the code cannot tie is still shown, with the applications it may be about
 - (−) The body of a reply reaches a cloud LLM when `LLM_PROVIDER` is `anthropic`
 - (−) The mailbox is written: an e-mail the triage misreads as a job alert or a reply is moved out of the inbox
+
+## ADR-032: A vacancy whose page is never read comes as a card without a description
+
+**Status:** Accepted
+
+**Context:** a LinkedIn or Glassdoor vacancy is never opened (ADR-003). ADR-022 looked its description up on the
+company's ATS board — a Brave query per board site, the boards read, the same title in the same country taken — and
+until it was found the vacancy waited `listed` without a card, searched again after a week, at most three times. A
+check of the 43 LinkedIn vacancies waiting so found the company on none of Comeet, Greenhouse or Lever for 33, a board
+that did not answer for 4, a board without the position for 2; looser matching of names and titles would have found 3
+more. About one description in ten, at 3–4 paid queries per vacancy and search, and the owner never heard of the rest.
+The alert itself names the title, the company and the place: the LLM read them from a link whose text ran them
+together, and kept the company in the title now and then, or took the sender for the company.
+
+**Decision:**
+- **The cards of a LinkedIn alert are read by code** from its plain text: blocks between lines of dashes, the title,
+  the company and the place on the first lines, `View job: <url>` below. The LLM still gives the country, city, work
+  mode, role family and level from them, but the title and the company stay as the alert writes them. A block off the
+  format sends the whole e-mail the way of its HTML body, with a warning; the sender is never the company of a position
+- **A vacancy whose page is never read gets a card, once:** `listed` with its reason, it is handed to the `notify`
+  queue (`vacancy-unread`) and sent when it has no message yet and still no description — title, company, place, the
+  link, the buttons *Interested / Skip / Applied*. It has no verdict: there is nothing to match against the resume. The
+  screening by place, role, level and excluded companies has already run on the listing
+- **No web search for a description:** the Brave client serves only discovery (ADR-021). A vacancy whose company board
+  is a source joins the vacancy of that board through dedup, when its title and company are as the alert writes them
+
+**Consequences:**
+- (+) The owner sees every LinkedIn vacancy that passed the screening, at no search cost
+- (+) Titles and companies of LinkedIn alerts are exact, so dedup with career pages works
+- (−) Such a card carries no skills, years or Hebrew requirement: the owner opens the link to judge it
+- (−) A change of the LinkedIn plain-text format falls back to the LLM reading the HTML until the code is fixed
+
+Rejected: a better lookup on ATS boards (company names without suffixes, titles compared as word sets, boards sorted
+by name) — it would have found 3 more descriptions of 43 at the same cost per search.

@@ -10,13 +10,13 @@ import { ATSClientRegistry } from '../../ats/services/a-t-s-client.registry.js';
 import { CrawlErrorCodeEnum } from '../../crawler/enums/crawl-error-code.enum.js';
 import { CrawlError } from '../../crawler/errors/crawl.error.js';
 import { CrawlerService } from '../../crawler/services/crawler.service.js';
-import { CompanyPostingService } from '../../discovery/services/company-posting.service.js';
 import { isNoFetchURL } from '../../job-mail/helpers/job-mail-link.helper.js';
 import type { ISchemaResult } from '../../llm/interfaces/l-l-m-client.interface.js';
 import { toStoredVacancyData } from '../../matching/helpers/vacancy-data.helper.js';
 import { VacancyMatchingService } from '../../matching/services/vacancy-matching.service.js';
 import type { SourceRowType } from '../../search/interfaces/source-row.interface.js';
 import { SourceRepository } from '../../search/repositories/source.repository.js';
+import { UNREAD_VACANCY_REASON } from '../../vacancies/constants/vacancy-skip-reason.constants.js';
 import type { IExtractionOrigin } from '../../vacancies/interfaces/extraction-origin.interface.js';
 import type { VacancyRowType } from '../../vacancies/interfaces/vacancy-row.interface.js';
 import { VacancyRepository } from '../../vacancies/repositories/vacancy.repository.js';
@@ -66,25 +66,11 @@ const PRIVATE_ADDRESS_SKIP_REASON = 'the vacancy link leads to a private network
 const SITE_REFUSED_SKIP_REASON = 'the site of the vacancy refused the crawler (403, 429 or a challenge)';
 
 /**
- * Reason a vacancy of a site the crawler never opens waits with: its company board has not shown it yet
- *
- * @type {string}
- */
-const NO_TEXT_REASON = 'no description yet: the vacancy is not on a board of its company (Comeet, Greenhouse, Lever)';
-
-/**
  * What a read that gave no text of the vacancy page counts as
  *
  * @type {string}
  */
 const NO_TEXT_FAILURE = 'the page gave no text';
-
-/**
- * Milliseconds in a day
- *
- * @type {number}
- */
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
  * Crawl refusals that drop a vacancy for good, with the reason the report shows
@@ -98,8 +84,8 @@ const SKIPPING_ERRORS: ReadonlyMap<CrawlErrorCodeEnum, string> = new Map([
 
 /**
  * Extracts a vacancy from its page: fetched politely in the mode of its source (a vacancy of an `ats` source from its
- * posting on the board; a vacancy of a site the crawler never opens — LinkedIn, Glassdoor — from the same position
- * found on a board of its company, or not at all), reduced to text, hashed — the same
+ * posting on the board; a vacancy of a site the crawler never opens — LinkedIn, Glassdoor — from its description
+ * link when it has one, otherwise not at all and the owner gets its card), reduced to text, hashed — the same
  * text costs no LLM call — extracted, normalized onto the skill dictionary, stored and matched against every
  * profile; new `fit` and `almost` verdicts are handed to the notifications. A page that is gone or says
  * the position is closed the vacancy. A link of another source to a position on a Comeet, Greenhouse or Lever
@@ -118,7 +104,6 @@ export class VacancyExtractionOrchestrator {
 
   /**
    * @param {CrawlerService} crawlerService
-   * @param {CompanyPostingService} companyPostingService
    * @param {ATSClientRegistry} atsClientRegistry
    * @param {VacancyExtractionService} vacancyExtractionService
    * @param {VacancyMatchingService} vacancyMatchingService
@@ -129,7 +114,6 @@ export class VacancyExtractionOrchestrator {
    */
   constructor(
     private readonly crawlerService: CrawlerService,
-    private readonly companyPostingService: CompanyPostingService,
     private readonly atsClientRegistry: ATSClientRegistry,
     private readonly vacancyExtractionService: VacancyExtractionService,
     private readonly vacancyMatchingService: VacancyMatchingService,
@@ -210,48 +194,22 @@ export class VacancyExtractionOrchestrator {
   }
 
   /**
-   * The vacancy ready to be read. A vacancy of a site the crawler never opens is read from the same position on a board
-   * of its company: looked up once, then again after `JOB_MAIL_TEXT_RECHECK_DAYS`, at most `JOB_MAIL_TEXT_MAX_SEARCHES`
-   * times; until it is found the vacancy waits as `listed` with the reason, and no card is sent
+   * The vacancy ready to be read. A vacancy of a site the crawler never opens has nothing to read: it waits as `listed`
+   * with the reason, and the owner gets its card with what its listing said
    *
    * @param {VacancyRowType} vacancy
    *
-   * @throws {Error} `BRAVE_SEARCH_*` from the web search — retried, except a refused key
-   *
-   * @returns {Promise<VacancyRowType | undefined>} Undefined when there is nothing to read yet
+   * @returns {Promise<VacancyRowType | undefined>} Undefined when there is nothing to read
    */
   private async withText(vacancy: VacancyRowType): Promise<VacancyRowType | undefined> {
     if (vacancy.vacancy_text_url || !isNoFetchURL(vacancy.vacancy_url)) {
       return vacancy;
     }
 
-    const now = new Date();
-    const dueAfter = now.getTime() - this.configService.get('JOB_MAIL_TEXT_RECHECK_DAYS', { infer: true }) * DAY_MS;
-    const isDue =
-      vacancy.vacancy_text_searches < this.configService.get('JOB_MAIL_TEXT_MAX_SEARCHES', { infer: true }) &&
-      (!vacancy.vacancy_text_searched_at || vacancy.vacancy_text_searched_at.getTime() < dueAfter);
+    await this.vacancyRepository.update(vacancy.vacancy_id, { vacancy_skip_reason: UNREAD_VACANCY_REASON });
+    await this.pipelineEventsService.vacancyUnread(vacancy.vacancy_id);
 
-    if (!isDue || !this.companyPostingService.isEnabled()) {
-      await this.vacancyRepository.update(vacancy.vacancy_id, { vacancy_skip_reason: NO_TEXT_REASON });
-
-      return undefined;
-    }
-
-    const posting = await this.companyPostingService.find(vacancy);
-    const searched = { vacancy_text_searched_at: now, vacancy_text_searches: vacancy.vacancy_text_searches + 1 };
-
-    if (!posting) {
-      await this.vacancyRepository.update(vacancy.vacancy_id, { ...searched, vacancy_skip_reason: NO_TEXT_REASON });
-      this.logger.debug({ message: 'Company posting not found', vacancyId: vacancy.vacancy_id, searches: searched.vacancy_text_searches });
-
-      return undefined;
-    }
-
-    const found = { ...searched, vacancy_text_url: posting.url, vacancy_external_id: posting.externalId, vacancy_skip_reason: null };
-
-    await this.vacancyRepository.update(vacancy.vacancy_id, found);
-
-    return { ...vacancy, ...found };
+    return undefined;
   }
 
   /**
@@ -313,8 +271,8 @@ export class VacancyExtractionOrchestrator {
   }
 
   /**
-   * The HTML of a vacancy: the posting from a board — of an `ats` source, the company board a vacancy of a site the
-   * crawler never opens was found on, or the board a link of another source leads to —, the page fetched in the mode
+   * The HTML of a vacancy: the posting from a board — of an `ats` source, the description link of a vacancy of a site
+   * the crawler never opens, or the board a link of another source leads to —, the page fetched in the mode
    * of the source otherwise; a job mail source reads its vacancy pages as plain HTML. A description link that is not
    * a position of a known board is read as a page
    *

@@ -1,11 +1,12 @@
 import { Injectable } from '@nestjs/common';
-import { and, asc, desc, eq, inArray, isNull, lte, sql } from 'drizzle-orm';
+import { type SQL, and, asc, desc, eq, inArray, isNull, lte, notExists, sql } from 'drizzle-orm';
 
 import { resumes, sources, vacancies, vacancyActions, vacancyMatches, vacancyMessages } from '@job-agent/db';
 import { type VacancyActionKindEnum, VacancyMatchVerdictEnum, VacancyStageEnum } from '@job-agent/shared';
 
 import { DatabaseService } from '../../database/services/database.service.js';
 import type { IMatchReason } from '../../matching/interfaces/match-reason.interface.js';
+import { UNREAD_VACANCY_REASON } from '../../vacancies/constants/vacancy-skip-reason.constants.js';
 import type { IVacancyActionSync } from '../interfaces/vacancy-action-sync.interface.js';
 import type { IMatchCard, ISourceNotice, IVacancyNotice } from '../interfaces/vacancy-notice.interface.js';
 
@@ -112,6 +113,38 @@ export class NotificationRepository {
       .orderBy(vacancyMatches.vacancy_match_id);
 
     return rows.map(row => row.vacancyMatchId);
+  }
+
+  /**
+   * A vacancy whose page is never read, still waiting without a description and with no message sent about it yet
+   *
+   * @param {number} vacancyId
+   *
+   * @returns {Promise<IVacancyNotice | undefined>}
+   */
+  async findUnreadCard(vacancyId: number): Promise<IVacancyNotice | undefined> {
+    const [row] = await this.databaseService.db
+      .select(VACANCY_COLUMNS)
+      .from(vacancies)
+      .where(and(eq(vacancies.vacancy_id, vacancyId), this.isUnreadDue()))
+      .limit(1);
+
+    return row ? { ...row, verdict: null, reasons: [] } : undefined;
+  }
+
+  /**
+   * Vacancies whose page is never read, waiting without a description, with no message sent about them yet
+   *
+   * @returns {Promise<number[]>}
+   */
+  async findPendingUnreadIds(): Promise<number[]> {
+    const rows = await this.databaseService.db
+      .select({ vacancyId: vacancies.vacancy_id })
+      .from(vacancies)
+      .where(this.isUnreadDue())
+      .orderBy(vacancies.vacancy_id);
+
+    return rows.map(row => row.vacancyId);
   }
 
   /**
@@ -270,5 +303,25 @@ export class NotificationRepository {
           isNull(vacancyActions.vacancy_action_synced_at)
         )
       );
+  }
+
+  /**
+   * Condition of a vacancy due for the card without a description: `listed`, no description found, the reason of a
+   * page never read, and no message about it yet
+   *
+   * @returns {SQL | undefined}
+   */
+  private isUnreadDue(): SQL | undefined {
+    return and(
+      eq(vacancies.vacancy_stage, VacancyStageEnum.LISTED),
+      isNull(vacancies.vacancy_text_url),
+      eq(vacancies.vacancy_skip_reason, UNREAD_VACANCY_REASON),
+      notExists(
+        this.databaseService.db
+          .select({ vacancyMessageId: vacancyMessages.vacancy_message_id })
+          .from(vacancyMessages)
+          .where(eq(vacancyMessages.vacancy_id, vacancies.vacancy_id))
+      )
+    );
   }
 }

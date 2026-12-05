@@ -119,6 +119,8 @@ export class NotifyConsumer extends QueueWorkerHost {
     switch (job.name) {
       case JobNameEnum.VACANCY_MATCHED:
         return this.notificationService.sendMatch(data.vacancy_match_id ?? 0);
+      case JobNameEnum.VACANCY_UNREAD:
+        return this.notificationService.sendUnread(data.vacancy_id ?? 0);
       case JobNameEnum.VACANCY_CLOSED:
         return this.notificationService.sendClosed(data.vacancy_id ?? 0);
       case JobNameEnum.VACANCY_CHANGED:

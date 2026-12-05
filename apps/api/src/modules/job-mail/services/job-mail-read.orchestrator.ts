@@ -15,13 +15,14 @@ import type { SourceRowType } from '../../search/interfaces/source-row.interface
 import { SourceRepository } from '../../search/repositories/source.repository.js';
 import { ListingExtractionService } from '../../search/services/listing-extraction.service.js';
 import { ProfilePreferencesService } from '../../search/services/profile-preferences.service.js';
-import { VACANCY_FIELD_LIMITS, clipText } from '../../vacancies/helpers/vacancy-fields.helper.js';
 import { vacancyDedupKey } from '../../vacancies/helpers/vacancy-key.helper.js';
 import { VacancyRepository } from '../../vacancies/repositories/vacancy.repository.js';
 import { PipelineEventsService } from '../../vacancies/services/pipeline-events.service.js';
 import { JobMailArchiveEnum } from '../enums/job-mail-archive.enum.js';
+import { jobAlertCandidate, jobAlertCards, withCardNames } from '../helpers/job-alert-text.helper.js';
 import { senderDomain } from '../helpers/job-mail-address.helper.js';
 import { jobMailLinks } from '../helpers/job-mail-link.helper.js';
+import type { IJobAlertCard } from '../interfaces/job-alert-card.interface.js';
 import type { IJobMailKnown } from '../interfaces/job-mail-known.interface.js';
 import type { JobMailMessageInsertType } from '../interfaces/job-mail-message-row.interface.js';
 import type { IJobMailHeaders, IJobMailMessage } from '../interfaces/job-mail-message.interface.js';
@@ -40,13 +41,6 @@ import { MailReplyOrchestrator } from './mail-reply.orchestrator.js';
  * @type {number}
  */
 const HOUR_MS = 60 * 60 * 1000;
-
-/**
- * Milliseconds in a day
- *
- * @type {number}
- */
-const DAY_MS = 24 * HOUR_MS;
 
 /**
  * Base the links of an e-mail are resolved against — an e-mail has no address of its own, so only absolute links count
@@ -68,6 +62,25 @@ const SOURCE_URL_PREFIX = 'mailto:@';
  * @type {string}
  */
 const UNKNOWN_DOMAIN = 'unknown';
+
+/**
+ * The links of a job alert the LLM classifies, and the cards of its plain text they were built from
+ */
+interface IAlertLinks {
+  /**
+   * Links to classify
+   *
+   * @var {ILinkCandidate[]}
+   */
+  readonly candidates: ILinkCandidate[];
+
+  /**
+   * Cards of the plain text; undefined when the links come from the HTML body
+   *
+   * @var {ReadonlyArray<IJobAlertCard> | undefined}
+   */
+  readonly cards: readonly IJobAlertCard[] | undefined;
+}
 
 /**
  * A job alert with the source of its sender domain
@@ -247,7 +260,6 @@ export class JobMailReadOrchestrator {
         archived += await this.archiveHandledAlerts(jobMailbox, headers, known);
       }
 
-      const rechecked = await this.queueTextSearches();
       const summary: IJobMailReadSummary = {
         since,
         mails: headers.length,
@@ -258,7 +270,7 @@ export class JobMailReadOrchestrator {
           outcomes.filter(outcome => !outcome.processed).length,
         positions: results.reduce((sum, result) => sum + (result.row.job_mail_message_positions ?? 0), 0),
         created: results.reduce((sum, result) => sum + (result.row.job_mail_message_created ?? 0), 0),
-        queued: results.reduce((sum, result) => sum + result.queued, 0) + rechecked,
+        queued: results.reduce((sum, result) => sum + result.queued, 0),
         replies: outcomes.filter(outcome => outcome.processed).length,
         matched: outcomes.filter(outcome => outcome.matched).length,
         statuses: outcomes.filter(outcome => outcome.status !== null).length,
@@ -304,7 +316,8 @@ export class JobMailReadOrchestrator {
 
       for (const [index, jobMail] of headers.entries()) {
         const kind = kinds[index] ?? JobMailKindEnum.JOB_ALERT;
-        const links = kind === JobMailKindEnum.JOB_ALERT ? jobMailLinks(this.links(await jobMailbox.fetchMessage(jobMail))) : [];
+        const links =
+          kind === JobMailKindEnum.JOB_ALERT ? this.alertLinks(await jobMailbox.fetchMessage(jobMail), jobMail.providerId).candidates : [];
         const reply = kind === JobMailKindEnum.RECRUITER ? await this.mailReplyOrchestrator.preview(jobMailbox, jobMail) : null;
 
         messages.push({ headers: jobMail, kind, links, reply });
@@ -532,12 +545,12 @@ export class JobMailReadOrchestrator {
     profiles: readonly IProfilePreferencesEntry[]
   ): Promise<IAlertResult> {
     const message = await jobMailbox.fetchMessage(alert.headers);
-    const candidates = jobMailLinks(this.links(message));
-    const company = clipText(alert.headers.senderName ?? alert.source.source_name, VACANCY_FIELD_LIMITS.company);
-    const listed =
+    const { candidates, cards } = this.alertLinks(message, alert.headers.providerId);
+    const classified =
       candidates.length > 0
-        ? (await this.listingExtractionService.classify(alert.source.source_url, candidates, company, false)).positions
+        ? (await this.listingExtractionService.classify(alert.source.source_url, candidates, undefined, false)).positions
         : [];
+    const listed = cards ? withCardNames(classified, cards) : classified;
     const positions = listed.map(position => ({ ...position, skipReason: listingSkipReason(position, profiles) }));
     const known = await this.vacancyRepository.findKnown(
       positions.map(position => position.url),
@@ -606,23 +619,6 @@ export class JobMailReadOrchestrator {
   }
 
   /**
-   * Queue again the vacancies whose description was not found and is due to be looked up again
-   *
-   * @returns {Promise<number>}
-   */
-  private async queueTextSearches(): Promise<number> {
-    const days = this.configService.get('JOB_MAIL_TEXT_RECHECK_DAYS', { infer: true });
-    const due = await this.vacancyRepository.findTextSearchDue(
-      new Date(Date.now() - days * DAY_MS),
-      this.configService.get('JOB_MAIL_TEXT_MAX_SEARCHES', { infer: true })
-    );
-
-    await this.pipelineEventsService.queueExtraction(due);
-
-    return due.length;
-  }
-
-  /**
    * The row of an e-mail read
    *
    * @param {IJobMailHeaders} headers
@@ -641,6 +637,51 @@ export class JobMailReadOrchestrator {
       job_mail_message_kind: kind,
       job_mail_message_status: status
     };
+  }
+
+  /**
+   * The links of a job alert the LLM classifies: its cards from the plain text when it has them, with the cards to take
+   * the title and the company from; the links of the HTML body otherwise
+   *
+   * @param {IJobMailMessage} message
+   * @param {string} providerId
+   *
+   * @returns {IAlertLinks}
+   */
+  private alertLinks(message: IJobMailMessage, providerId: string): IAlertLinks {
+    const cards = this.textCards(message, providerId);
+
+    return { candidates: cards ? cards.map(jobAlertCandidate) : jobMailLinks(this.links(message)), cards };
+  }
+
+  /**
+   * The vacancy cards of the plain text of a job alert; undefined when the text has none, or has a block that does not
+   * match the format — then the HTML body is read instead, and the mismatch is logged so a change of the format shows
+   *
+   * @param {IJobMailMessage} message
+   * @param {string} providerId
+   *
+   * @returns {ReadonlyArray<IJobAlertCard> | undefined}
+   */
+  private textCards(message: IJobMailMessage, providerId: string): readonly IJobAlertCard[] | undefined {
+    if (!message.text) {
+      return undefined;
+    }
+
+    const { cards, malformed } = jobAlertCards(message.text);
+
+    if (malformed > 0) {
+      this.logger.warn({
+        message: 'Job alert text not in the card format, the HTML body is read',
+        providerId,
+        cards: cards.length,
+        malformed
+      });
+
+      return undefined;
+    }
+
+    return cards.length > 0 ? cards : undefined;
   }
 
   /**

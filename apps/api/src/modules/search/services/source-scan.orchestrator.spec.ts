@@ -432,9 +432,7 @@ describe('SourceScanOrchestrator (unit)', () => {
         vacancy_stage: VacancyStageEnum.EXTRACTED,
         vacancy_data: { title: 'Data Engineer' },
         vacancy_checked_at: null,
-        vacancy_text_url: null,
-        vacancy_text_searched_at: null,
-        vacancy_text_searches: 0
+        vacancy_text_url: null
       } as unknown as VacancyRowType;
       const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
 

@@ -34,8 +34,8 @@ source and switches one on or off (ADR-029);
 `browser`, `gmail` and `notify` come with the agents that need them.
 
 **LinkedIn and Glassdoor are not scraped:** it violates their terms and risks the account. Their vacancies
-arrive only through Job Alert e-mails; their links are never opened — the description comes from the company's own
-ATS board, found by web search (ADR-022).
+arrive only through Job Alert e-mails; their links are never opened, so such a vacancy has no description and comes
+to the owner as a card with what the alert says (ADR-022, ADR-032).
 
 ### Career pages
 
@@ -105,7 +105,7 @@ step tells its kind from the headers only — sender name, domain, subject:
 
 | E-mail kind | Action |
 |---|---|
-| Job alert (LinkedIn, Glassdoor, AllJobs, a company's own mailing …) | body fetched, links read like a listing → screen → `extract`; LinkedIn / Glassdoor vacancies take their description from the company's ATS board; then archived |
+| Job alert (LinkedIn, Glassdoor, AllJobs, a company's own mailing …) | body fetched, links read like a listing → screen → `extract`; the cards of a LinkedIn alert are read from its plain text by code — title, company and place as the alert writes them; a LinkedIn / Glassdoor vacancy is never opened and gets a card without a description; then archived |
 | Reply about an application (`recruiter`) | body read by the `mail_reply` step: kind, company, position, day, one sentence; code ties it to an application opened before it (or within a day after) and writes the status it names into the history (`application_events`, source `mail`); a Telegram notice without buttons; then archived |
 | Anything else | recorded, body not read, left as it was |
 
@@ -136,7 +136,8 @@ The worst finding decides: `fit` / `almost` / `no_fit`, each with its reasons. A
 extracted vacancy without the LLM.
 
 **Telegram cards, on events:** a `fit` or `almost` vacancy at once, with buttons *Interested*, *Skip*, *Applied*;
-a closed or changed vacancy the owner already saw; a stopped source; a company board the latest discovery run found,
+a LinkedIn or Glassdoor vacancy that passed the screening, once, without a description or a verdict, with the same
+buttons (ADR-032); a closed or changed vacancy the owner already saw; a stopped source; a company board the latest discovery run found,
 with *Add as a source* / *Ignore*; a reply about an application, without buttons. `no_fit` is never sent. Presses are stored and
 used to tune the rules; a choice made by a button, in the web UI or through the MCP server is ticked under every
 message of its vacancy (ADR-026). The owner sends the CV themselves; *Applied* from any channel opens an application,

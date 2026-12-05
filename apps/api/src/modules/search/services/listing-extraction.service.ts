@@ -104,7 +104,8 @@ export class ListingExtractionService {
    *
    * @param {string} pageURL Address of the listing the links come from
    * @param {readonly ILinkCandidate[]} candidates
-   * @param {string} sourceName Company of the positions the listing does not name a company for
+   * @param {string | undefined} sourceName Company of the positions the listing does not name a company for; without
+   *   it such a position is left out
    * @param {boolean} [withURLs] False when every link is a posting and its URL tells the LLM nothing
    *
    * @throws {Error} `LLM_OUTPUT_SCHEMA_INVALID` if an answer does not match the schema
@@ -114,7 +115,7 @@ export class ListingExtractionService {
   async classify(
     pageURL: string,
     candidates: readonly ILinkCandidate[],
-    sourceName: string,
+    sourceName: string | undefined,
     withURLs = true
   ): Promise<IListingClassification> {
     const chunkSize = this.configService.get('LISTING_BATCH_SIZE', { infer: true });
@@ -138,7 +139,7 @@ export class ListingExtractionService {
    *
    * @param {string} pageURL
    * @param {readonly ILinkCandidate[]} candidates
-   * @param {string} sourceName
+   * @param {string | undefined} sourceName
    * @param {boolean} withURLs
    *
    * @throws {Error} `LLM_OUTPUT_SCHEMA_INVALID` if the answer does not match the schema
@@ -148,7 +149,7 @@ export class ListingExtractionService {
   private async classifyChunk(
     pageURL: string,
     candidates: readonly ILinkCandidate[],
-    sourceName: string,
+    sourceName: string | undefined,
     withURLs: boolean
   ): Promise<IListedPosition[]> {
     const { data, model } = await this.llmClient.generateBySchema({
@@ -160,6 +161,7 @@ export class ListingExtractionService {
     const byURL = new Map<string, IListedPosition>();
     const listingReadAt = new Date();
     let unknownLinks = 0;
+    let withoutCompany = 0;
 
     for (const position of data.positions) {
       const candidate = candidates[position.link];
@@ -174,10 +176,18 @@ export class ListingExtractionService {
         continue;
       }
 
+      const company = position.company?.trim() || sourceName;
+
+      if (!company) {
+        withoutCompany++;
+
+        continue;
+      }
+
       byURL.set(candidate.url, {
         url: candidate.url,
         title: clipText(position.title, VACANCY_FIELD_LIMITS.title),
-        company: clipText(position.company?.trim() || sourceName, VACANCY_FIELD_LIMITS.company),
+        company: clipText(company, VACANCY_FIELD_LIMITS.company),
         country: position.country?.toUpperCase() ?? null,
         city: clipNullable(position.city, VACANCY_FIELD_LIMITS.city),
         workMode: position.work_mode,
@@ -191,7 +201,7 @@ export class ListingExtractionService {
       this.logger.warn({ message: 'Listing answer named links the page does not have', model, unknownLinks });
     }
 
-    this.logger.debug({ message: 'Listing classified', model, links: candidates.length, positions: byURL.size });
+    this.logger.debug({ message: 'Listing classified', model, links: candidates.length, positions: byURL.size, withoutCompany });
 
     return [...byURL.values()];
   }

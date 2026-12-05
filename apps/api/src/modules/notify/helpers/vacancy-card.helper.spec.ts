@@ -11,7 +11,8 @@ import {
   formatClosedNotice,
   formatJobMailDisabledNotice,
   formatMatchCard,
-  formatSourceBlockedNotice
+  formatSourceBlockedNotice,
+  formatUnreadCard
 } from './vacancy-card.helper.js';
 
 const NOTICE: IVacancyNotice = {
@@ -111,6 +112,18 @@ describe('formatMatchCard', () => {
 
   it('leaves the header out without a verdict', () => {
     expect(formatMatchCard({ ...NOTICE, verdict: null }).split('\n')[0]).toBe('<b>Senior Backend Developer</b>');
+  });
+});
+
+describe('formatUnreadCard', () => {
+  it('says there is no description, with the vacancy as its listing named it and no marks', () => {
+    expect(formatUnreadCard({ ...NOTICE, stage: VacancyStageEnum.LISTED, verdict: null, reasons: [] })).toBe(
+      ['🔍 No description — check it yourself', '<b>Senior Backend Developer</b>', 'Northwind', '📍 Haifa, IL · hybrid', LINK].join('\n')
+    );
+  });
+
+  it('shows no marks even when the notice carries some', () => {
+    expect(formatUnreadCard(NOTICE)).not.toContain('TypeScript');
   });
 });
 

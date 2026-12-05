@@ -20,7 +20,6 @@ import { ATSClientRegistry } from '../../ats/services/a-t-s-client.registry.js';
 import { CrawlErrorCodeEnum } from '../../crawler/enums/crawl-error-code.enum.js';
 import { CrawlError } from '../../crawler/errors/crawl.error.js';
 import { CrawlerService } from '../../crawler/services/crawler.service.js';
-import { CompanyPostingService } from '../../discovery/services/company-posting.service.js';
 import { VacancyMatchingService } from '../../matching/services/vacancy-matching.service.js';
 import type { SourceRowType } from '../../search/interfaces/source-row.interface.js';
 import { SourceRepository } from '../../search/repositories/source.repository.js';
@@ -82,7 +81,6 @@ describe('VacancyExtractionOrchestrator (unit)', () => {
   let sources: DeepMocked<SourceRepository>;
   let registry: DeepMocked<ATSClientRegistry>;
   let atsClient: DeepMocked<IATSClient>;
-  let postings: DeepMocked<CompanyPostingService>;
 
   beforeEach(async () => {
     crawler = createMock<CrawlerService>();
@@ -93,8 +91,6 @@ describe('VacancyExtractionOrchestrator (unit)', () => {
     sources = createMock<SourceRepository>();
     registry = createMock<ATSClientRegistry>();
     atsClient = createMock<IATSClient>();
-    postings = createMock<CompanyPostingService>();
-    postings.isEnabled.mockReturnValue(true);
     registry.findOne.mockReturnValue(atsClient);
     vacancies.findOne.mockResolvedValue(VACANCY);
     sources.findOne.mockResolvedValue({ source_is_active: true, source_fetch_mode: SourceFetchModeEnum.RENDERED } as SourceRowType);
@@ -111,7 +107,6 @@ describe('VacancyExtractionOrchestrator (unit)', () => {
         VacancyExtractionOrchestrator,
         { provide: CrawlerService, useValue: crawler },
         { provide: ATSClientRegistry, useValue: registry },
-        { provide: CompanyPostingService, useValue: postings },
         { provide: VacancyExtractionService, useValue: extraction },
         { provide: VacancyMatchingService, useValue: matching },
         { provide: PipelineEventsService, useValue: events },
@@ -122,9 +117,7 @@ describe('VacancyExtractionOrchestrator (unit)', () => {
           useValue: createConfigMock({
             VACANCY_TEXT_MAX_CHARS: 12_000,
             VACANCY_MIN_TEXT_CHARS: 30,
-            VACANCY_EXTRACT_MAX_FAILURES: 3,
-            JOB_MAIL_TEXT_RECHECK_DAYS: 7,
-            JOB_MAIL_TEXT_MAX_SEARCHES: 3
+            VACANCY_EXTRACT_MAX_FAILURES: 3
           })
         }
       ]
@@ -423,7 +416,7 @@ describe('VacancyExtractionOrchestrator (unit)', () => {
   });
 
   describe('a vacancy of a job alert', () => {
-    const NO_TEXT_REASON = 'no description yet: the vacancy is not on a board of its company (Comeet, Greenhouse, Lever)';
+    const UNREAD_REASON = 'no description: the page of this site is never read (LinkedIn, Glassdoor)';
 
     const JOB_MAIL_SOURCE = {
       source_is_active: true,
@@ -437,9 +430,7 @@ describe('VacancyExtractionOrchestrator (unit)', () => {
       source_id: 25,
       vacancy_url: 'https://www.linkedin.com/jobs/view/4100000001/',
       vacancy_company: 'Northwind',
-      vacancy_text_url: null,
-      vacancy_text_searched_at: null,
-      vacancy_text_searches: 0
+      vacancy_text_url: null
     } as VacancyRowType;
 
     beforeEach(() => {
@@ -453,32 +444,28 @@ describe('VacancyExtractionOrchestrator (unit)', () => {
 
       await expect(subjectUnderTest.extract(7)).resolves.toMatchObject({ outcome: VacancyExtractionOutcomeEnum.EXTRACTED });
       expect(crawler.fetchPage).toHaveBeenCalledWith('https://careers.example.com/jobs/7', SourceFetchModeEnum.HTML);
-      expect(postings.find).not.toHaveBeenCalled();
+      expect(events.vacancyUnread).not.toHaveBeenCalled();
     });
 
-    it('never opens a LinkedIn link: reads the same position from the board of the company and remembers it', async () => {
-      postings.find.mockResolvedValue({ url: 'https://job-boards.greenhouse.io/northwind/jobs/42', externalId: '42' });
-
-      await expect(subjectUnderTest.extract(7)).resolves.toMatchObject({ outcome: VacancyExtractionOutcomeEnum.EXTRACTED });
-
+    it('never opens a LinkedIn link: leaves it listed with the reason and hands the owner its card', async () => {
+      await expect(subjectUnderTest.extract(7)).resolves.toEqual({ vacancyId: 7, outcome: VacancyExtractionOutcomeEnum.NO_TEXT });
+      expect(vacancies.update).toHaveBeenCalledWith(7, { vacancy_skip_reason: UNREAD_REASON });
+      expect(events.vacancyUnread).toHaveBeenCalledWith(7);
       expect(crawler.fetchPage).not.toHaveBeenCalled();
-      expect(vacancies.update).toHaveBeenCalledWith(7, {
-        vacancy_text_searched_at: expect.any(Date) as Date,
-        vacancy_text_searches: 1,
-        vacancy_text_url: 'https://job-boards.greenhouse.io/northwind/jobs/42',
-        vacancy_external_id: '42',
-        vacancy_skip_reason: null
-      });
-      expect(registry.findOne).toHaveBeenCalledWith(ATSKindEnum.GREENHOUSE);
-      expect(atsClient.fetchPosting).toHaveBeenCalledWith({
-        board: { kind: ATSKindEnum.GREENHOUSE, board: 'northwind', region: 'main' },
-        externalId: '42',
-        url: 'https://job-boards.greenhouse.io/northwind/jobs/42'
-      });
-      expect(extraction.extract).toHaveBeenCalledWith(PAGE_TEXT);
+      expect(atsClient.fetchPosting).not.toHaveBeenCalled();
+      expect(extraction.extract).not.toHaveBeenCalled();
+      expect(matching.matchVacancy).not.toHaveBeenCalled();
     });
 
-    it('reads a found board posting again without a new search', async () => {
+    it('never opens a Glassdoor link either', async () => {
+      vacancies.findOne.mockResolvedValue({ ...LINKEDIN_VACANCY, vacancy_url: 'https://www.glassdoor.com/job-listing/index.htm?jl=5' });
+
+      await expect(subjectUnderTest.extract(7)).resolves.toMatchObject({ outcome: VacancyExtractionOutcomeEnum.NO_TEXT });
+      expect(events.vacancyUnread).toHaveBeenCalledWith(7);
+      expect(crawler.fetchPage).not.toHaveBeenCalled();
+    });
+
+    it('reads the board posting of a LinkedIn vacancy that has its description link, with no card', async () => {
       vacancies.findOne.mockResolvedValue({
         ...LINKEDIN_VACANCY,
         vacancy_text_url: 'https://job-boards.greenhouse.io/northwind/jobs/42',
@@ -486,8 +473,13 @@ describe('VacancyExtractionOrchestrator (unit)', () => {
       });
 
       await expect(subjectUnderTest.extract(7)).resolves.toMatchObject({ outcome: VacancyExtractionOutcomeEnum.EXTRACTED });
-      expect(postings.find).not.toHaveBeenCalled();
-      expect(atsClient.fetchPosting).toHaveBeenCalledTimes(1);
+      expect(atsClient.fetchPosting).toHaveBeenCalledWith({
+        board: { kind: ATSKindEnum.GREENHOUSE, board: 'northwind', region: 'main' },
+        externalId: '42',
+        url: 'https://job-boards.greenhouse.io/northwind/jobs/42'
+      });
+      expect(extraction.extract).toHaveBeenCalledWith(PAGE_TEXT);
+      expect(events.vacancyUnread).not.toHaveBeenCalled();
     });
 
     it('reads a found posting on the EU host of Greenhouse from the board of the main region', async () => {
@@ -531,62 +523,6 @@ describe('VacancyExtractionOrchestrator (unit)', () => {
       await expect(subjectUnderTest.extract(7)).resolves.toMatchObject({ outcome: VacancyExtractionOutcomeEnum.EXTRACTED });
       expect(crawler.fetchPage).toHaveBeenCalledWith('https://job-boards.greenhouse.io/northwind/jobs/42', SourceFetchModeEnum.HTML);
       expect(atsClient.fetchPosting).not.toHaveBeenCalled();
-    });
-
-    it('leaves the vacancy listed with a reason and counts the search when the board has no such position', async () => {
-      postings.find.mockResolvedValue(undefined);
-
-      await expect(subjectUnderTest.extract(7)).resolves.toEqual({ vacancyId: 7, outcome: VacancyExtractionOutcomeEnum.NO_TEXT });
-      expect(vacancies.update).toHaveBeenCalledWith(7, {
-        vacancy_text_searched_at: expect.any(Date) as Date,
-        vacancy_text_searches: 1,
-        vacancy_skip_reason: NO_TEXT_REASON
-      });
-      expect(crawler.fetchPage).not.toHaveBeenCalled();
-      expect(extraction.extract).not.toHaveBeenCalled();
-      expect(matching.matchVacancy).not.toHaveBeenCalled();
-    });
-
-    it('searches again only after JOB_MAIL_TEXT_RECHECK_DAYS', async () => {
-      const day = 24 * 60 * 60 * 1000;
-
-      postings.find.mockResolvedValue(undefined);
-
-      vacancies.findOne.mockResolvedValue({
-        ...LINKEDIN_VACANCY,
-        vacancy_text_searched_at: new Date(Date.now() - 6 * day),
-        vacancy_text_searches: 1
-      });
-
-      await expect(subjectUnderTest.extract(7)).resolves.toMatchObject({ outcome: VacancyExtractionOutcomeEnum.NO_TEXT });
-      expect(postings.find).not.toHaveBeenCalled();
-      expect(vacancies.update).toHaveBeenCalledWith(7, { vacancy_skip_reason: NO_TEXT_REASON });
-
-      vacancies.findOne.mockResolvedValue({
-        ...LINKEDIN_VACANCY,
-        vacancy_text_searched_at: new Date(Date.now() - 8 * day),
-        vacancy_text_searches: 1
-      });
-
-      await subjectUnderTest.extract(7);
-
-      expect(postings.find).toHaveBeenCalledTimes(1);
-      expect(vacancies.update).toHaveBeenLastCalledWith(7, expect.objectContaining({ vacancy_text_searches: 2 }));
-    });
-
-    it('stops searching after JOB_MAIL_TEXT_MAX_SEARCHES', async () => {
-      vacancies.findOne.mockResolvedValue({ ...LINKEDIN_VACANCY, vacancy_text_searched_at: new Date(0), vacancy_text_searches: 3 });
-
-      await expect(subjectUnderTest.extract(7)).resolves.toMatchObject({ outcome: VacancyExtractionOutcomeEnum.NO_TEXT });
-      expect(postings.find).not.toHaveBeenCalled();
-    });
-
-    it('does not search without the key of the web search', async () => {
-      postings.isEnabled.mockReturnValue(false);
-
-      await expect(subjectUnderTest.extract(7)).resolves.toMatchObject({ outcome: VacancyExtractionOutcomeEnum.NO_TEXT });
-      expect(postings.find).not.toHaveBeenCalled();
-      expect(vacancies.update).toHaveBeenCalledWith(7, { vacancy_skip_reason: NO_TEXT_REASON });
     });
 
     it('skips a vacancy whose site refuses the crawler, leaving the mailing source alone', async () => {
