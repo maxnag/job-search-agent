@@ -2,7 +2,6 @@ import { Stack } from '@mantine/core';
 import { IconArrowLeft } from '@tabler/icons-react';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
-import { cookies } from 'next/headers';
 import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 
@@ -15,9 +14,10 @@ import { TableSkeleton } from '@/components/table-skeleton';
 import { VacancyList } from '@/components/vacancies/vacancy-list';
 import { MarkViewed } from '@/components/viewed/mark-viewed';
 import { companiesAPI } from '@/server/api/companies.a-p-i';
+import { uiStateAPI } from '@/server/api/ui-state.a-p-i';
 import { vacanciesAPI } from '@/server/api/vacancies.a-p-i';
 import { isPhone } from '@/server/device';
-import { FILTER_PANEL_COOKIE, parseFilterPanelCookie } from '@/vacancies/filter-panel.cookie';
+import { filtersOpened } from '@/ui-state/ui-state.server';
 import { parseVacancySearch, toVacancyAPIQuery } from '@/vacancies/vacancy-search.helper';
 import { VACANCY_SEARCH_NONE } from '@/vacancies/vacancy-search.schema';
 
@@ -69,15 +69,23 @@ interface ICompanyVacanciesProps {
  */
 async function CompanyVacancies({ companyKey, query }: Readonly<ICompanyVacanciesProps>): Promise<React.JSX.Element> {
   const search = parseVacancySearch(query, VACANCY_SEARCH_NONE);
-  const [list, options, phone, jar] = await Promise.all([
+  const [list, options, phone, state] = await Promise.all([
     vacanciesAPI.list(toVacancyAPIQuery(search, companyKey)),
     vacanciesAPI.filterOptions(),
     isPhone(),
-    cookies()
+    uiStateAPI.find()
   ]);
-  const filtersOpened = parseFilterPanelCookie(jar.get(FILTER_PANEL_COOKIE)?.value)[phone ? 'phone' : 'desktop'] ?? !phone;
 
-  return <VacancyList list={list} options={options} search={search} phone={phone} filtersOpened={filtersOpened} companyKey={companyKey} />;
+  return (
+    <VacancyList
+      list={list}
+      options={options}
+      search={search}
+      phone={phone}
+      filtersOpened={filtersOpened(state, phone)}
+      companyKey={companyKey}
+    />
+  );
 }
 
 /**

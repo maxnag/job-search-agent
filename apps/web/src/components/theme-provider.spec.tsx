@@ -2,11 +2,15 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 import { renderToString } from 'react-dom/server';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { rememberColorSchemeAction } from '@/ui-state/ui-state.actions';
 
 import en from '../i18n/messages/en.json';
 import { ColorSchemeToggle } from './color-scheme-toggle';
 import { ThemeProvider } from './theme-provider';
+
+vi.mock('@/ui-state/ui-state.actions', () => ({ rememberColorSchemeAction: vi.fn(async () => Promise.resolve()) }));
 
 /**
  * The theme switch inside the provider, as the layout nests them
@@ -27,7 +31,7 @@ function themed(colorScheme: 'light' | 'dark' | 'auto'): React.JSX.Element {
 
 describe('ThemeProvider', () => {
   afterEach(() => {
-    document.cookie = 'jsa-color-scheme=; path=/; max-age=0';
+    vi.mocked(rememberColorSchemeAction).mockClear();
   });
 
   it('draws the switch on the server already, set to the theme the layout read', () => {
@@ -38,12 +42,13 @@ describe('ThemeProvider', () => {
     expect(/<input[^>]*value="auto"[^>]*>/.exec(html)?.[0]).not.toContain('checked');
   });
 
-  it('keeps the chosen theme in the prefixed cookie, not in the browser storage', async () => {
+  it('sends the chosen theme to be remembered, keeping nothing in a cookie or the browser storage', async () => {
     render(themed('auto'));
 
     await userEvent.click(screen.getByRole('radio', { name: 'Dark' }));
 
-    expect(document.cookie).toContain('jsa-color-scheme=dark');
+    expect(rememberColorSchemeAction).toHaveBeenCalledWith('dark');
+    expect(document.cookie).not.toContain('jsa-color-scheme');
     expect(localStorage.getItem('mantine-color-scheme-value')).toBeNull();
     expect(document.documentElement.getAttribute('data-mantine-color-scheme')).toBe('dark');
   });

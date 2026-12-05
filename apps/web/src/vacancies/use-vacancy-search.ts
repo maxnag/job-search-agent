@@ -1,8 +1,8 @@
 'use client';
 
-import { useTransition } from 'react';
+import type { UIStatePageEnum } from '@job-agent/shared';
 
-import { usePathname, useRouter } from '@/i18n/navigation';
+import { useListAddress } from '@/ui-state/use-list-address';
 
 import type { IVacancySearchDefaults } from './vacancy-search-defaults.interface';
 import { toVacancyQuery } from './vacancy-search.helper';
@@ -33,13 +33,16 @@ interface IVacancySearchControl {
  *
  * @param {VacancySearchType} search The filters of the page shown now
  * @param {IVacancySearchDefaults} defaults The defaults of the list, left out of the address
+ * @param {UIStatePageEnum} [page] The list of the menu whose query is remembered; none for the list of a company
  *
  * @returns {IVacancySearchControl}
  */
-export function useVacancySearch(search: VacancySearchType, defaults: IVacancySearchDefaults): IVacancySearchControl {
-  const router = useRouter();
-  const pathname = usePathname();
-  const [isPending, startTransition] = useTransition();
+export function useVacancySearch(
+  search: VacancySearchType,
+  defaults: IVacancySearchDefaults,
+  page?: UIStatePageEnum
+): IVacancySearchControl {
+  const { isPending, open } = useListAddress(page);
 
   /**
    * Open the list with the changes
@@ -49,11 +52,7 @@ export function useVacancySearch(search: VacancySearchType, defaults: IVacancySe
    * @returns {void}
    */
   function update(changes: Partial<VacancySearchType>): void {
-    const query = toVacancyQuery({ ...search, page: 1, ...changes }, defaults).toString();
-
-    startTransition(() => {
-      router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
-    });
+    open(toVacancyQuery({ ...search, page: 1, ...changes }, defaults).toString());
   }
 
   return { isPending, update };

@@ -1,8 +1,8 @@
 'use client';
 
-import { useTransition } from 'react';
+import { UIStatePageEnum } from '@job-agent/shared';
 
-import { usePathname, useRouter } from '@/i18n/navigation';
+import { useListAddress } from '@/ui-state/use-list-address';
 
 import { toCompanyQuery } from './company-search.helper';
 import type { CompanySearchType } from './company-search.schema';
@@ -27,16 +27,15 @@ interface ICompanySearchControl {
 }
 
 /**
- * Change the filters of the list of companies through the address, in a transition — as the list of vacancies does
+ * Change the filters of the list of companies through the address, in a transition — as the list of vacancies does;
+ * its query is remembered
  *
  * @param {CompanySearchType} search The filters of the page shown now
  *
  * @returns {ICompanySearchControl}
  */
 export function useCompanySearch(search: CompanySearchType): ICompanySearchControl {
-  const router = useRouter();
-  const pathname = usePathname();
-  const [isPending, startTransition] = useTransition();
+  const { isPending, open } = useListAddress(UIStatePageEnum.COMPANIES);
 
   /**
    * Open the list with the changes
@@ -46,11 +45,7 @@ export function useCompanySearch(search: CompanySearchType): ICompanySearchContr
    * @returns {void}
    */
   function update(changes: Partial<CompanySearchType>): void {
-    const query = toCompanyQuery({ ...search, page: 1, ...changes }).toString();
-
-    startTransition(() => {
-      router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
-    });
+    open(toCompanyQuery({ ...search, page: 1, ...changes }).toString());
   }
 
   return { isPending, update };

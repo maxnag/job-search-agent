@@ -1,8 +1,8 @@
 'use client';
 
-import { useTransition } from 'react';
+import { UIStatePageEnum } from '@job-agent/shared';
 
-import { usePathname, useRouter } from '@/i18n/navigation';
+import { useListAddress } from '@/ui-state/use-list-address';
 
 import { toApplicationQuery } from './application-search.helper';
 import type { ApplicationSearchType } from './application-search.schema';
@@ -27,16 +27,15 @@ interface IApplicationSearchControl {
 }
 
 /**
- * Change the filters of the list of applications through the address, in a transition — as the list of vacancies does
+ * Change the filters of the list of applications through the address, in a transition — as the list of vacancies does;
+ * its query is remembered
  *
  * @param {ApplicationSearchType} search The filters of the page shown now
  *
  * @returns {IApplicationSearchControl}
  */
 export function useApplicationSearch(search: ApplicationSearchType): IApplicationSearchControl {
-  const router = useRouter();
-  const pathname = usePathname();
-  const [isPending, startTransition] = useTransition();
+  const { isPending, open } = useListAddress(UIStatePageEnum.APPLICATIONS);
 
   /**
    * Open the list with the changes
@@ -46,11 +45,7 @@ export function useApplicationSearch(search: ApplicationSearchType): IApplicatio
    * @returns {void}
    */
   function update(changes: Partial<ApplicationSearchType>): void {
-    const query = toApplicationQuery({ ...search, page: 1, ...changes }).toString();
-
-    startTransition(() => {
-      router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
-    });
+    open(toApplicationQuery({ ...search, page: 1, ...changes }).toString());
   }
 
   return { isPending, update };

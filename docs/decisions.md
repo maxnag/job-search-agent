@@ -667,7 +667,8 @@ list to work through. There is no production: the UI lives on the owner's machin
 - A phone is told by the server from its `User-Agent`, not by the width: the layout of a phone does not change when it
   is turned. An iPad in Safari calls itself a Mac and gets the wide layout
 - What the owner chose for the view — the language, the theme, the fold of the filters per kind of device, the fold of
-  the menu of a computer — lives in cookies the server reads, so the page comes as it was left, without a flash. Every
+  the menu of a computer — lives in cookies the server reads, so the page comes as it was left, without a flash (the
+  theme and the fold of the filters moved to Redis, see the amendment of 2026-12-05). Every
   cookie of the web carries the `jsa-` prefix: the projects on `localhost` share the cookies of the host, whatever the
   port
 - The web may listen on the network (`WEB_HOST=0.0.0.0`; `WEB_ALLOWED_DEV_ORIGINS` for the dev server) to be opened
@@ -730,6 +731,20 @@ list to work through. There is no production: the UI lives on the owner's machin
   tables of the section have a column *Actions* right after the id: the switch of a source, *Add* / *Ignore* of a
   candidate. The sources start with the newest (`id`, `desc`)
 - The name in the header opens `/vacancies`
+
+**Amended with the remembered lists (2026-12-05):**
+- The web remembers the owner's last choices in one Redis hash (`jsa:ui-state`) through `/api/ui-state`: the query
+  of each list of the menu (`/vacancies`, `/applications`, `/companies`, `/sources`, `/resumes` — the path without
+  the language), the color scheme, and the fold of the filters per kind of device. Redis and not a cookie: the choices
+  follow the owner to every device and browser; losing them costs nothing, so the store of the queues is enough. A
+  Redis that does not answer gives the defaults, and a choice not remembered only stays in the tab
+- A query is remembered when the owner changes it on its list — before the address changes, a reset too (an empty
+  query); a link with a query (a section of another list, the way back from a record) never changes it. A list
+  opened without a query renders with the remembered one at once and puts it into the address through the history
+  of the browser — no redirect, so one request; the list of a company page is not remembered
+- The cookies keep only what belongs to the browser: the language (read by the proxy before any page) and the fold
+  of the menu of a computer. The layout reads the color scheme from the API before the frame, so the page does not
+  flash; with the API down it is `auto`
 
 ---
 

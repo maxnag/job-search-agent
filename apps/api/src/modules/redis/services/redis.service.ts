@@ -12,7 +12,7 @@ import type { IEnv } from '../../../config/env.schema.js';
 const REDIS_READY = 'ready';
 
 /**
- * Redis client of the application itself (health checks, future keys);
+ * Redis client of the application itself (health checks, the state of the web UI);
  * BullMQ opens its own connections from the same settings
  */
 @Injectable()
@@ -63,6 +63,34 @@ export class RedisService implements OnApplicationShutdown {
    */
   isConnected(): boolean {
     return this.client.status === REDIS_READY;
+  }
+
+  /**
+   * Every field of a hash; an empty object for a key that does not exist
+   *
+   * @param {string} key
+   *
+   * @throws {Error} If Redis does not answer
+   *
+   * @returns {Promise<Record<string, string>>}
+   */
+  async hashGetAll(key: string): Promise<Record<string, string>> {
+    return this.client.hgetall(key);
+  }
+
+  /**
+   * Set one field of a hash
+   *
+   * @param {string} key
+   * @param {string} field
+   * @param {string} value
+   *
+   * @throws {Error} If Redis does not answer
+   *
+   * @returns {Promise<void>}
+   */
+  async hashSet(key: string, field: string, value: string): Promise<void> {
+    await this.client.hset(key, field, value);
   }
 
   /**

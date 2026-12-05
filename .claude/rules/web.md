@@ -48,7 +48,7 @@ installed version live in `node_modules/next/dist/docs` — read them before wri
 - [ ] Every visible text is a key in both `src/i18n/messages/en.json` and `src/i18n/messages/uk.json` — never a
       literal in a component; the keys are typed through `AppConfig` (`src/global.ts`)
 - [ ] Filters and the page state that a link should keep live in the query string, never only in component state
-- [ ] Every cookie of the web is named with the `jsa-` prefix (`jsa-locale`, `jsa-filters-open`), a library's cookie
+- [ ] Every cookie of the web is named with the `jsa-` prefix (`jsa-locale`, `jsa-navbar-collapsed`), a library's cookie
       included where it can be renamed — the projects on `localhost` share the cookies of the host, whatever the port
 - [ ] Every page exports `generateMetadata` with its own title; the layout adds the application name by the template
 
@@ -72,8 +72,13 @@ installed version live in `node_modules/next/dist/docs` — read them before wri
       (`src/search/default-countries.constants.ts`), never a literal `['IL', 'UA']`
 - [ ] The menu of a computer folds into a strip of icons by the burger — the cookie `jsa-navbar-collapsed`, read by
       the layout; a phone ignores it and opens the menu over the page
-- [ ] The filters of a list fold behind `FilterPanel` (`components/filter-panel.tsx`) — one cookie `jsa-filters-open`
-      for every list, per kind of device; a list never writes the cookie itself
+- [ ] The filters of a list fold behind `FilterPanel` (`components/filter-panel.tsx`) — one fold for every list, per
+      kind of device, remembered through `rememberFiltersOpenAction`; a list never remembers it itself
+- [ ] A list of the menu changes its address only through `useListAddress(<UIStatePageEnum>)` — it remembers the query
+      before the address changes; its page reads `listUIState()` and renders `RememberedAddress`. The choices the web
+      remembers for every device live in Redis through `/api/ui-state`, never in a cookie or the browser storage
+- [ ] A server request from an effect is sent once per value — the strict mode of React runs an effect twice in
+      development (`MarkViewed` keeps the record it sent in a ref)
 - [ ] Something new is added from the web through `FormModal`: a button, a window, the form mounted anew on each
       opening; while it sends, the window does not close and the tab asks before leaving
 - [ ] A form has `noValidate` and one Zod check (`*.validator.ts`) run in the browser before sending and again in the

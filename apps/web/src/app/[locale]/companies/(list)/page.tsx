@@ -2,11 +2,15 @@ import { Stack, Text, Title } from '@mantine/core';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 
+import { UIStatePageEnum } from '@job-agent/shared';
+
 import { parseCompanySearch, toCompanyAPIQuery } from '@/companies/company-search.helper';
 import { CompanyList } from '@/components/companies/company-list';
 import { companiesAPI } from '@/server/api/companies.a-p-i';
 import { vacanciesAPI } from '@/server/api/vacancies.a-p-i';
 import { isPhone } from '@/server/device';
+import { RememberedAddress } from '@/ui-state/remembered-address';
+import { listUIState } from '@/ui-state/ui-state.server';
 
 /**
  * Title of the browser tab
@@ -28,7 +32,8 @@ export async function generateMetadata(): Promise<Metadata> {
  * @returns {Promise<React.JSX.Element>}
  */
 export default async function CompaniesPage({ searchParams }: Readonly<PageProps<'/[locale]/companies'>>): Promise<React.JSX.Element> {
-  const search = parseCompanySearch(await searchParams);
+  const { query, remembered } = await listUIState(UIStatePageEnum.COMPANIES, await searchParams);
+  const search = parseCompanySearch(query);
   const [t, list, options, phone] = await Promise.all([
     getTranslations('pages.companies'),
     companiesAPI.list(toCompanyAPIQuery(search)),
@@ -38,6 +43,7 @@ export default async function CompaniesPage({ searchParams }: Readonly<PageProps
 
   return (
     <Stack gap="md">
+      <RememberedAddress query={remembered} />
       <Stack gap={2}>
         <Title order={2}>{t('title')}</Title>
         <Text c="dimmed" size="sm">

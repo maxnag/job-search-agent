@@ -1,36 +1,38 @@
-import { cookies } from 'next/headers';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { type IUIState, UIColorSchemeEnum } from '@job-agent/shared';
 
 import { ApplicationList } from '@/components/applications/application-list';
 import { applicationsAPI } from '@/server/api/applications.a-p-i';
+import { uiStateAPI } from '@/server/api/ui-state.a-p-i';
 import { vacanciesAPI } from '@/server/api/vacancies.a-p-i';
 import { isPhone } from '@/server/device';
 
 import ApplicationsPage, { generateMetadata } from './page';
 
 vi.mock('next-intl/server', () => import('../../../../../test/next-intl-server.mock'));
-vi.mock('next/headers', () => ({ cookies: vi.fn() }));
 vi.mock('@/server/device', () => ({ isPhone: vi.fn() }));
 vi.mock('@/server/api/applications.a-p-i', () => ({ applicationsAPI: { list: vi.fn() } }));
 vi.mock('@/server/api/vacancies.a-p-i', () => ({ vacanciesAPI: { filterOptions: vi.fn() } }));
+vi.mock('@/server/api/ui-state.a-p-i', () => ({ uiStateAPI: { find: vi.fn() } }));
 
 const LIST = { total: 3, page: 1, pageSize: 25, applications: [] };
 const OPTIONS = { sources: [], countries: ['IL', 'DE'], cities: [] };
 
 /**
- * Render the page for an address of a device, with the cookie of the fold
+ * Render the page for an address of a device, with what the web remembered
  *
  * @param {Record<string, string>} query
  * @param {boolean} phone
- * @param {string} [fold]
+ * @param {Partial<IUIState>} [state]
  *
  * @returns {Promise<React.JSX.Element>}
  */
-async function renderPage(query: Record<string, string>, phone: boolean, fold?: string): Promise<React.JSX.Element> {
+async function renderPage(query: Record<string, string>, phone: boolean, state: Partial<IUIState> = {}): Promise<React.JSX.Element> {
   vi.mocked(applicationsAPI.list).mockResolvedValue(LIST);
   vi.mocked(vacanciesAPI.filterOptions).mockResolvedValue(OPTIONS);
   vi.mocked(isPhone).mockResolvedValue(phone);
-  vi.mocked(cookies).mockResolvedValue({ get: () => (fold === undefined ? undefined : { value: fold }) } as never);
+  vi.mocked(uiStateAPI.find).mockResolvedValue({ color_scheme: UIColorSchemeEnum.AUTO, filters_open: {}, searches: {}, ...state });
 
   return ApplicationsPage({ params: Promise.resolve({ locale: 'en' }), searchParams: Promise.resolve(query) });
 }
@@ -75,11 +77,17 @@ describe('ApplicationsPage', () => {
   });
 
   it.each([
-    ['open on a computer with no cookie', false, undefined, true],
-    ['folded on a phone with no cookie', true, undefined, false],
-    ['as the computer left it — the cookie of the vacancies', false, 'phone:1|desktop:0', false],
-    ['as the phone left it', true, 'phone:1|desktop:0', true]
-  ])('starts the filters %s', async (_case, phone, fold, expected) => {
-    expect(listProps(await renderPage({}, phone, fold)).filtersOpened).toBe(expected);
+    ['open on a computer with nothing remembered', false, {}, true],
+    ['folded on a phone with nothing remembered', true, {}, false],
+    ['as the computer left it — one fold for every list', false, { phone: true, desktop: false }, false],
+    ['as the phone left it', true, { phone: true, desktop: false }, true]
+  ])('starts the filters %s', async (_case, phone, filtersOpen, expected) => {
+    expect(listProps(await renderPage({}, phone, { filters_open: filtersOpen })).filtersOpened).toBe(expected);
+  });
+
+  it('renders an address without filters with the remembered ones of the applications', async () => {
+    await renderPage({}, false, { searches: { '/applications': 'status=interview', '/vacancies': 'stage=closed' } });
+
+    expect(vi.mocked(applicationsAPI.list).mock.calls[0]?.[0].getAll('status')).toEqual(['interview']);
   });
 });

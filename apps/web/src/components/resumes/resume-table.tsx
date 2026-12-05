@@ -3,14 +3,13 @@
 import { Badge, Text } from '@mantine/core';
 import { DataTable, type DataTableSortStatus } from 'mantine-datatable';
 import { useFormatter, useTranslations } from 'next-intl';
-import { useTransition } from 'react';
 
-import { ResumeSortEnum, SortOrderEnum, ViewedKindEnum } from '@job-agent/shared';
+import { ResumeSortEnum, SortOrderEnum, UIStatePageEnum, ViewedKindEnum } from '@job-agent/shared';
 
-import { usePathname, useRouter } from '@/i18n/navigation';
 import { toResumeQuery } from '@/resumes/resume-search.helper';
 import type { ResumeSearchType } from '@/resumes/resume-search.schema';
 import type { ResumeVersionListType } from '@/server/schemas/resume-version-list.schema';
+import { useListAddress } from '@/ui-state/use-list-address';
 
 import { ExternalRecordLink } from '../viewed/external-record-link';
 
@@ -56,9 +55,7 @@ interface IResumeTableProps {
 export function ResumeTable({ versions, search }: Readonly<IResumeTableProps>): React.JSX.Element {
   const t = useTranslations('resumes.table');
   const format = useFormatter();
-  const router = useRouter();
-  const pathname = usePathname();
-  const [isPending, startTransition] = useTransition();
+  const { isPending, open } = useListAddress(UIStatePageEnum.RESUMES);
   const sortStatus: DataTableSortStatus<ResumeRowType> = {
     columnAccessor: search.sort,
     direction: search.order === SortOrderEnum.ASC ? 'asc' : 'desc'
@@ -72,11 +69,7 @@ export function ResumeTable({ versions, search }: Readonly<IResumeTableProps>): 
    * @returns {void}
    */
   function update(next: ResumeSearchType): void {
-    const query = toResumeQuery(next).toString();
-
-    startTransition(() => {
-      router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
-    });
+    open(toResumeQuery(next).toString());
   }
 
   return (

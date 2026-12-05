@@ -9,7 +9,7 @@ How each part works, step by step: [flows.md](flows.md).
 
 - **Why:** real help with the job search, and a portfolio project (AI agents, MCP, queues)
 - **Geography:** Israel (priority — whole country, full-time / hybrid) and Ukraine (remote)
-- **Languages:** English (working), Ukrainian, Language of Moscow. Hebrew is weak, so vacancies with mandatory Hebrew are filtered out
+- **Languages:** English (working), Ukrainian, Language of "bolot". Hebrew is weak, so vacancies with mandatory Hebrew are filtered out
 - **Timeline:** 3–4 days to build, about a month of job search
 - **Runs on:** the owner's Mac (Apple Silicon, 64 GB)
 

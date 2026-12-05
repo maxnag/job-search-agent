@@ -5,7 +5,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createConfigMock } from '../../../../test/config-service.mock.js';
 import { RedisService } from './redis.service.js';
 
-const redis = vi.hoisted(() => ({ ping: vi.fn(), quit: vi.fn(), disconnect: vi.fn(), on: vi.fn(), options: vi.fn(), status: 'ready' }));
+const redis = vi.hoisted(() => ({
+  ping: vi.fn(),
+  quit: vi.fn(),
+  disconnect: vi.fn(),
+  on: vi.fn(),
+  options: vi.fn(),
+  hgetall: vi.fn(),
+  hset: vi.fn(),
+  status: 'ready'
+}));
 
 vi.mock('ioredis', () => ({
   Redis: class {
@@ -36,6 +45,20 @@ vi.mock('ioredis', () => ({
      * @var {Mock}
      */
     on = redis.on;
+
+    /**
+     * Fake `hgetall`
+     *
+     * @var {Mock}
+     */
+    hgetall = redis.hgetall;
+
+    /**
+     * Fake `hset`
+     *
+     * @var {Mock}
+     */
+    hset = redis.hset;
 
     /**
      * Status of the fake connection
@@ -84,6 +107,21 @@ describe('RedisService (unit)', () => {
     await subjectUnderTest.ping();
 
     expect(redis.ping).toHaveBeenCalled();
+  });
+
+  it('reads every field of a hash', async () => {
+    redis.hgetall.mockResolvedValue({ color_scheme: 'dark' });
+
+    await expect(subjectUnderTest.hashGetAll('jsa:ui-state')).resolves.toEqual({ color_scheme: 'dark' });
+    expect(redis.hgetall).toHaveBeenCalledWith('jsa:ui-state');
+  });
+
+  it('sets one field of a hash', async () => {
+    redis.hset.mockResolvedValue(1);
+
+    await subjectUnderTest.hashSet('jsa:ui-state', 'color_scheme', 'dark');
+
+    expect(redis.hset).toHaveBeenCalledWith('jsa:ui-state', 'color_scheme', 'dark');
   });
 
   it('logs a connection error as a warning instead of crashing', () => {

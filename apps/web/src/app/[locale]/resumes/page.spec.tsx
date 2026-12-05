@@ -1,10 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { ResumeSortEnum, SortOrderEnum } from '@job-agent/shared';
+import { ResumeSortEnum, SortOrderEnum, UIColorSchemeEnum } from '@job-agent/shared';
 
 import { ResumeTable } from '@/components/resumes/resume-table';
 import { ResumeUploadForm } from '@/components/resumes/resume-upload-form';
 import { resumesAPI } from '@/server/api/resumes.a-p-i';
+import { uiStateAPI } from '@/server/api/ui-state.a-p-i';
 import { isPhone } from '@/server/device';
 
 import ResumesPage, { generateMetadata } from './page';
@@ -12,6 +13,9 @@ import ResumesPage, { generateMetadata } from './page';
 vi.mock('next-intl/server', () => import('../../../../test/next-intl-server.mock'));
 vi.mock('@/server/device', () => ({ isPhone: vi.fn() }));
 vi.mock('@/server/api/resumes.a-p-i', () => ({ resumesAPI: { list: vi.fn(), profiles: vi.fn() } }));
+vi.mock('@/server/api/ui-state.a-p-i', () => ({ uiStateAPI: { find: vi.fn() } }));
+
+const NOTHING_REMEMBERED = { color_scheme: UIColorSchemeEnum.AUTO, filters_open: {}, searches: {} };
 
 /**
  * Every element of a tree, depth first
@@ -54,6 +58,7 @@ describe('ResumesPage', () => {
     vi.mocked(resumesAPI.list).mockResolvedValue(versions);
     vi.mocked(resumesAPI.profiles).mockResolvedValue(['developer']);
     vi.mocked(isPhone).mockResolvedValue(true);
+    vi.mocked(uiStateAPI.find).mockResolvedValue(NOTHING_REMEMBERED);
 
     const tree = elements(
       await ResumesPage({ params: Promise.resolve({ locale: 'en' }), searchParams: Promise.resolve({ sort: 'id', order: 'asc' }) })

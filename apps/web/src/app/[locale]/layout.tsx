@@ -9,12 +9,14 @@ import { cookies } from 'next/headers';
 import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 
+import { UIColorSchemeEnum } from '@job-agent/shared';
+
 import { APIStatus, APIStatusFallback } from '@/components/a-p-i-status';
 import { AppLayout } from '@/components/app-layout';
-import { COLOR_SCHEME_COOKIE, parseColorScheme } from '@/components/color-scheme.cookie';
 import { NAVBAR_COLLAPSED_COOKIE, parseNavbarCollapsed } from '@/components/navbar.cookie';
 import { ThemeProvider } from '@/components/theme-provider';
 import { routing } from '@/i18n/routing';
+import { uiStateAPI } from '@/server/api/ui-state.a-p-i';
 import { isPhone } from '@/server/device';
 
 /**
@@ -40,7 +42,8 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /**
  * Root layout: the `<html>` of every page in its language, the theme, the dictionary for client components and the
- * frame. The API state streams in later through Suspense, the frame does not wait for it
+ * frame. The color scheme the web remembers is read before the frame — known later, the page would flash; nothing
+ * remembered or the API down gives `auto`. The API state streams in later through Suspense
  *
  * @param {LayoutProps<'/[locale]'>} props
  *
@@ -53,14 +56,17 @@ export default async function LocaleLayout({ children, params }: LayoutProps<'/[
     notFound();
   }
 
-  const [phone, jar] = await Promise.all([isPhone(), cookies()]);
-  const colorScheme = parseColorScheme(jar.get(COLOR_SCHEME_COOKIE)?.value);
+  const [phone, jar, state] = await Promise.all([isPhone(), cookies(), uiStateAPI.find()]);
+  const colorScheme = state.color_scheme;
   const navbarCollapsed = !phone && parseNavbarCollapsed(jar.get(NAVBAR_COLLAPSED_COOKIE)?.value);
 
   return (
-    <html lang={locale} {...mantineHtmlProps} data-mantine-color-scheme={colorScheme === 'auto' ? 'light' : colorScheme}>
+    <html
+      lang={locale}
+      {...mantineHtmlProps}
+      data-mantine-color-scheme={colorScheme === UIColorSchemeEnum.AUTO ? UIColorSchemeEnum.LIGHT : colorScheme}>
       <head>
-        <ColorSchemeScript defaultColorScheme={colorScheme} localStorageKey={COLOR_SCHEME_COOKIE} />
+        <ColorSchemeScript defaultColorScheme={colorScheme} />
       </head>
       <body>
         <ThemeProvider colorScheme={colorScheme} locale={locale}>

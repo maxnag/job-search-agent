@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 
 import type { ViewedKindEnum } from '@job-agent/shared';
 
@@ -34,15 +34,20 @@ interface IMarkViewedProps {
 
 /**
  * Marks the record of the page as opened once the browser shows it — a page Next only loads ahead marks nothing,
- * and a record already marked is not sent again
+ * a record already marked is not sent again, and a repeated effect (strict mode of React) sends nothing twice
  *
  * @param {IMarkViewedProps} props
  *
  * @returns {null}
  */
 export function MarkViewed({ kind, recordKey, isViewed }: Readonly<IMarkViewedProps>): null {
+  const sent = useRef<string | null>(null);
+
   useEffect(() => {
-    if (!isViewed) {
+    const record = `${kind}:${recordKey}`;
+
+    if (!isViewed && sent.current !== record) {
+      sent.current = record;
       markViewedAction(kind, recordKey).catch(() => undefined);
     }
   }, [kind, recordKey, isViewed]);

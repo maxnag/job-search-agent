@@ -14,6 +14,10 @@ vi.mock('@/i18n/navigation', async importOriginal => ({
   useRouter: () => ({ replace }),
   usePathname: () => '/resumes'
 }));
+vi.mock('@/ui-state/ui-state.actions', () => ({
+  rememberSearchAction: vi.fn(async () => Promise.resolve()),
+  rememberFiltersOpenAction: vi.fn(async () => Promise.resolve())
+}));
 
 vi.mock('@/app/[locale]/actions', () => ({ markViewedAction: vi.fn(async () => Promise.resolve()) }));
 
@@ -26,12 +30,12 @@ describe('ResumeTable', () => {
     const { unmount } = renderWithProviders(<ResumeTable versions={[]} search={parseResumeSearch({})} />);
 
     await userEvent.click(screen.getByText('ID'));
-    expect(replace).toHaveBeenLastCalledWith('/resumes?sort=id', { scroll: false });
+    await vi.waitFor(() => expect(replace).toHaveBeenLastCalledWith('/resumes?sort=id', { scroll: false }));
     unmount();
 
     renderWithProviders(<ResumeTable versions={[]} search={parseResumeSearch({ sort: 'uploadedAt', order: 'asc' })} />);
     await userEvent.click(screen.getByText('Uploaded'));
-    expect(replace).toHaveBeenLastCalledWith('/resumes', { scroll: false });
+    await vi.waitFor(() => expect(replace).toHaveBeenLastCalledWith('/resumes', { scroll: false }));
   });
 
   it('shows each version, its file opening the PDF in a new tab and the current one marked', () => {

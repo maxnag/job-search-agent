@@ -102,7 +102,7 @@ Secrets live in `.env` (gitignored); every key is listed in `.env.example`. The 
 | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `POSTGRES_PORT` | Postgres container |
 | `DATABASE_URL`, `DATABASE_URL_TEST` | dev and test databases |
 | `DATABASE_CONNECTION_TIMEOUT_MS` | wait for a pooled connection |
-| `REDIS_HOST`, `REDIS_PORT` | Redis of BullMQ and the app |
+| `REDIS_HOST`, `REDIS_PORT` | Redis of BullMQ and the app — the app keeps the remembered state of the web UI there (`jsa:ui-state`) |
 | `BULL_BOARD_PATH` | route of Bull Board |
 | `LLM_PROVIDER` | `anthropic` \| `ollama` |
 | `LLM_TIMEOUT_MS` | timeout of one LLM request |
