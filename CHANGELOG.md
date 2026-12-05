@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.22.0](https://github.com/maxnag/job-search-agent/compare/v0.21.0...v0.22.0) (2026-12-05)
+
+
+### Features
+
+* **web:** remember list filters, theme and filter panel in Redis ([#93](https://github.com/maxnag/job-search-agent/issues/93)) ([3190227](https://github.com/maxnag/job-search-agent/commit/3190227ecafbc28b244065a7d0a213ac3b815ca8))
+
 ## [0.21.0](https://github.com/maxnag/job-search-agent/compare/v0.20.1...v0.21.0) (2026-12-05)
 
 
