@@ -35,7 +35,8 @@ describe('toJobError', () => {
     'PROFILE_PREFERENCES_INVALID',
     'SOURCE_NOT_FOUND',
     'SOURCE_URL_NOT_ATS',
-    'VACANCY_NOT_FOUND'
+    'VACANCY_NOT_FOUND',
+    'VACANCY_TEXT_EMPTY'
   ])('stops the retries of a %s error', code => {
     expect(toJobError(new Error(`${code}: details`))).toBeInstanceOf(UnrecoverableError);
   });

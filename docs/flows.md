@@ -206,14 +206,22 @@ answers a form; it has no caller yet.
 flowchart TD
   job(["extract-vacancy"]) --> how{"Source"}
   how -->|ats| posting["The posting from the board API"]
-  how -->|"html / rendered"| fetch["The page, in the mode of its source"]
+  how -->|"html / rendered / job mail:<br/>link to a Comeet · Greenhouse · Lever position"| posting
+  how -->|"html / rendered / job mail:<br/>any other link"| fetch["The page, in the mode of its source<br/>(job mail: plain HTML)"]
   how -->|"job mail, LinkedIn link"| board["The copy on the company board (section 4)"]
+  fetch --> jsonld{"JSON-LD JobPosting?"}
+  jsonld -->|yes| changed
+  jsonld -->|"no, plain HTML with less than<br/>VACANCY_MIN_TEXT_CHARS of text"| browser["The same page in a browser"]
+  jsonld -->|no| changed
+  browser --> changed
   posting --> changed{"Text changed?<br/>(vacancy_text_hash)"}
-  fetch --> changed
   board --> changed
   fetch -->|"404 / gone"| closed["closed → card if the owner saw it"]
   changed -->|no| done(["nothing to do"])
+  changed -->|"yes, empty"| failed["failed read: VACANCY_TEXT_EMPTY"]
   changed -->|yes| llm["LLM step extract → JSON"]
+  llm -->|"answer fails the schema"| failed
+  failed -->|"VACANCY_EXTRACT_MAX_FAILURES in a row"| skipped(["skipped with the failed fields"])
   llm --> match["Match against the current resume of every profile<br/>one rule per file: languages · place · level · Hebrew ·<br/>experience · role · company"]
   match --> verdict[("vacancy_matches: fit · almost · no_fit<br/>with the finding of each rule")]
   verdict -->|"fit / almost"| card[["notify: vacancy-matched"]]
@@ -225,6 +233,8 @@ flowchart TD
 ```
 
 - A new resume version re-matches every open extracted vacancy without the LLM
+- A failed read below the limit fails the job and is counted in `vacancy_extract_failures`; a successful read resets
+  it. A timeout, `429` or a truncated answer is not counted — it says nothing about the page
 - A vacancy seen before and changed sends a card with its new verdict; one closed sends a card only if the owner saw it
 
 ## 7. Applying

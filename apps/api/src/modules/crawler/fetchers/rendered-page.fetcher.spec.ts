@@ -29,7 +29,9 @@ interface IFakePage {
 
   readonly waitForLoadState: ReturnType<typeof vi.fn>;
 
-  readonly waitForFunction: ReturnType<typeof vi.fn>;
+  readonly waitForLink: ReturnType<typeof vi.fn>;
+
+  readonly nth: ReturnType<typeof vi.fn>;
 
   readonly locator: ReturnType<typeof vi.fn>;
 
@@ -46,11 +48,15 @@ interface IFakePage {
  * @returns {IFakePage}
  */
 function fakePage(): IFakePage {
+  const waitForLink = vi.fn().mockRejectedValue(new errors.TimeoutError('no more links'));
+  const nth = vi.fn().mockReturnValue({ waitFor: waitForLink });
+
   return {
     goto: vi.fn().mockResolvedValue({ status: () => 200, headers: () => ({ 'content-type': 'text/html' }) }),
     waitForLoadState: vi.fn().mockResolvedValue(undefined),
-    waitForFunction: vi.fn().mockRejectedValue(new errors.TimeoutError('no more links')),
-    locator: vi.fn().mockReturnValue({ count: vi.fn().mockResolvedValue(5) }),
+    waitForLink,
+    nth,
+    locator: vi.fn().mockReturnValue({ count: vi.fn().mockResolvedValue(5), nth }),
     mouse: { wheel: vi.fn().mockResolvedValue(undefined) },
     url: vi.fn().mockReturnValue('https://careers.example.com/jobs'),
     content: vi.fn().mockResolvedValue('<html>rendered</html>')
@@ -211,16 +217,18 @@ describe('RenderedPageFetcher (unit)', () => {
     });
 
     it('scrolls while new links appear and stops at the first scroll without new ones', async () => {
-      page.waitForFunction.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new errors.TimeoutError('no more'));
+      page.waitForLink.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new errors.TimeoutError('no more'));
 
       await subjectUnderTest.fetch(new URL('https://careers.example.com/a'));
 
       expect(page.mouse.wheel).toHaveBeenCalledTimes(2);
-      expect(page.waitForFunction).toHaveBeenCalledWith("document.querySelectorAll('a[href]').length > 5", undefined, { timeout: 100 });
+      expect(page.locator).toHaveBeenCalledWith('a[href]');
+      expect(page.nth).toHaveBeenCalledWith(5);
+      expect(page.waitForLink).toHaveBeenCalledWith({ state: 'attached', timeout: 100 });
     });
 
     it('scrolls no more than the configured number of times, and calls the page partial when links still grew', async () => {
-      page.waitForFunction.mockResolvedValue(undefined);
+      page.waitForLink.mockResolvedValue(undefined);
 
       const result = await subjectUnderTest.fetch(new URL('https://careers.example.com/a'));
 
@@ -229,14 +237,14 @@ describe('RenderedPageFetcher (unit)', () => {
     });
 
     it('calls the page whole after a full wait without new links', async () => {
-      page.waitForFunction.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new errors.TimeoutError('no more'));
+      page.waitForLink.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new errors.TimeoutError('no more'));
 
       await expect(subjectUnderTest.fetch(new URL('https://careers.example.com/a'))).resolves.toMatchObject({ partial: false });
     });
 
     it('calls the page partial when the deadline cut the wait for new links short — no growth then proves nothing', async () => {
       const result = await subjectUnderTest.fetch(new URL('https://careers.example.com/a'), 50);
-      const options = page.waitForFunction.mock.calls[0]?.[2] as { readonly timeout: number } | undefined;
+      const options = page.waitForLink.mock.calls[0]?.[0] as { readonly timeout: number } | undefined;
 
       expect(options?.timeout).toBeLessThan(100);
       expect(result.partial).toBe(true);
@@ -252,7 +260,7 @@ describe('RenderedPageFetcher (unit)', () => {
     });
 
     it('passes on an error of the page other than a timeout while scrolling', async () => {
-      page.waitForFunction.mockRejectedValue(new Error('Execution context was destroyed'));
+      page.waitForLink.mockRejectedValue(new Error('Execution context was destroyed'));
 
       await expect(subjectUnderTest.fetch(new URL('https://careers.example.com/a'))).rejects.toThrow('Execution context was destroyed');
     });

@@ -5,12 +5,14 @@ import { SourceFetchModeEnum, SourceStatusEnum, VacancyStageEnum } from '@job-ag
 
 import type { IEnv } from '../../../config/env.schema.js';
 import { parseATSBoard } from '../../ats/helpers/a-t-s-board.helper.js';
+import { parseATSPosting } from '../../ats/helpers/a-t-s-posting.helper.js';
 import { ATSClientRegistry } from '../../ats/services/a-t-s-client.registry.js';
 import { CrawlErrorCodeEnum } from '../../crawler/enums/crawl-error-code.enum.js';
 import { CrawlError } from '../../crawler/errors/crawl.error.js';
 import { CrawlerService } from '../../crawler/services/crawler.service.js';
 import { CompanyPostingService } from '../../discovery/services/company-posting.service.js';
 import { isNoFetchURL } from '../../job-mail/helpers/job-mail-link.helper.js';
+import type { ISchemaResult } from '../../llm/interfaces/l-l-m-client.interface.js';
 import { toStoredVacancyData } from '../../matching/helpers/vacancy-data.helper.js';
 import { VacancyMatchingService } from '../../matching/services/vacancy-matching.service.js';
 import type { SourceRowType } from '../../search/interfaces/source-row.interface.js';
@@ -20,9 +22,12 @@ import type { VacancyRowType } from '../../vacancies/interfaces/vacancy-row.inte
 import { VacancyRepository } from '../../vacancies/repositories/vacancy.repository.js';
 import { PipelineEventsService } from '../../vacancies/services/pipeline-events.service.js';
 import { VacancyExtractionOutcomeEnum } from '../enums/vacancy-extraction-outcome.enum.js';
+import { jobPostingHTML } from '../helpers/job-posting-h-t-m-l.helper.js';
+import { schemaFailureFields } from '../helpers/schema-failure.helper.js';
 import { normalizeVacancyExtraction } from '../helpers/vacancy-normalization.helper.js';
 import { textHash, vacancyPageText } from '../helpers/vacancy-text.helper.js';
 import type { IVacancyExtractionSummary } from '../interfaces/vacancy-extraction-summary.interface.js';
+import type { VacancyExtractionType } from '../schemas/vacancy-extraction.schema.js';
 import { VacancyExtractionService } from './vacancy-extraction.service.js';
 
 /**
@@ -68,6 +73,13 @@ const SITE_REFUSED_SKIP_REASON = 'the site of the vacancy refused the crawler (4
 const NO_TEXT_REASON = 'no description yet: the vacancy is not on a board of its company (Comeet, Greenhouse, Lever)';
 
 /**
+ * What a read that gave no text of the vacancy page counts as
+ *
+ * @type {string}
+ */
+const NO_TEXT_FAILURE = 'the page gave no text';
+
+/**
  * Milliseconds in a day
  *
  * @type {number}
@@ -90,7 +102,10 @@ const SKIPPING_ERRORS: ReadonlyMap<CrawlErrorCodeEnum, string> = new Map([
  * found on a board of its company, or not at all), reduced to text, hashed — the same
  * text costs no LLM call — extracted, normalized onto the skill dictionary, stored and matched against every
  * profile; new `fit` and `almost` verdicts are handed to the notifications. A page that is gone or says
- * the position is closed closes the vacancy
+ * the position is closed the vacancy. A link of another source to a position on a Comeet, Greenhouse or Lever
+ * board is read from that board; a page read as plain HTML that gives too little text is read again in a browser. A
+ * vacancy that gives nothing usable — no text, or an LLM answer that fails the schema — `VACANCY_EXTRACT_MAX_FAILURES`
+ * times in a row is skipped
  */
 @Injectable()
 export class VacancyExtractionOrchestrator {
@@ -133,7 +148,7 @@ export class VacancyExtractionOrchestrator {
    *
    * @throws {Error} `VACANCY_NOT_FOUND` if there is no such vacancy
    * @throws {CrawlError} If the page was not fetched for a reason that neither closes nor skips the vacancy
-   * @throws {Error} `LLM_OUTPUT_SCHEMA_INVALID` or a transient LLM / database error
+   * @throws {Error} `LLM_OUTPUT_SCHEMA_INVALID` or `VACANCY_TEXT_EMPTY` below the limit of failures, or a transient LLM / database error
    *
    * @returns {Promise<IVacancyExtractionSummary>}
    */
@@ -298,9 +313,9 @@ export class VacancyExtractionOrchestrator {
   }
 
   /**
-   * The HTML of a vacancy: the posting from a board — of an `ats` source, or the company board a vacancy of a site the
-   * crawler never opens was found on —, the page fetched in the mode of the source otherwise; a job mail source reads
-   * its vacancy pages as plain HTML
+   * The HTML of a vacancy: the posting from a board — of an `ats` source, the company board a vacancy of a site the
+   * crawler never opens was found on, or the board a link of another source leads to —, the page fetched in the mode
+   * of the source otherwise; a job mail source reads its vacancy pages as plain HTML
    *
    * @param {VacancyRowType} vacancy
    * @param {SourceRowType | undefined} source
@@ -316,14 +331,53 @@ export class VacancyExtractionOrchestrator {
       return this.loadPosting(vacancy, vacancy.vacancy_text_url, vacancy.vacancy_text_url);
     }
 
-    if (source?.source_fetch_mode !== SourceFetchModeEnum.ATS) {
-      const mode = !source || source.source_fetch_mode === SourceFetchModeEnum.JOB_MAIL ? SOURCE_FALLBACK_MODE : source.source_fetch_mode;
-      const page = await this.crawlerService.fetchPage(vacancy.vacancy_url, mode);
+    if (source?.source_fetch_mode === SourceFetchModeEnum.ATS) {
+      return this.loadPosting(vacancy, source.source_url, vacancy.vacancy_url);
+    }
 
+    const posting = parseATSPosting(vacancy.vacancy_url);
+
+    if (posting) {
+      return this.atsClientRegistry
+        .findOne(posting.kind)
+        .fetchPosting({ board: posting.board, externalId: posting.externalId, url: vacancy.vacancy_url });
+    }
+
+    const mode = !source || source.source_fetch_mode === SourceFetchModeEnum.JOB_MAIL ? SOURCE_FALLBACK_MODE : source.source_fetch_mode;
+
+    return this.loadPage(vacancy, mode);
+  }
+
+  /**
+   * The HTML of a vacancy page — its JSON-LD posting when it has one; a page read as plain HTML that has none and gives
+   * less than `VACANCY_MIN_TEXT_CHARS` of text is read again in a browser, the source keeps its mode
+   *
+   * @param {VacancyRowType} vacancy
+   * @param {SourceFetchModeEnum} mode
+   *
+   * @throws {CrawlError} If the page was not fetched
+   *
+   * @returns {Promise<string>}
+   */
+  private async loadPage(vacancy: VacancyRowType, mode: SourceFetchModeEnum): Promise<string> {
+    const page = await this.crawlerService.fetchPage(vacancy.vacancy_url, mode);
+    const posting = jobPostingHTML(page.html);
+
+    if (posting) {
+      return posting;
+    }
+
+    const characters = vacancyPageText(page.html, this.configService.get('VACANCY_TEXT_MAX_CHARS', { infer: true })).length;
+
+    if (mode !== SourceFetchModeEnum.HTML || characters >= this.configService.get('VACANCY_MIN_TEXT_CHARS', { infer: true })) {
       return page.html;
     }
 
-    return this.loadPosting(vacancy, source.source_url, vacancy.vacancy_url);
+    const rendered = await this.crawlerService.fetchPage(vacancy.vacancy_url, SourceFetchModeEnum.RENDERED);
+
+    this.logger.debug({ message: 'Vacancy page read again in a browser', vacancyId: vacancy.vacancy_id, characters });
+
+    return jobPostingHTML(rendered.html) ?? rendered.html;
   }
 
   /**
@@ -365,7 +419,7 @@ export class VacancyExtractionOrchestrator {
     const wasExtracted = vacancy.vacancy_data !== null;
 
     if (wasExtracted && hash === vacancy.vacancy_text_hash) {
-      await this.vacancyRepository.update(vacancyId, { vacancy_checked_at: new Date() });
+      await this.vacancyRepository.update(vacancyId, { vacancy_checked_at: new Date(), vacancy_extract_failures: 0 });
       this.logger.debug({ message: 'Vacancy unchanged', vacancyId });
 
       return { vacancyId, outcome: VacancyExtractionOutcomeEnum.UNCHANGED };
@@ -375,7 +429,25 @@ export class VacancyExtractionOrchestrator {
       return { vacancyId, outcome: VacancyExtractionOutcomeEnum.SKIPPED };
     }
 
-    const { data, model } = await this.vacancyExtractionService.extract(text);
+    if (text === '') {
+      return this.countFailure(vacancy, NO_TEXT_FAILURE, new Error(`VACANCY_TEXT_EMPTY: the page of vacancy ${vacancyId} gave no text`));
+    }
+
+    let extraction: ISchemaResult<VacancyExtractionType>;
+
+    try {
+      extraction = await this.vacancyExtractionService.extract(text);
+    } catch (error) {
+      const fields = schemaFailureFields(error);
+
+      if (fields === undefined) {
+        throw error;
+      }
+
+      return this.countFailure(vacancy, `the LLM answer failed the schema (${fields})`, error);
+    }
+
+    const { data, model } = extraction;
 
     if (!data.is_open) {
       await this.close(vacancyId, 'the page says the position is closed');
@@ -393,7 +465,8 @@ export class VacancyExtractionOrchestrator {
       vacancy_country: extracted.country,
       vacancy_city: extracted.city,
       vacancy_work_mode: extracted.workMode,
-      vacancy_checked_at: new Date()
+      vacancy_checked_at: new Date(),
+      vacancy_extract_failures: 0
     };
 
     await this.vacancyRepository.update(vacancyId, values);
@@ -420,6 +493,38 @@ export class VacancyExtractionOrchestrator {
     });
 
     return { vacancyId, outcome };
+  }
+
+  /**
+   * Count a read that gave nothing usable: below `VACANCY_EXTRACT_MAX_FAILURES` the error goes on, at the limit the
+   * vacancy is skipped with the reason and scans no longer queue it
+   *
+   * @param {VacancyRowType} vacancy
+   * @param {string} reason What the read gave — paths and codes, never text of the site
+   * @param {unknown} error
+   *
+   * @throws {unknown} The error, below the limit
+   *
+   * @returns {Promise<IVacancyExtractionSummary>}
+   */
+  private async countFailure(vacancy: VacancyRowType, reason: string, error: unknown): Promise<IVacancyExtractionSummary> {
+    const vacancyId = vacancy.vacancy_id;
+    const failures = vacancy.vacancy_extract_failures + 1;
+
+    if (failures < this.configService.get('VACANCY_EXTRACT_MAX_FAILURES', { infer: true })) {
+      await this.vacancyRepository.update(vacancyId, { vacancy_extract_failures: failures });
+
+      throw error;
+    }
+
+    await this.vacancyRepository.update(vacancyId, {
+      vacancy_stage: VacancyStageEnum.SKIPPED,
+      vacancy_skip_reason: `no usable posting after ${failures} tries: ${reason}`,
+      vacancy_extract_failures: failures
+    });
+    this.logger.log({ message: 'Vacancy skipped: no usable posting', vacancyId, failures, reason });
+
+    return { vacancyId, outcome: VacancyExtractionOutcomeEnum.SKIPPED };
   }
 
   /**
