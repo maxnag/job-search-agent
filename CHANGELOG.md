@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.19.0](https://github.com/maxnag/job-search-agent/compare/v0.18.0...v0.19.0) (2026-12-05)
+
+
+### Features
+
+* **web:** fold the menu of a computer into a strip of icons ([#79](https://github.com/maxnag/job-search-agent/issues/79)) ([2d1aae7](https://github.com/maxnag/job-search-agent/commit/2d1aae754dccd4c11975fd338bb0b85318a5339f))
+
 ## [0.18.0](https://github.com/maxnag/job-search-agent/compare/v0.17.0...v0.18.0) (2026-12-03)
 
 
