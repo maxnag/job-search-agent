@@ -1,0 +1,97 @@
+name: Cache warm
+
+# Saves the caches pull requests read on GitHub-hosted runners, once per key: a pull request may read the caches of
+# the default branch, never those of another pull request. On a self-hosted runner the caches live on its disk.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: cache-warm
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+cache-mode: write
+
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    outputs:
+      is_self_hosted: ${{ steps.resolve.outputs.is_self_hosted }}
+    steps:
+      - name: Resolve runner type
+        id: resolve
+        env:
+          VAR_RUNNER_TYPE: ${{ vars.CI_RUNNER_TYPE }}
+        run: |
+          if [ "${VAR_RUNNER_TYPE:-github-hosted}" = "self-hosted" ]; then
+            echo 'is_self_hosted=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'is_self_hosted=false' >> "$GITHUB_OUTPUT"
+          fi
+
+  warm:
+    needs: prepare
+    if: needs.prepare.outputs.is_self_hosted != 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      - name: Cache keys
+        id: keys
+        run: |
+          echo "store=$(pnpm store path)" >> "$GITHUB_OUTPUT"
+          echo "playwright=$(grep -oE '^  playwright@[0-9.]+' pnpm-lock.yaml | head -1 | cut -d@ -f2)" >> "$GITHUB_OUTPUT"
+      - id: store
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.keys.outputs.store }}
+          key: pnpm-store-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}
+          lookup-only: true
+      - id: eslint
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: node_modules/.cache/eslint
+          key: eslint-${{ hashFiles('pnpm-lock.yaml', 'eslint.config.mjs', 'eslint/*.mjs') }}
+          lookup-only: true
+      - id: playwright
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.keys.outputs.playwright }}
+          lookup-only: true
+      - name: Install packages
+        if: steps.store.outputs.cache-hit != 'true' || steps.eslint.outputs.cache-hit != 'true' || steps.playwright.outputs.cache-hit != 'true'
+        run: pnpm install --frozen-lockfile
+        env:
+          HUSKY: 0
+      - if: steps.store.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.keys.outputs.store }}
+          key: ${{ steps.store.outputs.cache-primary-key }}
+      - name: Lint to fill the ESLint cache
+        if: steps.eslint.outputs.cache-hit != 'true'
+        run: pnpm typecheck && pnpm lint
+      - if: steps.eslint.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: node_modules/.cache/eslint
+          key: ${{ steps.eslint.outputs.cache-primary-key }}
+      - name: Install the Playwright browser
+        if: steps.playwright.outputs.cache-hit != 'true'
+        run: pnpm --filter @job-agent/api exec playwright install --only-shell chromium
+      - if: steps.playwright.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ steps.playwright.outputs.cache-primary-key }}

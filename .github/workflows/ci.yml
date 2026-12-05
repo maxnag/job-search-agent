@@ -3,17 +3,61 @@ name: CI
 on:
   pull_request:
     types: [opened, edited, synchronize, reopened, ready_for_review]
+  workflow_dispatch:
+    inputs:
+      runner_type:
+        description: 'Runner infrastructure'
+        type: choice
+        options:
+          - github-hosted
+          - self-hosted
+        default: 'self-hosted'
 
 concurrency:
-  group: ci-${{ github.event.pull_request.number }}
+  group: ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 permissions:
   contents: read
 
+# A cache saved by a pull request is visible to that pull request alone: pull requests only read the caches the
+# default branch keeps (cache-warm.yml)
+cache-mode: read
+
 jobs:
+  # === Runner: self-hosted keeps packages and caches on its disk, GitHub-hosted reads the Actions cache ===
+
+  prepare:
+    if: ${{ !startsWith(github.head_ref, 'release-please--') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    outputs:
+      runner_labels: ${{ steps.resolve.outputs.runner_labels }}
+      is_self_hosted: ${{ steps.resolve.outputs.is_self_hosted }}
+    steps:
+      - name: Resolve runner type
+        id: resolve
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_RUNNER_TYPE: ${{ inputs.runner_type }}
+          VAR_RUNNER_TYPE: ${{ vars.CI_RUNNER_TYPE }}
+        run: |
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            RUNNER_TYPE="$INPUT_RUNNER_TYPE"
+          else
+            RUNNER_TYPE="${VAR_RUNNER_TYPE:-github-hosted}"
+          fi
+
+          if [ "$RUNNER_TYPE" = "self-hosted" ]; then
+            echo 'runner_labels=["self-hosted","linux","job-search-agent"]' >> "$GITHUB_OUTPUT"
+            echo 'is_self_hosted=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'runner_labels=["ubuntu-24.04"]' >> "$GITHUB_OUTPUT"
+            echo 'is_self_hosted=false' >> "$GITHUB_OUTPUT"
+          fi
+
   changes:
-    if: github.event.pull_request.draft == false && !startsWith(github.head_ref, 'release-please--')
+    if: github.event_name == 'pull_request' && github.event.pull_request.draft == false && !startsWith(github.head_ref, 'release-please--')
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -33,42 +77,65 @@ jobs:
               - '!**/*.md'
 
   build:
-    needs: changes
-    if: needs.changes.outputs.code == 'true'
-    runs-on: ubuntu-24.04
+    needs: [changes, prepare]
+    if: ${{ !cancelled() && needs.prepare.result == 'success' && (github.event_name == 'workflow_dispatch' || needs.changes.outputs.code == 'true') }}
+    runs-on: ${{ fromJSON(needs.prepare.outputs.runner_labels) }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - name: Install pnpm (GitHub-hosted only)
+        if: needs.prepare.outputs.is_self_hosted != 'true'
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - name: Setup Node.js (GitHub-hosted only)
+        if: needs.prepare.outputs.is_self_hosted != 'true'
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
-          cache: pnpm
+      - name: Cache keys
+        id: keys
+        run: |
+          echo "store=$(pnpm store path)" >> "$GITHUB_OUTPUT"
+          echo "playwright=$(grep -oE '^  playwright@[0-9.]+' pnpm-lock.yaml | head -1 | cut -d@ -f2)" >> "$GITHUB_OUTPUT"
+      - name: Restore the pnpm store (GitHub-hosted only)
+        if: runner.environment != 'self-hosted'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.keys.outputs.store }}
+          key: pnpm-store-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: pnpm-store-${{ runner.os }}-${{ runner.arch }}-
       - run: pnpm install --frozen-lockfile
+        env:
+          HUSKY: 0
       - run: pnpm audit --prod --audit-level high
       - run: pnpm typecheck
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - name: Restore the ESLint cache (GitHub-hosted only)
+        if: runner.environment != 'self-hosted'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: node_modules/.cache/eslint
-          key: eslint-${{ hashFiles('pnpm-lock.yaml', 'eslint.config.mjs') }}-${{ github.sha }}
-          restore-keys: eslint-${{ hashFiles('pnpm-lock.yaml', 'eslint.config.mjs') }}-
+          key: eslint-${{ hashFiles('pnpm-lock.yaml', 'eslint.config.mjs', 'eslint/*.mjs') }}
+          restore-keys: eslint-
+      - name: Keep the ESLint cache on the runner, outside the checkout (self-hosted only)
+        if: runner.environment == 'self-hosted'
+        run: echo "ESLINT_CACHE_LOCATION=$HOME/.cache/eslint/job-search-agent/" >> "$GITHUB_ENV"
       - run: pnpm lint
       - run: pnpm prettier
-      - id: playwright
-        run: echo "version=$(pnpm --filter @job-agent/api exec playwright --version | cut -d' ' -f2)" >> "$GITHUB_OUTPUT"
       - id: playwright-cache
+        name: Restore the Playwright browser (GitHub-hosted only)
+        if: runner.environment != 'self-hosted'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
-      - if: steps.playwright-cache.outputs.cache-hit != 'true'
+          key: playwright-${{ runner.os }}-${{ steps.keys.outputs.playwright }}
+      - name: Install the Playwright browser (self-hosted, or missing from the cache)
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
         run: pnpm --filter @job-agent/api exec playwright install --only-shell chromium
       - run: pnpm test
 
   # === PR title: <type>(<scope>): <title>, read by release-please ===
 
   pr-title:
-    if: ${{ !startsWith(github.head_ref, 'release-please--') && !startsWith(github.head_ref, 'dependabot/') }}
+    if: ${{ github.event_name == 'pull_request' && !startsWith(github.head_ref, 'release-please--') && !startsWith(github.head_ref, 'dependabot/') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:
@@ -108,7 +175,7 @@ jobs:
   # === Required check: a skipped job counts as passed ===
 
   checks:
-    needs: [changes, build, pr-title, secrets]
+    needs: [changes, prepare, build, pr-title, secrets]
     if: ${{ always() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 2
