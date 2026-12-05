@@ -84,7 +84,7 @@ Secrets live in `.env` (gitignored); every key is listed in `.env.example`. The 
 
 | Key | Purpose |
 |---|---|
-| `NODE_ENV` | `development` \| `test` \| `production`; in production `/health` shows only `status` and `version` |
+| `NODE_ENV` | `development` \| `test` \| `production`; in production `/health` shows only `status` and `version`, and a failed job keeps only the message of an error with a code |
 | `APP_HOST` | address the API listens on; `127.0.0.1` — nothing outside the machine reaches it |
 | `APP_PORT` | HTTP port of the API |
 | `APP_VERSION` | version reported by `/health` and in the logs; `dev` when not set |

@@ -1,11 +1,13 @@
 import { type DeepMocked, createMock } from '@golevelup/ts-vitest';
 import { Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { type Job, UnrecoverableError } from 'bullmq';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ATSKindEnum, JobNameEnum, SourceCandidateStatusEnum } from '@job-agent/shared';
 
+import { createConfigMock } from '../../../../test/config-service.mock.js';
 import { CrawlErrorCodeEnum } from '../../crawler/enums/crawl-error-code.enum.js';
 import { CrawlError } from '../../crawler/errors/crawl.error.js';
 import { DiscoveryOrchestrator } from '../../discovery/services/discovery.orchestrator.js';
@@ -54,7 +56,10 @@ describe('SearchConsumer (unit)', () => {
   let orchestrator: DeepMocked<SourceScanOrchestrator>;
   let discovery: DeepMocked<DiscoveryOrchestrator>;
 
+  const env: Record<string, unknown> = { NODE_ENV: 'development' };
+
   beforeEach(async () => {
+    env.NODE_ENV = 'development';
     orchestrator = createMock<SourceScanOrchestrator>();
     discovery = createMock<DiscoveryOrchestrator>();
     moduleFixture = await Test.createTestingModule({
@@ -62,6 +67,7 @@ describe('SearchConsumer (unit)', () => {
         SearchConsumer,
         { provide: SourceScanOrchestrator, useValue: orchestrator },
         { provide: DiscoveryOrchestrator, useValue: discovery },
+        { provide: ConfigService, useValue: createConfigMock(env) },
         { provide: RedisService, useValue: createMock<RedisService>() }
       ]
     }).compile();
@@ -171,5 +177,32 @@ describe('SearchConsumer (unit)', () => {
     subjectUnderTest.onCompleted(job(JobNameEnum.SCAN_SOURCE));
 
     expect(debug).toHaveBeenCalledWith({ message: 'Search job completed', job: JobNameEnum.SCAN_SOURCE, jobId: '1' });
+  });
+  describe('the error a failed job keeps', () => {
+    it('is one line — name and message — for an error with a code in production', async () => {
+      env.NODE_ENV = 'production';
+      orchestrator.scan.mockRejectedValue(new Error('SOURCE_NOT_FOUND: 1'));
+
+      await expect(subjectUnderTest.process(job(JobNameEnum.SCAN_SOURCE))).rejects.toMatchObject({
+        stack: 'UnrecoverableError: SOURCE_NOT_FOUND: 1'
+      });
+    });
+
+    it('keeps the whole stack of an error with a code in development', async () => {
+      orchestrator.scan.mockRejectedValue(new Error('SOURCE_NOT_FOUND: 1'));
+
+      const error = (await subjectUnderTest.process(job(JobNameEnum.SCAN_SOURCE)).catch((thrown: unknown) => thrown)) as Error;
+
+      expect(error.stack?.split('\n').length).toBeGreaterThan(1);
+    });
+
+    it('keeps the whole stack of an error of the runtime in production', async () => {
+      env.NODE_ENV = 'production';
+      orchestrator.scan.mockRejectedValue(new TypeError("Cannot read properties of undefined (reading 'id')"));
+
+      const error = (await subjectUnderTest.process(job(JobNameEnum.SCAN_SOURCE)).catch((thrown: unknown) => thrown)) as Error;
+
+      expect(error.stack?.split('\n').length).toBeGreaterThan(1);
+    });
   });
 });

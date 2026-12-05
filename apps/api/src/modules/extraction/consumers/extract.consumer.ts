@@ -1,13 +1,13 @@
 import { OnWorkerEvent, Processor } from '@nestjs/bullmq';
 import { Logger, OnApplicationBootstrap } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { type Job, UnrecoverableError } from 'bullmq';
+import type { Job } from 'bullmq';
 
 import { JobNameEnum } from '@job-agent/shared';
 
 import type { IEnv } from '../../../config/env.schema.js';
 import { QueueWorkerHost } from '../../queues/consumers/queue-worker.host.js';
-import { toJobError } from '../../queues/helpers/job-error.helper.js';
+import { jobErrorOptions, toJobError } from '../../queues/helpers/job-error.helper.js';
 import { logJobFailure } from '../../queues/helpers/job-failure.helper.js';
 import { RedisService } from '../../redis/services/redis.service.js';
 import type { IExtractVacancyJob } from '../../vacancies/interfaces/extract-vacancy-job.interface.js';
@@ -61,7 +61,7 @@ export class ExtractConsumer extends QueueWorkerHost implements OnApplicationBoo
    */
   async process(job: Job<IExtractVacancyJob, unknown, JobNameEnum>): Promise<IVacancyExtractionJobResult> {
     if (job.name !== JobNameEnum.EXTRACT_VACANCY) {
-      throw new UnrecoverableError(`JOB_NAME_UNKNOWN: ${job.name}`);
+      throw toJobError(new Error(`JOB_NAME_UNKNOWN: ${job.name}`), jobErrorOptions(this.configService));
     }
 
     try {
@@ -69,7 +69,7 @@ export class ExtractConsumer extends QueueWorkerHost implements OnApplicationBoo
 
       return toVacancyExtractionJobResult(await this.vacancyExtractionOrchestrator.extract(vacancyId, { sourceId, force }));
     } catch (error) {
-      throw toJobError(error);
+      throw toJobError(error, jobErrorOptions(this.configService));
     }
   }
 
