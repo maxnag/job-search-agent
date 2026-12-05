@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.21.0](https://github.com/maxnag/job-search-agent/compare/v0.20.1...v0.21.0) (2026-12-05)
+
+
+### Features
+
+* **job-mail:** send LinkedIn vacancies as cards without a description ([#91](https://github.com/maxnag/job-search-agent/issues/91)) ([105830a](https://github.com/maxnag/job-search-agent/commit/105830a3e5e7aad805d11fcdd7ce5363a5702bc5))
+
 ## [0.20.1](https://github.com/maxnag/job-search-agent/compare/v0.20.0...v0.20.1) (2026-12-05)
 
 
