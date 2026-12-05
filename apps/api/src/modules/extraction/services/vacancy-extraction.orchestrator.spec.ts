@@ -2,6 +2,7 @@ import { type DeepMocked, createMock } from '@golevelup/ts-vitest';
 import { ConfigService } from '@nestjs/config';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { z } from 'zod';
 
 import {
   ATSKindEnum,
@@ -39,8 +40,20 @@ const VACANCY = {
   vacancy_url: 'https://careers.example.com/jobs/7',
   vacancy_stage: VacancyStageEnum.LISTED,
   vacancy_data: null,
-  vacancy_text_hash: null
+  vacancy_text_hash: null,
+  vacancy_extract_failures: 0
 } as VacancyRowType;
+
+/**
+ * An LLM answer that failed the schema on an empty title, as the LLM clients throw it
+ *
+ * @returns {Error}
+ */
+function schemaFailure(): Error {
+  const result = z.object({ title: z.string().min(1) }).safeParse({ title: '' });
+
+  return new Error('LLM_OUTPUT_SCHEMA_INVALID: the answer does not match the schema', { cause: result.error });
+}
 
 const EXTRACTION: VacancyExtractionType = {
   is_open: true,
@@ -105,7 +118,13 @@ describe('VacancyExtractionOrchestrator (unit)', () => {
         { provide: SourceRepository, useValue: sources },
         {
           provide: ConfigService,
-          useValue: createConfigMock({ VACANCY_TEXT_MAX_CHARS: 12_000, JOB_MAIL_TEXT_RECHECK_DAYS: 7, JOB_MAIL_TEXT_MAX_SEARCHES: 3 })
+          useValue: createConfigMock({
+            VACANCY_TEXT_MAX_CHARS: 12_000,
+            VACANCY_MIN_TEXT_CHARS: 30,
+            VACANCY_EXTRACT_MAX_FAILURES: 3,
+            JOB_MAIL_TEXT_RECHECK_DAYS: 7,
+            JOB_MAIL_TEXT_MAX_SEARCHES: 3
+          })
         }
       ]
     }).compile();
@@ -231,7 +250,7 @@ describe('VacancyExtractionOrchestrator (unit)', () => {
     });
 
     await expect(subjectUnderTest.extract(7)).resolves.toMatchObject({ outcome: VacancyExtractionOutcomeEnum.UNCHANGED });
-    expect(vacancies.update).toHaveBeenCalledWith(7, { vacancy_checked_at: expect.any(Date) as Date });
+    expect(vacancies.update).toHaveBeenCalledWith(7, { vacancy_checked_at: expect.any(Date) as Date, vacancy_extract_failures: 0 });
     expect(extraction.extract).not.toHaveBeenCalled();
   });
 
@@ -294,11 +313,62 @@ describe('VacancyExtractionOrchestrator (unit)', () => {
     expect(sources.markFailed).not.toHaveBeenCalled();
   });
 
-  it('passes an LLM failure on without storing anything', async () => {
-    extraction.extract.mockRejectedValue(new Error('LLM_OUTPUT_SCHEMA_INVALID: title'));
+  it('passes a transient LLM failure on without storing anything — it is not a property of the page', async () => {
+    extraction.extract.mockRejectedValue(new Error('LLM_OUTPUT_TRUNCATED: extract answer reached max_tokens 4096'));
 
-    await expect(subjectUnderTest.extract(7)).rejects.toThrow('LLM_OUTPUT_SCHEMA_INVALID');
+    await expect(subjectUnderTest.extract(7)).rejects.toThrow('LLM_OUTPUT_TRUNCATED');
     expect(vacancies.update).not.toHaveBeenCalled();
+  });
+
+  it('resets the count of failed reads on a successful extraction', async () => {
+    vacancies.findOne.mockResolvedValue({ ...VACANCY, vacancy_extract_failures: 2 });
+
+    await subjectUnderTest.extract(7);
+
+    expect(vacancies.update.mock.calls[0]?.[1]).toMatchObject({ vacancy_extract_failures: 0 });
+  });
+
+  describe('reads that give nothing usable', () => {
+    it('counts an answer that failed the schema and passes the error on below the limit', async () => {
+      vacancies.findOne.mockResolvedValue({ ...VACANCY, vacancy_extract_failures: 1 });
+      extraction.extract.mockRejectedValue(schemaFailure());
+
+      await expect(subjectUnderTest.extract(7)).rejects.toThrow('LLM_OUTPUT_SCHEMA_INVALID');
+      expect(vacancies.update).toHaveBeenCalledWith(7, { vacancy_extract_failures: 2 });
+    });
+
+    it('skips the vacancy at the limit with the failed fields, never their values, and ends the job without an error', async () => {
+      vacancies.findOne.mockResolvedValue({ ...VACANCY, vacancy_extract_failures: 2 });
+      extraction.extract.mockRejectedValue(schemaFailure());
+
+      await expect(subjectUnderTest.extract(7)).resolves.toEqual({ vacancyId: 7, outcome: 'skipped' });
+      expect(vacancies.update).toHaveBeenCalledWith(7, {
+        vacancy_stage: 'skipped',
+        vacancy_skip_reason: 'no usable posting after 3 tries: the LLM answer failed the schema (title: too_small)',
+        vacancy_extract_failures: 3
+      });
+      expect(matching.matchVacancy).not.toHaveBeenCalled();
+    });
+
+    it('sends no empty page to the LLM and counts it as a failed read', async () => {
+      crawler.fetchPage.mockResolvedValue({ url: VACANCY.vacancy_url, status: 200, headers: {}, html: '<div id="app"></div>' });
+
+      await expect(subjectUnderTest.extract(7)).rejects.toThrow('VACANCY_TEXT_EMPTY');
+      expect(extraction.extract).not.toHaveBeenCalled();
+      expect(vacancies.update).toHaveBeenCalledWith(7, { vacancy_extract_failures: 1 });
+    });
+
+    it('skips a page that stayed empty at the limit', async () => {
+      vacancies.findOne.mockResolvedValue({ ...VACANCY, vacancy_extract_failures: 2 });
+      crawler.fetchPage.mockResolvedValue({ url: VACANCY.vacancy_url, status: 200, headers: {}, html: '<div id="app"></div>' });
+
+      await expect(subjectUnderTest.extract(7)).resolves.toMatchObject({ outcome: 'skipped' });
+      expect(vacancies.update).toHaveBeenCalledWith(7, {
+        vacancy_stage: 'skipped',
+        vacancy_skip_reason: 'no usable posting after 3 tries: the page gave no text',
+        vacancy_extract_failures: 3
+      });
+    });
   });
 
   describe('a vacancy of an applicant tracking system board', () => {
@@ -481,6 +551,114 @@ describe('VacancyExtractionOrchestrator (unit)', () => {
       });
       expect(sources.markFailed).not.toHaveBeenCalled();
       expect(events.sourceBlocked).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('a vacancy page of a source that is not a board', () => {
+    const HTML_SOURCE = { source_is_active: true, source_id: 1, source_fetch_mode: SourceFetchModeEnum.HTML } as SourceRowType;
+
+    /**
+     * A fetched page with the given HTML
+     *
+     * @param {string} html
+     *
+     * @returns {{ url: string; status: number; headers: Record<string, string>; html: string }}
+     */
+    function pageOf(html: string): { url: string; status: number; headers: Record<string, string>; html: string } {
+      return { url: VACANCY.vacancy_url, status: 200, headers: {}, html };
+    }
+
+    beforeEach(() => {
+      sources.findOne.mockResolvedValue(HTML_SOURCE);
+    });
+
+    it.each([
+      ['Comeet', 'https://www.comeet.com/jobs/northwind/A1.B2C/backend-developer/C3.D4E', 'comeet', 'northwind/A1.B2C', 'C3.D4E'],
+      ['Greenhouse', 'https://job-boards.greenhouse.io/northwind/jobs/4012345', 'greenhouse', 'northwind', '4012345'],
+      [
+        'Lever',
+        'https://jobs.lever.co/northwind/0f1e2d3c-4b5a-6978-8a9b-0c1d2e3f4a5b',
+        'lever',
+        'northwind',
+        '0f1e2d3c-4b5a-6978-8a9b-0c1d2e3f4a5b'
+      ]
+    ])('reads a link to a %s position from the board, not the page', async (_name, url, kind, board, externalId) => {
+      vacancies.findOne.mockResolvedValue({ ...VACANCY, vacancy_url: url });
+      atsClient.fetchPosting.mockResolvedValue('<main><p>Backend Developer</p><p>TypeScript required</p></main>');
+
+      await expect(subjectUnderTest.extract(7)).resolves.toMatchObject({ outcome: 'extracted' });
+      expect(registry.findOne).toHaveBeenCalledWith(kind);
+      expect(atsClient.fetchPosting).toHaveBeenCalledWith({ board, externalId, url });
+      expect(crawler.fetchPage).not.toHaveBeenCalled();
+      expect(extraction.extract).toHaveBeenCalledWith(PAGE_TEXT);
+    });
+
+    it('closes a vacancy whose board position is gone', async () => {
+      vacancies.findOne.mockResolvedValue({ ...VACANCY, vacancy_url: 'https://job-boards.greenhouse.io/northwind/jobs/4012345' });
+      atsClient.fetchPosting.mockRejectedValue(new CrawlError(CrawlErrorCodeEnum.FETCH_HTTP_ERROR, 'boards-api.greenhouse.io: HTTP 404'));
+
+      await expect(subjectUnderTest.extract(7)).resolves.toMatchObject({ outcome: 'closed' });
+    });
+
+    it('reads the JSON-LD posting of a page instead of its body, without a browser', async () => {
+      const posting = JSON.stringify({ '@type': 'JobPosting', title: 'Backend Developer', description: '<p>TypeScript required</p>' });
+
+      crawler.fetchPage.mockResolvedValue(
+        pageOf(`<body><div id="app"></div><script type="application/ld+json">${posting}</script></body>`)
+      );
+
+      await subjectUnderTest.extract(7);
+
+      expect(crawler.fetchPage).toHaveBeenCalledTimes(1);
+      expect(extraction.extract).toHaveBeenCalledWith(PAGE_TEXT);
+    });
+
+    it('reads a page whose plain HTML gives too little text again in a browser', async () => {
+      crawler.fetchPage
+        .mockResolvedValueOnce(pageOf('<main><p>Loading the position…</p></main>'))
+        .mockResolvedValueOnce(pageOf('<main><p>Backend Developer</p><p>TypeScript required</p></main>'));
+
+      await subjectUnderTest.extract(7);
+
+      expect(crawler.fetchPage).toHaveBeenNthCalledWith(1, VACANCY.vacancy_url, 'html');
+      expect(crawler.fetchPage).toHaveBeenNthCalledWith(2, VACANCY.vacancy_url, 'rendered');
+      expect(extraction.extract).toHaveBeenCalledWith(PAGE_TEXT);
+      expect(sources.setFetchMode).not.toHaveBeenCalled();
+    });
+
+    it('keeps a plain HTML page with exactly the minimum of text', async () => {
+      crawler.fetchPage.mockResolvedValue(pageOf(`<main><p>${'x'.repeat(30)}</p></main>`));
+
+      await subjectUnderTest.extract(7);
+
+      expect(crawler.fetchPage).toHaveBeenCalledTimes(1);
+    });
+
+    it('reads a page one character short of the minimum again in a browser', async () => {
+      crawler.fetchPage.mockResolvedValue(pageOf(`<main><p>${'x'.repeat(29)}</p></main>`));
+
+      await subjectUnderTest.extract(7);
+
+      expect(crawler.fetchPage).toHaveBeenCalledTimes(2);
+    });
+
+    it('reads the page of a job mail as plain HTML and in a browser when it is empty', async () => {
+      sources.findOne.mockResolvedValue({ ...HTML_SOURCE, source_fetch_mode: SourceFetchModeEnum.JOB_MAIL });
+      crawler.fetchPage
+        .mockResolvedValueOnce(pageOf('<div id="app"></div>'))
+        .mockResolvedValueOnce(pageOf('<main><p>Backend Developer</p><p>TypeScript required</p></main>'));
+
+      await subjectUnderTest.extract(7);
+
+      expect(crawler.fetchPage.mock.calls.map(([, mode]) => mode)).toEqual(['html', 'rendered']);
+    });
+
+    it('never reads a rendered page again', async () => {
+      sources.findOne.mockResolvedValue({ ...HTML_SOURCE, source_fetch_mode: SourceFetchModeEnum.RENDERED });
+      crawler.fetchPage.mockResolvedValue(pageOf('<div id="app"></div>'));
+
+      await expect(subjectUnderTest.extract(7)).rejects.toThrow('VACANCY_TEXT_EMPTY');
+      expect(crawler.fetchPage).toHaveBeenCalledTimes(1);
     });
   });
 });

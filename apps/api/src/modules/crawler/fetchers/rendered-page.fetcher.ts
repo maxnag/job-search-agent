@@ -32,6 +32,13 @@ const NETWORK_PROTOCOLS: ReadonlySet<string> = new Set(['http:', 'https:', 'ws:'
 const SCROLL_STEP_PX = 100000;
 
 /**
+ * Links whose number tells whether a scroll loaded more of the list
+ *
+ * @type {string}
+ */
+const LINKS = 'a[href]';
+
+/**
  * Locale of the browser context — the working language of the search
  *
  * @type {string}
@@ -268,7 +275,7 @@ export class RenderedPageFetcher implements IPageFetcher, OnApplicationShutdown 
         return { scrolls: scroll, partial: true };
       }
 
-      const links = await page.locator('a[href]').count();
+      const links = await page.locator(LINKS).count();
 
       await page.mouse.wheel(0, SCROLL_STEP_PX);
 
@@ -281,7 +288,8 @@ export class RenderedPageFetcher implements IPageFetcher, OnApplicationShutdown 
   }
 
   /**
-   * Whether the page gains links within the timeout
+   * Whether the page gains links within the timeout — waited for by a locator, which runs no string in the page: a
+   * Content Security Policy without `'unsafe-eval'` forbids that
    *
    * @param {Page} page
    * @param {number} links
@@ -291,7 +299,7 @@ export class RenderedPageFetcher implements IPageFetcher, OnApplicationShutdown 
    */
   private async waitForMoreLinks(page: Page, links: number, timeout: number): Promise<boolean> {
     try {
-      await page.waitForFunction(`document.querySelectorAll('a[href]').length > ${links}`, undefined, { timeout });
+      await page.locator(LINKS).nth(links).waitFor({ state: 'attached', timeout });
 
       return true;
     } catch (error) {

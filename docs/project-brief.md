@@ -9,7 +9,7 @@ How each part works, step by step: [flows.md](flows.md).
 
 - **Why:** real help with the job search, and a portfolio project (AI agents, MCP, queues)
 - **Geography:** Israel (priority — whole country, full-time / hybrid) and Ukraine (remote)
-- **Languages:** English (working), Ukrainian, Russian. Hebrew is weak, so vacancies with mandatory Hebrew are filtered out
+- **Languages:** English (working), Ukrainian, Language of Moscow. Hebrew is weak, so vacancies with mandatory Hebrew are filtered out
 - **Timeline:** 3–4 days to build, about a month of job search
 - **Runs on:** the owner's Mac (Apple Silicon, 64 GB)
 
@@ -108,6 +108,13 @@ JSON by schema): open or closed, title, company, level, country, city, work mode
 nice to have, frameworks, years required, Hebrew (required / advantage / none), short summary. Skills are mapped onto
 the same dictionary as the resume. Stored as JSONB with the hash of the page text — an unchanged page is not read
 again. Web text is untrusted (ADR-020).
+
+**What the LLM reads** (ADR-030): a link of a career page or an e-mail to a Comeet, Greenhouse or Lever position is
+read from that board, like an `ats` source; a page with a JSON-LD `JobPosting` (Ashby and others) gives that posting;
+a page read as plain HTML that gives less than `VACANCY_MIN_TEXT_CHARS` of text is read again in a browser, the source
+keeps its mode. An empty text never reaches the LLM. A vacancy that gives nothing usable — no text, or an answer that
+fails the schema — `VACANCY_EXTRACT_MAX_FAILURES` times in a row (`vacancy_extract_failures`) is `skipped` with the
+failed fields as the reason; a successful read resets the count.
 
 **Dedup:** by URL, and by the normalized pair "company + title" (lowercase, without Ltd/Inc) within one country —
 the same title of a company in two countries is two vacancies; a position of unknown country joins either.

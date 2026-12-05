@@ -121,6 +121,8 @@ export const envSchema = z
     LISTING_LINK_FORGET_DAYS: positiveInt().default(7),
     VACANCY_RECHECK_HOURS: positiveInt().default(24),
     VACANCY_TEXT_MAX_CHARS: positiveInt().default(30000),
+    VACANCY_MIN_TEXT_CHARS: positiveInt().default(200),
+    VACANCY_EXTRACT_MAX_FAILURES: positiveInt().default(3),
 
     TELEGRAM_BOT_TOKEN: z.preprocess(
       emptyToUndefined,

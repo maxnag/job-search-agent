@@ -122,6 +122,8 @@ Secrets live in `.env` (gitignored); every key is listed in `.env.example`. The 
 | `LISTING_LINK_FORGET_DAYS` | a link of a career page the LLM did not take for a posting is left out of the LLM while its text stays the same, for at most this long |
 | `VACANCY_RECHECK_HOURS` | an extracted vacancy still listed, or not seen on an incomplete listing, is read again at most this often |
 | `VACANCY_TEXT_MAX_CHARS` | most characters of a vacancy page sent to the LLM |
+| `VACANCY_MIN_TEXT_CHARS` | a vacancy page read as plain HTML that gives less text and has no JSON-LD posting is read again in a browser |
+| `VACANCY_EXTRACT_MAX_FAILURES` | reads in a row that give nothing usable — no text, or an LLM answer that fails the schema — before the vacancy is skipped |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | the owner's bot (`<bot id>:<secret>` from @BotFather) and the chat of the cards; both or neither — without them nothing is sent |
 | `NOTIFY_SWEEP_MINUTES` | how often cards not sent yet are picked up |
 | `BRAVE_SEARCH_API_KEY` | key of the Brave Search API for the discovery; empty — no discovery, the API runs without it |

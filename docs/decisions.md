@@ -847,3 +847,37 @@ model call it, so every check has to live in code.
 - (−) A site that is down, or lets no crawler in, cannot be added
 - (−) Adding a page takes seconds: the pause between `robots.txt` and the page
 - (−) An answer of 200 does not say the page has vacancies; that shows at the scan
+
+## ADR-030: A vacancy link is read where its text is; a page that gives nothing is skipped
+
+**Status:** Accepted (extends ADR-017, ADR-021)
+
+**Context:** a career page often links its vacancies to a Comeet, Greenhouse, Lever, Ashby or HiBob page. Read as plain
+HTML in the mode of the source, such a page is an empty shell or a template of the board's script; the LLM got
+nothing, answered an empty title (`LLM_OUTPUT_SCHEMA_INVALID`) or "closed" for a live position, and the vacancy failed
+again at every scan. The same text is reachable without guessing: Comeet embeds the position, Greenhouse and Lever have
+an API, Ashby puts a JSON-LD `JobPosting` in the HTML, HiBob draws the page in a browser.
+
+**Decision:**
+- **A link to a position of a supported board** (`parseATSPosting`: Comeet, Greenhouse, Lever) is read through that
+  board's client, whatever source listed it. A position that is gone closes the vacancy
+- **A page with a JSON-LD `JobPosting`** gives its title, company, place, employment type and description, built like
+  a board posting. `jobLocationType` is left out: boards mark a hybrid position `TELECOMMUTE`
+- **A page read as plain HTML that gives less than `VACANCY_MIN_TEXT_CHARS` of text** is read again in a browser. The
+  source keeps its mode: the listing reads fine, only that link needs a browser
+- **An empty text never reaches the LLM** (`VACANCY_TEXT_EMPTY`)
+- **A vacancy that gives nothing usable `VACANCY_EXTRACT_MAX_FAILURES` times in a row is skipped.** Nothing usable is
+  an empty text or an answer that fails the schema; network errors, `429`, timeouts and a truncated answer are not
+  counted. Below the limit the job fails as before; at the limit the vacancy is `skipped`, the job ends without an
+  error, and the reason names the failed fields and codes of the schema, never their values. A successful read resets
+  the count (`vacancy_extract_failures`)
+- **A browser waits for new links through a locator**, never by running a string in the page: a Content Security
+  Policy without `'unsafe-eval'` forbids that, and the page would fail at every read
+
+**Consequences:**
+- (+) The postings behind career pages are read like the ones of `ats` sources; no vacancy fails at every scan
+- (+) No new dependency and no client per board for Ashby or HiBob
+- (−) A page of a single-page board without JSON-LD costs a browser load at every read
+- (−) A board that sometimes draws its page late gives an empty read; three of them in a row skip a vacancy that was
+  extracted before
+

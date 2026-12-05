@@ -1,0 +1,1 @@
+ALTER TABLE "vacancies" ADD COLUMN "vacancy_extract_failures" integer DEFAULT 0 NOT NULL;
