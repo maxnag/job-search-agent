@@ -66,7 +66,7 @@ public API and stores the ones with wanted positions as candidates. Search resul
 ```mermaid
 flowchart TD
   start(["discover-sources<br/>(DISCOVER_CRON or sources:discover)"]) --> profiles["Profiles: places, work modes, role families"]
-  profiles --> queries["Queries: site:‹board host› ‹country› ‹role›<br/>discovery-query.helper.ts · ATS_BOARD_SITES<br/>at most DISCOVER_MAX_QUERIES"]
+  profiles --> queries["Queries: site:‹domain of the system› ‹country› ‹role›<br/>discovery-query.helper.ts · ATS_BOARD_SITES<br/>at most DISCOVER_MAX_QUERIES"]
   queries --> brave["Brave Search API<br/>(BRAVE_SEARCH_API_KEY)"]
   brave --> parse["Each result URL → its board<br/>parseATSBoard · *_ADDRESSES of each client"]
   parse --> known{"Already a source,<br/>or a candidate checked<br/>within DISCOVER_RECHECK_DAYS?"}

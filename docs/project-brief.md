@@ -67,8 +67,13 @@ only the titles; country, city and work mode come from the system, and a positio
 is dropped before the LLM. A position read before under the same title takes its role family and level from the
 database; one the LLM did not return stays a vacancy without them — the board lists only postings. The text of a vacancy comes from the posting API; a posting that is gone closes it.
 
+A board is its system, region and name. Lever keeps its EU boards apart (`jobs.eu.lever.co`, read through
+`api.eu.lever.co`): one name in two regions is two boards. The EU and US hosts of Greenhouse mirror the boards of its
+one public API and stand for the main region; Comeet has one region. The region comes from the host of the link.
+
 Discovery finds new boards: code builds web search queries from the profiles (Brave Search API,
-`site:<board domain> <country> "<role>"`), keeps only the board each result URL leads to, lists the new boards
+`site:<domain of the system> <country> "<role>"`, so the boards of every region are found), keeps only the board each
+result URL leads to, lists the new boards
 through their APIs and stores what the systems answered in `source_candidates`. A board with fitting positions is
 proposed; the owner decides — *Add* or *Ignore* — on the tab *Candidates* of the web, or under the Telegram card that
 a run sends for the boards it found. Search results are never stored.

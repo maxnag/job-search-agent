@@ -1,5 +1,7 @@
 import type { ATSKindEnum, WorkModeEnum } from '@job-agent/shared';
 
+import type { IATSBoard } from './a-t-s-board.interface.js';
+
 /**
  * A published position of a board, in the fields every applicant tracking system can give; values are clipped
  */
@@ -85,11 +87,11 @@ export interface IATSListing {
  */
 export interface IATSPostingRequest {
   /**
-   * The board within the system
+   * The board of the position
    *
-   * @var {string}
+   * @var {IATSBoard}
    */
-  readonly board: string;
+  readonly board: IATSBoard;
 
   /**
    * Id of the position in the system
@@ -120,12 +122,12 @@ export interface IATSClient {
   /**
    * Every published position of a board
    *
-   * @param {string} board
+   * @param {IATSBoard} board
    * @param {number} [timeoutMs] Limit of the request instead of the crawler's own
    *
    * @returns {Promise<IATSListing>}
    */
-  listPositions(board: string, timeoutMs?: number): Promise<IATSListing>;
+  listPositions(board: IATSBoard, timeoutMs?: number): Promise<IATSListing>;
 
   /**
    * The posting of one position as HTML: its title, place and work mode, then the description

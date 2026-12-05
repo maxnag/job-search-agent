@@ -315,7 +315,8 @@ export class VacancyExtractionOrchestrator {
   /**
    * The HTML of a vacancy: the posting from a board — of an `ats` source, the company board a vacancy of a site the
    * crawler never opens was found on, or the board a link of another source leads to —, the page fetched in the mode
-   * of the source otherwise; a job mail source reads its vacancy pages as plain HTML
+   * of the source otherwise; a job mail source reads its vacancy pages as plain HTML. A description link that is not
+   * a position of a known board is read as a page
    *
    * @param {VacancyRowType} vacancy
    * @param {SourceRowType | undefined} source
@@ -328,7 +329,7 @@ export class VacancyExtractionOrchestrator {
    */
   private async loadVacancy(vacancy: VacancyRowType, source: SourceRowType | undefined): Promise<string> {
     if (vacancy.vacancy_text_url) {
-      return this.loadPosting(vacancy, vacancy.vacancy_text_url, vacancy.vacancy_text_url);
+      return this.loadDescription(vacancy, vacancy.vacancy_text_url);
     }
 
     if (source?.source_fetch_mode === SourceFetchModeEnum.ATS) {
@@ -338,9 +339,9 @@ export class VacancyExtractionOrchestrator {
     const posting = parseATSPosting(vacancy.vacancy_url);
 
     if (posting) {
-      return this.atsClientRegistry
-        .findOne(posting.kind)
-        .fetchPosting({ board: posting.board, externalId: posting.externalId, url: vacancy.vacancy_url });
+      const { externalId, ...board } = posting;
+
+      return this.atsClientRegistry.findOne(board.kind).fetchPosting({ board, externalId, url: vacancy.vacancy_url });
     }
 
     const mode = !source || source.source_fetch_mode === SourceFetchModeEnum.JOB_MAIL ? SOURCE_FALLBACK_MODE : source.source_fetch_mode;
@@ -354,13 +355,14 @@ export class VacancyExtractionOrchestrator {
    *
    * @param {VacancyRowType} vacancy
    * @param {SourceFetchModeEnum} mode
+   * @param {string} [url] The page to read instead of the vacancy link
    *
    * @throws {CrawlError} If the page was not fetched
    *
    * @returns {Promise<string>}
    */
-  private async loadPage(vacancy: VacancyRowType, mode: SourceFetchModeEnum): Promise<string> {
-    const page = await this.crawlerService.fetchPage(vacancy.vacancy_url, mode);
+  private async loadPage(vacancy: VacancyRowType, mode: SourceFetchModeEnum, url = vacancy.vacancy_url): Promise<string> {
+    const page = await this.crawlerService.fetchPage(url, mode);
     const posting = jobPostingHTML(page.html);
 
     if (posting) {
@@ -373,7 +375,7 @@ export class VacancyExtractionOrchestrator {
       return page.html;
     }
 
-    const rendered = await this.crawlerService.fetchPage(vacancy.vacancy_url, SourceFetchModeEnum.RENDERED);
+    const rendered = await this.crawlerService.fetchPage(url, SourceFetchModeEnum.RENDERED);
 
     this.logger.debug({ message: 'Vacancy page read again in a browser', vacancyId: vacancy.vacancy_id, characters });
 
@@ -400,7 +402,33 @@ export class VacancyExtractionOrchestrator {
       throw new Error(`ATS_POSTING_UNKNOWN: vacancy ${vacancy.vacancy_id} of source ${vacancy.source_id} has no board or position id`);
     }
 
-    return this.atsClientRegistry.findOne(board.kind).fetchPosting({ board: board.board, externalId: vacancy.vacancy_external_id, url });
+    return this.atsClientRegistry.findOne(board.kind).fetchPosting({ board, externalId: vacancy.vacancy_external_id, url });
+  }
+
+  /**
+   * The HTML of the description a vacancy of a site the crawler never opens was found on: the posting from its board,
+   * or the page itself when the link is not a position of a known board
+   *
+   * @param {VacancyRowType} vacancy
+   * @param {string} textURL
+   *
+   * @throws {CrawlError} If the posting or the page was not fetched
+   * @throws {Error} `ATS_RESPONSE_INVALID` if the posting does not match its schema
+   *
+   * @returns {Promise<string>}
+   */
+  private async loadDescription(vacancy: VacancyRowType, textURL: string): Promise<string> {
+    if (parseATSBoard(textURL) && vacancy.vacancy_external_id) {
+      return this.loadPosting(vacancy, textURL, textURL);
+    }
+
+    this.logger.warn({
+      message: 'Description link is not a known board, read as a page',
+      vacancyId: vacancy.vacancy_id,
+      host: URL.parse(textURL)?.hostname ?? null
+    });
+
+    return this.loadPage(vacancy, SourceFetchModeEnum.HTML, textURL);
   }
 
   /**

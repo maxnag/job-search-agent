@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { z } from 'zod';
 
-import { ATSKindEnum, SourceFetchModeEnum } from '@job-agent/shared';
+import { ATSKindEnum, ATSRegionEnum, SourceFetchModeEnum } from '@job-agent/shared';
 
 import { CrawlErrorCodeEnum } from '../../crawler/enums/crawl-error-code.enum.js';
 import { CrawlError } from '../../crawler/errors/crawl.error.js';
@@ -12,6 +12,7 @@ import { validItems, validateATSResponse } from '../helpers/a-t-s-response.helpe
 import { escapeHTML, postingHTML } from '../helpers/posting-h-t-m-l.helper.js';
 import { scriptJSON } from '../helpers/script-json.helper.js';
 import type { IATSAddresses } from '../interfaces/a-t-s-addresses.interface.js';
+import type { IATSBoard } from '../interfaces/a-t-s-board.interface.js';
 import type { IATSClient, IATSListing, IATSPostingRequest } from '../interfaces/a-t-s-client.interface.js';
 import { comeetCompanySchema } from '../schemas/comeet-company.schema.js';
 import { type ComeetPositionType, comeetPositionSchema } from '../schemas/comeet-position.schema.js';
@@ -75,8 +76,7 @@ const COMPANY_UID = /^[0-9A-Fa-f]{2}\.[0-9A-Fa-f]{3}$/;
  */
 export const COMEET_ADDRESSES: IATSAddresses = {
   kind: ATSKindEnum.COMEET,
-  hosts: new Set(['www.comeet.com', 'comeet.com', 'www.comeet.co', 'comeet.co']),
-  regionHosts: new Map(),
+  hosts: new Map(['www.comeet.com', 'comeet.com', 'www.comeet.co', 'comeet.co'].map(host => [host, ATSRegionEnum.MAIN])),
   searchSite: `comeet.com/${JOBS_SEGMENT}`,
   parseBoard: (_url, segments) => {
     const [jobs, slug, uid] = segments;
@@ -86,10 +86,10 @@ export const COMEET_ADDRESSES: IATSAddresses = {
       : undefined;
   },
   postingId: (_url, segments) => segments[4],
-  boardURL: board => `https://www.comeet.com/${JOBS_SEGMENT}/${board}`,
+  boardURL: board => `https://www.comeet.com/${JOBS_SEGMENT}/${board.board}`,
   boardName: board => (board.split('/').at(-1) ?? board).toUpperCase(),
   applyFormURL: (board, externalId) =>
-    `https://www.comeet.com/${JOBS_SEGMENT}/${board
+    `https://www.comeet.com/${JOBS_SEGMENT}/${board.board
       .split('/')
       .map(segment => encodeURIComponent(segment))
       .join('/')}/${POSITION_SEGMENT}/${encodeURIComponent(externalId)}`
@@ -124,7 +124,7 @@ export class ComeetClient implements IATSClient {
   /**
    * Every published position of a board
    *
-   * @param {string} board
+   * @param {IATSBoard} board
    * @param {number} [timeoutMs]
    *
    * @throws {CrawlError} If the page was not fetched; `FETCH_HTTP_ERROR` for a board that is gone
@@ -132,7 +132,7 @@ export class ComeetClient implements IATSClient {
    *
    * @returns {Promise<IATSListing>}
    */
-  async listPositions(board: string, timeoutMs?: number): Promise<IATSListing> {
+  async listPositions(board: IATSBoard, timeoutMs?: number): Promise<IATSListing> {
     const url = COMEET_ADDRESSES.boardURL(board);
     const page = await this.crawlerService.fetchPage(url, SourceFetchModeEnum.HTML, { timeoutMs });
     const embedded = scriptJSON(page.html, POSITIONS_VARIABLE);
@@ -141,12 +141,12 @@ export class ComeetClient implements IATSClient {
       throw new CrawlError(CrawlErrorCodeEnum.FETCH_HTTP_ERROR, `${url}: the page has no positions, the board is gone`);
     }
 
-    const list = validateATSResponse(embedded, POSITION_LIST, `Comeet board ${board}`);
+    const list = validateATSResponse(embedded, POSITION_LIST, `Comeet board ${board.board}`);
     const { valid, dropped } = validItems(list, comeetPositionSchema);
     const company = comeetCompanySchema.safeParse(scriptJSON(page.html, COMPANY_VARIABLE));
 
     if (dropped > 0) {
-      this.logger.warn({ message: 'Board jobs dropped by the schema', kind: this.kind, board, dropped });
+      this.logger.warn({ message: 'Board jobs dropped by the schema', kind: this.kind, board: board.board, dropped });
     }
 
     return {
@@ -185,7 +185,7 @@ export class ComeetClient implements IATSClient {
       throw new CrawlError(CrawlErrorCodeEnum.FETCH_HTTP_ERROR, `${request.url}: the page has no position, the position is gone`);
     }
 
-    const position = validateATSResponse(embedded, comeetPositionSchema, `Comeet position ${request.board}/${request.externalId}`);
+    const position = validateATSResponse(embedded, comeetPositionSchema, `Comeet position ${request.board.board}/${request.externalId}`);
 
     return postingHTML(
       header(position),

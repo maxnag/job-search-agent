@@ -44,7 +44,8 @@ export function pathSegments(url: URL): string[] {
 }
 
 /**
- * The board a link leads to — a board, a job page or an embedded board of a supported system, over https
+ * The board a link leads to — a board, a job page or an embedded board of a supported system, over https,
+ * on a host of its regions; the region of the board is the one of the host
  *
  * @param {string} url
  *
@@ -59,27 +60,37 @@ export function parseATSBoard(url: string): IATSBoard | undefined {
 
   const host = parsed.hostname.toLowerCase();
 
-  return ATS_ADDRESSES.find(addresses => addresses.hosts.has(host))?.parseBoard(parsed, pathSegments(parsed));
+  for (const addresses of ATS_ADDRESSES) {
+    const region = addresses.hosts.get(host);
+    const board = region && addresses.parseBoard(parsed, pathSegments(parsed));
+
+    if (board) {
+      return { ...board, region };
+    }
+  }
+
+  return undefined;
 }
 
 /**
- * What tells a board apart from the others: its system and its name — a Comeet board by its company uid alone
+ * What tells a board apart from the others: its system, its region and its name — a Comeet board by its company uid
+ * alone
  *
  * @param {IATSBoard} board
  *
  * @returns {string}
  */
 export function boardIdentity(board: IATSBoard): string {
-  return `${board.kind}:${atsAddresses(board.kind).boardName(board.board)}`;
+  return `${board.kind}:${board.region}:${atsAddresses(board.kind).boardName(board.board)}`;
 }
 
 /**
- * Link to a board
+ * Link to a board, on a host of its region
  *
  * @param {IATSBoard} board
  *
  * @returns {string}
  */
 export function boardURL(board: IATSBoard): string {
-  return atsAddresses(board.kind).boardURL(board.board);
+  return atsAddresses(board.kind).boardURL(board);
 }

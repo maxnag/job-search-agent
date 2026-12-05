@@ -3,7 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { ATSKindEnum, SourceCandidateStatusEnum } from '@job-agent/shared';
+import { ATSKindEnum, ATSRegionEnum, SourceCandidateStatusEnum } from '@job-agent/shared';
 
 import { createConfigMock } from '../../../../test/config-service.mock.js';
 import { type IRegisteredJobsDBTool, registerJobsDBTool } from '../../../../test/jobs-db-tool.harness.js';
@@ -24,6 +24,7 @@ function candidate(sourceCandidateId: number, changes: Partial<SourceCandidateRo
   return {
     source_candidate_id: sourceCandidateId,
     source_candidate_ats_kind: ATSKindEnum.GREENHOUSE,
+    source_candidate_ats_region: ATSRegionEnum.MAIN,
     source_candidate_board: `northwind${sourceCandidateId}`,
     source_candidate_company: 'Northwind',
     source_candidate_status: SourceCandidateStatusEnum.PROPOSED,

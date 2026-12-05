@@ -3,11 +3,26 @@ import { Logger } from '@nestjs/common';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { SourceFetchModeEnum } from '@job-agent/shared';
+import { ATSKindEnum, ATSRegionEnum, SourceFetchModeEnum } from '@job-agent/shared';
 
 import { CrawlPaceEnum } from '../../crawler/enums/crawl-pace.enum.js';
 import { CrawlerService } from '../../crawler/services/crawler.service.js';
+import type { IATSBoard } from '../interfaces/a-t-s-board.interface.js';
 import { GreenhouseClient } from './greenhouse.client.js';
+
+/**
+ * A board the specs read
+ *
+ * @type {IATSBoard}
+ */
+const BOARD_NORTH_WIND: IATSBoard = { kind: ATSKindEnum.GREENHOUSE, board: 'north wind', region: ATSRegionEnum.MAIN };
+
+/**
+ * A board the specs read
+ *
+ * @type {IATSBoard}
+ */
+const BOARD_NORTHWIND: IATSBoard = { kind: ATSKindEnum.GREENHOUSE, board: 'northwind', region: ATSRegionEnum.MAIN };
 
 /**
  * A page of the crawler with a JSON body
@@ -67,7 +82,7 @@ describe('GreenhouseClient (unit)', () => {
     it('reads the board API at the API pace and maps each job', async () => {
       crawlerService.fetchPage.mockResolvedValue(page({ jobs: [job(101), job(102, { company_name: null, location: null })] }));
 
-      const listing = await subjectUnderTest.listPositions('north wind', 5000);
+      const listing = await subjectUnderTest.listPositions(BOARD_NORTH_WIND, 5000);
 
       expect(crawlerService.fetchPage).toHaveBeenCalledWith(
         'https://boards-api.greenhouse.io/v1/boards/north%20wind/jobs',
@@ -97,13 +112,13 @@ describe('GreenhouseClient (unit)', () => {
         page({ jobs: [job(1, { company_name: null }), job(2, { company_name: 'Northwind Labs' })] })
       );
 
-      expect((await subjectUnderTest.listPositions('northwind')).company).toBe('Northwind Labs');
+      expect((await subjectUnderTest.listPositions(BOARD_NORTHWIND)).company).toBe('Northwind Labs');
     });
 
     it('gives no company for an empty board', async () => {
       crawlerService.fetchPage.mockResolvedValue(page({ jobs: [] }));
 
-      expect(await subjectUnderTest.listPositions('northwind')).toEqual({ company: null, positions: [] });
+      expect(await subjectUnderTest.listPositions(BOARD_NORTHWIND)).toEqual({ company: null, positions: [] });
     });
 
     it('drops a job that does not match the schema and warns once', async () => {
@@ -111,7 +126,7 @@ describe('GreenhouseClient (unit)', () => {
 
       crawlerService.fetchPage.mockResolvedValue(page({ jobs: [job(1), { id: 'x' }, job(3, { title: '' })] }));
 
-      const listing = await subjectUnderTest.listPositions('northwind');
+      const listing = await subjectUnderTest.listPositions(BOARD_NORTHWIND);
 
       expect(listing.positions.map(position => position.externalId)).toEqual(['1']);
       expect(warnSpy).toHaveBeenCalledWith(expect.objectContaining({ message: 'Board jobs dropped by the schema', dropped: 2 }));
@@ -120,7 +135,7 @@ describe('GreenhouseClient (unit)', () => {
     it('throws ATS_RESPONSE_INVALID for a body of another shape', async () => {
       crawlerService.fetchPage.mockResolvedValue(page({ error: 'not found' }));
 
-      await expect(subjectUnderTest.listPositions('northwind')).rejects.toThrow('ATS_RESPONSE_INVALID');
+      await expect(subjectUnderTest.listPositions(BOARD_NORTHWIND)).rejects.toThrow('ATS_RESPONSE_INVALID');
     });
   });
 
@@ -136,7 +151,7 @@ describe('GreenhouseClient (unit)', () => {
         )
       );
 
-      const html = await subjectUnderTest.fetchPosting({ board: 'northwind', externalId: '101', url: 'https://example.com' });
+      const html = await subjectUnderTest.fetchPosting({ board: BOARD_NORTHWIND, externalId: '101', url: 'https://example.com' });
 
       expect(crawlerService.fetchPage).toHaveBeenCalledWith(
         'https://boards-api.greenhouse.io/v1/boards/northwind/jobs/101',
@@ -152,7 +167,7 @@ describe('GreenhouseClient (unit)', () => {
     it('builds the header alone for a job without content', async () => {
       crawlerService.fetchPage.mockResolvedValue(page(job(7, { company_name: null, location: null })));
 
-      expect(await subjectUnderTest.fetchPosting({ board: 'northwind', externalId: '7', url: 'https://example.com' })).toBe(
+      expect(await subjectUnderTest.fetchPosting({ board: BOARD_NORTHWIND, externalId: '7', url: 'https://example.com' })).toBe(
         '<main><p>Backend Engineer</p></main>'
       );
     });
@@ -160,7 +175,7 @@ describe('GreenhouseClient (unit)', () => {
     it('throws ATS_RESPONSE_INVALID for a job of another shape', async () => {
       crawlerService.fetchPage.mockResolvedValue(page({ id: 7 }));
 
-      await expect(subjectUnderTest.fetchPosting({ board: 'northwind', externalId: '7', url: 'https://example.com' })).rejects.toThrow(
+      await expect(subjectUnderTest.fetchPosting({ board: BOARD_NORTHWIND, externalId: '7', url: 'https://example.com' })).rejects.toThrow(
         'ATS_RESPONSE_INVALID: Greenhouse job northwind/7 does not match the schema'
       );
     });

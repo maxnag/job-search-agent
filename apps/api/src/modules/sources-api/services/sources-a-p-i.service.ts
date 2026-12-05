@@ -112,7 +112,7 @@ export class SourcesAPIService {
       source_candidate_id: row.sourceCandidateId,
       ats_kind: row.atsKind,
       board: row.board,
-      board_url: boardURL({ kind: row.atsKind, board: row.board }),
+      board_url: boardURL({ kind: row.atsKind, board: row.board, region: row.atsRegion }),
       company: row.company,
       status: row.status,
       positions: row.positions,

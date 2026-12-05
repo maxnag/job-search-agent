@@ -11,15 +11,21 @@ describe('parseATSPosting', () => {
     ['https://job-boards.greenhouse.io/northwind?gh_jid=4012345', '4012345'],
     ['https://job-boards.greenhouse.io/northwind?token=4012345', '4012345']
   ])('reads the Greenhouse posting of %s', (url, externalId) => {
-    expect(parseATSPosting(url)).toEqual({ kind: ATSKindEnum.GREENHOUSE, board: 'northwind', externalId });
+    expect(parseATSPosting(url)).toEqual({ kind: ATSKindEnum.GREENHOUSE, board: 'northwind', region: 'main', externalId });
   });
 
-  it.each(['https://job-boards.eu.greenhouse.io/northwind/jobs/4012345', 'https://boards.eu.greenhouse.io/northwind/jobs/4012345'])(
-    'reads a posting of the European Greenhouse %s as one of its board',
-    url => {
-      expect(parseATSPosting(url)).toEqual({ kind: ATSKindEnum.GREENHOUSE, board: 'northwind', externalId: '4012345' });
-    }
-  );
+  it.each([
+    'https://job-boards.eu.greenhouse.io/northwind/jobs/4012345',
+    'https://boards.eu.greenhouse.io/northwind/jobs/4012345',
+    'https://job-boards.us.greenhouse.io/northwind/jobs/4012345'
+  ])('reads a posting of the Greenhouse mirror %s as one of the main region', url => {
+    expect(parseATSPosting(url)).toEqual({
+      kind: ATSKindEnum.GREENHOUSE,
+      board: 'northwind',
+      region: 'main',
+      externalId: '4012345'
+    });
+  });
 
   it.each([
     'https://jobs.lever.co/Contoso/1c2d3e4f-0000-4000-8000-000000000001',
@@ -28,6 +34,16 @@ describe('parseATSPosting', () => {
     expect(parseATSPosting(url)).toEqual({
       kind: ATSKindEnum.LEVER,
       board: 'Contoso',
+      region: 'main',
+      externalId: '1c2d3e4f-0000-4000-8000-000000000001'
+    });
+  });
+
+  it('reads a Lever posting on the EU host as one of the EU region', () => {
+    expect(parseATSPosting('https://jobs.eu.lever.co/Contoso/1c2d3e4f-0000-4000-8000-000000000001')).toEqual({
+      kind: ATSKindEnum.LEVER,
+      board: 'Contoso',
+      region: 'eu',
       externalId: '1c2d3e4f-0000-4000-8000-000000000001'
     });
   });
@@ -36,6 +52,7 @@ describe('parseATSPosting', () => {
     expect(parseATSPosting('https://www.comeet.com/jobs/fabrikam/A1.00B/backend-engineer/C2.D41')).toEqual({
       kind: ATSKindEnum.COMEET,
       board: 'fabrikam/A1.00B',
+      region: 'main',
       externalId: 'C2.D41'
     });
   });

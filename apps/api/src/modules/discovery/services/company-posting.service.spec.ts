@@ -3,7 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { ATSKindEnum, WorkModeEnum } from '@job-agent/shared';
+import { ATSKindEnum, ATSRegionEnum, WorkModeEnum } from '@job-agent/shared';
 
 import { createConfigMock } from '../../../../test/config-service.mock.js';
 import type { IATSPosition } from '../../ats/interfaces/a-t-s-client.interface.js';
@@ -97,8 +97,11 @@ describe('CompanyPostingService (unit)', () => {
         externalId: 'id-Backend Engineer'
       });
       expect(brave.search).toHaveBeenCalledWith('site:comeet.com/jobs "Northwind Ltd"');
-      expect(brave.search).toHaveBeenCalledWith('site:job-boards.greenhouse.io "Northwind Ltd"');
-      expect(listings.fetchBoard).toHaveBeenCalledWith({ kind: ATSKindEnum.GREENHOUSE, board: 'northwind' }, 8000);
+      expect(brave.search).toHaveBeenCalledWith('site:greenhouse.io "Northwind Ltd"');
+      expect(listings.fetchBoard).toHaveBeenCalledWith(
+        { kind: ATSKindEnum.GREENHOUSE, board: 'northwind', region: ATSRegionEnum.MAIN },
+        8000
+      );
     });
 
     it('takes the board name as the company when the board does not name it', async () => {
@@ -159,7 +162,7 @@ describe('CompanyPostingService (unit)', () => {
     it('drops the quotes of the company from the query', async () => {
       await subjectUnderTest.find({ ...VACANCY, vacancy_company: 'North"wind' });
 
-      expect(brave.search).toHaveBeenCalledWith('site:jobs.lever.co "Northwind"');
+      expect(brave.search).toHaveBeenCalledWith('site:lever.co "Northwind"');
     });
 
     it('searches nothing without the key of the web search', async () => {

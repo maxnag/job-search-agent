@@ -2,8 +2,8 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-> **Last synced commit:** `bee51b5` (ci: restore caches in pull requests without a save step)
-> Run `git log 2d1aae7..HEAD --stat` to see what changed since this doc was last updated.
+> **Last synced commit:** `975a635` (chore(main): release 0.20.0)
+> Run `git log 975a635..HEAD --stat` to see what changed since this doc was last updated.
 > Plus run `git status --short` and also include these changes when docs update.
 > Keep this file under 200 lines — detail belongs in `docs/`, `.claude/rules/` (path-scoped) or a skill.
 
@@ -72,7 +72,7 @@ job alerts   ─► email queue  ─► (LLM tells the kind by headers) ─► L
 - **Hybrid design:** an agent only where the path differs every time (navigating a site, reading an e-mail); everything else is ordinary code. The LLM understands text and extracts data — it **never scores or judges a vacancy**
 - **Both channels converge** into one extraction step and one set of filters
 - **Career pages** are rows of `sources`, fetched by code — `html` or `rendered` (headless Playwright, scrolled; an `html` page with no posting is read once in the browser and switched to `rendered` when it shows some), a numbered list followed page after page by code; the crawler obeys `robots.txt`, makes one request at a time per site with random pauses, and stops a source on 403 / 429 / captcha (ADR-017). The LLM picks vacancy links by number, code screens them by the profiles' preferences before any extraction (ADR-018); it reads only new links — known vacancies come from the database, links that are not postings are remembered (`listing_links`). A vacancy link to a Comeet / Greenhouse / Lever position is read from the board, a JSON-LD `JobPosting` is taken as the posting, a plain page that gives too little text is read again in a browser; a vacancy that gives nothing usable `VACANCY_EXTRACT_MAX_FAILURES` times in a row is skipped (ADR-030)
-- **ATS boards** (Comeet, Greenhouse, Lever) are `ats` sources read through their public APIs by the same crawler, a shorter pause for an API; country and work mode come from the system, the LLM reads only titles (ADR-021)
+- **ATS boards** (Comeet, Greenhouse, Lever) are `ats` sources read through their public APIs by the same crawler, a shorter pause for an API; country and work mode come from the system, the LLM reads only titles; a board is its system, region (Lever EU is a region of its own) and name (ADR-021)
 - **Discovery** builds web search queries (Brave) from the profiles, keeps only the board a result URL leads to — results are never stored — and stores a board with fitting positions as a candidate — place by code, role and level read by the LLM from the titles; the owner adds or ignores it in the web (tab *Candidates*), a Telegram card tells only of the boards a run found
 - **Browser agent** only for sites whose list answers a form: it drives Playwright once and saves a **recipe**; later runs replay it without an LLM
 - **Web text is untrusted** (ADR-020): LLM steps that read it have no tools, the text is fenced in the prompt, hidden elements are dropped, fields are clipped, and no request reaches a private address

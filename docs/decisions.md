@@ -500,6 +500,18 @@ that pass by company and place go to the same `listing` step a scan uses; the LL
 profiles decide (ADR-002). A board where no wanted role is left is `empty`. When the LLM fails, the board is counted by
 company and place only, with a warning — a board is never lost to an LLM error
 
+**Amendment (2026-12-05) — regions of a system:** a board is its system, its **region** and its name. Lever keeps the
+boards of its EU customers apart: `jobs.eu.lever.co` and `api.eu.lever.co` answer for other data than `jobs.lever.co`
+and `api.lever.co`, one site name in the two regions is two boards. Greenhouse serves the boards kept in the EU on
+`*.eu.greenhouse.io` and every board on `*.us.greenhouse.io`, but its one public API and its main hosts serve the
+boards of both — those hosts are mirrors of the main region. Comeet has one region. The hosts of each system name the
+region they serve (`ATSRegionEnum`), `parseATSBoard` reads the region from the host in one place, and the links of a
+board and of its application form, the API and `boardIdentity` follow the region; a candidate keeps it in
+`source_candidate_ats_region`. Discovery narrows the search to the domain of the system (`site:greenhouse.io`,
+`site:lever.co`) so that boards of every region are found by the same number of queries; a result that is no board is
+dropped by `parseATSBoard`. A description link of a job alert that is not a position of a known board is read as a
+page with a warning instead of failing the extraction
+
 ## ADR-022: Job-alert e-mails over IMAP, the kind told from the headers
 
 **Status:** Accepted

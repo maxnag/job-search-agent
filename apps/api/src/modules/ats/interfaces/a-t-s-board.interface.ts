@@ -1,4 +1,4 @@
-import type { ATSKindEnum } from '@job-agent/shared';
+import type { ATSKindEnum, ATSRegionEnum } from '@job-agent/shared';
 
 /**
  * A company board on an applicant tracking system
@@ -17,4 +17,11 @@ export interface IATSBoard {
    * @var {string}
    */
   readonly board: string;
+
+  /**
+   * The region of the system that keeps the board — `MAIN` for a system with one region
+   *
+   * @var {ATSRegionEnum}
+   */
+  readonly region: ATSRegionEnum;
 }

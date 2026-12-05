@@ -19,6 +19,7 @@ import { BraveSearchClient } from '../clients/brave-search.client.js';
 import { DiscoveryStageEnum } from '../enums/discovery-stage.enum.js';
 import { buildDiscoveryQueries } from '../helpers/discovery-query.helper.js';
 import { positionPlaces } from '../helpers/position-place.helper.js';
+import { sourceCandidateBoard } from '../helpers/source-candidate-board.helper.js';
 import type { IDiscoveryProgress } from '../interfaces/discovery-progress.interface.js';
 import type { IDiscoveredBoard, IDiscoverySummary } from '../interfaces/discovery-summary.interface.js';
 import type { SourceCandidateRowType } from '../interfaces/source-candidate-row.interface.js';
@@ -246,9 +247,7 @@ export class DiscoveryOrchestrator {
         .filter(board => board !== undefined)
         .map(board => boardIdentity(board))
     );
-    const candidateBoards = new Map(
-      candidates.map(row => [boardIdentity({ kind: row.source_candidate_ats_kind, board: row.source_candidate_board }), row])
-    );
+    const candidateBoards = new Map(candidates.map(row => [boardIdentity(sourceCandidateBoard(row)), row]));
     const recheckBefore = Date.now() - this.configService.get('DISCOVER_RECHECK_DAYS', { infer: true }) * DAY_MS;
 
     return boards.filter(board => {
@@ -357,6 +356,7 @@ export class DiscoveryOrchestrator {
 
     const row = await this.sourceCandidateRepository.upsert({
       source_candidate_ats_kind: board.kind,
+      source_candidate_ats_region: board.region,
       source_candidate_board: board.board,
       source_candidate_company: company,
       source_candidate_status: status,

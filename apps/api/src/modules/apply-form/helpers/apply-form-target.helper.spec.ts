@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { ATSKindEnum, SourceFetchModeEnum } from '@job-agent/shared';
+import { ATSKindEnum, ATSRegionEnum, SourceFetchModeEnum } from '@job-agent/shared';
 
 import type { IApplyFormVacancy } from '../interfaces/apply-form-target.interface.js';
 import { applyFormTarget, applyFormURL } from './apply-form-target.helper.js';
@@ -74,10 +74,18 @@ describe('applyFormURL', () => {
     [ATSKindEnum.LEVER, 'Contoso', '1c2d3e4f', 'https://jobs.lever.co/Contoso/1c2d3e4f/apply'],
     [ATSKindEnum.COMEET, 'fabrikam/A1.00B', 'C2.D41', 'https://www.comeet.com/jobs/fabrikam/A1.00B/position/C2.D41']
   ])('builds the form address of a %s posting', (kind, board, externalId, url) => {
-    expect(applyFormURL({ kind, board, externalId })).toBe(url);
+    expect(applyFormURL({ kind, board, region: ATSRegionEnum.MAIN, externalId })).toBe(url);
+  });
+
+  it('builds the form address of a Lever posting of the EU region on its host', () => {
+    expect(applyFormURL({ kind: ATSKindEnum.LEVER, board: 'Contoso', region: ATSRegionEnum.EU, externalId: '1c2d3e4f' })).toBe(
+      'https://jobs.eu.lever.co/Contoso/1c2d3e4f/apply'
+    );
   });
 
   it('escapes what would leave the path', () => {
-    expect(applyFormURL({ kind: ATSKindEnum.LEVER, board: 'a?b', externalId: 'c#d' })).toBe('https://jobs.lever.co/a%3Fb/c%23d/apply');
+    expect(applyFormURL({ kind: ATSKindEnum.LEVER, board: 'a?b', region: ATSRegionEnum.MAIN, externalId: 'c#d' })).toBe(
+      'https://jobs.lever.co/a%3Fb/c%23d/apply'
+    );
   });
 });

@@ -3,7 +3,7 @@ import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { sourceCandidates, sources, truncateTables } from '@job-agent/db';
-import { ATSKindEnum, SourceCandidateStatusEnum } from '@job-agent/shared';
+import { ATSKindEnum, ATSRegionEnum, SourceCandidateStatusEnum } from '@job-agent/shared';
 
 import { testDatabaseProvider } from '../../../../test/test-database.provider.js';
 import { insertSource } from '../../../../test/vacancy-fixtures.js';
@@ -68,6 +68,22 @@ describe('SourceCandidateRepository (e2e)', () => {
         source_id: null
       });
       expect(row.source_candidate_checked_at).toBeInstanceOf(Date);
+    });
+
+    it('stores a board of the main region when no region is given', async () => {
+      const row = await repository.upsert(found('northwind'));
+
+      expect(row.source_candidate_ats_region).toBe('main');
+    });
+
+    it('stores the boards of one name in two regions as two candidates', async () => {
+      const lever = { source_candidate_ats_kind: ATSKindEnum.LEVER };
+      const main = await repository.upsert(found('Contoso', { ...lever, source_candidate_ats_region: ATSRegionEnum.MAIN }));
+      const eu = await repository.upsert(found('Contoso', { ...lever, source_candidate_ats_region: ATSRegionEnum.EU }));
+
+      expect(eu.source_candidate_id).not.toBe(main.source_candidate_id);
+      expect(eu.source_candidate_ats_region).toBe('eu');
+      await expect(repository.findAll()).resolves.toHaveLength(2);
     });
 
     it('updates the same board of the same system in place, keeping its id and its card', async () => {

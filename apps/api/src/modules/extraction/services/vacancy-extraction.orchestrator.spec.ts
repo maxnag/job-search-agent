@@ -1,7 +1,8 @@
 import { type DeepMocked, createMock } from '@golevelup/ts-vitest';
+import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Test, type TestingModule } from '@nestjs/testing';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
 import {
@@ -134,6 +135,7 @@ describe('VacancyExtractionOrchestrator (unit)', () => {
 
   afterEach(async () => {
     await moduleFixture.close();
+    vi.restoreAllMocks();
   });
 
   it('should be defined', () => {
@@ -389,7 +391,11 @@ describe('VacancyExtractionOrchestrator (unit)', () => {
       await expect(subjectUnderTest.extract(7)).resolves.toEqual({ vacancyId: 7, outcome: VacancyExtractionOutcomeEnum.EXTRACTED });
 
       expect(registry.findOne).toHaveBeenCalledWith(ATSKindEnum.LEVER);
-      expect(atsClient.fetchPosting).toHaveBeenCalledWith({ board: 'Contoso', externalId: 'a1', url: 'https://jobs.lever.co/Contoso/a1' });
+      expect(atsClient.fetchPosting).toHaveBeenCalledWith({
+        board: { kind: ATSKindEnum.LEVER, board: 'Contoso', region: 'main' },
+        externalId: 'a1',
+        url: 'https://jobs.lever.co/Contoso/a1'
+      });
       expect(crawler.fetchPage).not.toHaveBeenCalled();
       expect(extraction.extract).toHaveBeenCalledWith(PAGE_TEXT);
     });
@@ -465,7 +471,7 @@ describe('VacancyExtractionOrchestrator (unit)', () => {
       });
       expect(registry.findOne).toHaveBeenCalledWith(ATSKindEnum.GREENHOUSE);
       expect(atsClient.fetchPosting).toHaveBeenCalledWith({
-        board: 'northwind',
+        board: { kind: ATSKindEnum.GREENHOUSE, board: 'northwind', region: 'main' },
         externalId: '42',
         url: 'https://job-boards.greenhouse.io/northwind/jobs/42'
       });
@@ -482,6 +488,49 @@ describe('VacancyExtractionOrchestrator (unit)', () => {
       await expect(subjectUnderTest.extract(7)).resolves.toMatchObject({ outcome: VacancyExtractionOutcomeEnum.EXTRACTED });
       expect(postings.find).not.toHaveBeenCalled();
       expect(atsClient.fetchPosting).toHaveBeenCalledTimes(1);
+    });
+
+    it('reads a found posting on the EU host of Greenhouse from the board of the main region', async () => {
+      vacancies.findOne.mockResolvedValue({
+        ...LINKEDIN_VACANCY,
+        vacancy_text_url: 'https://job-boards.eu.greenhouse.io/northwind/jobs/42',
+        vacancy_external_id: '42'
+      });
+
+      await expect(subjectUnderTest.extract(7)).resolves.toMatchObject({ outcome: VacancyExtractionOutcomeEnum.EXTRACTED });
+      expect(atsClient.fetchPosting).toHaveBeenCalledWith({
+        board: { kind: ATSKindEnum.GREENHOUSE, board: 'northwind', region: 'main' },
+        externalId: '42',
+        url: 'https://job-boards.eu.greenhouse.io/northwind/jobs/42'
+      });
+    });
+
+    it('reads a found description that is not a known board as a page and warns', async () => {
+      const warnSpy = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+
+      vacancies.findOne.mockResolvedValue({
+        ...LINKEDIN_VACANCY,
+        vacancy_text_url: 'https://careers.northwind.example/jobs/42',
+        vacancy_external_id: '42'
+      });
+
+      await expect(subjectUnderTest.extract(7)).resolves.toMatchObject({ outcome: VacancyExtractionOutcomeEnum.EXTRACTED });
+      expect(crawler.fetchPage).toHaveBeenCalledWith('https://careers.northwind.example/jobs/42', SourceFetchModeEnum.HTML);
+      expect(atsClient.fetchPosting).not.toHaveBeenCalled();
+      expect(warnSpy).toHaveBeenCalledWith(expect.objectContaining({ vacancyId: 7, host: 'careers.northwind.example' }));
+    });
+
+    it('reads a found board link without a position id as a page', async () => {
+      vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+      vacancies.findOne.mockResolvedValue({
+        ...LINKEDIN_VACANCY,
+        vacancy_text_url: 'https://job-boards.greenhouse.io/northwind/jobs/42',
+        vacancy_external_id: null
+      });
+
+      await expect(subjectUnderTest.extract(7)).resolves.toMatchObject({ outcome: VacancyExtractionOutcomeEnum.EXTRACTED });
+      expect(crawler.fetchPage).toHaveBeenCalledWith('https://job-boards.greenhouse.io/northwind/jobs/42', SourceFetchModeEnum.HTML);
+      expect(atsClient.fetchPosting).not.toHaveBeenCalled();
     });
 
     it('leaves the vacancy listed with a reason and counts the search when the board has no such position', async () => {
@@ -588,7 +637,7 @@ describe('VacancyExtractionOrchestrator (unit)', () => {
 
       await expect(subjectUnderTest.extract(7)).resolves.toMatchObject({ outcome: 'extracted' });
       expect(registry.findOne).toHaveBeenCalledWith(kind);
-      expect(atsClient.fetchPosting).toHaveBeenCalledWith({ board, externalId, url });
+      expect(atsClient.fetchPosting).toHaveBeenCalledWith({ board: { kind, board, region: 'main' }, externalId, url });
       expect(crawler.fetchPage).not.toHaveBeenCalled();
       expect(extraction.extract).toHaveBeenCalledWith(PAGE_TEXT);
     });

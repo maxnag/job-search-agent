@@ -3,11 +3,19 @@ import { Logger } from '@nestjs/common';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { SourceFetchModeEnum, WorkModeEnum } from '@job-agent/shared';
+import { ATSKindEnum, ATSRegionEnum, SourceFetchModeEnum, WorkModeEnum } from '@job-agent/shared';
 
 import { CrawlError } from '../../crawler/errors/crawl.error.js';
 import { CrawlerService } from '../../crawler/services/crawler.service.js';
+import type { IATSBoard } from '../interfaces/a-t-s-board.interface.js';
 import { ComeetClient } from './comeet.client.js';
+
+/**
+ * A board the specs read
+ *
+ * @type {IATSBoard}
+ */
+const BOARD: IATSBoard = { kind: ATSKindEnum.COMEET, board: 'fabrikam/A1.00B', region: ATSRegionEnum.MAIN };
 
 /**
  * A hosted page with its scripts
@@ -77,7 +85,7 @@ describe('ComeetClient (unit)', () => {
         page({ COMPANY_DATA: { name: 'Fabrikam Ltd' }, COMPANY_POSITIONS_DATA: [position('C2.D41')] })
       );
 
-      const listing = await subjectUnderTest.listPositions('fabrikam/A1.00B', 6000);
+      const listing = await subjectUnderTest.listPositions(BOARD, 6000);
 
       expect(crawlerService.fetchPage).toHaveBeenCalledWith('https://www.comeet.com/jobs/fabrikam/A1.00B', SourceFetchModeEnum.HTML, {
         timeoutMs: 6000
@@ -104,13 +112,13 @@ describe('ComeetClient (unit)', () => {
         page({ COMPANY_POSITIONS_DATA: [position('A', { company_name: null }), position('B', { company_name: 'Fabrikam Labs' })] })
       );
 
-      expect((await subjectUnderTest.listPositions('fabrikam/A1.00B')).company).toBe('Fabrikam Labs');
+      expect((await subjectUnderTest.listPositions(BOARD)).company).toBe('Fabrikam Labs');
     });
 
     it('gives no company when nothing names it', async () => {
       crawlerService.fetchPage.mockResolvedValue(page({ COMPANY_POSITIONS_DATA: [] }));
 
-      expect(await subjectUnderTest.listPositions('fabrikam/A1.00B')).toEqual({ company: null, positions: [] });
+      expect(await subjectUnderTest.listPositions(BOARD)).toEqual({ company: null, positions: [] });
     });
 
     it('keeps a position without location, work mode and department', async () => {
@@ -118,7 +126,7 @@ describe('ComeetClient (unit)', () => {
         page({ COMPANY_POSITIONS_DATA: [position('A', { location: null, workplace_type: null, department: null })] })
       );
 
-      expect((await subjectUnderTest.listPositions('fabrikam/A1.00B')).positions[0]).toEqual(
+      expect((await subjectUnderTest.listPositions(BOARD)).positions[0]).toEqual(
         expect.objectContaining({ country: null, city: null, workMode: null, location: null, department: null })
       );
     });
@@ -128,14 +136,14 @@ describe('ComeetClient (unit)', () => {
 
       crawlerService.fetchPage.mockResolvedValue(page({ COMPANY_POSITIONS_DATA: [position('A'), { uid: 'B' }] }));
 
-      expect((await subjectUnderTest.listPositions('fabrikam/A1.00B')).positions).toHaveLength(1);
-      expect(warnSpy).toHaveBeenCalledWith(expect.objectContaining({ board: 'fabrikam/A1.00B', dropped: 1 }));
+      expect((await subjectUnderTest.listPositions(BOARD)).positions).toHaveLength(1);
+      expect(warnSpy).toHaveBeenCalledWith(expect.objectContaining({ board: BOARD.board, dropped: 1 }));
     });
 
     it('throws a crawl error when the page has no positions — the board is gone', async () => {
       crawlerService.fetchPage.mockResolvedValue(page({}));
 
-      const error = await subjectUnderTest.listPositions('fabrikam/A1.00B').catch((caught: unknown) => caught);
+      const error = await subjectUnderTest.listPositions(BOARD).catch((caught: unknown) => caught);
 
       expect(error).toBeInstanceOf(CrawlError);
       expect((error as CrawlError).code).toBe('FETCH_HTTP_ERROR');
@@ -144,12 +152,12 @@ describe('ComeetClient (unit)', () => {
     it('throws ATS_RESPONSE_INVALID when the positions are not a list', async () => {
       crawlerService.fetchPage.mockResolvedValue(page({ COMPANY_POSITIONS_DATA: { uid: 'A' } }));
 
-      await expect(subjectUnderTest.listPositions('fabrikam/A1.00B')).rejects.toThrow('ATS_RESPONSE_INVALID');
+      await expect(subjectUnderTest.listPositions(BOARD)).rejects.toThrow('ATS_RESPONSE_INVALID');
     });
   });
 
   describe('fetchPosting', () => {
-    const request = { board: 'fabrikam/A1.00B', externalId: 'C2.D41', url: 'https://www.comeet.com/jobs/fabrikam/A1.00B/x/C2.D41' };
+    const request = { board: BOARD, externalId: 'C2.D41', url: 'https://www.comeet.com/jobs/fabrikam/A1.00B/x/C2.D41' };
 
     it('reads the position page and builds its HTML from the details', async () => {
       crawlerService.fetchPage.mockResolvedValue(

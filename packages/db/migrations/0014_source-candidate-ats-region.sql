@@ -1,0 +1,3 @@
+ALTER TABLE "source_candidates" DROP CONSTRAINT "source_candidates_ats_kind_board_uq";--> statement-breakpoint
+ALTER TABLE "source_candidates" ADD COLUMN "source_candidate_ats_region" text DEFAULT 'main' NOT NULL;--> statement-breakpoint
+ALTER TABLE "source_candidates" ADD CONSTRAINT "source_candidates_ats_kind_region_board_uq" UNIQUE("source_candidate_ats_kind","source_candidate_ats_region","source_candidate_board");

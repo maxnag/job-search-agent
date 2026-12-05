@@ -47,7 +47,7 @@ export function applyFormTarget(vacancy: IApplyFormVacancy): IApplyFormTarget | 
  * @returns {string}
  */
 export function applyFormURL(posting: IATSPosting): string {
-  return atsAddresses(posting.kind).applyFormURL(posting.board, posting.externalId);
+  return atsAddresses(posting.kind).applyFormURL(posting, posting.externalId);
 }
 
 /**
