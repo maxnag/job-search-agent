@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.20.0](https://github.com/maxnag/job-search-agent/compare/v0.19.2...v0.20.0) (2026-12-05)
+
+
+### Features
+
+* **job-mail:** read replies to applications and archive handled e-mails ([#87](https://github.com/maxnag/job-search-agent/issues/87)) ([9721301](https://github.com/maxnag/job-search-agent/commit/9721301197d0b5c6643af91699ae81522f15e8fe))
+
 ## [0.19.2](https://github.com/maxnag/job-search-agent/compare/v0.19.1...v0.19.2) (2026-12-05)
 
 
