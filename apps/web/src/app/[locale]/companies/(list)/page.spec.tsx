@@ -1,7 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { UIColorSchemeEnum } from '@job-agent/shared';
+
 import { CompanyList } from '@/components/companies/company-list';
 import { companiesAPI } from '@/server/api/companies.a-p-i';
+import { uiStateAPI } from '@/server/api/ui-state.a-p-i';
 import { vacanciesAPI } from '@/server/api/vacancies.a-p-i';
 import { isPhone } from '@/server/device';
 
@@ -11,6 +14,9 @@ vi.mock('next-intl/server', () => import('../../../../../test/next-intl-server.m
 vi.mock('@/server/device', () => ({ isPhone: vi.fn() }));
 vi.mock('@/server/api/companies.a-p-i', () => ({ companiesAPI: { list: vi.fn() } }));
 vi.mock('@/server/api/vacancies.a-p-i', () => ({ vacanciesAPI: { filterOptions: vi.fn() } }));
+vi.mock('@/server/api/ui-state.a-p-i', () => ({ uiStateAPI: { find: vi.fn() } }));
+
+const NOTHING_REMEMBERED = { color_scheme: UIColorSchemeEnum.AUTO, filters_open: {}, searches: {} };
 
 const LIST = { total: 2, page: 1, pageSize: 25, companies: [] };
 const OPTIONS = { sources: [], countries: ['IL', 'GB'], cities: [] };
@@ -26,6 +32,7 @@ async function renderPage(query: Record<string, string>): Promise<React.JSX.Elem
   vi.mocked(companiesAPI.list).mockResolvedValue(LIST);
   vi.mocked(vacanciesAPI.filterOptions).mockResolvedValue(OPTIONS);
   vi.mocked(isPhone).mockResolvedValue(false);
+  vi.mocked(uiStateAPI.find).mockResolvedValue(NOTHING_REMEMBERED);
 
   return CompaniesPage({ params: Promise.resolve({ locale: 'en' }), searchParams: Promise.resolve(query) });
 }

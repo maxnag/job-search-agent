@@ -1,5 +1,6 @@
-import { fireEvent, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { StrictMode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ViewedKindEnum } from '@job-agent/shared';
@@ -108,6 +109,24 @@ describe('MarkViewed', () => {
     renderWithProviders(<MarkViewed kind={ViewedKindEnum.VACANCY} recordKey="7" isViewed />);
 
     expect(markViewedAction).not.toHaveBeenCalled();
+  });
+
+  it('sends the mark once in the strict mode of React, which runs the effect twice', () => {
+    render(
+      <StrictMode>
+        <MarkViewed kind={ViewedKindEnum.VACANCY} recordKey="7" isViewed={false} />
+      </StrictMode>
+    );
+
+    expect(markViewedAction).toHaveBeenCalledOnce();
+  });
+
+  it('marks the next record when the same component shows another one', () => {
+    const { rerender } = renderWithProviders(<MarkViewed kind={ViewedKindEnum.VACANCY} recordKey="7" isViewed={false} />);
+
+    rerender(<MarkViewed kind={ViewedKindEnum.VACANCY} recordKey="8" isViewed={false} />);
+
+    expect(markViewedAction).toHaveBeenNthCalledWith(2, ViewedKindEnum.VACANCY, '8');
   });
 
   it('survives a mark that failed', async () => {

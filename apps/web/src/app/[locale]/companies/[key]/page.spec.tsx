@@ -1,21 +1,23 @@
-import { cookies } from 'next/headers';
 import { Suspense } from 'react';
 import { describe, expect, it, vi } from 'vitest';
+
+import { UIColorSchemeEnum } from '@job-agent/shared';
 
 import { ButtonLink } from '@/components/button-link';
 import { CompanyHeader } from '@/components/companies/company-header';
 import { VacancyList } from '@/components/vacancies/vacancy-list';
 import { companiesAPI } from '@/server/api/companies.a-p-i';
+import { uiStateAPI } from '@/server/api/ui-state.a-p-i';
 import { vacanciesAPI } from '@/server/api/vacancies.a-p-i';
 import { isPhone } from '@/server/device';
 
 import CompanyPage, { generateMetadata } from './page';
 
 vi.mock('next-intl/server', () => import('../../../../../test/next-intl-server.mock'));
-vi.mock('next/headers', () => ({ cookies: vi.fn() }));
 vi.mock('@/server/device', () => ({ isPhone: vi.fn() }));
 vi.mock('@/server/api/companies.a-p-i', () => ({ companiesAPI: { get: vi.fn() } }));
 vi.mock('@/server/api/vacancies.a-p-i', () => ({ vacanciesAPI: { list: vi.fn(), filterOptions: vi.fn() } }));
+vi.mock('@/server/api/ui-state.a-p-i', () => ({ uiStateAPI: { find: vi.fn() } }));
 
 const COMPANY = {
   companyKey: 'acme',
@@ -73,12 +75,12 @@ describe('CompanyPage', () => {
     expect((head?.props as { company: typeof COMPANY }).company).toBe(COMPANY);
   });
 
-  it('streams the vacancies of the company with no defaults, the address its only filter', async () => {
+  it('streams the vacancies of the company with no defaults, the address its only filter, the fold as remembered', async () => {
     vi.mocked(companiesAPI.get).mockResolvedValue(COMPANY);
     vi.mocked(vacanciesAPI.list).mockResolvedValue({ total: 0, page: 1, pageSize: 25, vacancies: [] });
     vi.mocked(vacanciesAPI.filterOptions).mockResolvedValue({ sources: [], countries: [], cities: [] });
     vi.mocked(isPhone).mockResolvedValue(false);
-    vi.mocked(cookies).mockResolvedValue({ get: () => undefined } as never);
+    vi.mocked(uiStateAPI.find).mockResolvedValue({ color_scheme: UIColorSchemeEnum.AUTO, filters_open: { desktop: false }, searches: {} });
 
     const page = await renderPage('acme', { verdict: 'fit' });
     const boundary = (page.props as { children: React.JSX.Element[] }).children.find(child => child.type === Suspense) as React.JSX.Element;
@@ -87,7 +89,7 @@ describe('CompanyPage', () => {
     const query = vi.mocked(vacanciesAPI.list).mock.calls[0]?.[0];
 
     expect(list.type).toBe(VacancyList);
-    expect(list.props).toMatchObject({ companyKey: 'acme', filtersOpened: true });
+    expect(list.props).toMatchObject({ companyKey: 'acme', filtersOpened: false });
     expect(query?.get('company_key')).toBe('acme');
     expect(query?.getAll('verdict')).toEqual(['fit']);
     expect(query?.has('country')).toBe(false);

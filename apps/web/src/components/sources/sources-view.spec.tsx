@@ -18,6 +18,10 @@ vi.mock('@/i18n/navigation', async importOriginal => ({
   useRouter: () => ({ replace }),
   usePathname: () => '/sources'
 }));
+vi.mock('@/ui-state/ui-state.actions', () => ({
+  rememberSearchAction: vi.fn(async () => Promise.resolve()),
+  rememberFiltersOpenAction: vi.fn(async () => Promise.resolve())
+}));
 
 vi.mock('@/app/[locale]/sources/actions', () => ({
   addSourceAction: vi.fn(),
@@ -86,7 +90,7 @@ describe('SourcesView', () => {
 
     await userEvent.click(screen.getByRole('tab', { name: 'Candidates' }));
 
-    expect(replace).toHaveBeenCalledWith('/sources?tab=candidates', { scroll: false });
+    await vi.waitFor(() => expect(replace).toHaveBeenCalledWith('/sources?tab=candidates', { scroll: false }));
   });
 
   it('shows the candidates a page at a time, an added one without buttons', async () => {
@@ -110,15 +114,15 @@ describe('SourcesView', () => {
 
     await userEvent.click(screen.getByRole('combobox', { name: 'Status' }));
     fireEvent.click(await screen.findByRole('option', { name: 'Forbidden by robots.txt', hidden: true }));
-    expect(replace).toHaveBeenLastCalledWith('/sources?status=blocked_by_robots', { scroll: false });
+    await vi.waitFor(() => expect(replace).toHaveBeenLastCalledWith('/sources?status=blocked_by_robots', { scroll: false }));
 
     await userEvent.click(screen.getByRole('combobox', { name: 'Kind' }));
     fireEvent.click(await screen.findByRole('option', { name: 'JavaScript page', hidden: true }));
-    expect(replace).toHaveBeenLastCalledWith('/sources?fetch_mode=rendered', { scroll: false });
+    await vi.waitFor(() => expect(replace).toHaveBeenLastCalledWith('/sources?fetch_mode=rendered', { scroll: false }));
 
     await userEvent.click(screen.getByRole('combobox', { name: 'Switched on' }));
     fireEvent.click(await screen.findByRole('option', { name: 'Off', hidden: true }));
-    expect(replace).toHaveBeenLastCalledWith('/sources?active=false', { scroll: false });
+    await vi.waitFor(() => expect(replace).toHaveBeenLastCalledWith('/sources?active=false', { scroll: false }));
   });
 
   it('filters the candidates by status through the address', async () => {
@@ -127,7 +131,7 @@ describe('SourcesView', () => {
     await userEvent.click(screen.getByRole('combobox', { name: 'Status' }));
     fireEvent.click(await screen.findByRole('option', { name: 'Nothing fitting', hidden: true }));
 
-    expect(replace).toHaveBeenLastCalledWith('/sources?tab=candidates&candidate_status=empty', { scroll: false });
+    await vi.waitFor(() => expect(replace).toHaveBeenLastCalledWith('/sources?tab=candidates&candidate_status=empty', { scroll: false }));
   });
 
   it('sorts the sources by id through the address', async () => {
@@ -135,7 +139,7 @@ describe('SourcesView', () => {
 
     await userEvent.click(screen.getByText('ID'));
 
-    expect(replace).toHaveBeenLastCalledWith('/sources?order=asc', { scroll: false });
+    await vi.waitFor(() => expect(replace).toHaveBeenLastCalledWith('/sources?order=asc', { scroll: false }));
   });
 
   it('sorts the candidates by id through the address, from the first page', async () => {
@@ -146,7 +150,7 @@ describe('SourcesView', () => {
     await userEvent.click(screen.getByRole('button', { name: '2' }));
     await userEvent.click(screen.getByText('ID'));
 
-    expect(replace).toHaveBeenLastCalledWith('/sources?tab=candidates&candidate_sort=id', { scroll: false });
+    await vi.waitFor(() => expect(replace).toHaveBeenLastCalledWith('/sources?tab=candidates&candidate_sort=id', { scroll: false }));
     expect(await screen.findByText('Company 1')).toBeDefined();
   });
 

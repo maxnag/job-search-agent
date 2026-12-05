@@ -7,14 +7,14 @@ import { useState } from 'react';
 
 import { theme } from '@/theme';
 
-import { cookieColorSchemeManager } from './cookie-color-scheme-manager';
+import { rememberedColorSchemeManager } from './remembered-color-scheme-manager';
 
 /**
  * Props of the theme provider
  */
 interface IThemeProviderProps {
   /**
-   * The theme the layout read from the cookie
+   * The theme the layout read from the state of the web
    *
    * @var {MantineColorScheme}
    */
@@ -36,7 +36,7 @@ interface IThemeProviderProps {
 }
 
 /**
- * Mantine with the theme kept in a cookie, and its dates in the language of the address, weeks from Monday. A client
+ * Mantine with the theme remembered by the API, and its dates in the language of the address, weeks from Monday. A client
  * component: the manager is a set of functions, and a server component cannot hand functions to a client one
  *
  * @param {IThemeProviderProps} props
@@ -44,7 +44,7 @@ interface IThemeProviderProps {
  * @returns {React.JSX.Element}
  */
 export function ThemeProvider({ colorScheme, locale, children }: Readonly<IThemeProviderProps>): React.JSX.Element {
-  const [manager] = useState(cookieColorSchemeManager);
+  const [manager] = useState(() => rememberedColorSchemeManager(colorScheme));
 
   return (
     <MantineProvider theme={theme} defaultColorScheme={colorScheme} colorSchemeManager={manager}>

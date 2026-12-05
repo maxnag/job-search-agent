@@ -16,8 +16,8 @@ const SCHEMES = [
 ] as const;
 
 /**
- * Switch of the theme: light, dark or the system one. The chosen theme lives in a cookie the server reads, so the
- * switch is drawn on the server with the right value and stays in place while the page loads
+ * Switch of the theme: light, dark or the system one. The chosen theme is remembered by the API and read by the server,
+ * so the switch is drawn on the server with the right value and stays in place while the page loads
  *
  * @returns {React.JSX.Element}
  */

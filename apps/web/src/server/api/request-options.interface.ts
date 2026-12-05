@@ -5,9 +5,9 @@ export interface IRequestOptions {
   /**
    * HTTP method; GET unless given
    *
-   * @var {'GET' | 'POST' | 'PATCH'}
+   * @var {'GET' | 'POST' | 'PUT' | 'PATCH'}
    */
-  readonly method?: 'GET' | 'POST' | 'PATCH';
+  readonly method?: 'GET' | 'POST' | 'PUT' | 'PATCH';
 
   /**
    * Body, sent as JSON — or as `multipart/form-data` when it is a form

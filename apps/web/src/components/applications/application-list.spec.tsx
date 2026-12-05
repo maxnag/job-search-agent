@@ -17,6 +17,10 @@ vi.mock('@/i18n/navigation', async importOriginal => ({
   useRouter: () => ({ replace }),
   usePathname: () => '/applications'
 }));
+vi.mock('@/ui-state/ui-state.actions', () => ({
+  rememberSearchAction: vi.fn(async () => Promise.resolve()),
+  rememberFiltersOpenAction: vi.fn(async () => Promise.resolve())
+}));
 
 const LIST: ApplicationListType = {
   total: 1,
@@ -100,7 +104,6 @@ function listbox(input: HTMLElement): HTMLElement {
 describe('ApplicationList', () => {
   afterEach(() => {
     replace.mockReset();
-    document.cookie = 'jsa-filters-open=; path=/; max-age=0';
   });
 
   it('shows the filters with the defaults — the statuses under way, Israel and Ukraine — and the table', () => {
@@ -142,17 +145,17 @@ describe('ApplicationList', () => {
     await userEvent.click(field('Channel'));
     fireEvent.click(within(listbox(field('Channel'))).getByRole('option', { name: 'Not told', hidden: true }));
 
-    expect(replace).toHaveBeenLastCalledWith('/applications?channel=none', { scroll: false });
+    await vi.waitFor(() => expect(replace).toHaveBeenLastCalledWith('/applications?channel=none', { scroll: false }));
   });
 
-  it('writes an emptied country filter as "any"', () => {
+  it('writes an emptied country filter as "any"', async () => {
     renderList();
 
     const wrapper = field('Country').closest('[class*="InputWrapper-root"]') as HTMLElement;
 
     fireEvent.click([...wrapper.querySelectorAll('button')].at(-1) as HTMLElement);
 
-    expect(replace).toHaveBeenLastCalledWith('/applications?country=', { scroll: false });
+    await vi.waitFor(() => expect(replace).toHaveBeenLastCalledWith('/applications?country=', { scroll: false }));
   });
 
   it('puts the search into the address a moment after the typing stops', async () => {
@@ -163,14 +166,16 @@ describe('ApplicationList', () => {
     await vi.waitFor(() => expect(replace).toHaveBeenLastCalledWith('/applications?q=north', { scroll: false }));
   });
 
-  it('puts a status taken out into the address', () => {
+  it('puts a status taken out into the address', async () => {
     renderList();
 
     const wrapper = field('Status').closest('[class*="InputWrapper-root"]') as HTMLElement;
 
     fireEvent.click(wrapper.querySelector('button') as HTMLElement);
 
-    expect(replace).toHaveBeenLastCalledWith('/applications?status=responded&status=interview&status=offer', { scroll: false });
+    await vi.waitFor(() =>
+      expect(replace).toHaveBeenLastCalledWith('/applications?status=responded&status=interview&status=offer', { scroll: false })
+    );
   });
 
   it('puts a period into the address', async () => {
@@ -179,6 +184,6 @@ describe('ApplicationList', () => {
     await userEvent.click(field('Sent'));
     fireEvent.click(within(listbox(field('Sent'))).getByRole('option', { name: 'last 30 days', hidden: true }));
 
-    expect(replace).toHaveBeenLastCalledWith('/applications?since_days=30', { scroll: false });
+    await vi.waitFor(() => expect(replace).toHaveBeenLastCalledWith('/applications?since_days=30', { scroll: false }));
   });
 });

@@ -3,6 +3,8 @@
 import { Stack } from '@mantine/core';
 import { useTranslations } from 'next-intl';
 
+import { UIStatePageEnum } from '@job-agent/shared';
+
 import { FilterPanel } from '@/components/filter-panel';
 import type { VacancyFilterOptionsType } from '@/server/schemas/vacancy-filter-options.schema';
 import type { VacancyListType } from '@/server/schemas/vacancy-list.schema';
@@ -93,7 +95,7 @@ interface IVacancyListProps {
 export function VacancyList({ list, options, search, phone, filtersOpened, companyKey }: Readonly<IVacancyListProps>): React.JSX.Element {
   const t = useTranslations('vacancies.filters');
   const defaults: IVacancySearchDefaults = companyKey === undefined ? VACANCY_SEARCH_DEFAULTS : VACANCY_SEARCH_NONE;
-  const { isPending, update } = useVacancySearch(search, defaults);
+  const { isPending, update } = useVacancySearch(search, defaults, companyKey === undefined ? UIStatePageEnum.VACANCIES : undefined);
 
   return (
     <Stack gap="md">

@@ -4,7 +4,9 @@ import { Badge, Button, Collapse, Group, Stack } from '@mantine/core';
 import { IconAdjustmentsHorizontal, IconChevronDown, IconChevronUp } from '@tabler/icons-react';
 import { useState } from 'react';
 
-import { FILTER_PANEL_COOKIE, FILTER_PANEL_COOKIE_MAX_AGE, serializeFilterPanelCookie } from '@/vacancies/filter-panel.cookie';
+import { UIDeviceEnum } from '@job-agent/shared';
+
+import { rememberFiltersOpenAction } from '@/ui-state/ui-state.actions';
 
 /**
  * Props of the fold of the filters
@@ -54,8 +56,8 @@ interface IFilterPanelProps {
 }
 
 /**
- * The filters of a list folded behind a button. The fold is remembered per kind of device in one cookie for every list,
- * which the server reads, so the page comes folded as it was left; it is a view and never enters the address
+ * The filters of a list folded behind a button. The fold is remembered per kind of device, one for every list, in the
+ * state of the web the server reads, so the page comes folded as it was left; it is a view and never enters the address
  *
  * @param {IFilterPanelProps} props
  *
@@ -71,14 +73,11 @@ export function FilterPanel({ label, count, phone, initiallyOpened, aside, child
    */
   function toggle(): void {
     const next = !opened;
-    const current = document.cookie
-      .split('; ')
-      .find(entry => entry.startsWith(`${FILTER_PANEL_COOKIE}=`))
-      ?.slice(FILTER_PANEL_COOKIE.length + 1);
-    const value = serializeFilterPanelCookie(current, phone ? 'phone' : 'desktop', next);
 
     setOpened(next);
-    document.cookie = `${FILTER_PANEL_COOKIE}=${value}; path=/; max-age=${FILTER_PANEL_COOKIE_MAX_AGE}; samesite=lax`;
+    void rememberFiltersOpenAction(phone ? UIDeviceEnum.PHONE : UIDeviceEnum.DESKTOP, next).catch((error: unknown) => {
+      console.warn({ message: 'Filter panel not remembered', reason: (error as Error).message });
+    });
   }
 
   return (

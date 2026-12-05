@@ -1,7 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { UIColorSchemeEnum } from '@job-agent/shared';
+
 import { SourcesView } from '@/components/sources/sources-view';
 import { sourcesAPI } from '@/server/api/sources.a-p-i';
+import { uiStateAPI } from '@/server/api/ui-state.a-p-i';
 import { isPhone } from '@/server/device';
 
 import SourcesPage, { generateMetadata } from './page';
@@ -9,6 +12,9 @@ import SourcesPage, { generateMetadata } from './page';
 vi.mock('next-intl/server', () => import('../../../../test/next-intl-server.mock'));
 vi.mock('@/server/device', () => ({ isPhone: vi.fn() }));
 vi.mock('@/server/api/sources.a-p-i', () => ({ sourcesAPI: { list: vi.fn(), candidates: vi.fn() } }));
+vi.mock('@/server/api/ui-state.a-p-i', () => ({ uiStateAPI: { find: vi.fn() } }));
+
+const NOTHING_REMEMBERED = { color_scheme: UIColorSchemeEnum.AUTO, filters_open: {}, searches: {} };
 
 /**
  * Render the page for an address
@@ -21,6 +27,7 @@ async function renderPage(query: Record<string, string>): Promise<React.JSX.Elem
   vi.mocked(sourcesAPI.list).mockResolvedValue([]);
   vi.mocked(sourcesAPI.candidates).mockResolvedValue([]);
   vi.mocked(isPhone).mockResolvedValue(false);
+  vi.mocked(uiStateAPI.find).mockResolvedValue(NOTHING_REMEMBERED);
 
   return SourcesPage({ params: Promise.resolve({ locale: 'en' }), searchParams: Promise.resolve(query) });
 }

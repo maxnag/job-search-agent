@@ -2,16 +2,15 @@
 
 import { Group, Select, Stack, Tabs } from '@mantine/core';
 import { useTranslations } from 'next-intl';
-import { useTransition } from 'react';
 
-import { SourceCandidateStatusEnum, SourceFetchModeEnum, SourceStatusEnum } from '@job-agent/shared';
+import { SourceCandidateStatusEnum, SourceFetchModeEnum, SourceStatusEnum, UIStatePageEnum } from '@job-agent/shared';
 
-import { usePathname, useRouter } from '@/i18n/navigation';
 import type { SourceCandidateListType } from '@/server/schemas/source-candidate-list.schema';
 import type { SourceListType } from '@/server/schemas/source-list.schema';
 import { toSourceQuery } from '@/sources/source-search.helper';
 import type { SourceSearchType } from '@/sources/source-search.schema';
 import { SourceTabEnum } from '@/sources/source-tab.enum';
+import { useListAddress } from '@/ui-state/use-list-address';
 
 import { AddSourceForm } from './add-source-form';
 import { CandidateTable } from './candidate-table';
@@ -61,9 +60,7 @@ interface ISourcesViewProps {
 export function SourcesView({ search, sources, candidates, phone }: Readonly<ISourcesViewProps>): React.JSX.Element {
   const t = useTranslations('sources');
   const tEnums = useTranslations('enums');
-  const router = useRouter();
-  const pathname = usePathname();
-  const [isPending, startTransition] = useTransition();
+  const { isPending, open } = useListAddress(UIStatePageEnum.SOURCES);
   const size = phone ? 'xs' : 'sm';
 
   /**
@@ -74,11 +71,7 @@ export function SourcesView({ search, sources, candidates, phone }: Readonly<ISo
    * @returns {void}
    */
   function update(changes: Partial<SourceSearchType>): void {
-    const query = toSourceQuery({ ...search, ...changes }).toString();
-
-    startTransition(() => {
-      router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
-    });
+    open(toSourceQuery({ ...search, ...changes }).toString());
   }
 
   return (

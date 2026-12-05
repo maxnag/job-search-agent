@@ -1,22 +1,28 @@
 import { cookies, headers } from 'next/headers';
 import { describe, expect, it, vi } from 'vitest';
 
+import { UIColorSchemeEnum } from '@job-agent/shared';
+
+import { uiStateAPI } from '@/server/api/ui-state.a-p-i';
+
 import LocaleLayout, { generateMetadata, generateStaticParams } from './layout';
 
 vi.mock('next-intl/server', () => import('../../../test/next-intl-server.mock'));
 vi.mock('next/headers', () => ({ headers: vi.fn(), cookies: vi.fn() }));
+vi.mock('@/server/api/ui-state.a-p-i', () => ({ uiStateAPI: { find: vi.fn() } }));
 
 /**
- * A request from a browser with the cookies given
+ * A request from a browser with the cookies given, and the color scheme the web remembered
  *
  * @param {Record<string, string>} jar
- * @param {string} [agent]
+ * @param {UIColorSchemeEnum} [colorScheme]
  *
  * @returns {void}
  */
-function request(jar: Record<string, string>, agent = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)'): void {
-  vi.mocked(headers).mockResolvedValue(new Headers({ 'user-agent': agent }));
+function request(jar: Record<string, string>, colorScheme: UIColorSchemeEnum = UIColorSchemeEnum.AUTO): void {
+  vi.mocked(headers).mockResolvedValue(new Headers({ 'user-agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)' }));
   vi.mocked(cookies).mockResolvedValue({ get: (name: string) => (name in jar ? { name, value: jar[name] } : undefined) } as never);
+  vi.mocked(uiStateAPI.find).mockResolvedValue({ color_scheme: colorScheme, filters_open: {}, searches: {} });
 }
 
 /**
@@ -51,11 +57,11 @@ describe('LocaleLayout', () => {
   });
 
   it.each([
-    ['the light theme of the cookie', 'light', 'light'],
-    ['the dark theme of the cookie', 'dark', 'dark'],
-    ['light until the script reads the system theme, with no cookie', undefined, 'light']
-  ])('marks the document with %s', async (_case, cookie, expected) => {
-    request(cookie === undefined ? {} : { 'jsa-color-scheme': cookie });
+    ['the light theme the web remembered', UIColorSchemeEnum.LIGHT, 'light'],
+    ['the dark theme the web remembered', UIColorSchemeEnum.DARK, 'dark'],
+    ['light until the script reads the system theme, with auto', UIColorSchemeEnum.AUTO, 'light']
+  ])('marks the document with %s', async (_case, colorScheme, expected) => {
+    request({ 'jsa-color-scheme': 'dark' }, colorScheme);
 
     const page = await LocaleLayout(propsFor('en'));
 

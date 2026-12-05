@@ -15,6 +15,16 @@ describe('next.config', () => {
     expect(nextConfig.reactStrictMode).toBe(true);
   });
 
+  it('keeps the files tools look for on their own out of the log of the dev server, and nothing else', () => {
+    const requests = nextConfig.logging ? nextConfig.logging.incomingRequests : undefined;
+    const ignore: RegExp[] = typeof requests === 'object' ? (requests.ignore ?? []) : [];
+    const ignored = (path: string): boolean => ignore.some(pattern => pattern.test(path));
+
+    expect(ignored('/.well-known/appspecific/com.chrome.devtools.json')).toBe(true);
+    expect(ignored('/uk/vacancies')).toBe(false);
+    expect(ignored('/uk/vacancies?q=.well-known')).toBe(false);
+  });
+
   it('lets the dev server be opened by the machine itself always', () => {
     expect(nextConfig.allowedDevOrigins).toEqual(expect.arrayContaining(['127.0.0.1', 'localhost']));
   });

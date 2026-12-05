@@ -15,6 +15,10 @@ vi.mock('@/i18n/navigation', async importOriginal => ({
   useRouter: () => ({ replace }),
   usePathname: () => '/companies'
 }));
+vi.mock('@/ui-state/ui-state.actions', () => ({
+  rememberSearchAction: vi.fn(async () => Promise.resolve()),
+  rememberFiltersOpenAction: vi.fn(async () => Promise.resolve())
+}));
 
 const LIST: CompanyListType = {
   total: 1,
@@ -80,7 +84,7 @@ describe('CompanyList', () => {
 
     await userEvent.click(screen.getByRole('switch', { name: 'Only fit / almost' }));
 
-    expect(replace).toHaveBeenCalledWith('/companies?matched=false', { scroll: false });
+    await vi.waitFor(() => expect(replace).toHaveBeenCalledWith('/companies?matched=false', { scroll: false }));
   });
 
   it('counts the closed vacancies too through the address', async () => {
@@ -88,7 +92,7 @@ describe('CompanyList', () => {
 
     await userEvent.click(screen.getByRole('switch', { name: 'Count closed' }));
 
-    expect(replace).toHaveBeenCalledWith('/companies?closed=true', { scroll: false });
+    await vi.waitFor(() => expect(replace).toHaveBeenCalledWith('/companies?closed=true', { scroll: false }));
   });
 
   it('clears the countries to any through the address', async () => {
@@ -98,7 +102,7 @@ describe('CompanyList', () => {
 
     await userEvent.click(within(field).getAllByRole('button', { hidden: true }).at(-1) as HTMLElement);
 
-    expect(replace).toHaveBeenCalledWith('/companies?country=', { scroll: false });
+    await vi.waitFor(() => expect(replace).toHaveBeenCalledWith('/companies?country=', { scroll: false }));
   });
 
   it('sorts by a column through the address', async () => {
@@ -106,7 +110,7 @@ describe('CompanyList', () => {
 
     await userEvent.click(screen.getAllByText('Company').find(element => element.closest('thead')) as HTMLElement);
 
-    expect(replace).toHaveBeenCalledWith(expect.stringMatching(/^\/companies\?sort=name/), { scroll: false });
+    await vi.waitFor(() => expect(replace).toHaveBeenCalledWith(expect.stringMatching(/^\/companies\?sort=name/), { scroll: false }));
   });
 
   it('searches a company a moment after the typing stops', async () => {

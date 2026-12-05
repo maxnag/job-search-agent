@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { VacancyActionKindEnum, VacancyMatchVerdictEnum, VacancyStageEnum, WorkModeEnum } from '@job-agent/shared';
 
 import type { VacancyListType } from '@/server/schemas/vacancy-list.schema';
+import { rememberFiltersOpenAction } from '@/ui-state/ui-state.actions';
 import { parseVacancySearch } from '@/vacancies/vacancy-search.helper';
 
 import { renderWithProviders } from '../../../test/render';
@@ -16,6 +17,10 @@ vi.mock('@/i18n/navigation', async importOriginal => ({
   ...(await importOriginal<typeof import('@/i18n/navigation')>()),
   useRouter: () => ({ replace }),
   usePathname: () => '/vacancies'
+}));
+vi.mock('@/ui-state/ui-state.actions', () => ({
+  rememberSearchAction: vi.fn(async () => Promise.resolve()),
+  rememberFiltersOpenAction: vi.fn(async () => Promise.resolve())
 }));
 
 const LIST: VacancyListType = {
@@ -77,7 +82,7 @@ function renderList(options: { phone?: boolean; filtersOpened?: boolean; query?:
 describe('VacancyList', () => {
   afterEach(() => {
     replace.mockReset();
-    document.cookie = 'jsa-filters-open=; path=/; max-age=0';
+    vi.mocked(rememberFiltersOpenAction).mockClear();
   });
 
   it('shows a row per vacancy: the title links to the card, the place starts with the country, the time has 24 hours', () => {
@@ -167,7 +172,7 @@ describe('VacancyList', () => {
 
     await userEvent.click(screen.getByRole('button', { name: '2' }));
 
-    expect(replace).toHaveBeenCalledWith('/vacancies?page=2', { scroll: false });
+    await vi.waitFor(() => expect(replace).toHaveBeenCalledWith('/vacancies?page=2', { scroll: false }));
   });
 
   it('sorts by a column through the address, back on the first page', async () => {
@@ -175,7 +180,7 @@ describe('VacancyList', () => {
 
     await userEvent.click(screen.getByText('Title'));
 
-    expect(replace).toHaveBeenCalledWith('/vacancies?sort=title', { scroll: false });
+    await vi.waitFor(() => expect(replace).toHaveBeenCalledWith('/vacancies?sort=title', { scroll: false }));
   });
 
   it('brings every filter back to its default', async () => {
@@ -183,7 +188,7 @@ describe('VacancyList', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Default filters' }));
 
-    expect(replace).toHaveBeenCalledWith('/vacancies', { scroll: false });
+    await vi.waitFor(() => expect(replace).toHaveBeenCalledWith('/vacancies', { scroll: false }));
   });
 
   it('applies the search a moment after the owner stops typing', async () => {
@@ -194,11 +199,10 @@ describe('VacancyList', () => {
     await waitFor(() => {
       expect(replace).toHaveBeenCalledWith('/vacancies?q=react', { scroll: false });
     });
-    expect(replace).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(replace).toHaveBeenCalledTimes(1));
   });
 
-  it('folds the filters and remembers it for this kind of device, the other kept', async () => {
-    document.cookie = 'jsa-filters-open=phone:1; path=/';
+  it('folds the filters and remembers it for this kind of device', async () => {
     renderList();
 
     const toggle = screen.getByRole('button', { name: /^Filters/ });
@@ -208,7 +212,7 @@ describe('VacancyList', () => {
     await userEvent.click(toggle);
 
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
-    expect(document.cookie).toContain('jsa-filters-open=phone:1|desktop:0');
+    expect(rememberFiltersOpenAction).toHaveBeenCalledWith('desktop', false);
   });
 
   it('comes folded on a phone with compact fields and remembers an unfold as the phone', async () => {
@@ -221,6 +225,6 @@ describe('VacancyList', () => {
 
     await userEvent.click(toggle);
 
-    expect(document.cookie).toContain('jsa-filters-open=phone:1');
+    expect(rememberFiltersOpenAction).toHaveBeenCalledWith('phone', true);
   });
 });

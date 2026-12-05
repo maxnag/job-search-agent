@@ -44,6 +44,9 @@ const SERVER_ACTION_BODY_LIMIT = '11mb';
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  logging: {
+    incomingRequests: { ignore: [/^\/\.well-known\//] }
+  },
   agentRules: false,
   allowedDevOrigins,
   async redirects() {

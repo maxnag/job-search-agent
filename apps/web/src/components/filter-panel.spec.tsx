@@ -1,9 +1,13 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { rememberFiltersOpenAction } from '@/ui-state/ui-state.actions';
 
 import { renderWithProviders } from '../../test/render';
 import { FilterPanel } from './filter-panel';
+
+vi.mock('@/ui-state/ui-state.actions', () => ({ rememberFiltersOpenAction: vi.fn(async () => Promise.resolve()) }));
 
 /**
  * Render the fold with one field inside
@@ -25,7 +29,7 @@ function renderPanel(options: { phone?: boolean; opened?: boolean; aside?: React
 
 describe('FilterPanel', () => {
   afterEach(() => {
-    document.cookie = 'jsa-filters-open=; path=/; max-age=0';
+    vi.mocked(rememberFiltersOpenAction).mockClear();
   });
 
   it('shows the button with the count of the filters in force and the aside next to it', () => {
@@ -35,25 +39,26 @@ describe('FilterPanel', () => {
     expect(screen.getByRole('button', { name: 'Sets' })).toBeDefined();
   });
 
-  it('starts open or folded as told', () => {
+  it('starts open or folded as told, remembering nothing', () => {
     renderPanel({ opened: false });
 
     expect(screen.getByRole('button', { name: /^Filters/ }).getAttribute('aria-expanded')).toBe('false');
+    expect(rememberFiltersOpenAction).not.toHaveBeenCalled();
   });
 
-  it('folds and unfolds on a computer, remembering it for a computer and keeping the phone', async () => {
-    document.cookie = 'jsa-filters-open=phone:0; path=/';
+  it('folds and unfolds on a computer, remembering each choice for a computer', async () => {
     renderPanel();
 
     const toggle = screen.getByRole('button', { name: /^Filters/ });
 
     await userEvent.click(toggle);
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
-    expect(document.cookie).toContain('jsa-filters-open=phone:0|desktop:0');
+    expect(rememberFiltersOpenAction).toHaveBeenLastCalledWith('desktop', false);
 
     await userEvent.click(toggle);
     expect(toggle.getAttribute('aria-expanded')).toBe('true');
-    expect(document.cookie).toContain('jsa-filters-open=phone:0|desktop:1');
+    expect(rememberFiltersOpenAction).toHaveBeenLastCalledWith('desktop', true);
+    expect(rememberFiltersOpenAction).toHaveBeenCalledTimes(2);
   });
 
   it('remembers the fold of a phone apart', async () => {
@@ -61,6 +66,21 @@ describe('FilterPanel', () => {
 
     await userEvent.click(screen.getByRole('button', { name: /^Filters/ }));
 
-    expect(document.cookie).toContain('jsa-filters-open=phone:1');
+    expect(rememberFiltersOpenAction).toHaveBeenCalledWith('phone', true);
+  });
+
+  it('keeps the fold on screen when it is not remembered, with a warning', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+    vi.mocked(rememberFiltersOpenAction).mockRejectedValueOnce(new Error('offline'));
+    renderPanel();
+
+    const toggle = screen.getByRole('button', { name: /^Filters/ });
+
+    await userEvent.click(toggle);
+
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    await vi.waitFor(() => expect(warn).toHaveBeenCalledWith({ message: 'Filter panel not remembered', reason: 'offline' }));
+    warn.mockRestore();
   });
 });

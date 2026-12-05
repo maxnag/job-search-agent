@@ -2,11 +2,15 @@ import { Stack, Title } from '@mantine/core';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 
+import { UIStatePageEnum } from '@job-agent/shared';
+
 import { SourcesView } from '@/components/sources/sources-view';
 import { sourcesAPI } from '@/server/api/sources.a-p-i';
 import { isPhone } from '@/server/device';
 import { parseSourceSearch, toCandidateAPIQuery, toSourceAPIQuery } from '@/sources/source-search.helper';
 import { SourceTabEnum } from '@/sources/source-tab.enum';
+import { RememberedAddress } from '@/ui-state/remembered-address';
+import { listUIState } from '@/ui-state/ui-state.server';
 
 /**
  * Title of the browser tab
@@ -28,7 +32,8 @@ export async function generateMetadata(): Promise<Metadata> {
  * @returns {Promise<React.JSX.Element>}
  */
 export default async function SourcesPage({ searchParams }: Readonly<PageProps<'/[locale]/sources'>>): Promise<React.JSX.Element> {
-  const search = parseSourceSearch(await searchParams);
+  const { query, remembered } = await listUIState(UIStatePageEnum.SOURCES, await searchParams);
+  const search = parseSourceSearch(query);
   const onSources = search.tab === SourceTabEnum.SOURCES;
   const [t, sources, candidates, phone] = await Promise.all([
     getTranslations('pages.sources'),
@@ -39,6 +44,7 @@ export default async function SourcesPage({ searchParams }: Readonly<PageProps<'
 
   return (
     <Stack gap="md">
+      <RememberedAddress query={remembered} />
       <Title order={2}>{t('title')}</Title>
       <SourcesView search={search} sources={sources} candidates={candidates} phone={phone} />
     </Stack>
