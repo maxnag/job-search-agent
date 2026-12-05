@@ -1,6 +1,6 @@
 'use client';
 
-import { NavLink } from '@mantine/core';
+import { NavLink, Tooltip } from '@mantine/core';
 import { IconBriefcase, IconBuildingSkyscraper, IconFileCv, IconSend, IconWorldWww } from '@tabler/icons-react';
 import { useTranslations } from 'next-intl';
 
@@ -29,32 +29,42 @@ interface INavLinksProps {
    * @var {() => void}
    */
   readonly onNavigate?: () => void;
+
+  /**
+   * Icons only, the name of a section in a tooltip — the menu of a computer folded into a strip
+   *
+   * @var {boolean}
+   */
+  readonly compact?: boolean;
 }
 
 /**
- * Menu of the sections; the section of the current address is highlighted. A client component: it reads the address
- * in the browser with `usePathname`
+ * Menu of the sections; the section of the current address is highlighted. Folded, it shows the icons alone and names
+ * a section in a tooltip and to a screen reader. A client component: it reads the address in the browser with
+ * `usePathname`
  *
  * @param {INavLinksProps} props
  *
  * @returns {React.JSX.Element}
  */
-export function NavLinks({ onNavigate }: INavLinksProps): React.JSX.Element {
+export function NavLinks({ onNavigate, compact = false }: INavLinksProps): React.JSX.Element {
   const t = useTranslations('nav');
   const pathname = usePathname();
 
   return (
     <>
       {SECTIONS.map(section => (
-        <NavLink
-          key={section.key}
-          component={Link}
-          href={section.href}
-          label={t(section.key)}
-          leftSection={<section.icon size={18} stroke={1.5} />}
-          active={pathname.startsWith(section.href)}
-          onClick={onNavigate}
-        />
+        <Tooltip key={section.key} label={t(section.key)} position="right" disabled={!compact} withinPortal>
+          <NavLink
+            component={Link}
+            href={section.href}
+            label={compact ? undefined : t(section.key)}
+            aria-label={compact ? t(section.key) : undefined}
+            leftSection={<section.icon size={18} stroke={1.5} />}
+            active={pathname.startsWith(section.href)}
+            onClick={onNavigate}
+          />
+        </Tooltip>
       ))}
     </>
   );

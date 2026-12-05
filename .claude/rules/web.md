@@ -70,6 +70,8 @@ installed version live in `node_modules/next/dist/docs` — read them before wri
       (a site, a board, a PDF); a record already opened sends no mark again
 - [ ] A default shared by several lists is one constant — the countries are `DEFAULT_COUNTRIES`
       (`src/search/default-countries.constants.ts`), never a literal `['IL', 'UA']`
+- [ ] The menu of a computer folds into a strip of icons by the burger — the cookie `jsa-navbar-collapsed`, read by
+      the layout; a phone ignores it and opens the menu over the page
 - [ ] The filters of a list fold behind `FilterPanel` (`components/filter-panel.tsx`) — one cookie `jsa-filters-open`
       for every list, per kind of device; a list never writes the cookie itself
 - [ ] Something new is added from the web through `FormModal`: a button, a window, the form mounted anew on each
