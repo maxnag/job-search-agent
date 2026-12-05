@@ -7,6 +7,7 @@ export enum JobNameEnum {
   DISCOVER_SOURCES = 'discover-sources',
   EXTRACT_VACANCY = 'extract-vacancy',
   VACANCY_MATCHED = 'vacancy-matched',
+  VACANCY_UNREAD = 'vacancy-unread',
   VACANCY_CLOSED = 'vacancy-closed',
   VACANCY_CHANGED = 'vacancy-changed',
   VACANCY_ACTION_SYNC = 'vacancy-action-sync',

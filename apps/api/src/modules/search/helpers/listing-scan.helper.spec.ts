@@ -63,8 +63,6 @@ function row(changes: Partial<VacancyRowType> = {}): VacancyRowType {
     vacancy_closed_at: null,
     vacancy_checked_at: null,
     vacancy_text_url: null,
-    vacancy_text_searched_at: null,
-    vacancy_text_searches: 0,
     vacancy_extract_failures: 0,
     vacancy_listing_read_at: null,
     dt_create: new Date('2026-11-01T00:00:00Z'),

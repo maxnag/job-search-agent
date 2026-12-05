@@ -129,7 +129,7 @@ function maskedURL(url: string): string {
  * @returns {string}
  */
 function linkLine(link: ILinkCandidate, index: number): string {
-  const text = link.text || paint('dim', '(no text)');
+  const text = (link.text || paint('dim', '(no text)')) + (link.context ? paint('dim', ` | ${link.context}`) : '');
 
   const target = paint('dim', '→ ' + maskedURL(link.url));
 

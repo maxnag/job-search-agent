@@ -64,6 +64,7 @@ describe('NotificationService (unit)', () => {
     telegram.send.mockResolvedValue(555);
     telegram.editKeyboard.mockResolvedValue(true);
     notifications.findUnsyncedActions.mockResolvedValue([]);
+    notifications.findPendingUnreadIds.mockResolvedValue([]);
     moduleFixture = await Test.createTestingModule({
       providers: [
         NotificationService,
@@ -249,7 +250,49 @@ describe('NotificationService (unit)', () => {
     });
   });
 
+  describe('sendUnread', () => {
+    const UNREAD: IVacancyNotice = {
+      ...NOTICE,
+      stage: VacancyStageEnum.LISTED,
+      verdict: null,
+      url: 'https://www.linkedin.com/jobs/view/7/'
+    };
+
+    it('sends the card without a description with the buttons and remembers its message', async () => {
+      notifications.findUnreadCard.mockResolvedValue(UNREAD);
+
+      await expect(subjectUnderTest.sendUnread(7)).resolves.toBe(true);
+
+      const [html, keyboard] = telegram.send.mock.calls[0] ?? [];
+
+      expect(notifications.findUnreadCard).toHaveBeenCalledWith(7);
+      expect(html).toContain('No description');
+      expect(html).toContain('<b>Backend Developer</b>');
+      expect(keyboard?.inline_keyboard.flat()).toHaveLength(3);
+      expect(notifications.createMessage).toHaveBeenCalledWith(7, 555);
+      expect(notifications.markNotified).not.toHaveBeenCalled();
+    });
+
+    it('sends nothing for a vacancy that is not due — told already, described or no longer listed', async () => {
+      notifications.findUnreadCard.mockResolvedValue(undefined);
+
+      await expect(subjectUnderTest.sendUnread(7)).resolves.toBe(false);
+      expect(telegram.send).not.toHaveBeenCalled();
+      expect(notifications.createMessage).not.toHaveBeenCalled();
+    });
+  });
+
   describe('queuePending', () => {
+    it('queues the cards of the vacancies with no description too', async () => {
+      notifications.findPendingMatchIds.mockResolvedValue([31]);
+      notifications.findPendingUnreadIds.mockResolvedValue([7, 8]);
+
+      await expect(subjectUnderTest.queuePending()).resolves.toBe(3);
+      expect(events.vacanciesMatched).toHaveBeenCalledWith([31]);
+      expect(events.vacancyUnread).toHaveBeenCalledWith(7);
+      expect(events.vacancyUnread).toHaveBeenCalledWith(8);
+    });
+
     it('queues the cards that were never sent', async () => {
       notifications.findPendingMatchIds.mockResolvedValue([31, 32]);
 
@@ -370,6 +413,7 @@ describe('NotificationService (unit)', () => {
       await withoutTelegram();
 
       await expect(subjectUnderTest.sendMatch(31)).resolves.toBe(false);
+      await expect(subjectUnderTest.sendUnread(7)).resolves.toBe(false);
       await expect(subjectUnderTest.sendClosed(7)).resolves.toBe(false);
       await expect(subjectUnderTest.sendChanged(7)).resolves.toBe(false);
       await expect(subjectUnderTest.sendSourceBlocked(1)).resolves.toBe(false);

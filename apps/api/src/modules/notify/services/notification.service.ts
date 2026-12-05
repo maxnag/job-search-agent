@@ -14,13 +14,15 @@ import {
   formatClosedNotice,
   formatJobMailDisabledNotice,
   formatMatchCard,
-  formatSourceBlockedNotice
+  formatSourceBlockedNotice,
+  formatUnreadCard
 } from '../helpers/vacancy-card.helper.js';
 import { NotificationRepository } from '../repositories/notification.repository.js';
 import { TelegramService } from './telegram.service.js';
 
 /**
- * Turns the pipeline events into messages: a card per new `fit` / `almost` verdict, a notice when a vacancy the owner
+ * Turns the pipeline events into messages: a card per new `fit` / `almost` verdict, a card per vacancy whose page is
+ * never read (no verdict, the owner decides), a notice when a vacancy the owner
  * heard of closes or changes, a warning when a source is stopped, a card per company board the discovery proposes, a
  * notice per reply about an application.
  * Without Telegram nothing is sent and nothing fails — the cards stay unsent and the sweep queues them once the bot is
@@ -87,6 +89,37 @@ export class NotificationService {
     await this.notificationRepository.createMessage(card.vacancyId, messageId);
     await this.notificationRepository.markNotified(vacancyMatchId);
     this.logger.log({ message: 'Card sent', vacancyId: card.vacancyId, vacancyMatchId, verdict: card.verdict });
+
+    return true;
+  }
+
+  /**
+   * Send the card of a vacancy whose page is never read once: one with a message about it already, one that got a
+   * description or left `listed` is left alone
+   *
+   * @param {number} vacancyId
+   *
+   * @throws {GrammyError} If Telegram refuses the message
+   *
+   * @returns {Promise<boolean>} True when the card was sent
+   */
+  async sendUnread(vacancyId: number): Promise<boolean> {
+    if (!this.telegramService.isConfigured) {
+      return false;
+    }
+
+    const card = await this.notificationRepository.findUnreadCard(vacancyId);
+
+    if (!card) {
+      this.logger.debug({ message: 'Unread card not due', vacancyId });
+
+      return false;
+    }
+
+    const messageId = await this.telegramService.send(formatUnreadCard(card), actionKeyboard(vacancyId));
+
+    await this.notificationRepository.createMessage(vacancyId, messageId);
+    this.logger.log({ message: 'Unread card sent', vacancyId });
 
     return true;
   }
@@ -268,7 +301,8 @@ export class NotificationService {
   }
 
   /**
-   * Queue the cards not sent yet — verdicts stored by a command, or before the bot was configured — and show the
+   * Queue the cards not sent yet — verdicts stored by a command or before the bot was configured, vacancies with no
+   * description waiting for their card — and show the
    * choices not shown yet under the messages of their vacancies: a choice made through the MCP server, or a sync
    * Telegram refused
    *
@@ -282,16 +316,18 @@ export class NotificationService {
     }
 
     const pending = await this.notificationRepository.findPendingMatchIds();
+    const unread = await this.notificationRepository.findPendingUnreadIds();
 
     await this.pipelineEventsService.vacanciesMatched(pending);
+    await Promise.all(unread.map(async vacancyId => this.pipelineEventsService.vacancyUnread(vacancyId)));
 
-    if (pending.length > 0) {
-      this.logger.log({ message: 'Pending cards queued', cards: pending.length });
+    if (pending.length + unread.length > 0) {
+      this.logger.log({ message: 'Pending cards queued', cards: pending.length, unread: unread.length });
     }
 
     await this.syncActions();
 
-    return pending.length;
+    return pending.length + unread.length;
   }
 
   /**

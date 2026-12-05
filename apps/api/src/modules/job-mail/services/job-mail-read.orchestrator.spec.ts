@@ -111,12 +111,36 @@ function headers(uid: number, changes: Partial<IJobMailHeaders> = {}): IJobMailH
  *
  * @param {IJobMailHeaders} jobMail
  * @param {string | null} html
+ * @param text
  *
  * @returns {IJobMailMessage}
  */
-function withBody(jobMail: IJobMailHeaders, html: string | null = ALERT_HTML): IJobMailMessage {
-  return { ...jobMail, html, text: null };
+function withBody(jobMail: IJobMailHeaders, html: string | null = ALERT_HTML, text: string | null = null): IJobMailMessage {
+  return { ...jobMail, html, text };
 }
+
+/**
+ * Plain text of a LinkedIn job alert: two cards between lines of dashes
+ *
+ * @type {string}
+ */
+const LINKEDIN_TEXT = [
+  'Your job alert for Backend Developer',
+  '---------------------------------------------------------',
+  'Senior Backend Engineer',
+  'Example Systems - Israel',
+  'Haifa',
+  '',
+  'This company is actively hiring',
+  'View job: https://www.linkedin.com/comm/jobs/view/4100000001/?trackingId=abc&trk=eml',
+  '---------------------------------------------------------',
+  'QA Engineer',
+  'Sample Labs',
+  'Tel Aviv-Yafo (Hybrid)',
+  'View job: https://www.linkedin.com/comm/jobs/view/4100000002/?trk=eml',
+  '---------------------------------------------------------',
+  'See all jobs: https://www.linkedin.com/comm/jobs/search/'
+].join('\n');
 
 describe('JobMailReadOrchestrator (unit)', () => {
   let moduleFixture: TestingModule;
@@ -171,7 +195,6 @@ describe('JobMailReadOrchestrator (unit)', () => {
       updated: [],
       closedIds: []
     });
-    vacancies.findTextSearchDue.mockResolvedValue([]);
     moduleFixture = await Test.createTestingModule({
       providers: [
         JobMailReadOrchestrator,
@@ -191,8 +214,6 @@ describe('JobMailReadOrchestrator (unit)', () => {
             JOB_MAIL_LOOKBACK_HOURS: 24,
             JOB_MAIL_MAX_MESSAGES: 100,
             JOB_MAIL_IMAP_DONE_MAILBOX: 'Jobs/Done',
-            JOB_MAIL_TEXT_RECHECK_DAYS: 7,
-            JOB_MAIL_TEXT_MAX_SEARCHES: 3,
             VACANCY_RECHECK_HOURS: 24,
             LISTING_MAX_LINKS: 500
           })
@@ -246,7 +267,7 @@ describe('JobMailReadOrchestrator (unit)', () => {
           expect.objectContaining({ url: 'https://jobs.example.com/job/7', text: 'Backend Developer' }),
           expect.objectContaining({ url: 'https://jobs.example.com/job/8', text: 'QA Engineer' })
         ],
-        'Northwind Careers',
+        undefined,
         false
       );
 
@@ -430,12 +451,101 @@ describe('JobMailReadOrchestrator (unit)', () => {
       expect(jobMailbox.close).toHaveBeenCalledTimes(1);
     });
 
-    it('takes the source name as the company of an alert from a sender without a name', async () => {
+    it('never takes the sender as the company of the positions of an alert', async () => {
       jobMailbox.listHeaders.mockResolvedValue([headers(1, { senderName: null })]);
 
       await subjectUnderTest.read();
 
-      expect(listing.classify).toHaveBeenCalledWith('mailto:@jobs.example.com', expect.any(Array), 'jobs.example.com', false);
+      expect(listing.classify).toHaveBeenCalledWith('mailto:@jobs.example.com', expect.any(Array), undefined, false);
+    });
+
+    it('reads the cards of the plain text of a LinkedIn alert, with their title and company as the alert writes them', async () => {
+      jobMailbox.fetchMessage.mockImplementation(jobMail => Promise.resolve(withBody(jobMail, ALERT_HTML, LINKEDIN_TEXT)));
+      listing.classify.mockResolvedValue({
+        positions: [
+          {
+            ...BACKEND,
+            url: 'https://www.linkedin.com/jobs/view/4100000001/',
+            title: 'Senior Backend Engineer Example',
+            company: 'Example'
+          },
+          { ...QA, url: 'https://www.linkedin.com/jobs/view/4100000002/', title: 'QA Engineer', company: 'Sample' }
+        ],
+        notPostings: []
+      });
+
+      await subjectUnderTest.read();
+
+      expect(listing.classify).toHaveBeenCalledWith(
+        'mailto:@jobs.example.com',
+        [
+          {
+            url: 'https://www.linkedin.com/jobs/view/4100000001/',
+            text: 'Senior Backend Engineer',
+            context: 'Senior Backend Engineer · Example Systems - Israel · Haifa'
+          },
+          {
+            url: 'https://www.linkedin.com/jobs/view/4100000002/',
+            text: 'QA Engineer',
+            context: 'QA Engineer · Sample Labs · Tel Aviv-Yafo (Hybrid)'
+          }
+        ],
+        undefined,
+        false
+      );
+
+      const [plan] = vacancies.applyScan.mock.calls[0] ?? [];
+
+      expect(plan?.inserts.map(insert => [insert.vacancy_title, insert.vacancy_company, insert.vacancy_dedup_key])).toEqual([
+        ['Senior Backend Engineer', 'Example Systems - Israel', 'example systems israel|senior backend engineer'],
+        ['QA Engineer', 'Sample Labs', 'sample labs|qa engineer']
+      ]);
+    });
+
+    it('reads the HTML body and warns when a card of the plain text is not in the format', async () => {
+      const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+      const broken = `${LINKEDIN_TEXT}\n---------------------------------------------------------\nOnly a title\nView job: https://www.linkedin.com/comm/jobs/view/4100000003/`;
+
+      jobMailbox.fetchMessage.mockImplementation(jobMail => Promise.resolve(withBody(jobMail, ALERT_HTML, broken)));
+
+      await subjectUnderTest.read();
+
+      expect(listing.classify).toHaveBeenCalledWith(
+        'mailto:@jobs.example.com',
+        [
+          expect.objectContaining({ url: 'https://jobs.example.com/job/7', text: 'Backend Developer' }),
+          expect.objectContaining({ url: 'https://jobs.example.com/job/8', text: 'QA Engineer' })
+        ],
+        undefined,
+        false
+      );
+      expect(warn).toHaveBeenCalledWith({
+        message: 'Job alert text not in the card format, the HTML body is read',
+        providerId: '7:1',
+        cards: 2,
+        malformed: 1
+      });
+    });
+
+    it('reads the HTML body of an alert whose plain text has no cards, without a warning', async () => {
+      const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+
+      jobMailbox.fetchMessage.mockImplementation(jobMail =>
+        Promise.resolve(withBody(jobMail, ALERT_HTML, 'Backend Developer: https://jobs.example.com/job/7'))
+      );
+
+      await subjectUnderTest.read();
+
+      expect(listing.classify).toHaveBeenCalledWith(
+        'mailto:@jobs.example.com',
+        [
+          expect.objectContaining({ url: 'https://jobs.example.com/job/7' }),
+          expect.objectContaining({ url: 'https://jobs.example.com/job/8' })
+        ],
+        undefined,
+        false
+      );
+      expect(warn).not.toHaveBeenCalled();
     });
 
     it('asks the LLM nothing for an alert without links', async () => {
@@ -480,16 +590,6 @@ describe('JobMailReadOrchestrator (unit)', () => {
       expect(jobMailMessages.save).not.toHaveBeenCalled();
       expect(jobMailbox.archive).not.toHaveBeenCalled();
       expect(jobMailbox.close).toHaveBeenCalledTimes(1);
-    });
-
-    it('queues again the vacancies whose description is due to be looked up', async () => {
-      vacancies.findTextSearchDue.mockResolvedValue([40, 41]);
-
-      const summary = await subjectUnderTest.read();
-
-      expect(vacancies.findTextSearchDue).toHaveBeenCalledWith(new Date('2026-11-17T12:00:00Z'), 3);
-      expect(events.queueExtraction).toHaveBeenCalledWith([40, 41]);
-      expect(summary.queued).toBe(3);
     });
 
     it('passes on a mailbox that does not open', async () => {
@@ -557,6 +657,26 @@ describe('JobMailReadOrchestrator (unit)', () => {
       expect(vacancies.applyScan).not.toHaveBeenCalled();
       expect(listing.classify).not.toHaveBeenCalled();
       expect(jobMailbox.close).toHaveBeenCalledTimes(1);
+    });
+
+    it('shows the cards of the plain text of a LinkedIn alert, as the reading would classify them', async () => {
+      jobMailbox.fetchMessage.mockImplementation(jobMail => Promise.resolve(withBody(jobMail, ALERT_HTML, LINKEDIN_TEXT)));
+
+      const preview = await subjectUnderTest.preview();
+
+      expect(preview.messages[0]?.links).toEqual([
+        {
+          url: 'https://www.linkedin.com/jobs/view/4100000001/',
+          text: 'Senior Backend Engineer',
+          context: 'Senior Backend Engineer · Example Systems - Israel · Haifa'
+        },
+        {
+          url: 'https://www.linkedin.com/jobs/view/4100000002/',
+          text: 'QA Engineer',
+          context: 'QA Engineer · Sample Labs · Tel Aviv-Yafo (Hybrid)'
+        }
+      ]);
+      expect(listing.classify).not.toHaveBeenCalled();
     });
 
     it('reads an e-mail the LLM left out as a job alert', async () => {

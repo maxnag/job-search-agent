@@ -152,14 +152,13 @@ flowchart TD
   seen -->|no| triage["LLM step mail: the kind, from the headers only<br/>(prompt job-mail-triage.md)"]
   triage -->|other| record[("job_mail_messages: its kind; body never fetched;<br/>the e-mail left as it was")]
   triage -->|"job alert"| body["Fetch the body of that e-mail"]
-  body --> links["Its links, numbered"]
-  links --> llm["LLM step listing: which are postings"]
-  llm --> screen["Code screens by the profiles"]
-  screen --> host{"Link to LinkedIn or Glassdoor?"}
-  host -->|no| vacancy[("vacancies under the source of the sender domain")]
-  host -->|yes| lookup["Never opened (ADR-003):<br/>the same position looked up on the company's ATS board through Brave"]
-  lookup -->|found| vacancy
-  lookup -->|"not found"| wait["waits as listed, looked up again after<br/>JOB_MAIL_TEXT_RECHECK_DAYS — no card until found"]
+  body --> cards{"Plain text in the LinkedIn card format?"}
+  cards -->|yes| text["Code reads each card: title, company, place, link"]
+  cards -->|"no, or a card off the format (warn)"| links["The links of the HTML body, numbered"]
+  text --> llm["LLM step listing: country, city, work mode,<br/>role, level — never the company of the sender"]
+  links --> llm
+  llm --> screen["Code screens by the profiles;<br/>a card keeps its own title and company"]
+  screen --> vacancy[("vacancies under the source of the sender domain")]
   vacancy --> queue[["extract: extract-vacancy"]]
   triage -->|recruiter| reply["LLM step mail_reply: kind, company, position,<br/>day, one sentence (prompt mail-reply.md)"]
   reply --> match{"Code: one application opened before the e-mail<br/>(or a day after) — company, Comeet board, company domain, position"}
@@ -224,14 +223,14 @@ flowchart TD
   how -->|ats| posting["The posting from the board API"]
   how -->|"html / rendered / job mail:<br/>link to a Comeet · Greenhouse · Lever position"| posting
   how -->|"html / rendered / job mail:<br/>any other link"| fetch["The page, in the mode of its source<br/>(job mail: plain HTML)"]
-  how -->|"job mail, LinkedIn link"| board["The copy on the company board (section 4)"]
+  how -->|"job mail, LinkedIn or Glassdoor link"| unread["Never opened (ADR-003, ADR-032):<br/>listed, card without a description"]
+  unread --> unreadCard[["notify: vacancy-unread — title, company, place,<br/>link, buttons; once, no verdict"]]
   fetch --> jsonld{"JSON-LD JobPosting?"}
   jsonld -->|yes| changed
   jsonld -->|"no, plain HTML with less than<br/>VACANCY_MIN_TEXT_CHARS of text"| browser["The same page in a browser"]
   jsonld -->|no| changed
   browser --> changed
   posting --> changed{"Text changed?<br/>(vacancy_text_hash)"}
-  board --> changed
   fetch -->|"404 / gone"| closed["closed → card if the owner saw it"]
   changed -->|no| done(["nothing to do"])
   changed -->|"yes, empty"| failed["failed read: VACANCY_TEXT_EMPTY"]

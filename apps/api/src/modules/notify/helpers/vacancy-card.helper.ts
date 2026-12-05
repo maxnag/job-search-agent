@@ -141,6 +141,25 @@ export function formatMatchCard(vacancy: IVacancyNotice): string {
 }
 
 /**
+ * Header of the card of a vacancy with no description
+ *
+ * @type {string}
+ */
+const UNREAD_HEADER = '🔍 No description — check it yourself';
+
+/**
+ * Card of a vacancy whose page is never read: title, company and place as its listing said, the link — no verdict,
+ * there is nothing to match against the resume
+ *
+ * @param {IVacancyNotice} vacancy
+ *
+ * @returns {string}
+ */
+export function formatUnreadCard(vacancy: IVacancyNotice): string {
+  return [UNREAD_HEADER, ...vacancyLines(vacancy), link(vacancy)].join('\n');
+}
+
+/**
  * Message about a vacancy gone from its page or closed by its company
  *
  * @param {IVacancyNotice} vacancy

@@ -91,6 +91,12 @@ describe('PipelineEventsService (unit)', () => {
     );
   });
 
+  it('queues the card of a vacancy with no description once while it waits', async () => {
+    await subjectUnderTest.vacancyUnread(7);
+
+    expect(notifyQueue.add).toHaveBeenCalledWith('vacancy-unread', { vacancy_id: 7 }, { deduplication: { id: 'vacancy-unread:7' } });
+  });
+
   it('tells about closed vacancies only the ones the owner got a card for', async () => {
     vacancies.findNotifiedIds.mockResolvedValue([8]);
 

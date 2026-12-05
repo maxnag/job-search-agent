@@ -80,6 +80,13 @@ describe('NotifyConsumer (unit)', () => {
       expect(notifications.sendMatch).toHaveBeenCalledWith(31);
     });
 
+    it('sends the card of a vacancy with no description', async () => {
+      notifications.sendUnread.mockResolvedValue(true);
+
+      await expect(subjectUnderTest.process(job(JobNameEnum.VACANCY_UNREAD, { vacancy_id: 7 }))).resolves.toBe(true);
+      expect(notifications.sendUnread).toHaveBeenCalledWith(7);
+    });
+
     it('sends the closed, changed and stopped source notices', async () => {
       await subjectUnderTest.process(job(JobNameEnum.VACANCY_CLOSED, { vacancy_id: 7 }));
       await subjectUnderTest.process(job(JobNameEnum.VACANCY_CHANGED, { vacancy_id: 8 }));

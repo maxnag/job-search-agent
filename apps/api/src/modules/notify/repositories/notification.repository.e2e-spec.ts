@@ -116,6 +116,49 @@ describe('NotificationRepository (e2e)', () => {
     await expect(repository.findPendingMatchIds()).resolves.toEqual([fit, almost]);
   });
 
+  describe('cards of the vacancies with no description', () => {
+    const UNREAD_REASON = 'no description: the page of this site is never read (LinkedIn, Glassdoor)';
+
+    /**
+     * A vacancy of a LinkedIn alert waiting without a description
+     *
+     * @param {Parameters<typeof insertVacancy>[2]} [changes]
+     *
+     * @returns {ReturnType<typeof insertVacancy>}
+     */
+    async function unread(changes: Parameters<typeof insertVacancy>[2] = {}): ReturnType<typeof insertVacancy> {
+      return insertVacancy(database, sourceId, { vacancy_stage: VacancyStageEnum.LISTED, vacancy_skip_reason: UNREAD_REASON, ...changes });
+    }
+
+    it('reads the card of a listed vacancy with the reason, no description and no message, without a verdict', async () => {
+      const vacancy = await unread({ vacancy_title: 'Backend Developer', vacancy_company: 'Northwind' });
+
+      await expect(repository.findUnreadCard(vacancy.vacancy_id)).resolves.toMatchObject({
+        vacancyId: vacancy.vacancy_id,
+        title: 'Backend Developer',
+        company: 'Northwind',
+        stage: 'listed',
+        verdict: null,
+        reasons: []
+      });
+    });
+
+    it('lists only the vacancies due for the card, oldest first', async () => {
+      const first = await unread();
+      const second = await unread();
+      const told = await unread();
+
+      await repository.createMessage(told.vacancy_id, 555);
+      await unread({ vacancy_text_url: 'https://jobs.lever.co/northwind/a1' });
+      await unread({ vacancy_stage: VacancyStageEnum.SKIPPED });
+      await unread({ vacancy_skip_reason: 'robots.txt disallows the vacancy page' });
+      await insertVacancy(database, sourceId, { vacancy_stage: VacancyStageEnum.LISTED });
+
+      await expect(repository.findPendingUnreadIds()).resolves.toEqual([first.vacancy_id, second.vacancy_id]);
+      await expect(repository.findUnreadCard(told.vacancy_id)).resolves.toBeUndefined();
+    });
+  });
+
   it('marks a card as sent now', async () => {
     const { resumeId } = await insertProfileWithResume(database, 'developer');
     const matchId = await insertMatch(database, (await insertVacancy(database, sourceId)).vacancy_id, resumeId);

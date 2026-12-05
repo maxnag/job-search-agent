@@ -146,7 +146,6 @@ Secrets live in `.env` (gitignored); every key is listed in `.env.example`. The 
 | `JOB_MAIL_INTERVAL_MINUTES` | how often the mailbox is read |
 | `JOB_MAIL_TRIAGE_BATCH_SIZE` | most e-mail headers in one LLM request |
 | `JOB_MAIL_TIMEOUT_MS` | connection, greeting and socket timeout of IMAP |
-| `JOB_MAIL_TEXT_RECHECK_DAYS`, `JOB_MAIL_TEXT_MAX_SEARCHES` | a LinkedIn / Glassdoor vacancy without a description is looked up on ATS boards again after this many days, at most this many times |
 | `WEB_HOST`, `WEB_PORT` | address and port of the web UI (`127.0.0.1`, `3001`) |
 | `WEB_API_URL` | the API as the web server sees it — `http://<APP_HOST>:<APP_PORT>`; never sent to the browser |
 | `WEB_API_TIMEOUT_MS` | limit of one request of the web server to the API |
