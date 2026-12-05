@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.20.1](https://github.com/maxnag/job-search-agent/compare/v0.20.0...v0.20.1) (2026-12-05)
+
+
+### Bug Fixes
+
+* **ats:** read boards of every region of a system ([#89](https://github.com/maxnag/job-search-agent/issues/89)) ([c09b77e](https://github.com/maxnag/job-search-agent/commit/c09b77e3c8c22d2e089109e92c7db1f00bc44dbf))
+
 ## [0.20.0](https://github.com/maxnag/job-search-agent/compare/v0.19.2...v0.20.0) (2026-12-05)
 
 
