@@ -45,4 +45,15 @@ describe('NavLinks', () => {
 
     expect(onNavigate).toHaveBeenCalledOnce();
   });
+
+  it('shows the icons alone when compact and names each section to a screen reader and in a tooltip', async () => {
+    renderWithProviders(<NavLinks compact />);
+
+    const link = screen.getByRole('link', { name: 'Sources' });
+
+    expect(link.textContent).toBe('');
+    expect(screen.queryByText('Sources')).toBeNull();
+    await userEvent.hover(link);
+    expect(await screen.findByText('Sources')).toBeDefined();
+  });
 });

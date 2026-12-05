@@ -645,9 +645,10 @@ list to work through. There is no production: the UI lives on the owner's machin
   (`country=`) and means "any". The API knows no defaults of the page
 - A phone is told by the server from its `User-Agent`, not by the width: the layout of a phone does not change when it
   is turned. An iPad in Safari calls itself a Mac and gets the wide layout
-- What the owner chose for the view — the language, the theme, the fold of the filters per kind of device — lives in
-  cookies the server reads, so the page comes as it was left, without a flash. Every cookie of the web carries the
-  `jsa-` prefix: the projects on `localhost` share the cookies of the host, whatever the port
+- What the owner chose for the view — the language, the theme, the fold of the filters per kind of device, the fold of
+  the menu of a computer — lives in cookies the server reads, so the page comes as it was left, without a flash. Every
+  cookie of the web carries the `jsa-` prefix: the projects on `localhost` share the cookies of the host, whatever the
+  port
 - The web may listen on the network (`WEB_HOST=0.0.0.0`; `WEB_ALLOWED_DEV_ORIGINS` for the dev server) to be opened
   from a phone in the same network. The API stays on `127.0.0.1`. There is still no login and the buttons write —
   anyone in that network can use them, so it is for a trusted network only; outside it, `tailscale serve`

@@ -9,6 +9,8 @@
     "companies": "Companies",
     "sources": "Sources",
     "menu": "Toggle the menu",
+    "collapse": "Collapse the menu",
+    "expand": "Expand the menu",
     "resumes": "Resumes"
   },
   "pages": {
