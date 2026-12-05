@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.19.1](https://github.com/maxnag/job-search-agent/compare/v0.19.0...v0.19.1) (2026-12-05)
+
+
+### Bug Fixes
+
+* **extraction:** read career-page vacancy links from their board or a browser ([#81](https://github.com/maxnag/job-search-agent/issues/81)) ([3a8f4c3](https://github.com/maxnag/job-search-agent/commit/3a8f4c3d1ffa3a9d083db5c2b132ee75e41f989f))
+
 ## [0.19.0](https://github.com/maxnag/job-search-agent/compare/v0.18.0...v0.19.0) (2026-12-05)
 
 
