@@ -35,7 +35,7 @@
     "db:seed:dev": "tsc -b packages/db/tsconfig.build.json && pnpm --filter @job-agent/db seed:dev",
     "db:studio": "pnpm --filter @job-agent/db studio",
     "typecheck": "tsc -b && pnpm --filter @job-agent/web typegen && pnpm -r --parallel exec tsc --noEmit -p tsconfig.json",
-    "lint": "eslint --cache --cache-strategy content --cache-location node_modules/.cache/eslint/ \"{apps,packages}/**/{src,test}/**/*.{ts,tsx}\"",
+    "lint": "eslint --cache --cache-strategy content --cache-location ${ESLINT_CACHE_LOCATION:-node_modules/.cache/eslint/} \"{apps,packages}/**/{src,test}/**/*.{ts,tsx}\"",
     "lint:fix": "eslint --fix --cache --cache-strategy content --cache-location node_modules/.cache/eslint/ \"{apps,packages}/**/{src,test}/**/*.{ts,tsx}\"",
     "prettier": "prettier --check \"{apps,packages}/**/{src,test}/**/*.{ts,tsx}\"",
     "prettier:fix": "prettier --write \"{apps,packages}/**/{src,test}/**/*.{ts,tsx}\"",

@@ -62,6 +62,13 @@ ranges, the lockfile holds the versions below. Peer compatibility was checked by
 - **CI:** the pull request workflow has one required check `checks`, which collects `changes`, `build` (install,
   audit, typecheck, lint, format, tests; skipped for docs-only changes), `pr-title` (Conventional Commits) and
   `secrets` (gitleaks over the history); a change of the title reruns the workflow
+- **CI runner and caches:** `prepare` picks the runner of `build` by the Actions variable `CI_RUNNER_TYPE`
+  (`github-hosted` by default; `self-hosted` → labels `self-hosted`, `linux`, `job-search-agent`), or by the input of a
+  manual run. A self-hosted runner brings Node 24 and pnpm and keeps the pnpm store, the Playwright browser and the
+  ESLint cache (`ESLINT_CACHE_LOCATION`) on its disk — no Actions cache. On GitHub-hosted, pull requests only read the
+  Actions cache (`cache-mode: read`): a cache saved by a pull request is visible to it alone. `cache-warm.yml` saves
+  one entry per key on a push to `main` — the pnpm store by `pnpm-lock.yaml`, the browser by the Playwright version,
+  ESLint by the lockfile and its config — and does nothing when every key exists
 - **Build scripts:** pnpm runs install scripts only for the packages listed in `allowBuilds` (`pnpm-workspace.yaml`)
 - **Removed from scope:** RAG, embeddings, Qdrant, MySQL, `@nestjs/schedule`. RAG may return later for cover letters
   (pgvector + OpenAI `text-embedding-3-large`, `dimensions` 1536)
