@@ -1,12 +1,14 @@
 import { OnWorkerEvent, Processor } from '@nestjs/bullmq';
 import { Logger } from '@nestjs/common';
-import { type Job, UnrecoverableError } from 'bullmq';
+import { ConfigService } from '@nestjs/config';
+import type { Job } from 'bullmq';
 import { GrammyError } from 'grammy';
 
 import { JobNameEnum } from '@job-agent/shared';
 
+import type { IEnv } from '../../../config/env.schema.js';
 import { QueueWorkerHost } from '../../queues/consumers/queue-worker.host.js';
-import { toJobError } from '../../queues/helpers/job-error.helper.js';
+import { jobErrorOptions, toJobError } from '../../queues/helpers/job-error.helper.js';
 import { logJobFailure } from '../../queues/helpers/job-failure.helper.js';
 import { RedisService } from '../../redis/services/redis.service.js';
 import type { ISourceBlockedJob } from '../../vacancies/interfaces/source-blocked-job.interface.js';
@@ -41,10 +43,12 @@ export class NotifyConsumer extends QueueWorkerHost {
 
   /**
    * @param {NotificationService} notificationService
+   * @param {ConfigService<IEnv, true>} configService
    * @param {RedisService} redisService
    */
   constructor(
     private readonly notificationService: NotificationService,
+    private readonly configService: ConfigService<IEnv, true>,
     redisService: RedisService
   ) {
     super(redisService);
@@ -64,15 +68,12 @@ export class NotifyConsumer extends QueueWorkerHost {
     try {
       return await this.dispatch(job);
     } catch (error) {
-      if (error instanceof GrammyError && PERMANENT_TELEGRAM_CODES.has(error.error_code)) {
-        throw new UnrecoverableError(`TELEGRAM_REFUSED: ${error.error_code} ${error.description}`);
-      }
+      const refusal =
+        error instanceof GrammyError && PERMANENT_TELEGRAM_CODES.has(error.error_code)
+          ? new Error(`TELEGRAM_REFUSED: ${error.error_code} ${error.description}`)
+          : undefined;
 
-      if (error instanceof Error && error.message.startsWith('TELEGRAM_NOT_CONFIGURED:')) {
-        throw new UnrecoverableError(error.message);
-      }
-
-      throw toJobError(error);
+      throw toJobError(refusal ?? error, jobErrorOptions(this.configService));
     }
   }
 
@@ -132,7 +133,7 @@ export class NotifyConsumer extends QueueWorkerHost {
       case JobNameEnum.NOTIFY_PENDING:
         return this.notificationService.queuePending();
       default:
-        throw new UnrecoverableError(`JOB_NAME_UNKNOWN: ${job.name}`);
+        throw toJobError(new Error(`JOB_NAME_UNKNOWN: ${job.name}`), jobErrorOptions(this.configService));
     }
   }
 }

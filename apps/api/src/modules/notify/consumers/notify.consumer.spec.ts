@@ -1,5 +1,6 @@
 import { type DeepMocked, createMock } from '@golevelup/ts-vitest';
 import { Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { type Job, UnrecoverableError } from 'bullmq';
 import { GrammyError } from 'grammy';
@@ -7,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { JobNameEnum } from '@job-agent/shared';
 
+import { createConfigMock } from '../../../../test/config-service.mock.js';
 import { RedisService } from '../../redis/services/redis.service.js';
 import { NotificationService } from '../services/notification.service.js';
 import { NotifyConsumer } from './notify.consumer.js';
@@ -44,12 +46,16 @@ describe('NotifyConsumer (unit)', () => {
   let subjectUnderTest: NotifyConsumer;
   let notifications: DeepMocked<NotificationService>;
 
+  const env: Record<string, unknown> = { NODE_ENV: 'development' };
+
   beforeEach(async () => {
+    env.NODE_ENV = 'development';
     notifications = createMock<NotificationService>();
     moduleFixture = await Test.createTestingModule({
       providers: [
         NotifyConsumer,
         { provide: NotificationService, useValue: notifications },
+        { provide: ConfigService, useValue: createConfigMock(env) },
         { provide: RedisService, useValue: createMock<RedisService>() }
       ]
     }).compile();
@@ -163,5 +169,36 @@ describe('NotifyConsumer (unit)', () => {
     subjectUnderTest.onCompleted(job(JobNameEnum.VACANCY_MATCHED));
 
     expect(debug).toHaveBeenCalledWith({ message: 'Notify job completed', job: JobNameEnum.VACANCY_MATCHED, jobId: '1' });
+  });
+  describe('the error a failed job keeps', () => {
+    it('is one line — name and message — for an error with a code in production', async () => {
+      env.NODE_ENV = 'production';
+      notifications.sendMatch.mockRejectedValue(new Error('TELEGRAM_NOT_CONFIGURED: TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID are not set'));
+
+      await expect(subjectUnderTest.process(job(JobNameEnum.VACANCY_MATCHED, { vacancy_match_id: 31 }))).rejects.toMatchObject({
+        stack: 'UnrecoverableError: TELEGRAM_NOT_CONFIGURED: TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID are not set'
+      });
+    });
+
+    it('keeps the whole stack of an error with a code in development', async () => {
+      notifications.sendMatch.mockRejectedValue(new Error('TELEGRAM_NOT_CONFIGURED: TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID are not set'));
+
+      const error = (await subjectUnderTest
+        .process(job(JobNameEnum.VACANCY_MATCHED, { vacancy_match_id: 31 }))
+        .catch((thrown: unknown) => thrown)) as Error;
+
+      expect(error.stack?.split('\n').length).toBeGreaterThan(1);
+    });
+
+    it('keeps the whole stack of an error of the runtime in production', async () => {
+      env.NODE_ENV = 'production';
+      notifications.sendMatch.mockRejectedValue(new TypeError("Cannot read properties of undefined (reading 'id')"));
+
+      const error = (await subjectUnderTest
+        .process(job(JobNameEnum.VACANCY_MATCHED, { vacancy_match_id: 31 }))
+        .catch((thrown: unknown) => thrown)) as Error;
+
+      expect(error.stack?.split('\n').length).toBeGreaterThan(1);
+    });
   });
 });

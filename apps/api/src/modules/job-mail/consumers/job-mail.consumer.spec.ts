@@ -1,11 +1,13 @@
 import { type DeepMocked, createMock } from '@golevelup/ts-vitest';
 import { Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { type Job, UnrecoverableError } from 'bullmq';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { JobNameEnum } from '@job-agent/shared';
 
+import { createConfigMock } from '../../../../test/config-service.mock.js';
 import { RedisService } from '../../redis/services/redis.service.js';
 import { PipelineEventsService } from '../../vacancies/services/pipeline-events.service.js';
 import type { IJobMailReadSummary } from '../interfaces/job-mail-read-summary.interface.js';
@@ -47,7 +49,10 @@ describe('JobMailConsumer (unit)', () => {
   let events: DeepMocked<PipelineEventsService>;
   let scheduler: DeepMocked<JobMailScheduler>;
 
+  const env: Record<string, unknown> = { NODE_ENV: 'development' };
+
   beforeEach(async () => {
+    env.NODE_ENV = 'development';
     orchestrator = createMock<JobMailReadOrchestrator>();
     events = createMock<PipelineEventsService>();
     scheduler = createMock<JobMailScheduler>();
@@ -57,6 +62,7 @@ describe('JobMailConsumer (unit)', () => {
         { provide: JobMailReadOrchestrator, useValue: orchestrator },
         { provide: PipelineEventsService, useValue: events },
         { provide: JobMailScheduler, useValue: scheduler },
+        { provide: ConfigService, useValue: createConfigMock(env) },
         { provide: RedisService, useValue: createMock<RedisService>() }
       ]
     }).compile();
@@ -119,5 +125,32 @@ describe('JobMailConsumer (unit)', () => {
     subjectUnderTest.onCompleted(job(JobNameEnum.READ_JOB_MAIL));
 
     expect(debug).toHaveBeenCalledWith({ message: 'Job mail job completed', job: JobNameEnum.READ_JOB_MAIL, jobId: '1' });
+  });
+  describe('the error a failed job keeps', () => {
+    it('is one line — name and message — for an error with a code in production', async () => {
+      env.NODE_ENV = 'production';
+      orchestrator.read.mockRejectedValue(new Error('JOB_MAIL_CONNECTION_FAILED: timeout'));
+
+      await expect(subjectUnderTest.process(job(JobNameEnum.READ_JOB_MAIL))).rejects.toMatchObject({
+        stack: 'Error: JOB_MAIL_CONNECTION_FAILED: timeout'
+      });
+    });
+
+    it('keeps the whole stack of an error with a code in development', async () => {
+      orchestrator.read.mockRejectedValue(new Error('JOB_MAIL_CONNECTION_FAILED: timeout'));
+
+      const error = (await subjectUnderTest.process(job(JobNameEnum.READ_JOB_MAIL)).catch((thrown: unknown) => thrown)) as Error;
+
+      expect(error.stack?.split('\n').length).toBeGreaterThan(1);
+    });
+
+    it('keeps the whole stack of an error of the runtime in production', async () => {
+      env.NODE_ENV = 'production';
+      orchestrator.read.mockRejectedValue(new TypeError("Cannot read properties of undefined (reading 'id')"));
+
+      const error = (await subjectUnderTest.process(job(JobNameEnum.READ_JOB_MAIL)).catch((thrown: unknown) => thrown)) as Error;
+
+      expect(error.stack?.split('\n').length).toBeGreaterThan(1);
+    });
   });
 });

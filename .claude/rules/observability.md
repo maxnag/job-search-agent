@@ -26,4 +26,7 @@
 
 - [ ] Every job error is either retried (transient: timeout, 429, Ollama busy) or failed with a clear reason
       (permanent: schema mismatch after repair, recipe broken) — never silently dropped
+- [ ] A job throws through `toJobError(error, jobErrorOptions(configService))`, never `UnrecoverableError` directly — a
+      permanent code goes into `PERMANENT_CODES`; in production an error whose message starts with its code keeps one
+      line in Bull Board, any other error its stack
 - [ ] Codes in use: `RECIPE_BROKEN`, `EXTRACTION_SCHEMA_INVALID`, `LLM_OUTPUT_TRUNCATED`, `LLM_OUTPUT_SCHEMA_INVALID`

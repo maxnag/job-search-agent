@@ -1,13 +1,15 @@
 import { OnWorkerEvent, Processor } from '@nestjs/bullmq';
 import { Logger } from '@nestjs/common';
-import { type Job, UnrecoverableError } from 'bullmq';
+import { ConfigService } from '@nestjs/config';
+import type { Job } from 'bullmq';
 
 import { JobNameEnum } from '@job-agent/shared';
 
+import type { IEnv } from '../../../config/env.schema.js';
 import type { IDiscoveryJobResult } from '../../discovery/interfaces/discovery-job-result.interface.js';
 import { DiscoveryOrchestrator } from '../../discovery/services/discovery.orchestrator.js';
 import { QueueWorkerHost } from '../../queues/consumers/queue-worker.host.js';
-import { toJobError } from '../../queues/helpers/job-error.helper.js';
+import { jobErrorOptions, toJobError } from '../../queues/helpers/job-error.helper.js';
 import { logJobFailure } from '../../queues/helpers/job-failure.helper.js';
 import { RedisService } from '../../redis/services/redis.service.js';
 import { toDiscoveryJobResult, toSourceScanJobResult } from '../helpers/scan-job-result.helper.js';
@@ -31,11 +33,13 @@ export class SearchConsumer extends QueueWorkerHost {
   /**
    * @param {SourceScanOrchestrator} sourceScanOrchestrator
    * @param {DiscoveryOrchestrator} discoveryOrchestrator
+   * @param {ConfigService<IEnv, true>} configService
    * @param {RedisService} redisService
    */
   constructor(
     private readonly sourceScanOrchestrator: SourceScanOrchestrator,
     private readonly discoveryOrchestrator: DiscoveryOrchestrator,
+    private readonly configService: ConfigService<IEnv, true>,
     redisService: RedisService
   ) {
     super(redisService);
@@ -65,10 +69,10 @@ export class SearchConsumer extends QueueWorkerHost {
         return toDiscoveryJobResult(await this.discoveryOrchestrator.discover(false));
       }
     } catch (error) {
-      throw toJobError(error);
+      throw toJobError(error, jobErrorOptions(this.configService));
     }
 
-    throw new UnrecoverableError(`JOB_NAME_UNKNOWN: ${job.name}`);
+    throw toJobError(new Error(`JOB_NAME_UNKNOWN: ${job.name}`), jobErrorOptions(this.configService));
   }
 
   /**

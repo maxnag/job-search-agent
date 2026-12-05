@@ -36,13 +36,16 @@ describe('ExtractConsumer (unit)', () => {
   let subjectUnderTest: ExtractConsumer;
   let orchestrator: DeepMocked<VacancyExtractionOrchestrator>;
 
+  const env: Record<string, unknown> = { EXTRACT_CONCURRENCY: 2, NODE_ENV: 'development' };
+
   beforeEach(async () => {
+    env.NODE_ENV = 'development';
     orchestrator = createMock<VacancyExtractionOrchestrator>();
     moduleFixture = await Test.createTestingModule({
       providers: [
         ExtractConsumer,
         { provide: VacancyExtractionOrchestrator, useValue: orchestrator },
-        { provide: ConfigService, useValue: createConfigMock({ EXTRACT_CONCURRENCY: 2 }) },
+        { provide: ConfigService, useValue: createConfigMock(env) },
         { provide: RedisService, useValue: createMock<RedisService>() }
       ]
     }).compile();
@@ -118,5 +121,32 @@ describe('ExtractConsumer (unit)', () => {
     subjectUnderTest.onCompleted(job());
 
     expect(debug).toHaveBeenCalledWith({ message: 'Extract job completed', job: JobNameEnum.EXTRACT_VACANCY, jobId: '1' });
+  });
+  describe('the error a failed job keeps', () => {
+    it('is one line — name and message — for an error with a code in production', async () => {
+      env.NODE_ENV = 'production';
+      orchestrator.extract.mockRejectedValue(new Error('VACANCY_NOT_FOUND: 7'));
+
+      await expect(subjectUnderTest.process(job())).rejects.toMatchObject({
+        stack: 'UnrecoverableError: VACANCY_NOT_FOUND: 7'
+      });
+    });
+
+    it('keeps the whole stack of an error with a code in development', async () => {
+      orchestrator.extract.mockRejectedValue(new Error('VACANCY_NOT_FOUND: 7'));
+
+      const error = (await subjectUnderTest.process(job()).catch((thrown: unknown) => thrown)) as Error;
+
+      expect(error.stack?.split('\n').length).toBeGreaterThan(1);
+    });
+
+    it('keeps the whole stack of an error of the runtime in production', async () => {
+      env.NODE_ENV = 'production';
+      orchestrator.extract.mockRejectedValue(new TypeError("Cannot read properties of undefined (reading 'id')"));
+
+      const error = (await subjectUnderTest.process(job()).catch((thrown: unknown) => thrown)) as Error;
+
+      expect(error.stack?.split('\n').length).toBeGreaterThan(1);
+    });
   });
 });
