@@ -1,6 +1,12 @@
 import { z } from 'zod';
 
-import { ApplicationChannelEnum, ApplicationStatusEnum, type IApplicationCard, VacancyStageEnum } from '@job-agent/shared';
+import {
+  ApplicationChannelEnum,
+  ApplicationEventSourceEnum,
+  ApplicationStatusEnum,
+  type IApplicationCard,
+  VacancyStageEnum
+} from '@job-agent/shared';
 
 /**
  * Answer of `GET /api/applications/:id` and of the writes to an application — the application with its history
@@ -44,7 +50,8 @@ export const applicationCardSchema = z
           application_event_id: z.number().int(),
           status: z.enum(ApplicationStatusEnum),
           at: z.string(),
-          note: z.string().nullable()
+          note: z.string().nullable(),
+          source: z.enum(ApplicationEventSourceEnum)
         })
         .transform(({ application_event_id, ...event }) => ({ ...event, applicationEventId: application_event_id }))
     )

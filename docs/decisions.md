@@ -541,6 +541,11 @@ letter is private. The owner reads mail in Gmail today, but may move to another 
 - (−) A vacancy of a company without a public ATS board, seen only on LinkedIn, never gets a card
 - (−) An app password grants the whole mailbox to whoever holds it; it lives only in `.env` on the owner's machine
 
+**Amendment (2026-12-05):** a reply about an application is read too, and a handled e-mail is archived (ADR-031). The
+body of a `recruiter` e-mail is fetched and sent to the LLM; the folder is opened by `SELECT` for a reading and by
+`EXAMINE` for a dry run. The one change the adapter makes is `archive`: the `\Seen` flag on a handled job alert or reply,
+then `MOVE` to `JOB_MAIL_IMAP_DONE_MAILBOX`. Nothing is deleted, sent or flagged otherwise; `other` stays as it was
+
 ## ADR-023: MCP servers are entry points of the API; reads plus one write
 
 **Status:** Accepted
@@ -774,6 +779,9 @@ and needs the contacts of the resume at hand while doing it.
 - (+) The owner applies with everything at hand; the form is sent by hand even when the agent filled it in
 - (−) A status the owner forgets to enter is not known; the recruiters' e-mails are not read for it
 
+**Amendment (2026-12-05):** a status is also written by code from a reply in the mailbox (ADR-031). An event keeps
+its source (`web` or `mail`) and, from the mail, the e-mail it was read from
+
 ## ADR-028: Filling in ATS forms — a visible browser, code without an LLM, a stop before Submit
 
 **Status:** Accepted
@@ -881,3 +889,38 @@ an API, Ashby puts a JSON-LD `JobPosting` in the HTML, HiBob draws the page in a
 - (−) A board that sometimes draws its page late gives an empty read; three of them in a row skip a vacancy that was
   extracted before
 
+## ADR-031: Replies to applications are read from the mailbox; a handled e-mail is archived
+
+**Status:** Accepted
+
+**Context:** companies answer an application by e-mail — a confirmation, a refusal, an invitation. ADR-022 recorded
+such an e-mail as `recruiter` and never read it; the owner entered the status by hand (ADR-027), and a forgotten one
+was lost. The handled e-mails stayed unread in the inbox, and the owner could not tell them from new ones.
+
+**Decision:**
+- **The body of a `recruiter` e-mail is read** — the text part, else the HTML turned into text, clipped — fenced as
+  data (ADR-020) by the step `mail_reply` of `LLM_PROVIDER`, without tools. It returns the company and the position as
+  written, the kind (`received`, `rejected`, `interview`, `assignment`, `offer`, `other`), the day of a call or a
+  deadline, and one sentence of what was said. The model reports the e-mail; it never judges the vacancy (ADR-002).
+  Nothing of the e-mail is stored but the kind and that sentence
+- **Code finds the application** among those opened before the e-mail or within a day after it — a confirmation comes
+  the moment a form is sent, *Applied* is pressed later; an e-mail of an earlier search ties to nothing. An application
+  fits by the company the e-mail or its sender names, by the Comeet notifications of its board
+  (`<company>.comeet-notifications.com`), or by the domain of the company. The domain of a job board, a tracking
+  system, a mail service or a job alert sender never ties a reply. Several fitting ones are told apart by the
+  position; when that leaves not exactly one, none is chosen
+- **The status is written as the e-mail says** — `received` → `responded`, `interview` and `assignment` →
+  `interview`, `offer`, `rejected`; `other` writes none. No order of statuses is enforced: what the e-mail does not
+  tell (a phone call, its result) the owner enters in the web. One event at most per e-mail
+- **The owner is told** by a Telegram notice without buttons: the application, the status written, what was said —
+  or that no application was found, with the ones that fitted. A reading of the mailbox again
+  (`job-mail:read --replay --since <day>`) sends one summary instead
+- **A handled job alert or reply is archived:** marked `\Seen`, then moved by `MOVE` to `JOB_MAIL_IMAP_DONE_MAILBOX`
+  (the path of a Gmail label). Without the folder it is only marked; a server without `MOVE` only marks it — the copy
+  and delete fallback is never used. A failed e-mail stays unread where it was; any other e-mail is never touched
+
+**Consequences:**
+- (+) The history of an application fills itself from the replies; the inbox keeps only what the owner has to read
+- (+) A reply the code cannot tie is still shown, with the applications it may be about
+- (−) The body of a reply reaches a cloud LLM when `LLM_PROVIDER` is `anthropic`
+- (−) The mailbox is written: an e-mail the triage misreads as a job alert or a reply is moved out of the inbox

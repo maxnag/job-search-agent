@@ -85,7 +85,10 @@ describe('IMAPJobMailbox (unit)', () => {
 
   beforeEach(() => {
     client = createMock<ImapFlow>();
-    subjectUnderTest = new IMAPJobMailbox(client, 7n);
+    Object.assign(client, { capabilities: new Map<string, boolean | number>([['MOVE', true]]) });
+    client.messageFlagsAdd.mockResolvedValue(true);
+    client.messageMove.mockResolvedValue({ path: 'INBOX', destination: 'Jobs/Done' });
+    subjectUnderTest = new IMAPJobMailbox(client, 7n, { writable: true, doneMailbox: 'Jobs/Done' });
   });
 
   it('should be defined', () => {
@@ -177,6 +180,63 @@ describe('IMAPJobMailbox (unit)', () => {
       client.fetchOne.mockResolvedValue(false);
 
       await expect(subjectUnderTest.fetchMessage(headers('7:12'))).rejects.toThrow('JOB_MAIL_MESSAGE_GONE: 7:12');
+    });
+  });
+
+  describe('archive', () => {
+    it('marks the e-mail as read, then moves it to the done folder, both by its UID', async () => {
+      await expect(subjectUnderTest.archive(headers('7:42'))).resolves.toBe('moved');
+
+      expect(client.messageFlagsAdd).toHaveBeenCalledWith('42', [String.raw`\Seen`], { uid: true });
+      expect(client.messageMove).toHaveBeenCalledWith('42', 'Jobs/Done', { uid: true });
+      expect(client.messageFlagsAdd.mock.invocationCallOrder[0]).toBeLessThan(client.messageMove.mock.invocationCallOrder[0] ?? 0);
+    });
+
+    it('only marks the e-mail without a done folder', async () => {
+      subjectUnderTest = new IMAPJobMailbox(client, 7n, { writable: true, doneMailbox: null });
+
+      await expect(subjectUnderTest.archive(headers('7:42'))).resolves.toBe('seen');
+      expect(client.messageMove).not.toHaveBeenCalled();
+    });
+
+    it('only marks the e-mail on a server without MOVE — never copies and deletes', async () => {
+      Object.assign(client, { capabilities: new Map<string, boolean | number>() });
+
+      await expect(subjectUnderTest.archive(headers('7:42'))).resolves.toBe('seen_no_move');
+      expect(client.messageMove).not.toHaveBeenCalled();
+      expect(client.messageCopy).not.toHaveBeenCalled();
+      expect(client.messageDelete).not.toHaveBeenCalled();
+    });
+
+    it('refuses in a folder opened read-only, and changes nothing', async () => {
+      subjectUnderTest = new IMAPJobMailbox(client, 7n, { writable: false, doneMailbox: 'Jobs/Done' });
+
+      await expect(subjectUnderTest.archive(headers('7:42'))).rejects.toThrow('JOB_MAIL_READ_ONLY');
+      expect(client.messageFlagsAdd).not.toHaveBeenCalled();
+    });
+
+    it('refuses an e-mail listed under another UIDVALIDITY — its UID may now be another e-mail', async () => {
+      await expect(subjectUnderTest.archive(headers('6:42'))).rejects.toThrow('JOB_MAIL_MESSAGE_GONE: 6:42');
+      await expect(subjectUnderTest.archive(headers('7'))).rejects.toThrow('JOB_MAIL_MESSAGE_GONE');
+      expect(client.messageFlagsAdd).not.toHaveBeenCalled();
+    });
+
+    it('tells a refusal of the server, the flag or the move', async () => {
+      client.messageMove.mockResolvedValue(false);
+
+      await expect(subjectUnderTest.archive(headers('7:42'))).rejects.toThrow('JOB_MAIL_ARCHIVE_FAILED: the server did not move it');
+
+      client.messageFlagsAdd.mockRejectedValue(new Error('NO [CANNOT] flags'));
+
+      await expect(subjectUnderTest.archive(headers('7:42'))).rejects.toThrow('JOB_MAIL_ARCHIVE_FAILED: NO [CANNOT] flags');
+    });
+  });
+
+  describe('listFolders', () => {
+    it('lists the paths of the folders as the server names them', async () => {
+      client.list.mockResolvedValue([{ path: 'INBOX' }, { path: 'Jobs/Done' }] as Awaited<ReturnType<ImapFlow['list']>>);
+
+      await expect(subjectUnderTest.listFolders()).resolves.toEqual(['INBOX', 'Jobs/Done']);
     });
   });
 

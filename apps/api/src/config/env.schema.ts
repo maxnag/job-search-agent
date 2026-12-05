@@ -153,6 +153,7 @@ export const envSchema = z
     JOB_MAIL_IMAP_USER: z.preprocess(emptyToUndefined, z.string().min(1).optional()),
     JOB_MAIL_IMAP_PASSWORD: z.preprocess(emptyToUndefined, z.string().min(1).optional()),
     JOB_MAIL_IMAP_MAILBOX: z.preprocess(emptyToUndefined, z.string().min(1).default('INBOX')),
+    JOB_MAIL_IMAP_DONE_MAILBOX: z.preprocess(emptyToUndefined, z.string().min(1).optional()),
     JOB_MAIL_LOOKBACK_HOURS: positiveInt().default(24),
     JOB_MAIL_MAX_MESSAGES: positiveInt().default(100),
     JOB_MAIL_TRIAGE_BATCH_SIZE: positiveInt().default(50),

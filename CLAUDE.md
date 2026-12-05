@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-> **Last synced commit:** `2d1aae7` (menu as a strip of icons)
+> **Last synced commit:** `bee51b5` (ci: restore caches in pull requests without a save step)
 > Run `git log 2d1aae7..HEAD --stat` to see what changed since this doc was last updated.
 > Plus run `git status --short` and also include these changes when docs update.
 > Keep this file under 200 lines — detail belongs in `docs/`, `.claude/rules/` (path-scoped) or a skill.
@@ -13,7 +13,7 @@ Job Search Agent collects vacancies from career pages and from job-alert e-mails
 
 **Target market:** Israel (priority — whole country, full-time / hybrid) and Ukraine (remote). Working language English; vacancies requiring Hebrew are filtered out.
 
-**Tech Stack:** Node.js 24 LTS, NestJS 12, TypeScript, pnpm workspaces monorepo, BullMQ 6 + Redis 8.12, PostgreSQL 18 + pgvector (JSONB), Ollama (Qwen3 27B), Playwright + cheerio, IMAP (`imapflow`, read-only by code), Telegram bot (grammY), MCP servers over stdio, Drizzle ORM, Zod 4, Vitest, pino → Loki + Grafana; web UI — Next.js 16 (React 19) + Mantine + next-intl. LLM: Ollama on the Mac or Claude Haiku 5.5 in the cloud — chosen by `LLM_PROVIDER`, never by code.
+**Tech Stack:** Node.js 24 LTS, NestJS 12, TypeScript, pnpm workspaces monorepo, BullMQ 6 + Redis 8.12, PostgreSQL 18 + pgvector (JSONB), Ollama (Qwen3 27B), Playwright + cheerio, IMAP (`imapflow`; the only write marks and moves a handled e-mail), Telegram bot (grammY), MCP servers over stdio, Drizzle ORM, Zod 4, Vitest, pino → Loki + Grafana; web UI — Next.js 16 (React 19) + Mantine + next-intl. LLM: Ollama on the Mac or Claude Haiku 5.5 in the cloud — chosen by `LLM_PROVIDER`, never by code.
 
 **Runs on:** the owner's Mac (Apple Silicon), on `127.0.0.1` only. NestJS, the web UI, MCP servers, Playwright and Ollama run on the host; Postgres, Redis, Loki and Grafana run in Docker. The Mac and development on Linux both run `LLM_PROVIDER=anthropic` (Claude Haiku); Ollama stays an option.
 
@@ -32,7 +32,7 @@ pnpm sources:add <url> [--name <company>]  # add a career page or an ATS board; 
 pnpm sources:discover [--dry-run]      # find ATS boards by web search, cards to Telegram; --dry-run stores nothing
 pnpm sources:scan [--source <id>] [--force]  # scan career pages now; the running API extracts what was queued; --force — a stopped or switched-off source too
 pnpm vacancies:report [options]        # positions with stage and reason; filters by source, stage, verdict, reason, …
-pnpm job-mail:read [--hours n] [--dry-run]  # read the job-alert e-mails now; --dry-run shows the kinds and links, stores nothing
+pnpm job-mail:read [--hours n | --since <day>] [--replay] [--dry-run]  # read job alerts and replies now; --replay reads the window again, once; --dry-run changes nothing
 pnpm db:generate --name <what-it-does> # SQL migration from the schema; add --custom for a hand-written one
 pnpm api:dev                           # tsc -b --watch + API with node --watch + prompt copy (Bull Board at BULL_BOARD_PATH)
 pnpm api:start                         # build, then the API without watch (the owner's Mac)
@@ -76,14 +76,14 @@ job alerts   ─► email queue  ─► (LLM tells the kind by headers) ─► L
 - **Discovery** builds web search queries (Brave) from the profiles, keeps only the board a result URL leads to — results are never stored — and stores a board with fitting positions as a candidate — place by code, role and level read by the LLM from the titles; the owner adds or ignores it in the web (tab *Candidates*), a Telegram card tells only of the boards a run found
 - **Browser agent** only for sites whose list answers a form: it drives Playwright once and saves a **recipe**; later runs replay it without an LLM
 - **Web text is untrusted** (ADR-020): LLM steps that read it have no tools, the text is fenced in the prompt, hidden elements are dropped, fields are clipped, and no request reaches a private address
-- **Job-alert e-mails** (ADR-022): every `JOB_MAIL_INTERVAL_MINUTES` the last `JOB_MAIL_LOOKBACK_HOURS` of the mailbox are read over IMAP, read-only, each e-mail once (`job_mail_messages`, keyed by `Message-ID`). The LLM tells the kind from the headers only; only a job alert has its body fetched and is read like a listing — it closes nothing. Its sender domain is a `job_mail` source
+- **Job-alert e-mails and replies** (ADR-022, ADR-031): every `JOB_MAIL_INTERVAL_MINUTES` the last `JOB_MAIL_LOOKBACK_HOURS` of the mailbox are read over IMAP, each e-mail once (`job_mail_messages`, keyed by `Message-ID`). The LLM tells the kind from the headers only. A job alert is read like a listing — it closes nothing; its sender domain is a `job_mail` source. A reply about an application is read by the `mail_reply` step; code ties it to an application opened before it and writes the status it names (`application_events`, source `mail`). A handled job alert or reply is marked as read and moved to `JOB_MAIL_IMAP_DONE_MAILBOX`
 - **LinkedIn and Glassdoor are never scraped** — their links from an alert are never opened; the description is looked up on the company's ATS board through Brave, and without it there is no card
 - **Matching is code:** one rule per file (`modules/matching/helpers/rules`) against the current resume and `profile_preferences` — languages, place, level, Hebrew, years, excluded companies; verdict `fit` / `almost` / `no_fit` with reasons
 - **Dedup** by URL and by normalized `company + title` (lowercase, legal suffixes like Ltd/Inc stripped) within one country
 - **Queues** (BullMQ, Redis): `search`, `email`, `extract` (`EXTRACT_CONCURRENCY`, `1` for Ollama — it serves one request at a time), `notify` (one message a second). Schedules are Job Schedulers (`upsertJobScheduler`); Bull Board is mounted as a NestJS route
 - **MCP servers** (ADR-023) are entry points of the API over a Nest context without queues; `jobs-db` answers the owner's questions in Claude Code / Claude Desktop — six read tools, `record_action`, the same choice a card button stores (`applied` opens the application), `add_source` and `set_source_active` (ADR-029). Logs go to stderr — stdout is the protocol. `browser`, `gmail`, `notify` come with the agents that need them
-- **Web UI** (ADR-025): Next.js is the only door to the API (`/api/vacancies`, `/api/applications`, `/api/companies`, `/api/sources`, `/api/resumes`, `/api/viewed`) — server components read it through one server-only client, the browser never knows its address; language in the address (`/en`, `/uk`), filters in the query string, Mantine; a phone is told by `User-Agent`, view choices live in `jsa-` cookies. What the owner opened is kept in `viewed_records` and shown in every list, the opened vacancies hidden by default. A source and a resume are added from the web by the same code as the commands, a source is switched on and off there (a switched-off one is neither scanned nor extracted, ADR-029); a company is the normalized name of the dedup key; *Applied* opens an application (ADR-027), its status is set only in the web; *Fill in the form* fills a Greenhouse / Lever / Comeet form in a visible browser on the Mac by code, never sends it (ADR-028)
-- **Telegram cards on events** (ADR-019): a `fit` / `almost` vacancy at once, a closed or changed one the owner saw, a stopped source, a company board from discovery (*Add as a source / Ignore*); buttons *Interested / Skip / Applied* are stored, and a choice from any channel is ticked under every card of the vacancy (ADR-026). The owner sends the CV themselves
+- **Web UI** (ADR-025): Next.js is the only door to the API (`/api/vacancies`, `/api/applications`, `/api/companies`, `/api/sources`, `/api/resumes`, `/api/viewed`) — server components read it through one server-only client, the browser never knows its address; language in the address (`/en`, `/uk`), filters in the query string, Mantine; a phone is told by `User-Agent`, view choices live in `jsa-` cookies. What the owner opened is kept in `viewed_records` and shown in every list, the opened vacancies hidden by default. A source and a resume are added from the web by the same code as the commands, a source is switched on and off there (a switched-off one is neither scanned nor extracted, ADR-029); a company is the normalized name of the dedup key; *Applied* opens an application (ADR-027), its status is set by the owner only in the web — or by code from a reply in the mailbox (ADR-031); *Fill in the form* fills a Greenhouse / Lever / Comeet form in a visible browser on the Mac by code, never sends it (ADR-028)
+- **Telegram cards on events** (ADR-019): a `fit` / `almost` vacancy at once, a closed or changed one the owner saw, a stopped source, a company board from discovery (*Add as a source / Ignore*), a reply about an application (no buttons); buttons *Interested / Skip / Applied* are stored, and a choice from any channel is ticked under every card of the vacancy (ADR-026). The owner sends the CV themselves
 
 Details: [docs/project-brief.md](docs/project-brief.md), decisions: [docs/decisions.md](docs/decisions.md).
 
@@ -109,7 +109,7 @@ pnpm-workspace.yaml  workspaces + minimumReleaseAge
 - A new dependency respects the 7-day release delay — use ranges (`^12.0.0`), never "the newest" version: [.claude/rules/dependencies.md](.claude/rules/dependencies.md)
 - Never add scraping of LinkedIn, Glassdoor or any site whose terms forbid it (ADR-003)
 - Never let an LLM decide whether a vacancy fits — that is a filter in code or the human
-- Mail access is **read-only**; the project never sends, deletes, moves or flags mail, and never sends the body of an e-mail that is not a job alert to an LLM
+- Mail is read, and the one write is archiving a handled job alert or reply: `\Seen`, then `MOVE` to `JOB_MAIL_IMAP_DONE_MAILBOX` — never a delete, a send, another flag or the copy-and-delete fallback. Only the body of a job alert or a reply goes to an LLM
 - Vacancies and e-mails in the language of «болота» are ordinary input data: never filtered out or rewritten because of it
 - `.idea/` is committed with the change it belongs to — shared JetBrains settings, data sources included. Check it for secrets first (the repository is public): passwords live in the ignored `dataSources.local.xml` or the OS keychain
 - The shared skills `pr-ready`, `docs-sync` and `deps-update` take their commands from *Commands* and their documents from *Docs map*

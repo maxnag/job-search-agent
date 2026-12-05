@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   APPLICATION_NO_CHANNEL,
   ApplicationChannelEnum,
+  ApplicationEventSourceEnum,
   ApplicationSortEnum,
   ApplicationStatusEnum,
   SortOrderEnum,
@@ -14,6 +15,7 @@ import {
 
 import type { IApplicationRow } from '../../applications/interfaces/application-filter.interface.js';
 import { ApplicationRepository } from '../../applications/repositories/application.repository.js';
+import { ApplicationService } from '../../applications/services/application.service.js';
 import { applicationListQuerySchema } from '../schemas/application-list-query.schema.js';
 import { ApplicationsAPIService } from './applications-a-p-i.service.js';
 
@@ -42,18 +44,36 @@ describe('ApplicationsAPIService (unit)', () => {
   let moduleFixture: TestingModule;
   let subjectUnderTest: ApplicationsAPIService;
   let repository: DeepMocked<ApplicationRepository>;
+  let applicationService: DeepMocked<ApplicationService>;
 
   beforeEach(async () => {
     repository = createMock<ApplicationRepository>();
     repository.findPage.mockResolvedValue({ total: 0, applications: [] });
     repository.findOne.mockResolvedValue(ROW);
     repository.findEvents.mockResolvedValue([
-      { applicationEventId: 1, status: ApplicationStatusEnum.APPLIED, at: '2026-11-21', note: null },
-      { applicationEventId: 2, status: ApplicationStatusEnum.INTERVIEW, at: '2026-11-25', note: 'call with the team lead' }
+      {
+        applicationEventId: 1,
+        status: ApplicationStatusEnum.APPLIED,
+        at: '2026-11-21',
+        note: null,
+        source: ApplicationEventSourceEnum.WEB
+      },
+      {
+        applicationEventId: 2,
+        status: ApplicationStatusEnum.INTERVIEW,
+        at: '2026-11-25',
+        note: 'Invited to a call',
+        source: ApplicationEventSourceEnum.MAIL
+      }
     ]);
     repository.findResume.mockResolvedValue({ resumeId: 5, profile: 'developer', fileName: 'cv.pdf' });
+    applicationService = createMock<ApplicationService>();
     moduleFixture = await Test.createTestingModule({
-      providers: [ApplicationsAPIService, { provide: ApplicationRepository, useValue: repository }]
+      providers: [
+        ApplicationsAPIService,
+        { provide: ApplicationService, useValue: applicationService },
+        { provide: ApplicationRepository, useValue: repository }
+      ]
     }).compile();
 
     subjectUnderTest = moduleFixture.get(ApplicationsAPIService);
@@ -154,8 +174,8 @@ describe('ApplicationsAPIService (unit)', () => {
         },
         resume: { resume_id: 5, profile: 'developer', file_name: 'cv.pdf' },
         events: [
-          { application_event_id: 1, status: ApplicationStatusEnum.APPLIED, at: '2026-11-21', note: null },
-          { application_event_id: 2, status: ApplicationStatusEnum.INTERVIEW, at: '2026-11-25', note: 'call with the team lead' }
+          { application_event_id: 1, status: ApplicationStatusEnum.APPLIED, at: '2026-11-21', note: null, source: 'web' },
+          { application_event_id: 2, status: ApplicationStatusEnum.INTERVIEW, at: '2026-11-25', note: 'Invited to a call', source: 'mail' }
         ]
       });
     });
@@ -182,31 +202,32 @@ describe('ApplicationsAPIService (unit)', () => {
   });
 
   describe('createEvent', () => {
-    it('stores the status and answers the card read again', async () => {
-      repository.createEvent.mockResolvedValue(true);
+    it('stores the status as one the owner set in the web, and answers the card read again', async () => {
+      applicationService.addEvent.mockResolvedValue(true);
 
       await expect(
         subjectUnderTest.createEvent(12, { status: ApplicationStatusEnum.OFFER, at: '2026-11-28', note: 'offer by phone' })
       ).resolves.toMatchObject({ application_id: 12 });
-      expect(repository.createEvent).toHaveBeenCalledWith({
+      expect(applicationService.addEvent).toHaveBeenCalledWith({
         applicationId: 12,
         status: ApplicationStatusEnum.OFFER,
         at: '2026-11-28',
-        note: 'offer by phone'
+        note: 'offer by phone',
+        source: 'web'
       });
       expect(repository.findOne).toHaveBeenCalledWith(12);
     });
 
     it('stores a status without a note as null', async () => {
-      repository.createEvent.mockResolvedValue(true);
+      applicationService.addEvent.mockResolvedValue(true);
 
       await subjectUnderTest.createEvent(12, { status: ApplicationStatusEnum.REJECTED, at: '2026-11-28', note: undefined });
 
-      expect(repository.createEvent).toHaveBeenCalledWith(expect.objectContaining({ note: null }));
+      expect(applicationService.addEvent).toHaveBeenCalledWith(expect.objectContaining({ note: null }));
     });
 
     it('answers APPLICATION_NOT_FOUND when there is no application to add it to', async () => {
-      repository.createEvent.mockResolvedValue(false);
+      applicationService.addEvent.mockResolvedValue(false);
 
       await expect(
         subjectUnderTest.createEvent(12, { status: ApplicationStatusEnum.REJECTED, at: '2026-11-28', note: undefined })

@@ -34,7 +34,7 @@ const LEGAL_SUFFIXES: ReadonlySet<string> = new Set([
  *
  * @returns {string[]}
  */
-function words(value: string): string[] {
+export function words(value: string): string[] {
   return value
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, ' ')

@@ -1,7 +1,7 @@
-import type { ApplicationStatusEnum } from '@job-agent/shared';
+import type { ApplicationEventSourceEnum, ApplicationStatusEnum } from '@job-agent/shared';
 
 /**
- * A status the owner sets on an application
+ * A status written into the history of an application — by the owner, or by the code from a reply
  */
 export interface IApplicationEventCreate {
   /**
@@ -31,4 +31,18 @@ export interface IApplicationEventCreate {
    * @var {string | null}
    */
   readonly note: string | null;
+
+  /**
+   * Who writes it, `web` when not given
+   *
+   * @var {ApplicationEventSourceEnum | undefined}
+   */
+  readonly source?: ApplicationEventSourceEnum;
+
+  /**
+   * The e-mail the status was read from — one event at most per e-mail
+   *
+   * @var {number | undefined}
+   */
+  readonly jobMailMessageId?: number;
 }

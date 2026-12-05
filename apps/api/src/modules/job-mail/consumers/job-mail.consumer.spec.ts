@@ -28,7 +28,11 @@ const SUMMARY: IJobMailReadSummary = {
   failed: 0,
   positions: 4,
   created: 4,
-  queued: 4
+  queued: 4,
+  replies: 1,
+  matched: 1,
+  statuses: 1,
+  archived: 2
 };
 
 /**

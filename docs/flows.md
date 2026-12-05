@@ -20,7 +20,7 @@ carry the work; schedules are Job Schedulers in Redis.
 flowchart LR
   subgraph In["Where vacancies come from"]
     pages["Career pages and ATS boards<br/>(sources: html · rendered · ats)"]
-    mail["Job-alert e-mails<br/>(IMAP, read-only)"]
+    mail["Job-alert e-mails and replies<br/>(IMAP)"]
     brave["Brave web search<br/>(discovery)"]
   end
 
@@ -138,18 +138,19 @@ flowchart TD
 - The owner's switch is asked before each scan and extraction job and again before the LLM; off — the job is skipped,
   unless `sources:scan --force` started it (ADR-029)
 
-## 4. Job-alert e-mails
+## 4. Job-alert e-mails and replies
 
-The mailbox is read, never changed (ADR-022). The LLM sees only the headers of an e-mail; only a job alert has its body
-fetched, and it is read like a listing.
+The LLM sees only the headers of an e-mail to tell its kind (ADR-022). A job alert has its body fetched and is read
+like a listing; a reply about an application has its body read for the status it names (ADR-031). A handled job alert
+or reply is marked as read and moved to the done folder; nothing else in the mailbox is changed.
 
 ```mermaid
 flowchart TD
-  job(["read-job-mail<br/>every JOB_MAIL_INTERVAL_MINUTES"]) --> window["IMAP, read-only: the last JOB_MAIL_LOOKBACK_HOURS<br/>at most JOB_MAIL_MAX_MESSAGES"]
+  job(["read-job-mail<br/>every JOB_MAIL_INTERVAL_MINUTES"]) --> window["IMAP: the last JOB_MAIL_LOOKBACK_HOURS<br/>at most JOB_MAIL_MAX_MESSAGES"]
   window --> seen{"Message-ID in job_mail_messages?"}
   seen -->|yes| skip(["skipped"])
   seen -->|no| triage["LLM step mail: the kind, from the headers only<br/>(prompt job-mail-triage.md)"]
-  triage -->|"not a job alert"| record[("job_mail_messages: its kind; body never fetched")]
+  triage -->|other| record[("job_mail_messages: its kind; body never fetched;<br/>the e-mail left as it was")]
   triage -->|"job alert"| body["Fetch the body of that e-mail"]
   body --> links["Its links, numbered"]
   links --> llm["LLM step listing: which are postings"]
@@ -160,7 +161,19 @@ flowchart TD
   lookup -->|found| vacancy
   lookup -->|"not found"| wait["waits as listed, looked up again after<br/>JOB_MAIL_TEXT_RECHECK_DAYS — no card until found"]
   vacancy --> queue[["extract: extract-vacancy"]]
+  triage -->|recruiter| reply["LLM step mail_reply: kind, company, position,<br/>day, one sentence (prompt mail-reply.md)"]
+  reply --> match{"Code: one application opened before the e-mail<br/>(or a day after) — company, Comeet board, company domain, position"}
+  match -->|found| event[("application_events: the status the reply names,<br/>source mail; none for other")]
+  match -->|"none or several"| none["no status written"]
+  event --> notice[["notify: mail-reply — a notice without buttons"]]
+  none --> notice
+  queue --> archive["Archive: mark as read, then MOVE to JOB_MAIL_IMAP_DONE_MAILBOX"]
+  notice --> archive
 ```
+
+`pnpm job-mail:read --replay --since <day>` reads the mailbox again from a day: every e-mail not handled as a job
+alert or a reply is classified again, the job alerts handled before are archived, and one summary goes to Telegram
+instead of a notice per reply.
 
 ## 5. Where the LLM works — and where it never does
 
@@ -174,15 +187,18 @@ flowchart LR
     resume["resume<br/>resume-extract.md"]
     listing["listing<br/>vacancy-listing.md"]
     mail["mail<br/>job-mail-triage.md"]
+    mailReply["mail_reply<br/>mail-reply.md"]
     extractStep["extract<br/>vacancy-extract.md"]
   end
 
   cv["cv:import / web upload<br/>(PDF text)"] --> resume --> profile[("resumes: skills by kind and years,<br/>experience, languages, contacts")]
   page["Numbered links of a listing,<br/>titles of a board"] --> listing --> picks["postings, title, role, level, place"]
   headers["Headers of an e-mail"] --> mail --> kind["job alert / recruiter / other"]
+  replyText["Body of a reply<br/>(text, clipped)"] --> mailReply --> said["kind, company, position, day, one sentence"]
   text["Text of a vacancy page<br/>(VACANCY_TEXT_MAX_CHARS)"] --> extractStep --> facts[("vacancies: summary, languages,<br/>frameworks, years, Hebrew, level")]
 
   picks --> code["Code: filters, rules, verdicts"]
+  said --> code
   facts --> code
   profile --> code
   code --> verdict["fit · almost · no_fit"]

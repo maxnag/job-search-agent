@@ -1,9 +1,10 @@
 import type { VacancyStageEnum } from '../vacancies/vacancy-stage.enum.js';
 import type { ApplicationChannelEnum } from './application-channel.enum.js';
+import type { ApplicationEventSourceEnum } from './application-event-source.enum.js';
 import type { ApplicationStatusEnum } from './application-status.enum.js';
 
 /**
- * A status the owner set, with its date and note
+ * A status of an application, with its date and note — set by the owner, or by the code from a reply
  */
 export interface IApplicationEvent {
   /**
@@ -33,8 +34,19 @@ export interface IApplicationEvent {
    * @var {string | null}
    */
   readonly note: string | null;
+
+  /**
+   * Who wrote it: the owner in the web, or the code from a reply in the mailbox
+   *
+   * @var {ApplicationEventSourceEnum}
+   */
+  readonly source: ApplicationEventSourceEnum;
 }
 
+/**
+ * The vacancy an application| null;
+}
+ 
 /**
  * The vacancy an application was sent to
  */

@@ -19,16 +19,20 @@ import { VACANCY_FIELD_LIMITS, clipText } from '../../vacancies/helpers/vacancy-
 import { vacancyDedupKey } from '../../vacancies/helpers/vacancy-key.helper.js';
 import { VacancyRepository } from '../../vacancies/repositories/vacancy.repository.js';
 import { PipelineEventsService } from '../../vacancies/services/pipeline-events.service.js';
+import { JobMailArchiveEnum } from '../enums/job-mail-archive.enum.js';
 import { senderDomain } from '../helpers/job-mail-address.helper.js';
 import { jobMailLinks } from '../helpers/job-mail-link.helper.js';
+import type { IJobMailKnown } from '../interfaces/job-mail-known.interface.js';
 import type { JobMailMessageInsertType } from '../interfaces/job-mail-message-row.interface.js';
 import type { IJobMailHeaders, IJobMailMessage } from '../interfaces/job-mail-message.interface.js';
-import type { IJobMailPreview, IJobMailPreviewMessage } from '../interfaces/job-mail-preview.interface.js';
+import type { IJobMailDoneFolder, IJobMailPreview, IJobMailPreviewMessage } from '../interfaces/job-mail-preview.interface.js';
 import type { IJobMailProvider, IJobMailbox } from '../interfaces/job-mail-provider.interface.js';
-import type { IJobMailReadSummary } from '../interfaces/job-mail-read-summary.interface.js';
+import type { IJobMailReadOptions, IJobMailReadSummary } from '../interfaces/job-mail-read-summary.interface.js';
+import type { IMailReplyOutcome } from '../interfaces/mail-reply-outcome.interface.js';
 import { JobMailMessageRepository } from '../repositories/job-mail-message.repository.js';
 import { JobMailProviderRegistry } from './job-mail-provider.registry.js';
 import { JobMailTriageService } from './job-mail-triage.service.js';
+import { MailReplyOrchestrator } from './mail-reply.orchestrator.js';
 
 /**
  * Milliseconds in an hour
@@ -104,10 +108,50 @@ interface IAlertResult {
 }
 
 /**
+ * The e-mails of one reading to read, by kind
+ */
+interface ITriaged {
+  /**
+   * Job alerts with their sources
+   *
+   * @var {IJobAlert[]}
+   */
+  readonly alerts: IJobAlert[];
+
+  /**
+   * Replies about applications
+   *
+   * @var {IJobMailHeaders[]}
+   */
+  readonly replies: IJobMailHeaders[];
+}
+
+/**
+ * Whether an e-mail needs no reading: read before at all — or, by a replay, handled as a job alert or a reply
+ *
+ * @param {IJobMailKnown | undefined} known
+ * @param {boolean} replay
+ *
+ * @returns {boolean}
+ */
+function isHandled(known: IJobMailKnown | undefined, replay: boolean): boolean {
+  if (!known) {
+    return false;
+  }
+
+  return (
+    !replay ||
+    (known.status === JobMailMessageStatusEnum.PROCESSED &&
+      (known.kind === JobMailKindEnum.JOB_ALERT || known.kind === JobMailKindEnum.RECRUITER))
+  );
+}
+
+/**
  * Reads the mailbox: the e-mails of the last `JOB_MAIL_LOOKBACK_HOURS` not read before, their kind told by the LLM from
- * the headers; only a job alert has its body fetched. Its links are read like a listing — the LLM picks the vacancies by
- * number, code screens them by the profiles —, and the new vacancies go to the extraction. A job alert closes nothing:
- * it is never the whole list
+ * the headers; only a job alert and a reply about an application have their body fetched. The links of a job alert are
+ * read like a listing — the LLM picks the vacancies by number, code screens them by the profiles —, and the new
+ * vacancies go to the extraction; a job alert closes nothing, it is never the whole list. A reply goes to
+ * `MailReplyOrchestrator`. A handled job alert or reply is marked as read and moved to the done folder
  */
 @Injectable()
 export class JobMailReadOrchestrator {
@@ -120,6 +164,7 @@ export class JobMailReadOrchestrator {
 
   /**
    * @param {JobMailTriageService} jobMailTriageService
+   * @param {MailReplyOrchestrator} mailReplyOrchestrator
    * @param {ListingExtractionService} listingExtractionService
    * @param {ProfilePreferencesService} profilePreferencesService
    * @param {PipelineEventsService} pipelineEventsService
@@ -131,6 +176,7 @@ export class JobMailReadOrchestrator {
    */
   constructor(
     private readonly jobMailTriageService: JobMailTriageService,
+    private readonly mailReplyOrchestrator: MailReplyOrchestrator,
     private readonly listingExtractionService: ListingExtractionService,
     private readonly profilePreferencesService: ProfilePreferencesService,
     private readonly pipelineEventsService: PipelineEventsService,
@@ -151,33 +197,54 @@ export class JobMailReadOrchestrator {
   }
 
   /**
-   * Read the e-mails of the window not read before; also queue again the vacancies whose description is due to be
-   * looked up again
+   * Read the e-mails of the window not read before — or, by a replay, every one not handled yet; also queue again the
+   * vacancies whose description is due to be looked up again. A handled job alert or reply is archived
    *
-   * @param {number} [hours] Width of the window, `JOB_MAIL_LOOKBACK_HOURS` by default
+   * @param {IJobMailReadOptions} [options]
    *
    * @throws {Error} `JOB_MAIL_NOT_CONFIGURED`, `JOB_MAIL_AUTH_FAILED` or `JOB_MAIL_CONNECTION_FAILED` from the provider
    * @throws {Error} A transient LLM, mailbox or database error — the e-mails recorded so far are not read again
    *
    * @returns {Promise<IJobMailReadSummary>}
    */
-  async read(hours?: number): Promise<IJobMailReadSummary> {
-    const since = this.windowStart(hours);
-    const jobMailbox = await this.provider().open();
+  async read(options: IJobMailReadOptions = {}): Promise<IJobMailReadSummary> {
+    const since = options.since ?? this.windowStart(options.hours);
+    const replay = options.replay ?? false;
+    const jobMailbox = await this.provider().open(true);
 
     try {
-      const headers = await jobMailbox.listHeaders(since, this.configService.get('JOB_MAIL_MAX_MESSAGES', { infer: true }));
-      const known = await this.jobMailMessageRepository.findKnownKeys(headers.map(jobMail => jobMail.messageKey));
-      const fresh = headers.filter(jobMail => !known.has(jobMail.messageKey));
-      const alerts = await this.triage(fresh);
+      const headers = await jobMailbox.listHeaders(since, replay ? Number.MAX_SAFE_INTEGER : this.maxMessages());
+      const known = await this.jobMailMessageRepository.findKnown(headers.map(jobMail => jobMail.messageKey));
+      const fresh = headers.filter(jobMail => !isHandled(known.get(jobMail.messageKey), replay));
+      const { alerts, replies } = await this.triage(fresh);
       const profiles = alerts.length > 0 ? await this.profilePreferencesService.findAll() : [];
       const results: IAlertResult[] = [];
+      const outcomes: IMailReplyOutcome[] = [];
+      let archived = 0;
 
       for (const alert of alerts) {
         const result = (await this.isSwitchedOff(alert)) ? this.ignoredAlert(alert) : await this.readAlert(jobMailbox, alert, profiles);
 
-        await this.jobMailMessageRepository.create([result.row]);
+        await this.jobMailMessageRepository.save(result.row);
         results.push(result);
+        archived +=
+          result.row.job_mail_message_status === JobMailMessageStatusEnum.PROCESSED ? await this.archive(jobMailbox, alert.headers) : 0;
+      }
+
+      for (const reply of replies) {
+        const outcome = await this.mailReplyOrchestrator.read({
+          jobMailbox,
+          headers: reply,
+          row: this.row(reply, JobMailKindEnum.RECRUITER, JobMailMessageStatusEnum.PROCESSED),
+          replay
+        });
+
+        outcomes.push(outcome);
+        archived += outcome.processed ? await this.archive(jobMailbox, reply) : 0;
+      }
+
+      if (replay) {
+        archived += await this.archiveHandledAlerts(jobMailbox, headers, known);
       }
 
       const rechecked = await this.queueTextSearches();
@@ -186,13 +253,27 @@ export class JobMailReadOrchestrator {
         mails: headers.length,
         fresh: fresh.length,
         alerts: results.filter(result => result.row.job_mail_message_status === JobMailMessageStatusEnum.PROCESSED).length,
-        failed: results.filter(result => result.row.job_mail_message_status === JobMailMessageStatusEnum.FAILED).length,
+        failed:
+          results.filter(result => result.row.job_mail_message_status === JobMailMessageStatusEnum.FAILED).length +
+          outcomes.filter(outcome => !outcome.processed).length,
         positions: results.reduce((sum, result) => sum + (result.row.job_mail_message_positions ?? 0), 0),
         created: results.reduce((sum, result) => sum + (result.row.job_mail_message_created ?? 0), 0),
-        queued: results.reduce((sum, result) => sum + result.queued, 0) + rechecked
+        queued: results.reduce((sum, result) => sum + result.queued, 0) + rechecked,
+        replies: outcomes.filter(outcome => outcome.processed).length,
+        matched: outcomes.filter(outcome => outcome.matched).length,
+        statuses: outcomes.filter(outcome => outcome.status !== null).length,
+        archived
       };
 
-      this.logger.log({ message: 'Job mail read', ...summary });
+      if (replay) {
+        await this.pipelineEventsService.mailReplayed({
+          replies: summary.replies,
+          events: summary.statuses,
+          unmatched: summary.replies - summary.matched
+        });
+      }
+
+      this.logger.log({ message: 'Job mail read', replay, ...summary });
 
       return summary;
     } finally {
@@ -201,61 +282,71 @@ export class JobMailReadOrchestrator {
   }
 
   /**
-   * A dry run: the e-mails of the window with their kind, and the links of every job alert as the LLM would see them;
-   * nothing is stored, e-mails read before are listed too
+   * A dry run: the e-mails of the window with their kind, the links of every job alert as the LLM would see them, what
+   * every reply says and the application it would be written to, and whether the done folder exists; nothing is
+   * stored, marked or moved, e-mails read before are listed too
    *
-   * @param {number} [hours] Width of the window, `JOB_MAIL_LOOKBACK_HOURS` by default
+   * @param {IJobMailReadOptions} [options]
    *
    * @throws {Error} `JOB_MAIL_NOT_CONFIGURED`, `JOB_MAIL_AUTH_FAILED` or `JOB_MAIL_CONNECTION_FAILED` from the provider
    * @throws {Error} `LLM_OUTPUT_SCHEMA_INVALID` or a transient LLM error
    *
    * @returns {Promise<IJobMailPreview>}
    */
-  async preview(hours?: number): Promise<IJobMailPreview> {
-    const since = this.windowStart(hours);
-    const jobMailbox = await this.provider().open();
+  async preview(options: IJobMailReadOptions = {}): Promise<IJobMailPreview> {
+    const since = options.since ?? this.windowStart(options.hours);
+    const jobMailbox = await this.provider().open(false);
 
     try {
-      const headers = await jobMailbox.listHeaders(since, this.configService.get('JOB_MAIL_MAX_MESSAGES', { infer: true }));
+      const headers = await jobMailbox.listHeaders(since, options.replay ? Number.MAX_SAFE_INTEGER : this.maxMessages());
       const kinds = await this.jobMailTriageService.classify(headers);
       const messages: IJobMailPreviewMessage[] = [];
 
       for (const [index, jobMail] of headers.entries()) {
         const kind = kinds[index] ?? JobMailKindEnum.JOB_ALERT;
         const links = kind === JobMailKindEnum.JOB_ALERT ? jobMailLinks(this.links(await jobMailbox.fetchMessage(jobMail))) : [];
+        const reply = kind === JobMailKindEnum.RECRUITER ? await this.mailReplyOrchestrator.preview(jobMailbox, jobMail) : null;
 
-        messages.push({ headers: jobMail, kind, links });
+        messages.push({ headers: jobMail, kind, links, reply });
       }
 
       this.logger.log({
         message: 'Job mailbox previewed',
         jobMails: messages.length,
-        alerts: messages.filter(message => message.kind === JobMailKindEnum.JOB_ALERT).length
+        alerts: messages.filter(message => message.kind === JobMailKindEnum.JOB_ALERT).length,
+        replies: messages.filter(message => message.kind === JobMailKindEnum.RECRUITER).length
       });
 
-      return { since, messages };
+      return { since, messages, doneFolder: await this.doneFolder(jobMailbox) };
     } finally {
       await jobMailbox.close();
     }
   }
 
   /**
-   * Classify the new e-mails and record every one that is not a job alert to read — any other kind, or the alert of a
-   * source the owner switched off — so none is classified twice
+   * Classify the e-mails and record every one that is neither a job alert nor a reply to read — any other kind, or the
+   * alert of a source the owner switched off — so none is classified twice
    *
    * @param {readonly IJobMailHeaders[]} fresh
    *
    * @throws {Error} `LLM_OUTPUT_SCHEMA_INVALID` or a transient LLM error
    *
-   * @returns {Promise<IJobAlert[]>} The job alerts to read, with the source of each
+   * @returns {Promise<ITriaged>} The job alerts to read, with the source of each, and the replies to read
    */
-  private async triage(fresh: readonly IJobMailHeaders[]): Promise<IJobAlert[]> {
+  private async triage(fresh: readonly IJobMailHeaders[]): Promise<ITriaged> {
     const kinds = await this.jobMailTriageService.classify(fresh);
     const ignored: JobMailMessageInsertType[] = [];
     const alerts: IJobAlert[] = [];
+    const replies: IJobMailHeaders[] = [];
 
     for (const [index, headers] of fresh.entries()) {
       const kind = kinds[index] ?? JobMailKindEnum.JOB_ALERT;
+
+      if (kind === JobMailKindEnum.RECRUITER) {
+        replies.push(headers);
+
+        continue;
+      }
 
       if (kind !== JobMailKindEnum.JOB_ALERT) {
         ignored.push(this.row(headers, kind, JobMailMessageStatusEnum.IGNORED));
@@ -272,9 +363,96 @@ export class JobMailReadOrchestrator {
       }
     }
 
-    await this.jobMailMessageRepository.create(ignored);
+    for (const row of ignored) {
+      await this.jobMailMessageRepository.save(row);
+    }
 
-    return alerts;
+    return { alerts, replies };
+  }
+
+  /**
+   * Archive a handled e-mail; a refusal is a warning — the e-mail stays where it is and is not read again
+   *
+   * @param {IJobMailbox} jobMailbox
+   * @param {IJobMailHeaders} headers
+   *
+   * @returns {Promise<number>} 1 when it was archived, 0 otherwise
+   */
+  private async archive(jobMailbox: IJobMailbox, headers: IJobMailHeaders): Promise<number> {
+    try {
+      const archived = await jobMailbox.archive(headers);
+
+      if (archived === JobMailArchiveEnum.SEEN_NO_MOVE) {
+        this.logger.warn({ message: 'Job mail not moved: the server has no MOVE', providerId: headers.providerId });
+      }
+
+      return 1;
+    } catch (error) {
+      this.logger.warn({ message: 'Job mail not archived', providerId: headers.providerId, code: (error as Error).message.split(':')[0] });
+
+      return 0;
+    }
+  }
+
+  /**
+   * Archive the job alerts of the window read before and still in the folder
+   *
+   * @param {IJobMailbox} jobMailbox
+   * @param {readonly IJobMailHeaders[]} headers
+   * @param {ReadonlyMap<string, IJobMailKnown>} known
+   *
+   * @returns {Promise<number>}
+   */
+  private async archiveHandledAlerts(
+    jobMailbox: IJobMailbox,
+    headers: readonly IJobMailHeaders[],
+    known: ReadonlyMap<string, IJobMailKnown>
+  ): Promise<number> {
+    let archived = 0;
+
+    for (const jobMail of headers) {
+      const row = known.get(jobMail.messageKey);
+
+      if (row?.kind === JobMailKindEnum.JOB_ALERT && row.status === JobMailMessageStatusEnum.PROCESSED) {
+        archived += await this.archive(jobMailbox, jobMail);
+      }
+    }
+
+    return archived;
+  }
+
+  /**
+   * The done folder and whether the server has it; when it does not, the paths that look like it
+   *
+   * @param {IJobMailbox} jobMailbox
+   *
+   * @returns {Promise<IJobMailDoneFolder>}
+   */
+  private async doneFolder(jobMailbox: IJobMailbox): Promise<IJobMailDoneFolder> {
+    const path = this.configService.get('JOB_MAIL_IMAP_DONE_MAILBOX', { infer: true }) ?? null;
+
+    if (!path) {
+      return { path: null, found: false, similar: [] };
+    }
+
+    const folders = await jobMailbox.listFolders();
+    const wanted = path.toLowerCase();
+    const leaf = wanted.split('/').at(-1) ?? wanted;
+
+    return {
+      path,
+      found: folders.includes(path),
+      similar: folders.filter(folder => folder !== path && (folder.toLowerCase() === wanted || folder.toLowerCase().includes(leaf)))
+    };
+  }
+
+  /**
+   * Most e-mails one reading lists, `JOB_MAIL_MAX_MESSAGES` — a replay lists them all
+   *
+   * @returns {number}
+   */
+  private maxMessages(): number {
+    return this.configService.get('JOB_MAIL_MAX_MESSAGES', { infer: true });
   }
 
   /**

@@ -3,7 +3,10 @@ import { Injectable, Logger } from '@nestjs/common';
 import { SourceCandidateStatusEnum, VacancyMatchVerdictEnum, VacancyStageEnum } from '@job-agent/shared';
 
 import { SourceCandidateRepository } from '../../discovery/repositories/source-candidate.repository.js';
+import type { IMailReplaySummaryJob } from '../../vacancies/interfaces/mail-replay-summary-job.interface.js';
+import type { IMailReplyJob } from '../../vacancies/interfaces/mail-reply-job.interface.js';
 import { PipelineEventsService } from '../../vacancies/services/pipeline-events.service.js';
+import { formatMailReplaySummary, formatMailReplyNotice } from '../helpers/mail-reply-notice.helper.js';
 import { candidateKeyboard, formatSourceCandidateCard } from '../helpers/source-candidate-card.helper.js';
 import {
   actionKeyboard,
@@ -18,7 +21,8 @@ import { TelegramService } from './telegram.service.js';
 
 /**
  * Turns the pipeline events into messages: a card per new `fit` / `almost` verdict, a notice when a vacancy the owner
- * heard of closes or changes, a warning when a source is stopped, a card per company board the discovery proposes.
+ * heard of closes or changes, a warning when a source is stopped, a card per company board the discovery proposes, a
+ * notice per reply about an application.
  * Without Telegram nothing is sent and nothing fails — the cards stay unsent and the sweep queues them once the bot is
  * configured
  */
@@ -181,6 +185,58 @@ export class NotificationService {
 
     await this.telegramService.send(formatJobMailDisabledNotice());
     this.logger.log({ message: 'Job mail off notice sent' });
+
+    return true;
+  }
+
+  /**
+   * Tell the owner what a reply about an application said, without buttons
+   *
+   * @param {IMailReplyJob} reply
+   *
+   * @throws {GrammyError} If Telegram refuses the message
+   *
+   * @returns {Promise<boolean>} True when the message was sent
+   */
+  async sendMailReply(reply: IMailReplyJob): Promise<boolean> {
+    if (!this.telegramService.isConfigured) {
+      return false;
+    }
+
+    const [vacancy, ...fitting] = await Promise.all(
+      [reply.vacancy_id, ...reply.fitting_vacancy_ids].map(async vacancyId =>
+        vacancyId === null ? undefined : this.notificationRepository.findVacancyNotice(vacancyId)
+      )
+    );
+
+    await this.telegramService.send(
+      formatMailReplyNotice(
+        reply,
+        vacancy,
+        fitting.filter(notice => notice !== undefined)
+      )
+    );
+    this.logger.log({ message: 'Mail reply notice sent', jobMailMessageId: reply.job_mail_message_id, kind: reply.kind });
+
+    return true;
+  }
+
+  /**
+   * Tell the owner what reading the mailbox again found
+   *
+   * @param {IMailReplaySummaryJob} summary
+   *
+   * @throws {GrammyError} If Telegram refuses the message
+   *
+   * @returns {Promise<boolean>} True when the message was sent
+   */
+  async sendMailReplaySummary(summary: IMailReplaySummaryJob): Promise<boolean> {
+    if (!this.telegramService.isConfigured) {
+      return false;
+    }
+
+    await this.telegramService.send(formatMailReplaySummary(summary));
+    this.logger.log({ message: 'Mail replay summary sent', ...summary });
 
     return true;
   }

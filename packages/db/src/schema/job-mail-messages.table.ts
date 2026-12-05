@@ -1,8 +1,9 @@
 import { index, integer, pgTable, text, timestamp } from 'drizzle-orm/pg-core';
 
-import type { JobMailKindEnum, JobMailMessageStatusEnum, JobMailProviderEnum } from '@job-agent/shared';
+import type { JobMailKindEnum, JobMailMessageStatusEnum, JobMailProviderEnum, MailReplyKindEnum } from '@job-agent/shared';
 
 import { timestampColumns } from '../columns/timestamp.columns.js';
+import { applications } from './applications.table.js';
 import { sources } from './sources.table.js';
 
 /**
@@ -10,13 +11,15 @@ import { sources } from './sources.table.js';
  * the same under any provider —, `<provider>:<provider id>` for an e-mail without one. Only what the pipeline needs is
  * kept: never a subject, a body or an address, only the domain of the sender. `source_id` is the source of the sender
  * domain for a job alert, null for any other kind; the counters are the links, the positions the LLM picked and the
- * vacancies created; `job_mail_message_error` is the code of the failure of a `failed` one
+ * vacancies created; `job_mail_message_error` is the code of the failure of a `failed` one. A reply about an
+ * application keeps what it said (`job_mail_message_reply_kind`) and the application it was matched to, null when none
  */
 export const jobMailMessages = pgTable(
   'job_mail_messages',
   {
     job_mail_message_id: integer('job_mail_message_id').primaryKey().generatedAlwaysAsIdentity(),
     source_id: integer('source_id').references(() => sources.source_id, { onDelete: 'set null' }),
+    application_id: integer('application_id').references(() => applications.application_id, { onDelete: 'set null' }),
     job_mail_message_key: text('job_mail_message_key').notNull().unique('job_mail_messages_key_uq'),
     job_mail_message_provider: text('job_mail_message_provider').$type<JobMailProviderEnum>().notNull(),
     job_mail_message_provider_id: text('job_mail_message_provider_id').notNull(),
@@ -28,6 +31,7 @@ export const jobMailMessages = pgTable(
     job_mail_message_positions: integer('job_mail_message_positions').notNull().default(0),
     job_mail_message_created: integer('job_mail_message_created').notNull().default(0),
     job_mail_message_error: text('job_mail_message_error'),
+    job_mail_message_reply_kind: text('job_mail_message_reply_kind').$type<MailReplyKindEnum>(),
     ...timestampColumns()
   },
   table => [index('job_mail_messages_received_at_idx').on(table.job_mail_message_received_at)]

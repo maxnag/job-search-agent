@@ -499,6 +499,7 @@
       "notePlaceholder": "Хто, що сказали, наступний крок…",
       "save": "Додати",
       "saving": "зберігається…",
+      "fromMail": "з листа-відповіді",
       "errors": {
         "statusRequired": "Оберіть статус",
         "dayInvalid": "Оберіть день",

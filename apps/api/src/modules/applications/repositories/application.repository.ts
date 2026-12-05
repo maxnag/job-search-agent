@@ -228,7 +228,8 @@ export class ApplicationRepository {
         applicationEventId: applicationEvents.application_event_id,
         status: applicationEvents.application_event_status,
         at: applicationEvents.application_event_at,
-        note: applicationEvents.application_event_note
+        note: applicationEvents.application_event_note,
+        source: applicationEvents.application_event_source
       })
       .from(applicationEvents)
       .where(eq(applicationEvents.application_id, applicationId))
@@ -255,7 +256,8 @@ export class ApplicationRepository {
 
   /**
    * Add a status to the history of an application; the application takes the latest of its history — by day, then by
-   * the order of writing — as its current status. The application row is locked, so two writes at once keep it right
+   * the order of writing — as its current status. The application row is locked, so two writes at once keep it right.
+   * A second event of the same e-mail is not written
    *
    * @param {IApplicationEventCreate} event
    *
@@ -273,12 +275,22 @@ export class ApplicationRepository {
         return false;
       }
 
-      await tx.insert(applicationEvents).values({
-        application_id: event.applicationId,
-        application_event_status: event.status,
-        application_event_at: event.at,
-        application_event_note: event.note
-      });
+      const inserted = await tx
+        .insert(applicationEvents)
+        .values({
+          application_id: event.applicationId,
+          job_mail_message_id: event.jobMailMessageId,
+          application_event_status: event.status,
+          application_event_at: event.at,
+          application_event_note: event.note,
+          application_event_source: event.source
+        })
+        .onConflictDoNothing({ target: applicationEvents.job_mail_message_id })
+        .returning({ applicationEventId: applicationEvents.application_event_id });
+
+      if (inserted.length === 0) {
+        return true;
+      }
 
       const [latest] = await tx
         .select({ status: applicationEvents.application_event_status, at: applicationEvents.application_event_at })

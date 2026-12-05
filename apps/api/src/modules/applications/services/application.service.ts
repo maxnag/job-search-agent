@@ -1,11 +1,13 @@
 import { Injectable, Logger } from '@nestjs/common';
 
 import { localDay } from '../helpers/local-day.helper.js';
+import type { IApplicationEventCreate } from '../interfaces/application-event-create.interface.js';
 import type { IApplicationOpenOptions, IApplicationOpened } from '../interfaces/application-open.interface.js';
 import { ApplicationRepository } from '../repositories/application.repository.js';
 
 /**
- * Opens the application of a vacancy when the owner chooses `applied` — from Telegram, the MCP server or the web UI
+ * Opens the application of a vacancy when the owner chooses `applied` — from Telegram, the MCP server or the web UI —
+ * and writes the statuses of its history: the owner's from the web, the code's from a reply in the mailbox
  */
 @Injectable()
 export class ApplicationService {
@@ -45,6 +47,23 @@ export class ApplicationService {
     }
 
     return opened;
+  }
+
+  /**
+   * Add a status to the history of an application — the one way the web and the mail write it
+   *
+   * @param {IApplicationEventCreate} event
+   *
+   * @returns {Promise<boolean>} false when there is no such application
+   */
+  async addEvent(event: IApplicationEventCreate): Promise<boolean> {
+    const added = await this.applicationRepository.createEvent(event);
+
+    if (added) {
+      this.logger.log({ message: 'Application status', applicationId: event.applicationId, status: event.status, source: event.source });
+    }
+
+    return added;
   }
 
   /**
