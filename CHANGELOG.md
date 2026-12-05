@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.19.2](https://github.com/maxnag/job-search-agent/compare/v0.19.1...v0.19.2) (2026-12-05)
+
+
+### Bug Fixes
+
+* **queues:** keep only the message of a coded job error in production ([#83](https://github.com/maxnag/job-search-agent/issues/83)) ([c0bfb39](https://github.com/maxnag/job-search-agent/commit/c0bfb39eea5c8dfcccd2d34a04819f5fae48575a))
+
 ## [0.19.1](https://github.com/maxnag/job-search-agent/compare/v0.19.0...v0.19.1) (2026-12-05)
 
 
