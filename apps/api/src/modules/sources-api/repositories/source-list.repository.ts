@@ -113,6 +113,7 @@ export class SourceListRepository {
       .select({
         sourceCandidateId: sourceCandidates.source_candidate_id,
         atsKind: sourceCandidates.source_candidate_ats_kind,
+        atsRegion: sourceCandidates.source_candidate_ats_region,
         board: sourceCandidates.source_candidate_board,
         company: sourceCandidates.source_candidate_company,
         status: sourceCandidates.source_candidate_status,

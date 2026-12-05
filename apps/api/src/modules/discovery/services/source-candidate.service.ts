@@ -5,6 +5,7 @@ import { SourceCandidateDecisionEnum, SourceCandidateStatusEnum, SourceFetchMode
 import { boardURL } from '../../ats/helpers/a-t-s-board.helper.js';
 import { SourceRepository } from '../../search/repositories/source.repository.js';
 import { SourceScanOrchestrator } from '../../search/services/source-scan.orchestrator.js';
+import { sourceCandidateBoard } from '../helpers/source-candidate-board.helper.js';
 import type { SourceCandidateRowType } from '../interfaces/source-candidate-row.interface.js';
 import { SourceCandidateRepository } from '../repositories/source-candidate.repository.js';
 
@@ -79,7 +80,7 @@ export class SourceCandidateService {
    * @returns {Promise<number>}
    */
   private async addSource(candidate: SourceCandidateRowType): Promise<number> {
-    const url = boardURL({ kind: candidate.source_candidate_ats_kind, board: candidate.source_candidate_board });
+    const url = boardURL(sourceCandidateBoard(candidate));
     const created = await this.sourceRepository.create({
       source_url: url,
       source_name: candidate.source_candidate_company,

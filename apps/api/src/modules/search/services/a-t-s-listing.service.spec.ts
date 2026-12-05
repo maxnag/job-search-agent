@@ -3,7 +3,7 @@ import { Logger } from '@nestjs/common';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { ATSKindEnum, RoleFamilyEnum, SeniorityLevelEnum, SourceFetchModeEnum, WorkModeEnum } from '@job-agent/shared';
+import { ATSKindEnum, ATSRegionEnum, RoleFamilyEnum, SeniorityLevelEnum, SourceFetchModeEnum, WorkModeEnum } from '@job-agent/shared';
 
 import type { IATSClient, IATSListing, IATSPosition } from '../../ats/interfaces/a-t-s-client.interface.js';
 import { ATSClientRegistry } from '../../ats/services/a-t-s-client.registry.js';
@@ -130,7 +130,10 @@ describe('ATSListingService (unit)', () => {
 
       await expect(subjectUnderTest.fetch(SOURCE)).resolves.toBe(listing);
       expect(registry.findOne).toHaveBeenCalledWith(ATSKindEnum.GREENHOUSE);
-      expect(client.listPositions).toHaveBeenCalledWith('northwind', undefined);
+      expect(client.listPositions).toHaveBeenCalledWith(
+        { kind: ATSKindEnum.GREENHOUSE, board: 'northwind', region: ATSRegionEnum.MAIN },
+        undefined
+      );
     });
 
     it('throws SOURCE_URL_NOT_ATS for a source whose link is not a supported board', async () => {
@@ -144,10 +147,10 @@ describe('ATSListingService (unit)', () => {
     it('passes the time limit to the client', async () => {
       client.listPositions.mockResolvedValue({ company: null, positions: [] });
 
-      await subjectUnderTest.fetchBoard({ kind: ATSKindEnum.LEVER, board: 'Contoso' }, 8000);
+      await subjectUnderTest.fetchBoard({ kind: ATSKindEnum.LEVER, board: 'Contoso', region: ATSRegionEnum.MAIN }, 8000);
 
       expect(registry.findOne).toHaveBeenCalledWith(ATSKindEnum.LEVER);
-      expect(client.listPositions).toHaveBeenCalledWith('Contoso', 8000);
+      expect(client.listPositions).toHaveBeenCalledWith({ kind: ATSKindEnum.LEVER, board: 'Contoso', region: ATSRegionEnum.MAIN }, 8000);
     });
   });
 
@@ -172,7 +175,7 @@ describe('ATSListingService (unit)', () => {
   });
 
   describe('passingRoles', () => {
-    const BOARD = { kind: ATSKindEnum.GREENHOUSE, board: 'northwind' };
+    const BOARD = { kind: ATSKindEnum.GREENHOUSE, board: 'northwind', region: ATSRegionEnum.MAIN };
 
     /**
      * The reading the LLM gives of a position

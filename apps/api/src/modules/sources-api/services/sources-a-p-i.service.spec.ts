@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import {
   ATSKindEnum,
+  ATSRegionEnum,
   SortOrderEnum,
   SourceCandidateDecisionEnum,
   SourceCandidateSortEnum,
@@ -138,6 +139,7 @@ describe('SourcesAPIService (unit)', () => {
         {
           sourceCandidateId: 7,
           atsKind: ATSKindEnum.LEVER,
+          atsRegion: ATSRegionEnum.MAIN,
           board: 'northwind',
           company: 'Northwind',
           status: SourceCandidateStatusEnum.ADDED,
@@ -154,6 +156,7 @@ describe('SourcesAPIService (unit)', () => {
         {
           sourceCandidateId: 8,
           atsKind: ATSKindEnum.GREENHOUSE,
+          atsRegion: ATSRegionEnum.MAIN,
           board: 'contoso',
           company: 'Contoso',
           status: SourceCandidateStatusEnum.PROPOSED,
@@ -241,7 +244,7 @@ describe('SourcesAPIService (unit)', () => {
       registration.add.mockResolvedValue({
         source: { ...SOURCE, source_fetch_mode: SourceFetchModeEnum.ATS },
         created: false,
-        board: { kind: ATSKindEnum.LEVER, board: 'northwind' },
+        board: { kind: ATSKindEnum.LEVER, board: 'northwind', region: ATSRegionEnum.MAIN },
         positions: 20,
         passing: 4,
         located: 18

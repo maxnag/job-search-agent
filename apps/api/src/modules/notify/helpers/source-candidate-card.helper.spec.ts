@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { ATSKindEnum, SourceCandidateStatusEnum } from '@job-agent/shared';
+import { ATSKindEnum, ATSRegionEnum, SourceCandidateStatusEnum } from '@job-agent/shared';
 
 import type { SourceCandidateRowType } from '../../discovery/interfaces/source-candidate-row.interface.js';
 import { CANDIDATE_DATA, candidateKeyboard, formatSourceCandidateCard } from './source-candidate-card.helper.js';
@@ -16,6 +16,7 @@ function candidate(changes: Partial<SourceCandidateRowType> = {}): SourceCandida
   return {
     source_candidate_id: 5,
     source_candidate_ats_kind: ATSKindEnum.COMEET,
+    source_candidate_ats_region: ATSRegionEnum.MAIN,
     source_candidate_board: 'fabrikam/A1.00B',
     source_candidate_company: 'Fabrikam & Sons',
     source_candidate_status: SourceCandidateStatusEnum.PROPOSED,

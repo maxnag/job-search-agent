@@ -6,7 +6,7 @@ import { ConfigService } from '@nestjs/config';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { ATSKindEnum, RoleFamilyEnum, SourceCandidateStatusEnum, WorkModeEnum } from '@job-agent/shared';
+import { ATSKindEnum, ATSRegionEnum, RoleFamilyEnum, SourceCandidateStatusEnum, WorkModeEnum } from '@job-agent/shared';
 
 import { createConfigMock } from '../../../../test/config-service.mock.js';
 import type { IATSBoard } from '../../ats/interfaces/a-t-s-board.interface.js';
@@ -75,6 +75,7 @@ function candidate(changes: Partial<SourceCandidateRowType>): SourceCandidateRow
   return {
     source_candidate_id: 1,
     source_candidate_ats_kind: ATSKindEnum.LEVER,
+    source_candidate_ats_region: ATSRegionEnum.MAIN,
     source_candidate_board: 'Contoso',
     source_candidate_status: SourceCandidateStatusEnum.IGNORED,
     source_candidate_checked_at: new Date(),
@@ -166,9 +167,13 @@ describe('DiscoveryOrchestrator (unit)', () => {
       const summary = await subjectUnderTest.discover(false);
 
       expect(brave.search).toHaveBeenCalledWith('site:comeet.com/jobs Israel "backend"');
-      expect(listings.fetchBoard).toHaveBeenCalledWith({ kind: ATSKindEnum.GREENHOUSE, board: 'northwind' }, 8000);
+      expect(listings.fetchBoard).toHaveBeenCalledWith(
+        { kind: ATSKindEnum.GREENHOUSE, board: 'northwind', region: ATSRegionEnum.MAIN },
+        8000
+      );
       expect(candidates.upsert).toHaveBeenCalledWith({
         source_candidate_ats_kind: ATSKindEnum.GREENHOUSE,
+        source_candidate_ats_region: ATSRegionEnum.MAIN,
         source_candidate_board: 'northwind',
         source_candidate_company: 'Northwind',
         source_candidate_status: SourceCandidateStatusEnum.PROPOSED,
@@ -221,7 +226,7 @@ describe('DiscoveryOrchestrator (unit)', () => {
       await subjectUnderTest.discover(false);
 
       expect(listings.passingRoles).toHaveBeenCalledWith(
-        { kind: ATSKindEnum.GREENHOUSE, board: 'northwind' },
+        { kind: ATSKindEnum.GREENHOUSE, board: 'northwind', region: ATSRegionEnum.MAIN },
         expect.objectContaining({ company: 'Northwind' }),
         'Northwind',
         expect.any(Array)
@@ -303,7 +308,7 @@ describe('DiscoveryOrchestrator (unit)', () => {
       expect(summary.boards).toBe(5);
       expect(summary.known).toBe(4);
       expect(listings.fetchBoard).toHaveBeenCalledTimes(1);
-      expect(listings.fetchBoard).toHaveBeenCalledWith({ kind: ATSKindEnum.LEVER, board: 'Litware' }, 8000);
+      expect(listings.fetchBoard).toHaveBeenCalledWith({ kind: ATSKindEnum.LEVER, board: 'Litware', region: ATSRegionEnum.MAIN }, 8000);
     });
 
     it('counts a board that cannot be read as failed and goes on with the others', async () => {

@@ -30,8 +30,8 @@ describe('buildDiscoveryQueries', () => {
 
     expect(queries).toEqual([
       'site:comeet.com/jobs Israel "backend"',
-      'site:job-boards.greenhouse.io Israel "backend"',
-      'site:jobs.lever.co Israel "backend"'
+      'site:greenhouse.io Israel "backend"',
+      'site:lever.co Israel "backend"'
     ]);
   });
 
@@ -95,8 +95,8 @@ describe('buildDiscoveryQueries', () => {
 
     expect(queries).toEqual([
       'site:comeet.com/jobs Israel "backend"',
-      'site:job-boards.greenhouse.io Israel "backend"',
-      'site:jobs.lever.co Israel "backend"',
+      'site:greenhouse.io Israel "backend"',
+      'site:lever.co Israel "backend"',
       'site:comeet.com/jobs Israel "frontend"'
     ]);
   });

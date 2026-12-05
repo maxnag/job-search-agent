@@ -3,6 +3,7 @@ import { InlineKeyboard } from 'grammy';
 import { ATSKindEnum, SourceCandidateDecisionEnum, SourceCandidateStatusEnum } from '@job-agent/shared';
 
 import { boardURL } from '../../ats/helpers/a-t-s-board.helper.js';
+import { sourceCandidateBoard } from '../../discovery/helpers/source-candidate-board.helper.js';
 import type { SourceCandidateRowType } from '../../discovery/interfaces/source-candidate-row.interface.js';
 import { VACANCY_FIELD_LIMITS, clipText } from '../../vacancies/helpers/vacancy-fields.helper.js';
 import { escapeHTML } from './vacancy-card.helper.js';
@@ -61,7 +62,7 @@ const CHOSEN_DECISIONS: ReadonlyMap<SourceCandidateStatusEnum, SourceCandidateDe
  * @returns {string}
  */
 export function formatSourceCandidateCard(candidate: SourceCandidateRowType): string {
-  const url = boardURL({ kind: candidate.source_candidate_ats_kind, board: candidate.source_candidate_board });
+  const url = boardURL(sourceCandidateBoard(candidate));
   const company = escapeHTML(clipText(candidate.source_candidate_company, VACANCY_FIELD_LIMITS.company));
   const counts = `${candidate.source_candidate_positions} positions, ${candidate.source_candidate_matching} in your countries and work modes`;
   const unknown =

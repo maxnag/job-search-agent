@@ -39,7 +39,7 @@ const COUNTRY_TLD_LENGTH = 2;
  * @type {ReadonlySet<string>}
  */
 const SHARED_DOMAINS: ReadonlySet<string> = new Set([
-  ...ATS_ADDRESSES.flatMap(addresses => [...addresses.hosts].map(host => registrableDomain(host))),
+  ...ATS_ADDRESSES.flatMap(addresses => [...addresses.hosts.keys()].map(host => registrableDomain(host))),
   'comeet-notifications.com',
   'greenhouse-mail.io',
   'linkedin.com',

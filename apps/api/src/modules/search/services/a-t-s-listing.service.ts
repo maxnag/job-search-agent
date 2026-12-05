@@ -72,7 +72,7 @@ export class ATSListingService {
    * @returns {Promise<IATSListing>}
    */
   async fetchBoard(board: IATSBoard, timeoutMs?: number): Promise<IATSListing> {
-    return this.atsClientRegistry.findOne(board.kind).listPositions(board.board, timeoutMs);
+    return this.atsClientRegistry.findOne(board.kind).listPositions(board, timeoutMs);
   }
 
   /**

@@ -2,7 +2,7 @@ import { type DeepMocked, createMock } from '@golevelup/ts-vitest';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { ATSKindEnum, SourceFetchModeEnum, WorkModeEnum } from '@job-agent/shared';
+import { ATSKindEnum, ATSRegionEnum, SourceFetchModeEnum, WorkModeEnum } from '@job-agent/shared';
 
 import type { IATSPosition } from '../../ats/interfaces/a-t-s-client.interface.js';
 import { CrawlErrorCodeEnum } from '../../crawler/enums/crawl-error-code.enum.js';
@@ -95,7 +95,7 @@ describe('SourceRegistrationService (unit)', () => {
     it('reads the board and adds it by its canonical link with the company the system names', async () => {
       const result = await subjectUnderTest.add({ url: `${BOARD_URL}/1c2d3e4f?lever-source=feed` });
 
-      expect(listings.fetchBoard).toHaveBeenCalledWith({ kind: ATSKindEnum.LEVER, board: 'Contoso' });
+      expect(listings.fetchBoard).toHaveBeenCalledWith({ kind: ATSKindEnum.LEVER, board: 'Contoso', region: ATSRegionEnum.MAIN });
       expect(listings.countPassing).toHaveBeenCalledWith(expect.objectContaining({ company: 'Contoso Ltd' }), 'Contoso Ltd', []);
       expect(sources.create).toHaveBeenCalledWith({
         source_url: BOARD_URL,
@@ -105,7 +105,7 @@ describe('SourceRegistrationService (unit)', () => {
       expect(result.source.source_url).toBe(BOARD_URL);
       expect(result).toMatchObject({
         created: true,
-        board: { kind: ATSKindEnum.LEVER, board: 'Contoso' },
+        board: { kind: ATSKindEnum.LEVER, board: 'Contoso', region: ATSRegionEnum.MAIN },
         positions: 3,
         passing: 1,
         located: 2
@@ -135,7 +135,7 @@ describe('SourceRegistrationService (unit)', () => {
       await expect(subjectUnderTest.add({ url: `${BOARD_URL}/1` })).resolves.toEqual({
         source: existing,
         created: false,
-        board: { kind: ATSKindEnum.LEVER, board: 'Contoso' }
+        board: { kind: ATSKindEnum.LEVER, board: 'Contoso', region: ATSRegionEnum.MAIN }
       });
       expect(listings.fetchBoard).not.toHaveBeenCalled();
       expect(sources.create).not.toHaveBeenCalled();

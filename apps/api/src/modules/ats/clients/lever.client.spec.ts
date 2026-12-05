@@ -3,11 +3,26 @@ import { Logger } from '@nestjs/common';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { SourceFetchModeEnum, WorkModeEnum } from '@job-agent/shared';
+import { ATSKindEnum, ATSRegionEnum, SourceFetchModeEnum, WorkModeEnum } from '@job-agent/shared';
 
 import { CrawlPaceEnum } from '../../crawler/enums/crawl-pace.enum.js';
 import { CrawlerService } from '../../crawler/services/crawler.service.js';
+import type { IATSBoard } from '../interfaces/a-t-s-board.interface.js';
 import { LeverClient } from './lever.client.js';
+
+/**
+ * A board the specs read
+ *
+ * @type {IATSBoard}
+ */
+const BOARD: IATSBoard = { kind: ATSKindEnum.LEVER, board: 'Contoso', region: ATSRegionEnum.MAIN };
+
+/**
+ * The board of the same name in the EU region — another board
+ *
+ * @type {IATSBoard}
+ */
+const EU_BOARD: IATSBoard = { ...BOARD, region: ATSRegionEnum.EU };
 
 /**
  * A page of the crawler with a JSON body
@@ -65,10 +80,25 @@ describe('LeverClient (unit)', () => {
   });
 
   describe('listPositions', () => {
+    it('reads an EU site from the EU API', async () => {
+      crawlerService.fetchPage.mockResolvedValue(page([]));
+
+      await subjectUnderTest.listPositions(EU_BOARD);
+
+      expect(crawlerService.fetchPage).toHaveBeenCalledWith(
+        'https://api.eu.lever.co/v0/postings/Contoso?mode=json',
+        SourceFetchModeEnum.HTML,
+        {
+          timeoutMs: undefined,
+          pace: CrawlPaceEnum.API
+        }
+      );
+    });
+
     it('reads the site API at the API pace and maps each posting', async () => {
       crawlerService.fetchPage.mockResolvedValue(page([posting('a1')]));
 
-      const listing = await subjectUnderTest.listPositions('Contoso', 4000);
+      const listing = await subjectUnderTest.listPositions(BOARD, 4000);
 
       expect(crawlerService.fetchPage).toHaveBeenCalledWith(
         'https://api.lever.co/v0/postings/Contoso?mode=json',
@@ -100,7 +130,7 @@ describe('LeverClient (unit)', () => {
         page([posting('a2', { categories: { location: 'Tel Aviv', allLocations: ['Tel Aviv', 'Haifa'], department: 'R&D' } })])
       );
 
-      const [position] = (await subjectUnderTest.listPositions('Contoso')).positions;
+      const [position] = (await subjectUnderTest.listPositions(BOARD)).positions;
 
       expect(position?.location).toBe('Tel Aviv; Haifa');
       expect(position?.department).toBe('R&D');
@@ -109,13 +139,13 @@ describe('LeverClient (unit)', () => {
     it('falls back to the single location when all locations are empty', async () => {
       crawlerService.fetchPage.mockResolvedValue(page([posting('a3', { categories: { location: 'Haifa', allLocations: [] } })]));
 
-      expect((await subjectUnderTest.listPositions('Contoso')).positions[0]?.location).toBe('Haifa');
+      expect((await subjectUnderTest.listPositions(BOARD)).positions[0]?.location).toBe('Haifa');
     });
 
     it('keeps a posting without categories, country and work mode', async () => {
       crawlerService.fetchPage.mockResolvedValue(page([posting('a4', { categories: null, country: null, workplaceType: 'flexible' })]));
 
-      expect((await subjectUnderTest.listPositions('Contoso')).positions[0]).toEqual(
+      expect((await subjectUnderTest.listPositions(BOARD)).positions[0]).toEqual(
         expect.objectContaining({ country: null, workMode: null, location: null, department: null })
       );
     });
@@ -125,14 +155,14 @@ describe('LeverClient (unit)', () => {
 
       crawlerService.fetchPage.mockResolvedValue(page([posting('a1'), { id: 'a2' }]));
 
-      expect((await subjectUnderTest.listPositions('Contoso')).positions).toHaveLength(1);
-      expect(warnSpy).toHaveBeenCalledWith(expect.objectContaining({ board: 'Contoso', dropped: 1 }));
+      expect((await subjectUnderTest.listPositions(BOARD)).positions).toHaveLength(1);
+      expect(warnSpy).toHaveBeenCalledWith(expect.objectContaining({ board: BOARD.board, dropped: 1 }));
     });
 
     it('throws ATS_RESPONSE_INVALID when the body is not a list', async () => {
       crawlerService.fetchPage.mockResolvedValue(page({ ok: false }));
 
-      await expect(subjectUnderTest.listPositions('Contoso')).rejects.toThrow('ATS_RESPONSE_INVALID: Lever site Contoso');
+      await expect(subjectUnderTest.listPositions(BOARD)).rejects.toThrow('ATS_RESPONSE_INVALID: Lever site Contoso');
     });
   });
 
@@ -148,7 +178,7 @@ describe('LeverClient (unit)', () => {
         )
       );
 
-      const html = await subjectUnderTest.fetchPosting({ board: 'Contoso', externalId: 'a1', url: 'https://example.com' });
+      const html = await subjectUnderTest.fetchPosting({ board: BOARD, externalId: 'a1', url: 'https://example.com' });
 
       expect(crawlerService.fetchPage).toHaveBeenCalledWith(
         'https://api.lever.co/v0/postings/Contoso/a1?mode=json',
@@ -164,10 +194,22 @@ describe('LeverClient (unit)', () => {
       );
     });
 
+    it('reads the posting of an EU site from the EU API', async () => {
+      crawlerService.fetchPage.mockResolvedValue(page(posting('a1')));
+
+      await subjectUnderTest.fetchPosting({ board: EU_BOARD, externalId: 'a1', url: 'https://example.com' });
+
+      expect(crawlerService.fetchPage).toHaveBeenCalledWith(
+        'https://api.eu.lever.co/v0/postings/Contoso/a1?mode=json',
+        SourceFetchModeEnum.HTML,
+        { pace: CrawlPaceEnum.API }
+      );
+    });
+
     it('builds empty sections for a posting without texts', async () => {
       crawlerService.fetchPage.mockResolvedValue(page(posting('a1', { categories: null, workplaceType: null })));
 
-      expect(await subjectUnderTest.fetchPosting({ board: 'Contoso', externalId: 'a1', url: 'https://example.com' })).toBe(
+      expect(await subjectUnderTest.fetchPosting({ board: BOARD, externalId: 'a1', url: 'https://example.com' })).toBe(
         '<main><p>Full Stack Developer</p><section></section><section></section></main>'
       );
     });
@@ -175,7 +217,7 @@ describe('LeverClient (unit)', () => {
     it('throws ATS_RESPONSE_INVALID for a posting of another shape', async () => {
       crawlerService.fetchPage.mockResolvedValue(page({ id: 'a1' }));
 
-      await expect(subjectUnderTest.fetchPosting({ board: 'Contoso', externalId: 'a1', url: 'https://example.com' })).rejects.toThrow(
+      await expect(subjectUnderTest.fetchPosting({ board: BOARD, externalId: 'a1', url: 'https://example.com' })).rejects.toThrow(
         'ATS_RESPONSE_INVALID: Lever posting Contoso/a1'
       );
     });

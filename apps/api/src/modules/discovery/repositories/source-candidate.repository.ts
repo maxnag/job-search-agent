@@ -138,7 +138,11 @@ export class SourceCandidateRepository {
       .insert(sourceCandidates)
       .values(values)
       .onConflictDoUpdate({
-        target: [sourceCandidates.source_candidate_ats_kind, sourceCandidates.source_candidate_board],
+        target: [
+          sourceCandidates.source_candidate_ats_kind,
+          sourceCandidates.source_candidate_ats_region,
+          sourceCandidates.source_candidate_board
+        ],
         set: {
           source_candidate_company: values.source_candidate_company,
           source_candidate_status: values.source_candidate_status,
@@ -152,7 +156,9 @@ export class SourceCandidateRepository {
       .returning();
 
     if (!row) {
-      throw new Error(`SOURCE_CANDIDATE_NOT_STORED: ${values.source_candidate_ats_kind} ${values.source_candidate_board}`);
+      throw new Error(
+        `SOURCE_CANDIDATE_NOT_STORED: ${values.source_candidate_ats_kind} ${values.source_candidate_ats_region} ${values.source_candidate_board}`
+      );
     }
 
     return row;

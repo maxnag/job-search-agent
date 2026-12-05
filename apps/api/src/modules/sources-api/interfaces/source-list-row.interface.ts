@@ -1,4 +1,4 @@
-import type { ATSKindEnum, SourceCandidateStatusEnum, SourceFetchModeEnum, SourceStatusEnum } from '@job-agent/shared';
+import type { ATSKindEnum, ATSRegionEnum, SourceCandidateStatusEnum, SourceFetchModeEnum, SourceStatusEnum } from '@job-agent/shared';
 
 /**
  * A source with what its vacancies count, as the repository reads it
@@ -120,6 +120,13 @@ export interface ISourceCandidateRow {
    * @var {ATSKindEnum}
    */
   readonly atsKind: ATSKindEnum;
+
+  /**
+   * The region of the system that keeps the board
+   *
+   * @var {ATSRegionEnum}
+   */
+  readonly atsRegion: ATSRegionEnum;
 
   /**
    * The board within it

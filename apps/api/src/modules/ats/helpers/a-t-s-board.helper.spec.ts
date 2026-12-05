@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { ATSKindEnum } from '@job-agent/shared';
+import { ATSKindEnum, ATSRegionEnum } from '@job-agent/shared';
 
 import { ATS_ADDRESSES, atsAddresses, boardIdentity, boardURL, parseATSBoard } from './a-t-s-board.helper.js';
 
@@ -11,7 +11,16 @@ describe('parseATSBoard', () => {
     ['https://boards.greenhouse.io/northwind?gh_src=feed', 'northwind'],
     ['https://job-boards.greenhouse.io/embed/job_board?for=northwind', 'northwind']
   ])('reads the Greenhouse board of %s', (url, board) => {
-    expect(parseATSBoard(url)).toEqual({ kind: ATSKindEnum.GREENHOUSE, board });
+    expect(parseATSBoard(url)).toEqual({ kind: ATSKindEnum.GREENHOUSE, board, region: 'main' });
+  });
+
+  it.each([
+    'https://job-boards.eu.greenhouse.io/northwind/jobs/4012345',
+    'https://boards.eu.greenhouse.io/northwind',
+    'https://job-boards.us.greenhouse.io/northwind',
+    'https://boards.us.greenhouse.io/northwind'
+  ])('reads the Greenhouse board of the mirror %s as one of the main region', url => {
+    expect(parseATSBoard(url)).toEqual({ kind: ATSKindEnum.GREENHOUSE, board: 'northwind', region: 'main' });
   });
 
   it.each([
@@ -25,7 +34,16 @@ describe('parseATSBoard', () => {
   it('reads the Lever board and keeps its case', () => {
     expect(parseATSBoard('https://jobs.lever.co/Contoso/1c2d3e4f-0000-4000-8000-000000000001')).toEqual({
       kind: ATSKindEnum.LEVER,
-      board: 'Contoso'
+      board: 'Contoso',
+      region: 'main'
+    });
+  });
+
+  it('reads a Lever board on the EU host as a board of the EU region', () => {
+    expect(parseATSBoard('https://JOBS.EU.LEVER.CO/Contoso')).toEqual({
+      kind: ATSKindEnum.LEVER,
+      board: 'Contoso',
+      region: 'eu'
     });
   });
 
@@ -33,7 +51,7 @@ describe('parseATSBoard', () => {
     ['https://www.comeet.com/jobs/fabrikam/a1.00b', 'fabrikam/A1.00B'],
     ['https://comeet.co/jobs/fabrikam/A1.00B/backend-engineer/C2.D41', 'fabrikam/A1.00B']
   ])('reads the Comeet board of %s with the uid in upper case', (url, board) => {
-    expect(parseATSBoard(url)).toEqual({ kind: ATSKindEnum.COMEET, board });
+    expect(parseATSBoard(url)).toEqual({ kind: ATSKindEnum.COMEET, board, region: 'main' });
   });
 
   it.each([
@@ -49,6 +67,8 @@ describe('parseATSBoard', () => {
     'https://careers.northwind.example/jobs',
     'not a link',
     'https://jobs.lever.co/-bad',
+    'https://jobs.us.lever.co/Contoso',
+    'https://job-boards.au.greenhouse.io/northwind',
     `https://jobs.lever.co/${'a'.repeat(101)}`
   ])('finds no board in %s', url => {
     expect(parseATSBoard(url)).toBeUndefined();
@@ -57,15 +77,30 @@ describe('parseATSBoard', () => {
 
 describe('boardIdentity', () => {
   it('tells a Comeet board by its company uid only', () => {
-    const first = boardIdentity({ kind: ATSKindEnum.COMEET, board: 'fabrikam/A1.00B' });
-    const second = boardIdentity({ kind: ATSKindEnum.COMEET, board: 'fabrikam-labs/a1.00b' });
+    const first = boardIdentity({ kind: ATSKindEnum.COMEET, board: 'fabrikam/A1.00B', region: ATSRegionEnum.MAIN });
+    const second = boardIdentity({ kind: ATSKindEnum.COMEET, board: 'fabrikam-labs/a1.00b', region: ATSRegionEnum.MAIN });
 
-    expect(first).toBe('comeet:A1.00B');
+    expect(first).toBe('comeet:main:A1.00B');
     expect(second).toBe(first);
   });
 
-  it('tells other boards by kind and name', () => {
-    expect(boardIdentity({ kind: ATSKindEnum.LEVER, board: 'Contoso' })).toBe('lever:Contoso');
+  it('tells other boards by kind, region and name', () => {
+    expect(boardIdentity({ kind: ATSKindEnum.LEVER, board: 'Contoso', region: ATSRegionEnum.MAIN })).toBe('lever:main:Contoso');
+  });
+
+  it('tells apart the boards of one name in two regions', () => {
+    const main = boardIdentity({ kind: ATSKindEnum.LEVER, board: 'Contoso', region: ATSRegionEnum.MAIN });
+    const eu = boardIdentity({ kind: ATSKindEnum.LEVER, board: 'Contoso', region: ATSRegionEnum.EU });
+
+    expect(eu).toBe('lever:eu:Contoso');
+    expect(eu).not.toBe(main);
+  });
+
+  it('tells a Greenhouse board on a mirror host as the same board', () => {
+    const mirror = parseATSBoard('https://job-boards.eu.greenhouse.io/northwind');
+    const main = parseATSBoard('https://job-boards.greenhouse.io/northwind');
+
+    expect(mirror && boardIdentity(mirror)).toBe(main && boardIdentity(main));
   });
 });
 
@@ -75,12 +110,17 @@ describe('boardURL', () => {
     [ATSKindEnum.LEVER, 'Contoso', 'https://jobs.lever.co/Contoso'],
     [ATSKindEnum.COMEET, 'fabrikam/A1.00B', 'https://www.comeet.com/jobs/fabrikam/A1.00B']
   ])('gives the canonical %s link', (kind, board, url) => {
-    expect(boardURL({ kind, board })).toBe(url);
+    expect(boardURL({ kind, board, region: ATSRegionEnum.MAIN })).toBe(url);
   });
 
-  it('leads back to the same board', () => {
-    const board = { kind: ATSKindEnum.COMEET, board: 'fabrikam/A1.00B' };
+  it('gives the link of a Lever board on the host of its region', () => {
+    expect(boardURL({ kind: ATSKindEnum.LEVER, board: 'Contoso', region: ATSRegionEnum.EU })).toBe('https://jobs.eu.lever.co/Contoso');
+  });
 
+  it.each([
+    { kind: ATSKindEnum.COMEET, board: 'fabrikam/A1.00B', region: ATSRegionEnum.MAIN },
+    { kind: ATSKindEnum.LEVER, board: 'Contoso', region: ATSRegionEnum.EU }
+  ])('leads back to the same board $kind $region', board => {
     expect(parseATSBoard(boardURL(board))).toEqual(board);
   });
 });
@@ -92,7 +132,15 @@ describe('atsAddresses', () => {
   });
 
   it('finds the addresses of a system', () => {
-    expect(atsAddresses(ATSKindEnum.LEVER).searchSite).toBe('jobs.lever.co');
+    expect(atsAddresses(ATSKindEnum.LEVER).kind).toBe('lever');
+  });
+
+  it.each([
+    [ATSKindEnum.GREENHOUSE, 'greenhouse.io'],
+    [ATSKindEnum.LEVER, 'lever.co'],
+    [ATSKindEnum.COMEET, 'comeet.com/jobs']
+  ])('narrows the web search for %s to the site of every region', (kind, site) => {
+    expect(atsAddresses(kind).searchSite).toBe(site);
   });
 
   it('refuses a system with no addresses', () => {
