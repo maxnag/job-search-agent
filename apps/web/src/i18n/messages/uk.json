@@ -201,6 +201,7 @@
       "verdicts": "Вердикти",
       "lastAction": "Мій вибір",
       "firstSeenAt": "Знайдено",
+      "actions": "Дії",
       "empty": "Жодна вакансія не відповідає фільтрам",
       "pagination": "{from}–{to} з {total}",
       "perPage": "На сторінці"

@@ -4,7 +4,7 @@ import { Anchor, Badge, Text, Tooltip } from '@mantine/core';
 import { DataTable, type DataTableSortStatus } from 'mantine-datatable';
 import { useFormatter, useTranslations } from 'next-intl';
 
-import { SortOrderEnum, VACANCY_PAGE_SIZES, VacancySortEnum, VacancyStageEnum } from '@job-agent/shared';
+import { SortOrderEnum, VACANCY_PAGE_SIZES, VacancyMatchVerdictEnum, VacancySortEnum, VacancyStageEnum } from '@job-agent/shared';
 
 import { Link } from '@/i18n/navigation';
 import type { VacancyListType } from '@/server/schemas/vacancy-list.schema';
@@ -13,6 +13,7 @@ import { toVacancyQuery } from '@/vacancies/vacancy-search.helper';
 import type { VacancySearchType } from '@/vacancies/vacancy-search.schema';
 
 import { RecordLink } from '../viewed/record-link';
+import { VacancyRowActions } from './vacancy-row-actions';
 import { VerdictBadges } from './verdict-badges';
 
 /**
@@ -75,8 +76,20 @@ interface IVacancyTableProps {
 }
 
 /**
+ * The list shows only the vacancies the code screened out — the filter of the verdict is exactly *No fit*
+ *
+ * @param {VacancySearchType} search
+ *
+ * @returns {boolean}
+ */
+function showsOnlyNoFit(search: VacancySearchType): boolean {
+  return search.verdict.length === 1 && search.verdict[0] === VacancyMatchVerdictEnum.NO_FIT;
+}
+
+/**
  * The page of vacancies as a table: the title opens the card, a column header sorts, the footer turns the pages. The
- * page, its size and the order live in the address like the filters
+ * page, its size and the order live in the address like the filters. A list of only *No fit* vacancies adds a column
+ * of *Interested / Skip* — a vacancy the code got wrong is marked without opening it
  *
  * @param {IVacancyTableProps} props
  *
@@ -134,6 +147,13 @@ export function VacancyTable({ list, search, defaults, companyKey, fetching, onC
       }}
       columns={[
         { accessor: VacancySortEnum.ID, title: t('id'), sortable: true, render: vacancy => vacancy.vacancyId },
+        {
+          accessor: 'actions',
+          title: t('actions'),
+          noWrap: true,
+          hidden: !showsOnlyNoFit(search),
+          render: vacancy => <VacancyRowActions vacancyId={vacancy.vacancyId} current={vacancy.lastAction} />
+        },
         {
           accessor: VacancySortEnum.TITLE,
           title: t('title'),

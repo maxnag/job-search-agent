@@ -1,34 +1,16 @@
 'use client';
 
 import { Alert, Button, Group, Stack, Text } from '@mantine/core';
-import { IconSend, IconStar, IconX } from '@tabler/icons-react';
 import { useTranslations } from 'next-intl';
 import { startTransition, useActionState, useOptimistic, useState } from 'react';
 
 import { type ApplicationChannelEnum, VacancyActionKindEnum } from '@job-agent/shared';
 
 import { recordAction } from '@/app/[locale]/vacancies/actions';
+import { CHOSEN_BORDER, UNCHOSEN_BORDER, VACANCY_ACTION_BUTTONS } from '@/vacancies/vacancy-action-buttons.constants';
 import type { IVacancyActionState } from '@/vacancies/vacancy-action-state.interface';
 
 import { AppliedModal } from './applied-modal';
-
-/**
- * The buttons in the order of the Telegram card, each with its icon and colour
- *
- * @type {readonly { kind: VacancyActionKindEnum, icon: typeof IconStar, color: string }[]}
- */
-const BUTTONS: readonly { kind: VacancyActionKindEnum; icon: typeof IconStar; color: string }[] = [
-  { kind: VacancyActionKindEnum.INTERESTED, icon: IconStar, color: 'blue' },
-  { kind: VacancyActionKindEnum.SKIPPED, icon: IconX, color: 'gray' },
-  { kind: VacancyActionKindEnum.APPLIED, icon: IconSend, color: 'teal' }
-];
-
-/**
- * Border of the latest choice — red, so it catches the eye in either theme
- *
- * @type {string}
- */
-const CHOSEN_BORDER = '2px solid var(--mantine-color-red-filled)';
 
 /**
  * Props of the buttons of a vacancy
@@ -137,7 +119,7 @@ export function VacancyActions({
       <form action={formAction}>
         <input type="hidden" name="vacancy_id" value={vacancyId} />
         <Group gap="xs">
-          {BUTTONS.map(({ kind, icon: Icon, color }) => {
+          {VACANCY_ACTION_BUTTONS.map(({ kind, icon: Icon, color }) => {
             const asks = kind === VacancyActionKindEnum.APPLIED && !hasApplication;
 
             return (
@@ -149,7 +131,7 @@ export function VacancyActions({
                 onClick={asks ? () => setAppliedOpened(true) : undefined}
                 color={color}
                 variant="light"
-                style={{ border: optimistic === kind ? CHOSEN_BORDER : '2px solid transparent' }}
+                style={{ border: optimistic === kind ? CHOSEN_BORDER : UNCHOSEN_BORDER }}
                 leftSection={<Icon size={16} />}
                 aria-pressed={optimistic === kind}
                 disabled={isPending}>
