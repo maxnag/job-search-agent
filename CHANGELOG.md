@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.23.0](https://github.com/maxnag/job-search-agent/compare/v0.22.0...v0.23.0) (2026-12-06)
+
+
+### Features
+
+* **web:** add Interested / Skip buttons to rows of a no-fit list ([#95](https://github.com/maxnag/job-search-agent/issues/95)) ([712f518](https://github.com/maxnag/job-search-agent/commit/712f518b8047c176de931af341af3a8cfaed3a29))
+
 ## [0.22.0](https://github.com/maxnag/job-search-agent/compare/v0.21.0...v0.22.0) (2026-12-05)
 
 
