@@ -17,6 +17,6 @@ published less than a week ago, and fails the install when no matching version i
 |---|---|
 | `ioredis` | installed explicitly; `^6`, fallback `^5.4`. In ESM: `import { Redis } from 'ioredis'` |
 | `bullmq` | v6 — no legacy repeatable jobs, schedules only via `upsertJobScheduler`; worker connections use `maxRetriesPerRequest: null` |
-| Node.js | 24 LTS (`.nvmrc`) |
+| Node.js | 24.15.0 (`.nvmrc`) |
 
 A major upgrade is its own plan in `.claude/plans/`, never a side effect of an update.

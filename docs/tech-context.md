@@ -5,7 +5,7 @@ ranges, the lockfile holds the versions below. Peer compatibility was checked by
 
 | What | Choice | Installed | Where |
 |---|---|---|---|
-| Runtime | Node.js | 24 LTS (`.nvmrc`) | host |
+| Runtime | Node.js | 24.15.0 (`.nvmrc`) | host |
 | Package manager | pnpm workspaces | 12.18 | host |
 | Language | TypeScript, ESM (`module: nodenext`) | 6.0.3 — 7.x is not supported by `typescript-eslint` yet | host |
 | Backend | NestJS (`core`, `common`, `platform-express`, `config`) | 12.6.0, config 12.1.1 | host |
