@@ -201,6 +201,7 @@
       "verdicts": "Verdicts",
       "lastAction": "My choice",
       "firstSeenAt": "Found",
+      "actions": "Actions",
       "empty": "No vacancies match the filters",
       "pagination": "{from}–{to} of {total}",
       "perPage": "Per page"

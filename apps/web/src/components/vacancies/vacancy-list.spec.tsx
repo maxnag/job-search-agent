@@ -60,14 +60,14 @@ const OPTIONS = {
 /**
  * Render the list with the defaults of an empty address
  *
- * @param {{ phone?: boolean, filtersOpened?: boolean, query?: Record<string, string> }} [options]
+ * @param {{ phone?: boolean, filtersOpened?: boolean, query?: Record<string, string | string[]> }} [options]
  * @param options.phone
  * @param options.filtersOpened
  * @param options.query
  *
  * @returns {void}
  */
-function renderList(options: { phone?: boolean; filtersOpened?: boolean; query?: Record<string, string> } = {}): void {
+function renderList(options: { phone?: boolean; filtersOpened?: boolean; query?: Record<string, string | string[]> } = {}): void {
   renderWithProviders(
     <VacancyList
       list={LIST}
@@ -226,5 +226,25 @@ describe('VacancyList', () => {
     await userEvent.click(toggle);
 
     expect(rememberFiltersOpenAction).toHaveBeenCalledWith('phone', true);
+  });
+
+  it('adds the column of actions right after the ID only to a list of No fit vacancies', () => {
+    renderList({ query: { verdict: 'no_fit' } });
+
+    const headers = [...document.querySelectorAll('thead th')].map(header => header.textContent);
+    const row = screen.getByRole('link', { name: 'Backend Developer' }).closest('tr') as HTMLElement;
+
+    expect(headers.slice(0, 3)).toEqual(['ID', 'Actions', 'Title']);
+    expect(within(row).getByRole('button', { name: 'Interested' })).toBeDefined();
+    expect(within(row).getByRole('button', { name: 'Skip' })).toBeDefined();
+    cleanup();
+
+    renderList({ query: { verdict: ['no_fit', 'almost'] } });
+    expect(screen.queryByText('Actions')).toBeNull();
+    cleanup();
+
+    renderList();
+    expect(screen.queryByText('Actions')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Skip' })).toBeNull();
   });
 });

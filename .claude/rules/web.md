@@ -84,6 +84,9 @@ installed version live in `node_modules/next/dist/docs` — read them before wri
 - [ ] A form has `noValidate` and one Zod check (`*.validator.ts`) run in the browser before sending and again in the
       Server Action; an error shows under its field from the dictionary. The form is sent by hand
       (`startTransition` + the action of `useActionState`), never by `action` — React would clear the fields
+- [ ] One press, one request: a button that calls a Server Action or the API is `disabled` (or Mantine `loading`,
+      which disables too) while its request runs; in a group every button of the group is disabled
+- [ ] The column of actions of a table is the second one, right after ID, `noWrap`, titled *Actions*
 
 ## UI
 
