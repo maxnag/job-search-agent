@@ -134,4 +134,27 @@ describe('ApplicationService (unit)', () => {
       expect(log).not.toHaveBeenCalled();
     });
   });
+
+  describe('recordVacanciesClosed', () => {
+    it('marks the closed vacancies in their applications on the local day and logs the ones marked', async () => {
+      const log = vi.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
+
+      repository.createVacancyClosedEvents.mockResolvedValue([12]);
+
+      await subjectUnderTest.recordVacanciesClosed([7, 8]);
+
+      expect(repository.createVacancyClosedEvents).toHaveBeenCalledWith([7, 8], '2026-11-29');
+      expect(log).toHaveBeenCalledWith({ message: 'Closed vacancies marked in applications', applicationIds: [12] });
+    });
+
+    it('logs nothing when no application was marked', async () => {
+      const log = vi.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
+
+      repository.createVacancyClosedEvents.mockResolvedValue([]);
+
+      await subjectUnderTest.recordVacanciesClosed([7]);
+
+      expect(log).not.toHaveBeenCalled();
+    });
+  });
 });

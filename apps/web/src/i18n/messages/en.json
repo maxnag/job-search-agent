@@ -499,6 +499,7 @@
       "save": "Add",
       "saving": "saving…",
       "fromMail": "from a reply e-mail",
+      "vacancyClosed": "Vacancy closed",
       "errors": {
         "statusRequired": "Choose a status",
         "dayInvalid": "Choose a day",

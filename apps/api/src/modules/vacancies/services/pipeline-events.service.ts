@@ -4,6 +4,7 @@ import type { Queue } from 'bullmq';
 
 import { JobNameEnum } from '@job-agent/shared';
 
+import { ApplicationService } from '../../applications/services/application.service.js';
 import type { IExtractVacancyJob } from '../interfaces/extract-vacancy-job.interface.js';
 import type { IExtractionOrigin } from '../interfaces/extraction-origin.interface.js';
 import type { IMailReplaySummaryJob } from '../interfaces/mail-replay-summary-job.interface.js';
@@ -20,11 +21,13 @@ import { VacancyRepository } from '../repositories/vacancy.repository.js';
 @Injectable()
 export class PipelineEventsService {
   /**
+   * @param {ApplicationService} applicationService
    * @param {VacancyRepository} vacancyRepository
    * @param {Queue} extractQueue
    * @param {Queue} notifyQueue
    */
   constructor(
+    private readonly applicationService: ApplicationService,
     private readonly vacancyRepository: VacancyRepository,
     @InjectQueue('extract') private readonly extractQueue: Queue,
     @InjectQueue('notify') private readonly notifyQueue: Queue
@@ -71,13 +74,16 @@ export class PipelineEventsService {
   }
 
   /**
-   * Tell the owner about the closed vacancies they got a card for or pressed a button on
+   * Mark the closed vacancies in the history of their applications, and tell the owner about the ones they got a card
+   * for or pressed a button on
    *
    * @param {readonly number[]} vacancyIds
    *
    * @returns {Promise<void>}
    */
   async vacanciesClosed(vacancyIds: readonly number[]): Promise<void> {
+    await this.applicationService.recordVacanciesClosed(vacancyIds);
+
     const notifiedIds = await this.vacancyRepository.findNotifiedIds(vacancyIds);
 
     await Promise.all(

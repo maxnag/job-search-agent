@@ -499,6 +499,7 @@
       "save": "Додати",
       "saving": "зберігається…",
       "fromMail": "з листа-відповіді",
+      "vacancyClosed": "Вакансія закрита",
       "errors": {
         "statusRequired": "Оберіть статус",
         "dayInvalid": "Оберіть день",

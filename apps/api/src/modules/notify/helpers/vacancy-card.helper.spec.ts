@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { VacancyActionKindEnum, VacancyMatchVerdictEnum, VacancyStageEnum, WorkModeEnum } from '@job-agent/shared';
+import { ApplicationStatusEnum, VacancyActionKindEnum, VacancyMatchVerdictEnum, VacancyStageEnum, WorkModeEnum } from '@job-agent/shared';
 
 import { MatchRuleEnum } from '../../matching/enums/match-rule.enum.js';
 import type { IVacancyNotice } from '../interfaces/vacancy-notice.interface.js';
@@ -134,10 +134,25 @@ describe('formatUnreadCard', () => {
 });
 
 describe('formatClosedNotice', () => {
-  it('says the vacancy is closed', () => {
-    expect(formatClosedNotice(NOTICE)).toBe(
+  const NONE = { choice: undefined, application: undefined };
+
+  it('says the vacancy is closed, nothing more when the owner did nothing about it', () => {
+    expect(formatClosedNotice(NOTICE, NONE)).toBe(
       ['❌ Closed', '<b>7 Senior Backend Developer</b>', 'Northwind', '📍 Haifa, IL · hybrid', LINK].join('\n')
     );
+  });
+
+  it('writes out the latest choice — the notice has no buttons to tick', () => {
+    expect(formatClosedNotice(NOTICE, { ...NONE, choice: VacancyActionKindEnum.SKIPPED }).split('\n')).toContain('Your choice: Skip');
+  });
+
+  it('names the application, its day and its status now', () => {
+    const notice = formatClosedNotice(NOTICE, {
+      choice: VacancyActionKindEnum.APPLIED,
+      application: { appliedAt: new Date(2026, 11, 3, 15, 30), status: ApplicationStatusEnum.INTERVIEW }
+    });
+
+    expect(notice.split('\n').slice(4, 6)).toEqual(['Your choice: Applied', '📨 Applied 2026-12-03 · interview']);
   });
 });
 

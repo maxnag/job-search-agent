@@ -1,13 +1,15 @@
 import { Injectable } from '@nestjs/common';
-import { type SQL, and, asc, desc, eq, gte, ilike, inArray, isNull, or, sql } from 'drizzle-orm';
+import { type SQL, and, asc, desc, eq, gte, ilike, inArray, isNull, ne, notExists, or, sql } from 'drizzle-orm';
 
 import { applicationEvents, applications, profiles, resumes, vacancies, vacancyMatches, viewedRecords } from '@job-agent/db';
 import {
   type ApplicationChannelEnum,
+  ApplicationEventSourceEnum,
   ApplicationSortEnum,
   ApplicationStatusEnum,
   SortOrderEnum,
   VacancyMatchVerdictEnum,
+  VacancyStageEnum,
   ViewedKindEnum
 } from '@job-agent/shared';
 
@@ -255,9 +257,63 @@ export class ApplicationRepository {
   }
 
   /**
-   * Add a status to the history of an application; the application takes the latest of its history — by day, then by
-   * the order of writing — as its current status. The application row is locked, so two writes at once keep it right.
-   * A second event of the same e-mail is not written
+   * Write into the history of each application of these vacancies that they closed — once per application, on the
+   * given day, with the status the application has, which it keeps. A vacancy that is not closed is left alone
+   *
+   * @param {readonly number[]} vacancyIds
+   * @param {string} day
+   *
+   * @returns {Promise<number[]>} The applications that got the event
+   */
+  async createVacancyClosedEvents(vacancyIds: readonly number[], day: string): Promise<number[]> {
+    if (vacancyIds.length === 0) {
+      return [];
+    }
+
+    return this.databaseService.db.transaction(async tx => {
+      const closed = await tx
+        .select({ applicationId: applications.application_id, status: applications.application_status })
+        .from(applications)
+        .innerJoin(vacancies, eq(vacancies.vacancy_id, applications.vacancy_id))
+        .where(
+          and(
+            inArray(applications.vacancy_id, [...vacancyIds]),
+            eq(vacancies.vacancy_stage, VacancyStageEnum.CLOSED),
+            notExists(
+              tx
+                .select({ applicationEventId: applicationEvents.application_event_id })
+                .from(applicationEvents)
+                .where(
+                  and(
+                    eq(applicationEvents.application_id, applications.application_id),
+                    eq(applicationEvents.application_event_source, ApplicationEventSourceEnum.VACANCY_CLOSED)
+                  )
+                )
+            )
+          )
+        );
+
+      if (closed.length === 0) {
+        return [];
+      }
+
+      await tx.insert(applicationEvents).values(
+        closed.map(application => ({
+          application_id: application.applicationId,
+          application_event_status: application.status,
+          application_event_at: day,
+          application_event_source: ApplicationEventSourceEnum.VACANCY_CLOSED
+        }))
+      );
+
+      return closed.map(application => application.applicationId);
+    });
+  }
+
+  /**
+   * Add a status to the history of an application; the application takes the latest status of its history — by day,
+   * then by the order of writing, the closing of its vacancy left out — as its current status. The application row is
+   * locked, so two writes at once keep it right. A second event of the same e-mail is not written
    *
    * @param {IApplicationEventCreate} event
    *
@@ -295,7 +351,12 @@ export class ApplicationRepository {
       const [latest] = await tx
         .select({ status: applicationEvents.application_event_status, at: applicationEvents.application_event_at })
         .from(applicationEvents)
-        .where(eq(applicationEvents.application_id, event.applicationId))
+        .where(
+          and(
+            eq(applicationEvents.application_id, event.applicationId),
+            ne(applicationEvents.application_event_source, ApplicationEventSourceEnum.VACANCY_CLOSED)
+          )
+        )
         .orderBy(desc(applicationEvents.application_event_at), desc(applicationEvents.application_event_id))
         .limit(1);
 

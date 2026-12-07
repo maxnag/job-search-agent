@@ -144,11 +144,13 @@ extracted vacancy without the LLM.
 a LinkedIn or Glassdoor vacancy that passed the screening, once, without a description or a verdict, with the same
 buttons (ADR-032); a closed or changed vacancy the owner already saw; a stopped source; a company board the latest discovery run found,
 with *Add as a source* / *Ignore*; a reply about an application, without buttons. A message about a vacancy puts its id
-before the title — the search field of the web list finds a vacancy by it. `no_fit` is never sent. Presses are stored and
+before the title — the search field of the web list finds a vacancy by it — and shows what the owner already did:
+the latest choice ticked under the buttons, or written out with the application in a closed notice. `no_fit` is never sent. Presses are stored and
 used to tune the rules; a choice made by a button, in the web UI or through the MCP server is ticked under every
 message of its vacancy (ADR-026). In the web a list of only `no_fit` vacancies offers *Interested* / *Skip* in each
 row, so a vacancy the code got wrong is kept and the rest are marked away without opening them. The owner sends the CV themselves; *Applied* from any channel opens an application,
-whose status — a reply, an interview, an offer, a refusal — the owner keeps in the web, and code writes the ones a
+whose status — a reply, an interview, an offer, a refusal — the owner keeps in the web (the closing of its vacancy is
+marked in its history by code), and code writes the ones a
 reply in the mailbox names (ADR-027, ADR-031). On the Mac, a form
 of Greenhouse, Lever or Comeet — on its board or in a frame of a career page — is filled in by code in a visible
 browser from the chosen resume; the owner checks it and sends it (ADR-028).

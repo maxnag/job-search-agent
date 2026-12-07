@@ -65,6 +65,7 @@ describe('NotificationService (unit)', () => {
     telegram.editKeyboard.mockResolvedValue(true);
     notifications.findUnsyncedActions.mockResolvedValue([]);
     notifications.findPendingUnreadIds.mockResolvedValue([]);
+    notifications.findPrevious.mockResolvedValue({ choice: undefined, application: undefined });
     moduleFixture = await Test.createTestingModule({
       providers: [
         NotificationService,
@@ -157,6 +158,51 @@ describe('NotificationService (unit)', () => {
 
       await expect(subjectUnderTest.sendMatch(31)).rejects.toThrow('Network request failed');
       expect(notifications.markNotified).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('the choice made before', () => {
+    /**
+     * The labels of the buttons a message was sent with
+     *
+     * @returns {string[]}
+     */
+    const buttons = (): string[] => (telegram.send.mock.calls[0]?.[1]?.inline_keyboard.flat() ?? []).map(button => button.text);
+
+    beforeEach(() => {
+      notifications.findMatchCard.mockResolvedValue(CARD);
+      notifications.findUnreadCard.mockResolvedValue(NOTICE);
+      notifications.findVacancyNotice.mockResolvedValue(NOTICE);
+    });
+
+    it.each([
+      ['a card', async (service: NotificationService) => service.sendMatch(31)],
+      ['a card without a description', async (service: NotificationService) => service.sendUnread(7)],
+      ['a changed notice', async (service: NotificationService) => service.sendChanged(7)]
+    ])('ticks the latest choice under %s sent after it', async (_case, send) => {
+      notifications.findPrevious.mockResolvedValue({ choice: VacancyActionKindEnum.SKIPPED, application: undefined });
+
+      await send(subjectUnderTest);
+
+      expect(notifications.findPrevious).toHaveBeenCalledWith(7);
+      expect(buttons()).toEqual(['Interested', '✓ Skip', 'Applied']);
+    });
+
+    it('ticks nothing for a vacancy never chosen', async () => {
+      await subjectUnderTest.sendChanged(7);
+
+      expect(buttons()).toEqual(['Interested', 'Skip', 'Applied']);
+    });
+
+    it('writes the choice and the application into a closed notice', async () => {
+      notifications.findPrevious.mockResolvedValue({
+        choice: VacancyActionKindEnum.APPLIED,
+        application: { appliedAt: new Date(2026, 11, 3), status: ApplicationStatusEnum.INTERVIEW }
+      });
+
+      await subjectUnderTest.sendClosed(7);
+
+      expect(telegram.send.mock.calls[0]?.[0]).toContain('Your choice: Applied\n📨 Applied 2026-12-03 · interview');
     });
   });
 

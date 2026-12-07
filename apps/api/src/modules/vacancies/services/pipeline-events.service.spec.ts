@@ -6,23 +6,27 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { ApplicationStatusEnum, JobNameEnum, MailReplyKindEnum, QueueNameEnum } from '@job-agent/shared';
 
+import { ApplicationService } from '../../applications/services/application.service.js';
 import { VacancyRepository } from '../repositories/vacancy.repository.js';
 import { PipelineEventsService } from './pipeline-events.service.js';
 
 describe('PipelineEventsService (unit)', () => {
   let moduleFixture: TestingModule;
   let subjectUnderTest: PipelineEventsService;
+  let applications: DeepMocked<ApplicationService>;
   let vacancies: DeepMocked<VacancyRepository>;
   let extractQueue: DeepMocked<Queue>;
   let notifyQueue: DeepMocked<Queue>;
 
   beforeEach(async () => {
+    applications = createMock<ApplicationService>();
     vacancies = createMock<VacancyRepository>();
     extractQueue = createMock<Queue>();
     notifyQueue = createMock<Queue>();
     moduleFixture = await Test.createTestingModule({
       providers: [
         PipelineEventsService,
+        { provide: ApplicationService, useValue: applications },
         { provide: VacancyRepository, useValue: vacancies },
         { provide: getQueueToken(QueueNameEnum.EXTRACT), useValue: extractQueue },
         { provide: getQueueToken(QueueNameEnum.NOTIFY), useValue: notifyQueue }
@@ -104,6 +108,15 @@ describe('PipelineEventsService (unit)', () => {
 
     expect(vacancies.findNotifiedIds).toHaveBeenCalledWith([7, 8]);
     expect(notifyQueue.add.mock.calls).toEqual([[JobNameEnum.VACANCY_CLOSED, { vacancy_id: 8 }]]);
+  });
+
+  it('marks every closed vacancy in the history of its application, told about or not', async () => {
+    vacancies.findNotifiedIds.mockResolvedValue([]);
+
+    await subjectUnderTest.vacanciesClosed([7, 8]);
+
+    expect(applications.recordVacanciesClosed).toHaveBeenCalledWith([7, 8]);
+    expect(notifyQueue.add).not.toHaveBeenCalled();
   });
 
   it('tells about a changed vacancy the owner got a card for', async () => {
