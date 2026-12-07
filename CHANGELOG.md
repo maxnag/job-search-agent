@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.25.0](https://github.com/maxnag/job-search-agent/compare/v0.24.0...v0.25.0) (2026-12-07)
+
+
+### Features
+
+* **web:** show a company page in the countries of the search by default ([#100](https://github.com/maxnag/job-search-agent/issues/100)) ([9fa3b7d](https://github.com/maxnag/job-search-agent/commit/9fa3b7d64e79e1b59d6574a0f223891c9e952434))
+
 ## [0.24.0](https://github.com/maxnag/job-search-agent/compare/v0.23.0...v0.24.0) (2026-12-07)
 
 
