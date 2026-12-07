@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.28.2](https://github.com/maxnag/job-search-agent/compare/v0.28.1...v0.28.2) (2026-12-07)
+
+
+### Refactoring
+
+* **web:** share the plumbing of the paged lists ([#117](https://github.com/maxnag/job-search-agent/issues/117)) ([d816c0a](https://github.com/maxnag/job-search-agent/commit/d816c0a2791c41b40b529b0b7b7dae39d939dc11))
+
 ## [0.28.1](https://github.com/maxnag/job-search-agent/compare/v0.28.0...v0.28.1) (2026-12-07)
 
 
