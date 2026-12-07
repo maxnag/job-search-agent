@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.27.0](https://github.com/maxnag/job-search-agent/compare/v0.26.2...v0.27.0) (2026-12-07)
+
+
+### Features
+
+* **web:** show versions and uptime in the tooltip of the API badge ([#109](https://github.com/maxnag/job-search-agent/issues/109)) ([949d262](https://github.com/maxnag/job-search-agent/commit/949d262bf4de0944f40779bc181acab2894f44c1))
+
 ## [0.26.2](https://github.com/maxnag/job-search-agent/compare/v0.26.1...v0.26.2) (2026-12-07)
 
 
