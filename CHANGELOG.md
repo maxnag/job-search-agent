@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.24.0](https://github.com/maxnag/job-search-agent/compare/v0.23.0...v0.24.0) (2026-12-07)
+
+
+### Features
+
+* **web:** refresh open pages when their data changes ([#98](https://github.com/maxnag/job-search-agent/issues/98)) ([ea33416](https://github.com/maxnag/job-search-agent/commit/ea33416d4cc17a01eeed884bc97e92c1b414275d))
+
 ## [0.23.0](https://github.com/maxnag/job-search-agent/compare/v0.22.0...v0.23.0) (2026-12-06)
 
 
