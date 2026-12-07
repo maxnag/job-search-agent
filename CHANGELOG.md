@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.28.0](https://github.com/maxnag/job-search-agent/compare/v0.27.1...v0.28.0) (2026-12-07)
+
+
+### Features
+
+* **web:** show Interested / Skip in every row of the vacancy list ([#113](https://github.com/maxnag/job-search-agent/issues/113)) ([73788b8](https://github.com/maxnag/job-search-agent/commit/73788b8ab5a6399b6c5feccaa11f363c932970ca))
+
 ## [0.27.1](https://github.com/maxnag/job-search-agent/compare/v0.27.0...v0.27.1) (2026-12-07)
 
 
