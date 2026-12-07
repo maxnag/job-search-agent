@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.26.0](https://github.com/maxnag/job-search-agent/compare/v0.25.0...v0.26.0) (2026-12-07)
+
+
+### Features
+
+* put the vacancy id in Telegram and find a vacancy by it ([#102](https://github.com/maxnag/job-search-agent/issues/102)) ([9d62c8a](https://github.com/maxnag/job-search-agent/commit/9d62c8ad727b9511c22e0e265b06af751f1bd43b))
+
 ## [0.25.0](https://github.com/maxnag/job-search-agent/compare/v0.24.0...v0.25.0) (2026-12-07)
 
 
