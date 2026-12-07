@@ -4,7 +4,7 @@ import { VACANCY_FIELD_LIMITS, clipText } from '../../vacancies/helpers/vacancy-
 import type { IMailReplaySummaryJob } from '../../vacancies/interfaces/mail-replay-summary-job.interface.js';
 import type { IMailReplyJob } from '../../vacancies/interfaces/mail-reply-job.interface.js';
 import type { IVacancyNotice } from '../interfaces/vacancy-notice.interface.js';
-import { escapeHTML } from './vacancy-card.helper.js';
+import { escapeHTML, vacancyTitleHTML } from './vacancy-card.helper.js';
 
 /**
  * Header of a reply notice by what they answered
@@ -21,14 +21,14 @@ const KIND_HEADERS: Readonly<Record<MailReplyKindEnum, string>> = {
 };
 
 /**
- * Title and company of a vacancy on one line
+ * Id, title and company of a vacancy on one line
  *
  * @param {IVacancyNotice} vacancy
  *
  * @returns {string}
  */
 function vacancyLine(vacancy: IVacancyNotice): string {
-  return `<b>${escapeHTML(clipText(vacancy.title, VACANCY_FIELD_LIMITS.title))}</b> · ${escapeHTML(clipText(vacancy.company, VACANCY_FIELD_LIMITS.company))}`;
+  return `${vacancyTitleHTML(vacancy)} · ${escapeHTML(clipText(vacancy.company, VACANCY_FIELD_LIMITS.company))}`;
 }
 
 /**

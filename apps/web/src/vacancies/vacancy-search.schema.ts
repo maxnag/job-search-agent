@@ -142,7 +142,6 @@ export function createVacancySearchSchema(defaults: IVacancySearchDefaults) {
         })
         .catch(defaults.sinceDays),
       q: text,
-      reason: text,
       company: text,
       closed: z
         .literal('true')

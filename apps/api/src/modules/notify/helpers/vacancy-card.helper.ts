@@ -66,6 +66,18 @@ export function escapeHTML(text: string): string {
 }
 
 /**
+ * The title of a vacancy in bold, after its id — the id is what the web search, the card page and MCP take; the title
+ * is clipped before escaping, the id never
+ *
+ * @param {IVacancyNotice} vacancy
+ *
+ * @returns {string}
+ */
+export function vacancyTitleHTML(vacancy: IVacancyNotice): string {
+  return `<b>${vacancy.vacancyId} ${escapeHTML(clipText(vacancy.title, VACANCY_FIELD_LIMITS.title))}</b>`;
+}
+
+/**
  * Title, company, place and the link — the part every message about a vacancy has; title and company clipped before
  * escaping, so a card stays within the Telegram limit and no entity is cut in half
  *
@@ -77,10 +89,9 @@ function vacancyLines(vacancy: IVacancyNotice): string[] {
   const place = [vacancy.city, vacancy.country].filter(Boolean).join(', ');
   const where = [place, vacancy.workMode ? WORK_MODES[vacancy.workMode] : ''].filter(Boolean).join(' · ');
 
-  const title = clipText(vacancy.title, VACANCY_FIELD_LIMITS.title);
   const company = clipText(vacancy.company, VACANCY_FIELD_LIMITS.company);
 
-  return [`<b>${escapeHTML(title)}</b>`, escapeHTML(company), ...(where ? [`📍 ${escapeHTML(where)}`] : [])];
+  return [vacancyTitleHTML(vacancy), escapeHTML(company), ...(where ? [`📍 ${escapeHTML(where)}`] : [])];
 }
 
 /**

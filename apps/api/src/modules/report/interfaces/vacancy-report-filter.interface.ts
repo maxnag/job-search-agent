@@ -96,7 +96,7 @@ export interface IVacancyReportFilter {
   readonly level?: SeniorityLevelEnum;
 
   /**
-   * The title or the company contains the text, case aside
+   * The title or the company contains the text, case aside; a text of digits also finds the vacancy with that id
    *
    * @var {string}
    */

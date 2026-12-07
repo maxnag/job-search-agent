@@ -664,6 +664,8 @@ list to work through. There is no production: the UI lives on the owner's machin
   days)
   belong to the web: an address without a filter means the default, an emptied filter is written as an empty value
   (`country=`) and means "any". The API knows no defaults of the page
+- The search field of the list (`q`) finds the text in the title or the company; a text of digits also finds the
+  vacancy with that id, the id a Telegram message puts before the title
 - A phone is told by the server from its `User-Agent`, not by the width: the layout of a phone does not change when it
   is turned. An iPad in Safari calls itself a Mac and gets the wide layout
 - What the owner chose for the view — the language, the theme, the fold of the filters per kind of device, the fold of

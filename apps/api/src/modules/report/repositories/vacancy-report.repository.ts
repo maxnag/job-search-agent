@@ -20,6 +20,20 @@ import type { IVacancyReportData } from '../interfaces/vacancy-report.interface.
 const LIKE_SPECIAL = /[\\%_]/g;
 
 /**
+ * A query that may be the id of a vacancy: digits only
+ *
+ * @type {RegExp}
+ */
+const VACANCY_ID_QUERY = /^\d+$/;
+
+/**
+ * The largest id a vacancy can have — its column is `integer`
+ *
+ * @type {number}
+ */
+const MAX_VACANCY_ID = 2_147_483_647;
+
+/**
  * The column each sort of the list orders by
  *
  * @type {Readonly<Record<VacancySortEnum, AnyColumn>>}
@@ -253,12 +267,7 @@ export class VacancyReportRepository {
           )
         : undefined,
       filter.levels?.length ? inArray(vacancies.vacancy_level, [...filter.levels]) : undefined,
-      filter.query === undefined
-        ? undefined
-        : or(
-            ilike(vacancies.vacancy_title, this.containing(filter.query)),
-            ilike(vacancies.vacancy_company, this.containing(filter.query))
-          ),
+      filter.query === undefined ? undefined : this.queryCondition(filter.query),
       filter.title === undefined ? undefined : ilike(vacancies.vacancy_title, this.containing(filter.title)),
       filter.company === undefined ? undefined : ilike(vacancies.vacancy_company, this.containing(filter.company)),
       filter.companyKey === undefined ? undefined : eq(companyKey(), filter.companyKey),
@@ -266,6 +275,23 @@ export class VacancyReportRepository {
         ? undefined
         : gte(vacancies.vacancy_first_seen_at, sql`now() - make_interval(days => ${filter.sinceDays})`)
     ];
+  }
+
+  /**
+   * The title or the company contains the text; a text of digits also finds the vacancy with that id
+   *
+   * @param {string} text
+   *
+   * @returns {SQL | undefined}
+   */
+  private queryCondition(text: string): SQL | undefined {
+    const id = VACANCY_ID_QUERY.test(text) ? +text : undefined;
+
+    return or(
+      id !== undefined && id <= MAX_VACANCY_ID ? eq(vacancies.vacancy_id, id) : undefined,
+      ilike(vacancies.vacancy_title, this.containing(text)),
+      ilike(vacancies.vacancy_company, this.containing(text))
+    );
   }
 
   /**

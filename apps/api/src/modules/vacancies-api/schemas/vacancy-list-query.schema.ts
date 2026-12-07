@@ -22,7 +22,6 @@ export const vacancyListQuerySchema = z
     stage: queryList(z.enum(VacancyStageEnum)),
     verdict: queryList(z.enum(VacancyMatchVerdictEnum)),
     source_id: queryList(z.coerce.number().int().positive()),
-    reason: z.string().trim().min(1).optional(),
     country: queryList(z.string().trim().length(2)),
     city: z.string().trim().min(1).optional(),
     work_mode: z.enum(WorkModeEnum).optional(),

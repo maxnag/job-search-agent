@@ -143,7 +143,8 @@ extracted vacancy without the LLM.
 **Telegram cards, on events:** a `fit` or `almost` vacancy at once, with buttons *Interested*, *Skip*, *Applied*;
 a LinkedIn or Glassdoor vacancy that passed the screening, once, without a description or a verdict, with the same
 buttons (ADR-032); a closed or changed vacancy the owner already saw; a stopped source; a company board the latest discovery run found,
-with *Add as a source* / *Ignore*; a reply about an application, without buttons. `no_fit` is never sent. Presses are stored and
+with *Add as a source* / *Ignore*; a reply about an application, without buttons. A message about a vacancy puts its id
+before the title — the search field of the web list finds a vacancy by it. `no_fit` is never sent. Presses are stored and
 used to tune the rules; a choice made by a button, in the web UI or through the MCP server is ticked under every
 message of its vacancy (ADR-026). In the web a list of only `no_fit` vacancies offers *Interested* / *Skip* in each
 row, so a vacancy the code got wrong is kept and the rest are marked away without opening them. The owner sends the CV themselves; *Applied* from any channel opens an application,

@@ -212,13 +212,6 @@ export function VacancyFilters({ search, options, compact, ofCompany, onChange }
         onChange={value => onChange({ sinceDays: value === null ? undefined : +value })}
         clearable
       />
-      <DebouncedText
-        size={size}
-        label={t('reason')}
-        placeholder={t('reasonPlaceholder')}
-        value={search.reason}
-        onApply={reason => onChange({ reason })}
-      />
       <Group gap="sm" align="flex-end" wrap="wrap">
         <Stack gap="xs" mb={8}>
           <Switch

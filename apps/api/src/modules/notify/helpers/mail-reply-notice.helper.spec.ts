@@ -56,7 +56,7 @@ describe('formatMailReplyNotice', () => {
     expect(formatMailReplyNotice(reply(), vacancy(), [])).toBe(
       [
         '📞 Interview',
-        '<b>Backend &lt;Developer&gt;</b> · Northwind &amp; Co',
+        '<b>7 Backend &lt;Developer&gt;</b> · Northwind &amp; Co',
         'Invited to a &lt;call&gt;',
         '📅 2026-12-08',
         'Status set: interview'
@@ -66,7 +66,7 @@ describe('formatMailReplyNotice', () => {
 
   it('says the status did not change for a reply that names none', () => {
     expect(formatMailReplyNotice(reply({ kind: MailReplyKindEnum.OTHER, status: null, event_date: null }), vacancy(), [])).toBe(
-      ['✉️ Reply', '<b>Backend &lt;Developer&gt;</b> · Northwind &amp; Co', 'Invited to a &lt;call&gt;', 'Status not changed'].join('\n')
+      ['✉️ Reply', '<b>7 Backend &lt;Developer&gt;</b> · Northwind &amp; Co', 'Invited to a &lt;call&gt;', 'Status not changed'].join('\n')
     );
   });
 
@@ -87,8 +87,8 @@ describe('formatMailReplyNotice', () => {
       'Invited to a &lt;call&gt;',
       'No application found for it.',
       'Applications it may be about — set the status in the web:',
-      '• <b>Backend &lt;Developer&gt;</b> · Northwind &amp; Co',
-      '• <b>Data Engineer</b> · Northwind &amp; Co'
+      '• <b>7 Backend &lt;Developer&gt;</b> · Northwind &amp; Co',
+      '• <b>8 Data Engineer</b> · Northwind &amp; Co'
     ]);
   });
 
