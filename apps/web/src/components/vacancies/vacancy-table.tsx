@@ -1,12 +1,14 @@
 'use client';
 
 import { Anchor, Badge, Text, Tooltip } from '@mantine/core';
-import { DataTable, type DataTableSortStatus } from 'mantine-datatable';
+import { DataTable } from 'mantine-datatable';
 import { useFormatter, useTranslations } from 'next-intl';
 
-import { SortOrderEnum, VACANCY_PAGE_SIZES, VacancySortEnum, VacancyStageEnum } from '@job-agent/shared';
+import { VacancySortEnum, VacancyStageEnum } from '@job-agent/shared';
 
+import { listTableProps } from '@/components/list-table.helper';
 import { Link } from '@/i18n/navigation';
+import { backQuery } from '@/search/back-query.helper';
 import type { VacancyListType } from '@/server/schemas/vacancy-list.schema';
 import type { IVacancySearchDefaults } from '@/vacancies/vacancy-search-defaults.interface';
 import { toVacancyQuery } from '@/vacancies/vacancy-search.helper';
@@ -89,51 +91,14 @@ export function VacancyTable({ list, search, defaults, companyKey, fetching, onC
   const tEnums = useTranslations('enums');
   const tFilters = useTranslations('vacancies.filters');
   const format = useFormatter();
-  const back = new URLSearchParams();
-  const from = toVacancyQuery(search, defaults).toString();
-
-  if (from) {
-    back.set('from', from);
-  }
-
-  if (companyKey !== undefined) {
-    back.set('company', companyKey);
-  }
-
-  const cardQuery = back.toString();
-  const sortStatus: DataTableSortStatus<VacancyRowType> = {
-    columnAccessor: search.sort,
-    direction: search.order === SortOrderEnum.ASC ? 'asc' : 'desc'
-  };
+  const back = backQuery(toVacancyQuery(search, defaults).toString(), { company: companyKey });
 
   return (
     <DataTable<VacancyRowType>
-      withTableBorder
-      borderRadius="sm"
-      striped
-      highlightOnHover
-      minHeight={180}
+      {...listTableProps<VacancyRowType, typeof search>({ list, search, sortable: SORTABLE, onChange, t })}
       idAccessor="vacancyId"
       records={[...list.vacancies]}
       fetching={fetching}
-      noRecordsText={t('empty')}
-      totalRecords={list.total}
-      recordsPerPage={list.pageSize}
-      page={list.page}
-      onPageChange={page => onChange({ page })}
-      recordsPerPageOptions={[...VACANCY_PAGE_SIZES]}
-      onRecordsPerPageChange={pageSize => onChange({ pageSize })}
-      recordsPerPageLabel={t('perPage')}
-      paginationText={({ from: first, to, totalRecords }) => t('pagination', { from: first, to, total: totalRecords })}
-      sortStatus={sortStatus}
-      onSortStatusChange={status => {
-        if (SORTABLE.has(String(status.columnAccessor))) {
-          onChange({
-            sort: status.columnAccessor as VacancySortEnum,
-            order: status.direction === 'asc' ? SortOrderEnum.ASC : SortOrderEnum.DESC
-          });
-        }
-      }}
       columns={[
         { accessor: VacancySortEnum.ID, title: t('id'), sortable: true, render: vacancy => vacancy.vacancyId },
         {
@@ -147,9 +112,7 @@ export function VacancyTable({ list, search, defaults, companyKey, fetching, onC
           title: t('title'),
           sortable: true,
           render: vacancy => (
-            <RecordLink
-              href={cardQuery ? `/vacancies/${vacancy.vacancyId}?${cardQuery}` : `/vacancies/${vacancy.vacancyId}`}
-              isViewed={vacancy.isViewed}>
+            <RecordLink href={`/vacancies/${vacancy.vacancyId}${back}`} isViewed={vacancy.isViewed}>
               {vacancy.title}
             </RecordLink>
           )

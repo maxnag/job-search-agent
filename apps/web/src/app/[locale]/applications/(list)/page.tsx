@@ -1,4 +1,4 @@
-import { Stack, Text, Title } from '@mantine/core';
+import { Stack } from '@mantine/core';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 
@@ -6,6 +6,7 @@ import { UIStatePageEnum } from '@job-agent/shared';
 
 import { parseApplicationSearch, toApplicationAPIQuery } from '@/applications/application-search.helper';
 import { ApplicationList } from '@/components/applications/application-list';
+import { ListHeader } from '@/components/list-header';
 import { applicationsAPI } from '@/server/api/applications.a-p-i';
 import { vacanciesAPI } from '@/server/api/vacancies.a-p-i';
 import { isPhone } from '@/server/device';
@@ -47,12 +48,7 @@ export default async function ApplicationsPage({
   return (
     <Stack gap="md">
       <RememberedAddress query={remembered} />
-      <Stack gap={2}>
-        <Title order={2}>{t('title')}</Title>
-        <Text c="dimmed" size="sm">
-          {t('total', { total: list.total })}
-        </Text>
-      </Stack>
+      <ListHeader title={t('title')} subtitle={t('total', { total: list.total })} />
       <ApplicationList
         list={list}
         search={search}

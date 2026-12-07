@@ -1,15 +1,18 @@
 import { ResumeSortEnum, SortOrderEnum } from '@job-agent/shared';
 
+import { setValues, unlessDefault } from '@/search/query-writer.helper';
+import type { SearchParamsType } from '@/search/search-params.type';
+
 import { type ResumeSearchType, resumeSearchSchema } from './resume-search.schema';
 
 /**
  * Read the order of the versions from the query of the address
  *
- * @param {Record<string, string | string[] | undefined>} query
+ * @param {SearchParamsType} query
  *
  * @returns {ResumeSearchType}
  */
-export function parseResumeSearch(query: Record<string, string | string[] | undefined>): ResumeSearchType {
+export function parseResumeSearch(query: SearchParamsType): ResumeSearchType {
   return resumeSearchSchema.parse(query);
 }
 
@@ -23,13 +26,10 @@ export function parseResumeSearch(query: Record<string, string | string[] | unde
 export function toResumeQuery(search: ResumeSearchType): URLSearchParams {
   const query = new URLSearchParams();
 
-  if (search.sort !== ResumeSortEnum.UPLOADED_AT) {
-    query.set('sort', search.sort);
-  }
-
-  if (search.order !== SortOrderEnum.DESC) {
-    query.set('order', search.order);
-  }
+  setValues(query, [
+    ['sort', unlessDefault(search.sort, ResumeSortEnum.UPLOADED_AT)],
+    ['order', unlessDefault(search.order, SortOrderEnum.DESC)]
+  ]);
 
   return query;
 }

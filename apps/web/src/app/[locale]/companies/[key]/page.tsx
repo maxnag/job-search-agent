@@ -13,6 +13,7 @@ import { CompanyHeader } from '@/components/companies/company-header';
 import { TableSkeleton } from '@/components/table-skeleton';
 import { VacancyList } from '@/components/vacancies/vacancy-list';
 import { MarkViewed } from '@/components/viewed/mark-viewed';
+import { queryRecord } from '@/search/query-record.helper';
 import { companiesAPI } from '@/server/api/companies.a-p-i';
 import { uiStateAPI } from '@/server/api/ui-state.a-p-i';
 import { vacanciesAPI } from '@/server/api/vacancies.a-p-i';
@@ -128,7 +129,7 @@ export default async function CompanyPage({
 
   const t = await getTranslations('companies.page');
   const { from, ...filters } = query;
-  const back = typeof from === 'string' ? toCompanyQuery(parseCompanySearch(new URLSearchParams(from))).toString() : '';
+  const back = typeof from === 'string' ? toCompanyQuery(parseCompanySearch(queryRecord(from))).toString() : '';
 
   return (
     <Stack gap="md">

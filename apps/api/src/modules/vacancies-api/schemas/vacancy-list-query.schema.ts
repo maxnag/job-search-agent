@@ -1,10 +1,10 @@
 import { z } from 'zod';
 
 import {
-  DEFAULT_VACANCY_PAGE_SIZE,
+  DEFAULT_LIST_PAGE_SIZE,
+  LIST_PAGE_SIZES,
   SeniorityLevelEnum,
   SortOrderEnum,
-  VACANCY_PAGE_SIZES,
   VacancyLastActionEnum,
   VacancyMatchVerdictEnum,
   VacancySortEnum,
@@ -39,8 +39,8 @@ export const vacancyListQuerySchema = z
     page_size: z.coerce
       .number()
       .int()
-      .refine(size => VACANCY_PAGE_SIZES.includes(size))
-      .default(DEFAULT_VACANCY_PAGE_SIZE)
+      .refine(size => LIST_PAGE_SIZES.includes(size))
+      .default(DEFAULT_LIST_PAGE_SIZE)
   })
   .transform(({ source_id, work_mode, company_key, last_action, since_days, page_size, ...query }) => ({
     ...query,

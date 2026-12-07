@@ -5,7 +5,7 @@ import { z } from 'zod';
 
 import { ViewedKindEnum } from '@job-agent/shared';
 
-import { APIClientError } from '@/server/a-p-i-client.error';
+import { onAPIError } from '@/server/api-fallback.helper';
 import { viewedAPI } from '@/server/api/viewed.a-p-i';
 
 /**
@@ -31,16 +31,12 @@ export async function markViewedAction(kind: ViewedKindEnum, key: string): Promi
     return;
   }
 
-  try {
-    await viewedAPI.mark(record.data);
-    revalidatePath('/[locale]', 'layout');
-  } catch (error) {
-    if (error instanceof APIClientError) {
-      console.warn({ message: 'Record not marked as opened', code: error.code, kind: record.data.kind });
-
-      return;
+  await onAPIError(
+    { message: 'Record not marked as opened', kind: record.data.kind },
+    () => undefined,
+    async () => {
+      await viewedAPI.mark(record.data);
+      revalidatePath('/[locale]', 'layout');
     }
-
-    throw error;
-  }
+  );
 }

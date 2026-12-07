@@ -8,6 +8,8 @@ import {
   SortOrderEnum
 } from '@job-agent/shared';
 
+import { queryRecord } from '@/search/query-record.helper';
+
 import { parseApplicationSearch, toApplicationAPIQuery, toApplicationQuery } from './application-search.helper';
 
 const DEFAULTS = parseApplicationSearch({});
@@ -50,8 +52,8 @@ describe('parseApplicationSearch', () => {
     });
   });
 
-  it('reads URLSearchParams like a query object, one value of a list as a list', () => {
-    expect(parseApplicationSearch(new URLSearchParams('status=offer&country=UA&q=north&since_days=30&page=2'))).toMatchObject({
+  it('reads a query of the address, one value of a list as a list', () => {
+    expect(parseApplicationSearch(queryRecord('status=offer&country=UA&q=north&since_days=30&page=2'))).toMatchObject({
       status: [ApplicationStatusEnum.OFFER],
       country: ['UA'],
       channel: [],
@@ -105,7 +107,7 @@ describe('toApplicationQuery', () => {
   it('reads back what it wrote', () => {
     const search = { ...DEFAULTS, status: [], channel: [ApplicationChannelEnum.FORM], country: ['UA'], sinceDays: 7 };
 
-    expect(parseApplicationSearch(toApplicationQuery(search))).toEqual(search);
+    expect(parseApplicationSearch(queryRecord(toApplicationQuery(search)))).toEqual(search);
   });
 });
 

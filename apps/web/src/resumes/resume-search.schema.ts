@@ -1,14 +1,16 @@
 import { z } from 'zod';
 
-import { ResumeSortEnum, SortOrderEnum } from '@job-agent/shared';
+import { ResumeSortEnum } from '@job-agent/shared';
+
+import { enumOr, sortOrder } from '@/search/search-fields.schema';
 
 /**
  * Order of the resume versions as the address carries it: the latest uploaded first; a wrong value falls back to its
  * default
  */
 export const resumeSearchSchema = z.object({
-  sort: z.enum(ResumeSortEnum).default(ResumeSortEnum.UPLOADED_AT).catch(ResumeSortEnum.UPLOADED_AT),
-  order: z.enum(SortOrderEnum).default(SortOrderEnum.DESC).catch(SortOrderEnum.DESC)
+  sort: enumOr(ResumeSortEnum, ResumeSortEnum.UPLOADED_AT),
+  order: sortOrder()
 });
 
 /**

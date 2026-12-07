@@ -9,6 +9,7 @@ import { ViewedKindEnum } from '@job-agent/shared';
 import { ButtonLink } from '@/components/button-link';
 import { VacancyCard } from '@/components/vacancies/vacancy-card';
 import { MarkViewed } from '@/components/viewed/mark-viewed';
+import { queryRecord } from '@/search/query-record.helper';
 import { vacanciesAPI } from '@/server/api/vacancies.a-p-i';
 import { parseVacancySearch, toVacancyQuery } from '@/vacancies/vacancy-search.helper';
 import { VACANCY_SEARCH_COMPANY, VACANCY_SEARCH_DEFAULTS } from '@/vacancies/vacancy-search.schema';
@@ -76,9 +77,7 @@ export default async function VacancyPage({
   const company = typeof query.company === 'string' && query.company ? query.company : undefined;
   const defaults = company === undefined ? VACANCY_SEARCH_DEFAULTS : VACANCY_SEARCH_COMPANY;
   const from =
-    typeof query.from === 'string'
-      ? toVacancyQuery(parseVacancySearch(new URLSearchParams(query.from), defaults), defaults).toString()
-      : '';
+    typeof query.from === 'string' ? toVacancyQuery(parseVacancySearch(queryRecord(query.from), defaults), defaults).toString() : '';
   const list = company === undefined ? '/vacancies' : `/companies/${encodeURIComponent(company)}`;
 
   return (

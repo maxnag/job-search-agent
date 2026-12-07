@@ -1,6 +1,8 @@
 import { SortOrderEnum, SourceCandidateSortEnum, SourceCandidateStatusEnum } from '@job-agent/shared';
 
 import { DEFAULT_COUNTRIES } from '@/search/default-countries.constants';
+import { appendAll, setValues, unlessDefault } from '@/search/query-writer.helper';
+import type { SearchParamsType } from '@/search/search-params.type';
 
 import { DEFAULT_SOURCE_ORDER } from './source-order.constants';
 import { type SourceSearchType, sourceSearchSchema } from './source-search.schema';
@@ -9,11 +11,11 @@ import { SourceTabEnum } from './source-tab.enum';
 /**
  * Read the tab and the filters of the section from the query of the address
  *
- * @param {Record<string, string | string[] | undefined>} query
+ * @param {SearchParamsType} query
  *
  * @returns {SourceSearchType}
  */
-export function parseSourceSearch(query: Record<string, string | string[] | undefined>): SourceSearchType {
+export function parseSourceSearch(query: SearchParamsType): SourceSearchType {
   return sourceSearchSchema.parse(query);
 }
 
@@ -27,23 +29,18 @@ export function parseSourceSearch(query: Record<string, string | string[] | unde
  */
 export function toSourceQuery(search: SourceSearchType): URLSearchParams {
   const query = new URLSearchParams();
-  const values: [string, string | boolean | undefined][] = [
-    ['tab', search.tab === SourceTabEnum.SOURCES ? undefined : search.tab],
+
+  setValues(query, [
+    ['tab', unlessDefault(search.tab, SourceTabEnum.SOURCES)],
     ['status', search.status],
     ['fetch_mode', search.fetchMode],
     ['active', search.active === true ? undefined : (search.active ?? '')],
     ['candidate_status', search.candidateStatus === SourceCandidateStatusEnum.PROPOSED ? undefined : (search.candidateStatus ?? '')],
-    ['sort', search.sort === DEFAULT_SOURCE_ORDER.sort ? undefined : search.sort],
-    ['order', search.order === DEFAULT_SOURCE_ORDER.order ? undefined : search.order],
-    ['candidate_sort', search.candidateSort === SourceCandidateSortEnum.CHECKED_AT ? undefined : search.candidateSort],
-    ['candidate_order', search.candidateOrder === SortOrderEnum.DESC ? undefined : search.candidateOrder]
-  ];
-
-  for (const [key, value] of values) {
-    if (value !== undefined) {
-      query.set(key, String(value));
-    }
-  }
+    ['sort', unlessDefault(search.sort, DEFAULT_SOURCE_ORDER.sort)],
+    ['order', unlessDefault(search.order, DEFAULT_SOURCE_ORDER.order)],
+    ['candidate_sort', unlessDefault(search.candidateSort, SourceCandidateSortEnum.CHECKED_AT)],
+    ['candidate_order', unlessDefault(search.candidateOrder, SortOrderEnum.DESC)]
+  ]);
 
   return query;
 }
@@ -59,21 +56,14 @@ export function toSourceQuery(search: SourceSearchType): URLSearchParams {
 export function toSourceAPIQuery(search: SourceSearchType): URLSearchParams {
   const query = new URLSearchParams();
 
-  for (const country of DEFAULT_COUNTRIES) {
-    query.append('country', country);
-  }
-
-  for (const [key, value] of [
+  appendAll(query, 'country', DEFAULT_COUNTRIES);
+  setValues(query, [
     ['status', search.status],
     ['fetch_mode', search.fetchMode],
     ['active', search.active],
     ['sort', search.sort],
     ['order', search.order]
-  ] as const) {
-    if (value !== undefined) {
-      query.set(key, String(value));
-    }
-  }
+  ]);
 
   return query;
 }
@@ -88,9 +78,7 @@ export function toSourceAPIQuery(search: SourceSearchType): URLSearchParams {
 export function toCandidateAPIQuery(search: SourceSearchType): URLSearchParams {
   const query = new URLSearchParams({ sort: search.candidateSort, order: search.candidateOrder });
 
-  if (search.candidateStatus !== undefined) {
-    query.set('status', search.candidateStatus);
-  }
+  setValues(query, [['status', search.candidateStatus]]);
 
   return query;
 }

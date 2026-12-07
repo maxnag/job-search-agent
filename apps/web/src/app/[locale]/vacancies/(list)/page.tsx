@@ -1,9 +1,10 @@
-import { Stack, Text, Title } from '@mantine/core';
+import { Stack } from '@mantine/core';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 
 import { UIStatePageEnum } from '@job-agent/shared';
 
+import { ListHeader } from '@/components/list-header';
 import { VacancyList } from '@/components/vacancies/vacancy-list';
 import { vacanciesAPI } from '@/server/api/vacancies.a-p-i';
 import { isPhone } from '@/server/device';
@@ -44,12 +45,7 @@ export default async function VacanciesPage({ searchParams }: Readonly<PageProps
   return (
     <Stack gap="md">
       <RememberedAddress query={remembered} />
-      <Stack gap={2}>
-        <Title order={2}>{t('title')}</Title>
-        <Text c="dimmed" size="sm">
-          {t('total', { total: list.total })}
-        </Text>
-      </Stack>
+      <ListHeader title={t('title')} subtitle={t('total', { total: list.total })} />
       <VacancyList list={list} options={options} search={search} phone={phone} filtersOpened={filtersOpened(state, phone)} />
     </Stack>
   );

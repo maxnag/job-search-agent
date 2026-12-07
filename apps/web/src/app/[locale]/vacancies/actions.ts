@@ -5,8 +5,9 @@ import { z } from 'zod';
 
 import { ApplicationChannelEnum, VacancyActionKindEnum } from '@job-agent/shared';
 
-import { APIClientError } from '@/server/a-p-i-client.error';
+import type { APIClientError } from '@/server/a-p-i-client.error';
 import { APIErrorCodeEnum } from '@/server/a-p-i-error-code.enum';
+import { errorByAPICode, onAPIError } from '@/server/api-fallback.helper';
 import { vacanciesAPI } from '@/server/api/vacancies.a-p-i';
 import { ApplyFormErrorEnum } from '@/vacancies/apply-form-error.enum';
 import type { IApplyFormState } from '@/vacancies/apply-form-state.interface';
@@ -72,23 +73,20 @@ export async function recordAction(previous: IVacancyActionState, form: FormData
     return { kind: previous.kind, failed: true };
   }
 
-  try {
-    const { vacancyId, kind, channel, profileId } = press.data;
-    const answer = await vacanciesAPI.recordAction(vacancyId, { kind, channel, profileId });
+  const { vacancyId, kind, channel, profileId } = press.data;
 
-    revalidatePath('/[locale]/vacancies', 'layout');
-    revalidatePath('/[locale]/applications', 'layout');
+  return onAPIError<IVacancyActionState>(
+    { message: 'Vacancy action not saved', vacancyId },
+    () => ({ kind: previous.kind, failed: true }),
+    async () => {
+      const answer = await vacanciesAPI.recordAction(vacancyId, { kind, channel, profileId });
 
-    return { kind: answer.kind, failed: false };
-  } catch (error) {
-    if (error instanceof APIClientError) {
-      console.warn({ message: 'Vacancy action not saved', code: error.code, vacancyId: press.data.vacancyId });
+      revalidatePath('/[locale]/vacancies', 'layout');
+      revalidatePath('/[locale]/applications', 'layout');
 
-      return { kind: previous.kind, failed: true };
+      return { kind: answer.kind, failed: false };
     }
-
-    throw error;
-  }
+  );
 }
 
 /**
@@ -110,19 +108,13 @@ export async function fillApplyFormAction(_previous: IApplyFormState, form: Form
     return { answer: null, error: ApplyFormErrorEnum.FAILED };
   }
 
-  try {
-    const { vacancyId, profileId } = request.data;
+  const { vacancyId, profileId } = request.data;
 
-    return { answer: await vacanciesAPI.fillApplyForm(vacancyId, profileId), error: null };
-  } catch (error) {
-    if (error instanceof APIClientError) {
-      console.warn({ message: 'Apply form not filled', code: error.code, apiCode: error.apiCode, vacancyId: request.data.vacancyId });
-
-      return { answer: null, error: applyFormError(error) };
-    }
-
-    throw error;
-  }
+  return onAPIError<IApplyFormState>(
+    { message: 'Apply form not filled', vacancyId },
+    error => ({ answer: null, error: applyFormError(error) }),
+    async () => ({ answer: await vacanciesAPI.fillApplyForm(vacancyId, profileId), error: null })
+  );
 }
 
 /**
@@ -138,5 +130,5 @@ function applyFormError(error: APIClientError): ApplyFormErrorEnum {
     return ApplyFormErrorEnum.NO_RESUME;
   }
 
-  return (error.apiCode === undefined ? undefined : APPLY_FORM_ERRORS[error.apiCode]) ?? ApplyFormErrorEnum.FAILED;
+  return errorByAPICode(APPLY_FORM_ERRORS, error, ApplyFormErrorEnum.FAILED);
 }

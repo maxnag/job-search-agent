@@ -8,7 +8,7 @@ import { ApplicationChannelEnum } from '@job-agent/shared';
 import { ApplicationEventErrorEnum } from '@/applications/application-event-error.enum';
 import { localToday, validateApplicationEventForm } from '@/applications/application-event-form.validator';
 import type { IApplicationEventState } from '@/applications/application-event-state.interface';
-import { APIClientError } from '@/server/a-p-i-client.error';
+import { onAPIError } from '@/server/api-fallback.helper';
 import { applicationsAPI } from '@/server/api/applications.a-p-i';
 
 /**
@@ -49,25 +49,16 @@ export async function addEventAction(previous: IApplicationEventState, form: For
     return { errors: checked.errors, saved: previous.saved };
   }
 
-  try {
-    await applicationsAPI.addEvent(applicationId.data, checked.fields);
-    revalidateApplications();
+  return onAPIError(
+    { message: 'Application status not saved', applicationId: applicationId.data },
+    () => ({ errors: { form: ApplicationEventErrorEnum.FAILED }, saved: previous.saved }),
+    async () => {
+      await applicationsAPI.addEvent(applicationId.data, checked.fields);
+      revalidateApplications();
 
-    return { errors: {}, saved: previous.saved + 1 };
-  } catch (error) {
-    if (error instanceof APIClientError) {
-      console.warn({
-        message: 'Application status not saved',
-        code: error.code,
-        apiCode: error.apiCode,
-        applicationId: applicationId.data
-      });
-
-      return { errors: { form: ApplicationEventErrorEnum.FAILED }, saved: previous.saved };
+      return { errors: {}, saved: previous.saved + 1 };
     }
-
-    throw error;
-  }
+  );
 }
 
 /**
@@ -88,18 +79,14 @@ export async function setChannelAction(_previous: boolean, form: FormData): Prom
     return true;
   }
 
-  try {
-    await applicationsAPI.setChannel(applicationId.data, channel.data);
-    revalidateApplications();
+  return onAPIError(
+    { message: 'Application channel not saved', applicationId: applicationId.data },
+    () => true,
+    async () => {
+      await applicationsAPI.setChannel(applicationId.data, channel.data);
+      revalidateApplications();
 
-    return false;
-  } catch (error) {
-    if (error instanceof APIClientError) {
-      console.warn({ message: 'Application channel not saved', code: error.code, applicationId: applicationId.data });
-
-      return true;
+      return false;
     }
-
-    throw error;
-  }
+  );
 }

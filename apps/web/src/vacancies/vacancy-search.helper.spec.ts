@@ -10,6 +10,8 @@ import {
   WorkModeEnum
 } from '@job-agent/shared';
 
+import { queryRecord } from '@/search/query-record.helper';
+
 import { parseVacancySearch, sourceVacanciesHref, toVacancyAPIQuery, toVacancyQuery } from './vacancy-search.helper';
 import { VACANCY_SEARCH_COMPANY, VACANCY_SEARCH_DEFAULTS, VACANCY_SEARCH_NONE, VACANCY_SEARCH_NOT_FIT } from './vacancy-search.schema';
 
@@ -67,8 +69,8 @@ describe('parseVacancySearch', () => {
     });
   });
 
-  it('reads the filters of a record and of URLSearchParams alike, a country in upper case', () => {
-    const query = new URLSearchParams('stage=closed&country=ua&country=il&level=junior&q=%20react%20&page=3');
+  it('reads the filters of a query of the address, a country in upper case', () => {
+    const query = queryRecord('stage=closed&country=ua&country=il&level=junior&q=%20react%20&page=3');
 
     expect(parseVacancySearch(query)).toMatchObject({
       stage: [VacancyStageEnum.CLOSED],
@@ -110,7 +112,7 @@ describe('toVacancyQuery', () => {
     const query = toVacancyQuery({ ...DEFAULTS, country: [], sinceDays: undefined });
 
     expect(query.toString()).toBe('country=&since_days=');
-    expect(parseVacancySearch(query)).toMatchObject({ country: [], sinceDays: undefined });
+    expect(parseVacancySearch(queryRecord(query))).toMatchObject({ country: [], sinceDays: undefined });
   });
 
   it('writes the default list in another order as the default', () => {
@@ -135,7 +137,7 @@ describe('toVacancyQuery', () => {
     expect(query.toString()).toBe(
       'stage=closed&source_id=3&city=Tel+Aviv&work_mode=remote&company=Northwind&sort=title&order=asc&page=2&page_size=50'
     );
-    expect(parseVacancySearch(query)).toEqual(search);
+    expect(parseVacancySearch(queryRecord(query))).toEqual(search);
   });
 });
 
@@ -212,7 +214,7 @@ describe('the defaults of a list', () => {
 describe('sourceVacanciesHref', () => {
   it('opens the vacancies of a source in the default countries, every other default cleared', () => {
     const href = sourceVacanciesHref(7);
-    const search = parseVacancySearch(new URLSearchParams(href.split('?')[1]));
+    const search = parseVacancySearch(queryRecord(href.split('?')[1] ?? ''));
 
     expect(href.startsWith('/vacancies?')).toBe(true);
     expect(href).toContain('source_id=7');

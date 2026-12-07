@@ -1,13 +1,15 @@
 'use client';
 
 import { Badge, Group, Text } from '@mantine/core';
-import { DataTable, type DataTableSortStatus } from 'mantine-datatable';
+import { DataTable } from 'mantine-datatable';
 import { useFormatter, useTranslations } from 'next-intl';
 
-import { CompanySortEnum, SortOrderEnum, VACANCY_PAGE_SIZES } from '@job-agent/shared';
+import { CompanySortEnum } from '@job-agent/shared';
 
 import { toCompanyQuery } from '@/companies/company-search.helper';
 import type { CompanySearchType } from '@/companies/company-search.schema';
+import { listTableProps } from '@/components/list-table.helper';
+import { backQuery } from '@/search/back-query.helper';
 import type { CompanyListType } from '@/server/schemas/company-list.schema';
 
 import { VERDICT_COLORS } from '../vacancies/verdict-badges';
@@ -70,41 +72,14 @@ export function CompanyTable({ list, search, fetching, onChange }: Readonly<ICom
   const t = useTranslations('companies.table');
   const tEnums = useTranslations('enums');
   const format = useFormatter();
-  const from = toCompanyQuery(search).toString();
-  const back = from ? `?from=${encodeURIComponent(from)}` : '';
-  const sortStatus: DataTableSortStatus<CompanyRowType> = {
-    columnAccessor: search.sort,
-    direction: search.order === SortOrderEnum.ASC ? 'asc' : 'desc'
-  };
+  const back = backQuery(toCompanyQuery(search).toString());
 
   return (
     <DataTable<CompanyRowType>
-      withTableBorder
-      borderRadius="sm"
-      striped
-      highlightOnHover
-      minHeight={180}
+      {...listTableProps<CompanyRowType, typeof search>({ list, search, sortable: SORTABLE, onChange, t })}
       idAccessor="companyKey"
       records={[...list.companies]}
       fetching={fetching}
-      noRecordsText={t('empty')}
-      totalRecords={list.total}
-      recordsPerPage={list.pageSize}
-      page={list.page}
-      onPageChange={page => onChange({ page })}
-      recordsPerPageOptions={[...VACANCY_PAGE_SIZES]}
-      onRecordsPerPageChange={pageSize => onChange({ pageSize })}
-      recordsPerPageLabel={t('perPage')}
-      paginationText={({ from: first, to, totalRecords }) => t('pagination', { from: first, to, total: totalRecords })}
-      sortStatus={sortStatus}
-      onSortStatusChange={status => {
-        if (SORTABLE.has(String(status.columnAccessor))) {
-          onChange({
-            sort: status.columnAccessor as CompanySortEnum,
-            order: status.direction === 'asc' ? SortOrderEnum.ASC : SortOrderEnum.DESC
-          });
-        }
-      }}
       columns={[
         {
           accessor: CompanySortEnum.NAME,

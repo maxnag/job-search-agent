@@ -3,13 +3,14 @@
 import { MultiSelect, Select, SimpleGrid, Stack } from '@mantine/core';
 import { useTranslations } from 'next-intl';
 
-import { APPLICATION_NO_CHANNEL, type ApplicationChannelEnum, ApplicationStatusEnum } from '@job-agent/shared';
+import { APPLICATION_NO_CHANNEL, type ApplicationChannelEnum, ApplicationStatusEnum, UIStatePageEnum } from '@job-agent/shared';
 
+import { toApplicationQuery } from '@/applications/application-search.helper';
 import { APPLICATION_CHANNEL_FILTERS, APPLICATION_PERIODS, type ApplicationSearchType } from '@/applications/application-search.schema';
-import { useApplicationSearch } from '@/applications/use-application-search';
 import { DebouncedText } from '@/components/debounced-text';
 import { FilterPanel } from '@/components/filter-panel';
 import { DEFAULT_COUNTRIES } from '@/search/default-countries.constants';
+import { useListSearch } from '@/search/use-list-search';
 import type { ApplicationListType } from '@/server/schemas/application-list.schema';
 
 import { ApplicationTable } from './application-table';
@@ -80,7 +81,7 @@ interface IApplicationListProps {
 export function ApplicationList({ list, search, countries, phone, filtersOpened }: Readonly<IApplicationListProps>): React.JSX.Element {
   const t = useTranslations('applications.filters');
   const tEnums = useTranslations('enums');
-  const { isPending, update } = useApplicationSearch(search);
+  const { isPending, update } = useListSearch(search, toApplicationQuery, UIStatePageEnum.APPLICATIONS);
   const size = phone ? 'xs' : 'sm';
 
   return (

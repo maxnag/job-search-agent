@@ -6,11 +6,11 @@ import { useFormatter, useTranslations } from 'next-intl';
 import { useState } from 'react';
 
 import {
-  DEFAULT_VACANCY_PAGE_SIZE,
+  DEFAULT_LIST_PAGE_SIZE,
+  LIST_PAGE_SIZES,
   SortOrderEnum,
   SourceCandidateSortEnum,
   SourceCandidateStatusEnum,
-  VACANCY_PAGE_SIZES,
   ViewedKindEnum
 } from '@job-agent/shared';
 
@@ -94,7 +94,7 @@ export function CandidateTable({ candidates, fetching, search, onChange }: Reado
   const tEnums = useTranslations('enums');
   const format = useFormatter();
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(DEFAULT_VACANCY_PAGE_SIZE);
+  const [pageSize, setPageSize] = useState(DEFAULT_LIST_PAGE_SIZE);
   const sortStatus: DataTableSortStatus<CandidateRowType> = {
     columnAccessor: search.candidateSort,
     direction: search.candidateOrder === SortOrderEnum.ASC ? 'asc' : 'desc'
@@ -126,7 +126,7 @@ export function CandidateTable({ candidates, fetching, search, onChange }: Reado
       recordsPerPage={pageSize}
       page={page}
       onPageChange={setPage}
-      recordsPerPageOptions={[...VACANCY_PAGE_SIZES]}
+      recordsPerPageOptions={[...LIST_PAGE_SIZES]}
       onRecordsPerPageChange={size => {
         setPageSize(size);
         setPage(1);

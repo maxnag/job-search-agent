@@ -82,6 +82,11 @@ installed version live in `node_modules/next/dist/docs` — read them before wri
 - [ ] A list of the menu changes its address only through `useListAddress(<UIStatePageEnum>)` — it remembers the query
       before the address changes; its page reads `listUIState()` and renders `RememberedAddress`. The choices the web
       remembers for every device live in Redis through `/api/ui-state`, never in a cookie or the browser storage
+- [ ] A paged list is built from the shared pieces of `src/search/`, never its own copy: `useListSearch` changes its
+      address, `parse*Search` reads a query record (`queryRecord` turns a text query into one), `to*Query` writes
+      through `appendList` / `appendAll` / `setValues` / `unlessDefault`, its schema takes the fields of
+      `search-fields.schema.ts`, the link into a card carries `backQuery`. Its table spreads `listTableProps` and adds
+      only its records, their id and its columns
 - [ ] A server request from an effect is sent once per value — the strict mode of React runs an effect twice in
       development (`MarkViewed` keeps the record it sent in a ref)
 - [ ] Something new is added from the web through `FormModal`: a button, a window, the form mounted anew on each
@@ -89,6 +94,8 @@ installed version live in `node_modules/next/dist/docs` — read them before wri
 - [ ] A form has `noValidate` and one Zod check (`*.validator.ts`) run in the browser before sending and again in the
       Server Action; an error shows under its field from the dictionary. The form is sent by hand
       (`startTransition` + the action of `useActionState`), never by `action` — React would clear the fields
+- [ ] A Server Action sends its request through `onAPIError` (`src/server/api-fallback.helper.ts`): a failure of the API
+      is a warning and the answer the form shows; a refusal code becomes the error of the form through `errorByAPICode`
 - [ ] One press, one request: a button that calls a Server Action or the API is `disabled` (or Mantine `loading`,
       which disables too) while its request runs; in a group every button of the group is disabled
 - [ ] The column of actions of a table is the second one, right after ID, `noWrap`, titled *Actions*

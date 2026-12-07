@@ -1,10 +1,7 @@
 import { z } from 'zod';
 
 import {
-  DEFAULT_VACANCY_PAGE_SIZE,
   SeniorityLevelEnum,
-  SortOrderEnum,
-  VACANCY_PAGE_SIZES,
   VacancyLastActionEnum,
   VacancyMatchVerdictEnum,
   VacancySortEnum,
@@ -13,6 +10,7 @@ import {
 } from '@job-agent/shared';
 
 import { DEFAULT_COUNTRIES } from '@/search/default-countries.constants';
+import { countryCode, enumOr, listOf, pageNumber, pageSize, searchText, sortOrder } from '@/search/search-fields.schema';
 
 import type { IVacancySearchDefaults } from './vacancy-search-defaults.interface';
 
@@ -64,52 +62,6 @@ export const VACANCY_SEARCH_NONE: IVacancySearchDefaults = {
 export const VACANCY_SEARCH_COMPANY: IVacancySearchDefaults = { ...VACANCY_SEARCH_NONE, country: DEFAULT_COUNTRIES };
 
 /**
- * A text of the query: trimmed, an empty one is no filter
- */
-const text = z
-  .string()
-  .trim()
-  .transform(value => value || undefined)
-  .optional()
-  .catch(undefined);
-
-/**
- * A list of the query: missing — the default; present — its valid values, so an empty value means any. Unknown values
- * are dropped, never an error
- *
- * @param {z.ZodType<TItem>} item
- * @param {readonly TItem[]} defaults
- *
- * @template TItem
- *
- * @returns {z.ZodType<TItem[]>}
- */
-function list<TItem>(item: z.ZodType<TItem>, defaults: readonly TItem[]) {
-  return z
-    .union([z.string(), z.array(z.string())])
-    .optional()
-    .transform(value =>
-      value === undefined
-        ? [...defaults]
-        : [value].flat().flatMap(entry => {
-            const parsed = item.safeParse(entry);
-
-            return parsed.success ? [parsed.data] : [];
-          })
-    )
-    .catch([...defaults]);
-}
-
-/**
- * A country code of the query, upper case
- */
-const countryCode = z
-  .string()
-  .trim()
-  .length(2)
-  .transform(value => value.toUpperCase());
-
-/**
  * Filters, order and page of a list of vacancies as the address of the page carries them, with the defaults of that
  * list. A wrong value falls back to its default — a hand-edited link never breaks the page
  *
@@ -120,14 +72,14 @@ const countryCode = z
 export function createVacancySearchSchema(defaults: IVacancySearchDefaults) {
   return z
     .object({
-      stage: list(z.enum(VacancyStageEnum), defaults.stage),
-      verdict: list(z.enum(VacancyMatchVerdictEnum), defaults.verdict),
-      country: list(countryCode, defaults.country),
-      level: list(z.enum(SeniorityLevelEnum), defaults.level),
+      stage: listOf(z.enum(VacancyStageEnum), defaults.stage),
+      verdict: listOf(z.enum(VacancyMatchVerdictEnum), defaults.verdict),
+      country: listOf(countryCode(), defaults.country),
+      level: listOf(z.enum(SeniorityLevelEnum), defaults.level),
       source_id: z.coerce.number().int().positive().optional().catch(undefined),
-      city: text,
+      city: searchText(),
       work_mode: z.enum(WorkModeEnum).optional().catch(undefined),
-      last_action: list(z.enum(VacancyLastActionEnum), defaults.lastAction),
+      last_action: listOf(z.enum(VacancyLastActionEnum), defaults.lastAction),
       since_days: z
         .string()
         .optional()
@@ -141,22 +93,17 @@ export function createVacancySearchSchema(defaults: IVacancySearchDefaults) {
           return VACANCY_PERIODS.includes(days) ? days : undefined;
         })
         .catch(defaults.sinceDays),
-      q: text,
-      company: text,
+      q: searchText(),
+      company: searchText(),
       viewed: z
         .enum(['true', 'false'])
         .optional()
         .transform(value => (value === undefined ? defaults.viewed : value === 'true'))
         .catch(defaults.viewed),
-      sort: z.enum(VacancySortEnum).default(VacancySortEnum.FIRST_SEEN_AT).catch(VacancySortEnum.FIRST_SEEN_AT),
-      order: z.enum(SortOrderEnum).default(SortOrderEnum.DESC).catch(SortOrderEnum.DESC),
-      page: z.coerce.number().int().positive().default(1).catch(1),
-      page_size: z.coerce
-        .number()
-        .int()
-        .refine(size => VACANCY_PAGE_SIZES.includes(size))
-        .default(DEFAULT_VACANCY_PAGE_SIZE)
-        .catch(DEFAULT_VACANCY_PAGE_SIZE)
+      sort: enumOr(VacancySortEnum, VacancySortEnum.FIRST_SEEN_AT),
+      order: sortOrder(),
+      page: pageNumber(),
+      page_size: pageSize()
     })
     .transform(({ source_id, work_mode, last_action, since_days, page_size, ...search }) => ({
       ...search,

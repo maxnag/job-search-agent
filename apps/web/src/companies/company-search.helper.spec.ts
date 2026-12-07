@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import { CompanySortEnum, SortOrderEnum } from '@job-agent/shared';
 
+import { queryRecord } from '@/search/query-record.helper';
+
 import { parseCompanySearch, toCompanyAPIQuery, toCompanyQuery } from './company-search.helper';
 
 describe('parseCompanySearch', () => {
@@ -17,7 +19,7 @@ describe('parseCompanySearch', () => {
   });
 
   it('reads every company and every country from an address that clears them', () => {
-    expect(parseCompanySearch(new URLSearchParams('country=&matched=false&closed=true'))).toMatchObject({
+    expect(parseCompanySearch(queryRecord('country=&matched=false&closed=true'))).toMatchObject({
       country: [],
       matched: false,
       closed: true
@@ -25,7 +27,7 @@ describe('parseCompanySearch', () => {
   });
 
   it('reads repeated countries, upper-cased, and drops what is not a code', () => {
-    expect(parseCompanySearch(new URLSearchParams('country=gb&country=Israel&country=us')).country).toEqual(['GB', 'US']);
+    expect(parseCompanySearch(queryRecord('country=gb&country=Israel&country=us')).country).toEqual(['GB', 'US']);
   });
 
   it('falls back to the defaults on a wrong value, never failing', () => {
@@ -55,7 +57,7 @@ describe('toCompanyQuery', () => {
   it('reads back what it writes', () => {
     const search = { ...parseCompanySearch({}), country: ['GB'], closed: true as const, order: SortOrderEnum.ASC };
 
-    expect(parseCompanySearch(toCompanyQuery(search))).toEqual(search);
+    expect(parseCompanySearch(queryRecord(toCompanyQuery(search)))).toEqual(search);
   });
 });
 
