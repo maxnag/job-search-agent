@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.26.2](https://github.com/maxnag/job-search-agent/compare/v0.26.1...v0.26.2) (2026-12-07)
+
+
+### Bug Fixes
+
+* **notify:** show what the owner already did in every vacancy message ([#106](https://github.com/maxnag/job-search-agent/issues/106)) ([28000c8](https://github.com/maxnag/job-search-agent/commit/28000c8eb225268dc583b0d430d859ae333420fd))
+
 ## [0.26.1](https://github.com/maxnag/job-search-agent/compare/v0.26.0...v0.26.1) (2026-12-07)
 
 
