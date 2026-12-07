@@ -113,7 +113,7 @@ describe('NotificationService (unit)', () => {
 
       const [html, keyboard] = telegram.send.mock.calls[0] ?? [];
 
-      expect(html).toContain('<b>Backend Developer</b>');
+      expect(html).toContain('<b>7 Backend Developer</b>');
       expect(keyboard?.inline_keyboard.flat()).toHaveLength(3);
       expect(notifications.markNotified).toHaveBeenCalledWith(31);
     });
@@ -211,7 +211,7 @@ describe('NotificationService (unit)', () => {
         })
       ).resolves.toBe(true);
       expect(notifications.findVacancyNotice).toHaveBeenCalledWith(7);
-      expect(telegram.send).toHaveBeenCalledWith(expect.stringMatching(/^📨 Application received\n<b>Backend Developer<\/b>/));
+      expect(telegram.send).toHaveBeenCalledWith(expect.stringMatching(/^📨 Application received\n<b>7 Backend Developer<\/b>/));
       expect(telegram.send.mock.calls[0]).toHaveLength(1);
     });
 
@@ -267,7 +267,7 @@ describe('NotificationService (unit)', () => {
 
       expect(notifications.findUnreadCard).toHaveBeenCalledWith(7);
       expect(html).toContain('No description');
-      expect(html).toContain('<b>Backend Developer</b>');
+      expect(html).toContain('<b>7 Backend Developer</b>');
       expect(keyboard?.inline_keyboard.flat()).toHaveLength(3);
       expect(notifications.createMessage).toHaveBeenCalledWith(7, 555);
       expect(notifications.markNotified).not.toHaveBeenCalled();

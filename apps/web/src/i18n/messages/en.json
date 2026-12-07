@@ -166,7 +166,7 @@
   },
   "vacancies": {
     "filters": {
-      "search": "Title or company",
+      "search": "ID, title or company",
       "searchPlaceholder": "Search…",
       "stage": "Stage",
       "verdict": "Verdict",
@@ -177,8 +177,6 @@
       "source": "Source",
       "lastAction": "My choice",
       "period": "Found",
-      "reason": "Reason",
-      "reasonPlaceholder": "Hebrew, years…",
       "closed": "Show closed",
       "viewed": "Show viewed",
       "reset": "Default filters",

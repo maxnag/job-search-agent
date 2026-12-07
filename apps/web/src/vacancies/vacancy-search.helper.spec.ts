@@ -193,6 +193,14 @@ describe('the defaults of a list', () => {
     expect(toVacancyQuery(parseVacancySearch({}, VACANCY_SEARCH_NOT_FIT)).toString()).toBe('stage=&verdict=');
   });
 
+  it('drops a reason left in an old address, from the address and from the API', () => {
+    const search = parseVacancySearch({ reason: 'hebrew', q: '1234' });
+
+    expect(toVacancyQuery(search).toString()).toBe('q=1234');
+    expect(toVacancyAPIQuery(search).has('reason')).toBe(false);
+    expect(toVacancyAPIQuery(search).get('q')).toBe('1234');
+  });
+
   it('sends the key of a company page to the API', () => {
     expect(toVacancyAPIQuery(parseVacancySearch({}, VACANCY_SEARCH_NONE), 'acme').get('company_key')).toBe('acme');
     expect(toVacancyAPIQuery(DEFAULTS).has('company_key')).toBe(false);

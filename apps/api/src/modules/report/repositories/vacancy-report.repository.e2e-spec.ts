@@ -382,6 +382,22 @@ describe('VacancyReportRepository (e2e)', () => {
       await expect(page({ query: 'platform' })).resolves.toEqual([telAviv.vacancy_id]);
     });
 
+    it('finds a vacancy by its id when the text is digits, and the titles and companies holding them too', async () => {
+      const byId = await insertVacancy(database, sourceId, { vacancy_title: 'Backend Developer', vacancy_dedup_key: 'n|backend' });
+      const byTitle = await insertVacancy(database, sourceId, {
+        vacancy_title: `Office ${byId.vacancy_id} Engineer`,
+        vacancy_dedup_key: 'n|office'
+      });
+
+      await insertVacancy(database, sourceId, { vacancy_title: 'Data Engineer', vacancy_dedup_key: 'n|data' });
+
+      const found = await page({ query: String(byId.vacancy_id) });
+
+      expect(found.toSorted((a, b) => a - b)).toEqual([byId.vacancy_id, byTitle.vacancy_id]);
+      await expect(page({ query: `${byId.vacancy_id}a` })).resolves.toEqual([]);
+      await expect(page({ query: '99999999999' })).resolves.toEqual([]);
+    });
+
     it('selects by the latest choice of the owner, "none" for a position never chosen', async () => {
       const applied = await insertVacancy(database, sourceId);
       const skippedThenInterested = await insertVacancy(database, sourceId);

@@ -189,13 +189,21 @@ describe('VacancyFilters', () => {
     expect(onChange).toHaveBeenCalledWith(change);
   });
 
-  it('applies a reason a moment after the typing stops, and small fields on a phone', async () => {
+  it('applies a search by id, title or company a moment after the typing stops, and small fields on a phone', async () => {
     const onChange = vi.fn();
 
     renderWithProviders(<VacancyFilters search={parseVacancySearch({})} options={OPTIONS} compact ofCompany={false} onChange={onChange} />);
-    await userEvent.type(screen.getByPlaceholderText('Hebrew, years…'), 'hebrew');
+    await userEvent.type(screen.getByLabelText('ID, title or company'), '1234');
 
-    await vi.waitFor(() => expect(onChange).toHaveBeenCalledWith({ reason: 'hebrew' }));
-    expect(screen.getByPlaceholderText('Hebrew, years…').closest('[data-size]')?.getAttribute('data-size')).toBe('xs');
+    await vi.waitFor(() => expect(onChange).toHaveBeenCalledWith({ q: '1234' }));
+    expect(screen.getByLabelText('ID, title or company').closest('[data-size]')?.getAttribute('data-size')).toBe('xs');
+  });
+
+  it('has no filter by reason', () => {
+    renderWithProviders(
+      <VacancyFilters search={parseVacancySearch({})} options={OPTIONS} compact={false} ofCompany={false} onChange={vi.fn()} />
+    );
+
+    expect(screen.queryByLabelText('Reason')).toBeNull();
   });
 });

@@ -31,7 +31,6 @@ function filtersOf(set: IVacancySearchDefaults): Partial<VacancySearchType> {
     city: undefined,
     workMode: undefined,
     q: undefined,
-    reason: undefined,
     company: undefined,
     closed: undefined,
     viewed: set.viewed

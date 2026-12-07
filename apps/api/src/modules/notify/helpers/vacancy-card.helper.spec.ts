@@ -41,7 +41,7 @@ const LINK = '<a href="https://careers.example.com/jobs/7?ref=a&amp;b=c">Open th
 describe('formatMatchCard', () => {
   it('shows the verdict, title, company, place, matched languages and the link', () => {
     expect(formatMatchCard(NOTICE)).toBe(
-      ['✅ Fits', '<b>Senior Backend Developer</b>', 'Northwind', '📍 Haifa, IL · hybrid', '💻 TypeScript', LINK].join('\n')
+      ['✅ Fits', '<b>7 Senior Backend Developer</b>', 'Northwind', '📍 Haifa, IL · hybrid', '💻 TypeScript', LINK].join('\n')
     );
   });
 
@@ -77,7 +77,7 @@ describe('formatMatchCard', () => {
     expect(card).toBe(
       [
         '🟡 Almost',
-        '<b>Senior Backend Developer</b>',
+        '<b>7 Senior Backend Developer</b>',
         'Northwind',
         '⚠ no programming language named',
         '⚠ requires 8+ years',
@@ -96,7 +96,7 @@ describe('formatMatchCard', () => {
       reasons: [{ rule: MatchRuleEnum.LANGUAGES, effect: VacancyMatchVerdictEnum.FIT, message: '', params: { matched: ['<i>C#</i>'] } }]
     });
 
-    expect(card).toContain('<b>&lt;a href=&quot;https://phish.example&quot;&gt;Click&lt;/a&gt;</b>');
+    expect(card).toContain('<b>7 &lt;a href=&quot;https://phish.example&quot;&gt;Click&lt;/a&gt;</b>');
     expect(card).toContain('Tom &amp; &quot;Jerry&quot;');
     expect(card).toContain('📍 &lt;b&gt;, IL · hybrid');
     expect(card).toContain('💻 &lt;i&gt;C#&lt;/i&gt;');
@@ -106,19 +106,25 @@ describe('formatMatchCard', () => {
     const card = formatMatchCard({ ...NOTICE, title: '&'.repeat(1000), company: 'c'.repeat(1000) });
     const [, title, company] = card.split('\n');
 
-    expect(title).toBe(`<b>${'&amp;'.repeat(199)}…</b>`);
+    expect(title).toBe(`<b>7 ${'&amp;'.repeat(199)}…</b>`);
     expect(company).toBe(`${'c'.repeat(119)}…`);
   });
 
+  it('keeps the whole id before a clipped title', () => {
+    const [, title] = formatMatchCard({ ...NOTICE, vacancyId: 2_147_483_647, title: 't'.repeat(1000) }).split('\n');
+
+    expect(title).toBe(`<b>2147483647 ${'t'.repeat(199)}…</b>`);
+  });
+
   it('leaves the header out without a verdict', () => {
-    expect(formatMatchCard({ ...NOTICE, verdict: null }).split('\n')[0]).toBe('<b>Senior Backend Developer</b>');
+    expect(formatMatchCard({ ...NOTICE, verdict: null }).split('\n')[0]).toBe('<b>7 Senior Backend Developer</b>');
   });
 });
 
 describe('formatUnreadCard', () => {
   it('says there is no description, with the vacancy as its listing named it and no marks', () => {
     expect(formatUnreadCard({ ...NOTICE, stage: VacancyStageEnum.LISTED, verdict: null, reasons: [] })).toBe(
-      ['🔍 No description — check it yourself', '<b>Senior Backend Developer</b>', 'Northwind', '📍 Haifa, IL · hybrid', LINK].join('\n')
+      ['🔍 No description — check it yourself', '<b>7 Senior Backend Developer</b>', 'Northwind', '📍 Haifa, IL · hybrid', LINK].join('\n')
     );
   });
 
@@ -130,7 +136,7 @@ describe('formatUnreadCard', () => {
 describe('formatClosedNotice', () => {
   it('says the vacancy is closed', () => {
     expect(formatClosedNotice(NOTICE)).toBe(
-      ['❌ Closed', '<b>Senior Backend Developer</b>', 'Northwind', '📍 Haifa, IL · hybrid', LINK].join('\n')
+      ['❌ Closed', '<b>7 Senior Backend Developer</b>', 'Northwind', '📍 Haifa, IL · hybrid', LINK].join('\n')
     );
   });
 });
@@ -140,7 +146,7 @@ describe('formatChangedNotice', () => {
     expect(formatChangedNotice({ ...NOTICE, verdict: VacancyMatchVerdictEnum.NO_FIT })).toBe(
       [
         '✏️ Changed',
-        '<b>Senior Backend Developer</b>',
+        '<b>7 Senior Backend Developer</b>',
         'Northwind',
         '📍 Haifa, IL · hybrid',
         'Now: ⛔ Does not fit',

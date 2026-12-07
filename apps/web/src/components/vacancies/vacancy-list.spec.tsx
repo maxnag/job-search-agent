@@ -217,7 +217,7 @@ describe('VacancyList', () => {
   it('applies the search a moment after the owner stops typing', async () => {
     renderList();
 
-    await userEvent.type(screen.getByLabelText('Title or company'), 'react');
+    await userEvent.type(screen.getByLabelText('ID, title or company'), 'react');
 
     await waitFor(() => {
       expect(replace).toHaveBeenCalledWith('/vacancies?q=react', { scroll: false });
@@ -244,7 +244,7 @@ describe('VacancyList', () => {
     const toggle = screen.getByRole('button', { name: /^Filters/ });
 
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
-    expect(screen.getByLabelText('Title or company').closest('[data-size]')?.getAttribute('data-size')).toBe('xs');
+    expect(screen.getByLabelText('ID, title or company').closest('[data-size]')?.getAttribute('data-size')).toBe('xs');
 
     await userEvent.click(toggle);
 

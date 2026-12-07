@@ -166,7 +166,7 @@
   },
   "vacancies": {
     "filters": {
-      "search": "Назва або компанія",
+      "search": "ID, назва або компанія",
       "searchPlaceholder": "Пошук…",
       "stage": "Стадія",
       "verdict": "Вердикт",
@@ -177,8 +177,6 @@
       "source": "Джерело",
       "lastAction": "Мій вибір",
       "period": "Знайдено",
-      "reason": "Причина",
-      "reasonPlaceholder": "іврит, роки…",
       "closed": "Показати закриті",
       "viewed": "Показати переглянуті",
       "reset": "Фільтри за замовчуванням",
