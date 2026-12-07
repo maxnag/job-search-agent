@@ -2,8 +2,15 @@ import { Test, type TestingModule } from '@nestjs/testing';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
-import { truncateTables, vacancyActions, vacancyMatches } from '@job-agent/db';
-import { SourceStatusEnum, VacancyActionKindEnum, VacancyMatchVerdictEnum, VacancyStageEnum, WorkModeEnum } from '@job-agent/shared';
+import { applications, truncateTables, vacancyActions, vacancyMatches } from '@job-agent/db';
+import {
+  ApplicationStatusEnum,
+  SourceStatusEnum,
+  VacancyActionKindEnum,
+  VacancyMatchVerdictEnum,
+  VacancyStageEnum,
+  WorkModeEnum
+} from '@job-agent/shared';
 
 import { testDatabaseProvider } from '../../../../test/test-database.provider.js';
 import {
@@ -210,6 +217,37 @@ describe('NotificationRepository (e2e)', () => {
     expect(rows.map(row => [row.vacancy_id, row.vacancy_action_kind, row.vacancy_action_message_id])).toEqual([
       [vacancy.vacancy_id, VacancyActionKindEnum.APPLIED, null]
     ]);
+  });
+
+  it('gives what the owner did about a vacancy: the latest choice and the application', async () => {
+    const vacancy = await insertVacancy(database, sourceId);
+
+    await repository.createAction(vacancy.vacancy_id, VacancyActionKindEnum.INTERESTED);
+    await repository.createAction(vacancy.vacancy_id, VacancyActionKindEnum.APPLIED);
+    await database.db.insert(applications).values({
+      vacancy_id: vacancy.vacancy_id,
+      application_status: ApplicationStatusEnum.INTERVIEW,
+      application_applied_at: new Date('2026-12-03T10:00:00Z'),
+      application_status_at: '2026-12-05'
+    });
+
+    await expect(repository.findPrevious(vacancy.vacancy_id)).resolves.toEqual({
+      choice: 'applied',
+      application: { appliedAt: new Date('2026-12-03T10:00:00Z'), status: 'interview' }
+    });
+  });
+
+  it('gives nothing done about a vacancy never chosen', async () => {
+    const vacancy = await insertVacancy(database, sourceId);
+
+    await expect(repository.findPrevious(vacancy.vacancy_id)).resolves.toEqual({ choice: undefined, application: undefined });
+  });
+
+  it('stores a choice that repeats the latest one only once', async () => {
+    const vacancy = await insertVacancy(database, sourceId);
+
+    await expect(repository.createAction(vacancy.vacancy_id, VacancyActionKindEnum.SKIPPED)).resolves.toBe(true);
+    await expect(repository.createAction(vacancy.vacancy_id, VacancyActionKindEnum.SKIPPED)).resolves.toBe(false);
   });
 
   it('refuses a press on a vacancy that does not exist', async () => {

@@ -1,7 +1,16 @@
 import { Injectable } from '@nestjs/common';
 import { type SQL, and, asc, desc, eq, inArray, isNull, lte, notExists, sql } from 'drizzle-orm';
 
-import { resumes, sources, vacancies, vacancyActions, vacancyMatches, vacancyMessages } from '@job-agent/db';
+import {
+  type DatabaseExecutor,
+  applications,
+  resumes,
+  sources,
+  vacancies,
+  vacancyActions,
+  vacancyMatches,
+  vacancyMessages
+} from '@job-agent/db';
 import { type VacancyActionKindEnum, VacancyMatchVerdictEnum, VacancyStageEnum } from '@job-agent/shared';
 
 import { DatabaseService } from '../../database/services/database.service.js';
@@ -9,6 +18,7 @@ import type { IMatchReason } from '../../matching/interfaces/match-reason.interf
 import { UNREAD_VACANCY_REASON } from '../../vacancies/constants/vacancy-skip-reason.constants.js';
 import type { IVacancyActionSync } from '../interfaces/vacancy-action-sync.interface.js';
 import type { IMatchCard, ISourceNotice, IVacancyNotice } from '../interfaces/vacancy-notice.interface.js';
+import type { IVacancyPrevious } from '../interfaces/vacancy-previous.interface.js';
 
 /**
  * Verdicts the owner gets a card for
@@ -192,14 +202,7 @@ export class NotificationRepository {
     return this.databaseService.db.transaction(async tx => {
       await tx.select({ vacancyId: vacancies.vacancy_id }).from(vacancies).where(eq(vacancies.vacancy_id, vacancyId)).for('no key update');
 
-      const [latest] = await tx
-        .select({ kind: vacancyActions.vacancy_action_kind })
-        .from(vacancyActions)
-        .where(eq(vacancyActions.vacancy_id, vacancyId))
-        .orderBy(desc(vacancyActions.vacancy_action_id))
-        .limit(1);
-
-      if (latest?.kind === kind) {
+      if ((await this.latestActionKind(tx, vacancyId)) === kind) {
         return false;
       }
 
@@ -209,6 +212,27 @@ export class NotificationRepository {
 
       return true;
     });
+  }
+
+  /**
+   * What the owner already did about a vacancy: the latest choice and the application
+   *
+   * @param {number} vacancyId
+   *
+   * @returns {Promise<IVacancyPrevious>}
+   */
+  async findPrevious(vacancyId: number): Promise<IVacancyPrevious> {
+    const { db } = this.databaseService;
+    const [choice, [application]] = await Promise.all([
+      this.latestActionKind(db, vacancyId),
+      db
+        .select({ appliedAt: applications.application_applied_at, status: applications.application_status })
+        .from(applications)
+        .where(eq(applications.vacancy_id, vacancyId))
+        .limit(1)
+    ]);
+
+    return { choice, application };
   }
 
   /**
@@ -303,6 +327,25 @@ export class NotificationRepository {
           isNull(vacancyActions.vacancy_action_synced_at)
         )
       );
+  }
+
+  /**
+   * The latest choice about a vacancy — the one its buttons show
+   *
+   * @param {DatabaseExecutor} executor
+   * @param {number} vacancyId
+   *
+   * @returns {Promise<VacancyActionKindEnum | undefined>}
+   */
+  private async latestActionKind(executor: DatabaseExecutor, vacancyId: number): Promise<VacancyActionKindEnum | undefined> {
+    const [latest] = await executor
+      .select({ kind: vacancyActions.vacancy_action_kind })
+      .from(vacancyActions)
+      .where(eq(vacancyActions.vacancy_id, vacancyId))
+      .orderBy(desc(vacancyActions.vacancy_action_id))
+      .limit(1);
+
+    return latest?.kind;
   }
 
   /**

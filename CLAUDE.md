@@ -148,6 +148,6 @@ Always check, whatever changed:
 
 ## Related Documentation
 
-- [`.claude/rules/`](.claude/rules/) — **mandatory** project details on top of the shared rules. Always loaded: workflow, dependencies, observability. Loaded when matching files are read: code-style, nestjs-patterns, testing, llm, database, one-entity-per-file, mcp, web. Rules for agents, queues and browser are added when that code appears
+- [`.claude/rules/`](.claude/rules/) — **mandatory** project details on top of the shared rules. Always loaded: workflow, dependencies, observability. Loaded when matching files are read: code-style, nestjs-patterns, testing, llm, database, one-entity-per-file, mcp, web, telegram. Rules for agents, queues and browser are added when that code appears
 - [project-brief.md](docs/project-brief.md) · [flows.md](docs/flows.md) · [tech-context.md](docs/tech-context.md) · [decisions.md](docs/decisions.md)
 - [MEMORY.md](docs/memory/MEMORY.md) — project memory

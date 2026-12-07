@@ -2,10 +2,12 @@ import { InlineKeyboard } from 'grammy';
 
 import { VacancyActionKindEnum, VacancyMatchVerdictEnum, WorkModeEnum } from '@job-agent/shared';
 
+import { localDay } from '../../applications/helpers/local-day.helper.js';
 import { MatchRuleEnum } from '../../matching/enums/match-rule.enum.js';
 import type { IMatchReason } from '../../matching/interfaces/match-reason.interface.js';
 import { VACANCY_FIELD_LIMITS, clipText } from '../../vacancies/helpers/vacancy-fields.helper.js';
 import type { ISourceNotice, IVacancyNotice } from '../interfaces/vacancy-notice.interface.js';
+import type { IVacancyPrevious } from '../interfaces/vacancy-previous.interface.js';
 
 /**
  * Prefix of the callback data of an action button: `action:<vacancy id>:<kind>`
@@ -171,14 +173,21 @@ export function formatUnreadCard(vacancy: IVacancyNotice): string {
 }
 
 /**
- * Message about a vacancy gone from its page or closed by its company
+ * Message about a vacancy gone from its page or closed by its company, with what the owner already did about it —
+ * the message has no buttons, so the choice and the application are written out
  *
  * @param {IVacancyNotice} vacancy
+ * @param {IVacancyPrevious} previous
  *
  * @returns {string}
  */
-export function formatClosedNotice(vacancy: IVacancyNotice): string {
-  return ['❌ Closed', ...vacancyLines(vacancy), link(vacancy)].join('\n');
+export function formatClosedNotice(vacancy: IVacancyNotice, previous: IVacancyPrevious): string {
+  const choice = previous.choice ? [`Your choice: ${ACTION_LABELS[previous.choice]}`] : [];
+  const application = previous.application
+    ? [`📨 Applied ${localDay(previous.application.appliedAt)} · ${previous.application.status}`]
+    : [];
+
+  return ['❌ Closed', ...vacancyLines(vacancy), ...choice, ...application, link(vacancy)].join('\n');
 }
 
 /**

@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import type { InlineKeyboard } from 'grammy';
 
 import { SourceCandidateStatusEnum, VacancyMatchVerdictEnum, VacancyStageEnum } from '@job-agent/shared';
 
@@ -84,7 +85,7 @@ export class NotificationService {
       return false;
     }
 
-    const messageId = await this.telegramService.send(formatMatchCard(card), actionKeyboard(card.vacancyId));
+    const messageId = await this.telegramService.send(formatMatchCard(card), await this.keyboardOf(card.vacancyId));
 
     await this.notificationRepository.createMessage(card.vacancyId, messageId);
     await this.notificationRepository.markNotified(vacancyMatchId);
@@ -116,7 +117,7 @@ export class NotificationService {
       return false;
     }
 
-    const messageId = await this.telegramService.send(formatUnreadCard(card), actionKeyboard(vacancyId));
+    const messageId = await this.telegramService.send(formatUnreadCard(card), await this.keyboardOf(vacancyId));
 
     await this.notificationRepository.createMessage(vacancyId, messageId);
     this.logger.log({ message: 'Unread card sent', vacancyId });
@@ -125,7 +126,7 @@ export class NotificationService {
   }
 
   /**
-   * Tell the owner a vacancy closed
+   * Tell the owner a vacancy closed, with what they already did about it
    *
    * @param {number} vacancyId
    *
@@ -138,13 +139,16 @@ export class NotificationService {
       return false;
     }
 
-    const vacancy = await this.notificationRepository.findVacancyNotice(vacancyId);
+    const [vacancy, previous] = await Promise.all([
+      this.notificationRepository.findVacancyNotice(vacancyId),
+      this.notificationRepository.findPrevious(vacancyId)
+    ]);
 
     if (!vacancy) {
       return false;
     }
 
-    await this.telegramService.send(formatClosedNotice(vacancy));
+    await this.telegramService.send(formatClosedNotice(vacancy, previous));
     this.logger.log({ message: 'Closed notice sent', vacancyId });
 
     return true;
@@ -170,7 +174,7 @@ export class NotificationService {
       return false;
     }
 
-    const messageId = await this.telegramService.send(formatChangedNotice(vacancy), actionKeyboard(vacancyId));
+    const messageId = await this.telegramService.send(formatChangedNotice(vacancy), await this.keyboardOf(vacancyId));
 
     await this.notificationRepository.createMessage(vacancyId, messageId);
     this.logger.log({ message: 'Changed notice sent', vacancyId });
@@ -368,5 +372,18 @@ export class NotificationService {
     }
 
     return actions.length;
+  }
+
+  /**
+   * The buttons of a vacancy with its latest choice ticked — a message sent after the choice shows it too
+   *
+   * @param {number} vacancyId
+   *
+   * @returns {Promise<InlineKeyboard>}
+   */
+  private async keyboardOf(vacancyId: number): Promise<InlineKeyboard> {
+    const { choice } = await this.notificationRepository.findPrevious(vacancyId);
+
+    return actionKeyboard(vacancyId, choice);
   }
 }

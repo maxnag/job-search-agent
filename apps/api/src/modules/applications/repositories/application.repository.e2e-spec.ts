@@ -2,7 +2,16 @@ import { Test, type TestingModule } from '@nestjs/testing';
 import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
-import { applicationEvents, applications, jobMailMessages, profiles, resumes, truncateTables, viewedRecords } from '@job-agent/db';
+import {
+  applicationEvents,
+  applications,
+  jobMailMessages,
+  profiles,
+  resumes,
+  truncateTables,
+  vacancies,
+  viewedRecords
+} from '@job-agent/db';
 import {
   ApplicationChannelEnum,
   ApplicationEventSourceEnum,
@@ -440,6 +449,80 @@ describe('ApplicationRepository (e2e)', () => {
       await database.db.delete(resumes).where(eq(resumes.resume_id, resumeId));
 
       await expect(repository.findOne(applicationId)).resolves.toMatchObject({ resumeId: null });
+    });
+  });
+
+  describe('createVacancyClosedEvents', () => {
+    /**
+     * Close a vacancy the way the crawler does
+     *
+     * @param {number} vacancyId
+     *
+     * @returns {Promise<void>}
+     */
+    async function close(vacancyId: number): Promise<void> {
+      await database.db
+        .update(vacancies)
+        .set({ vacancy_stage: VacancyStageEnum.CLOSED, vacancy_closed_at: sql`now()` })
+        .where(eq(vacancies.vacancy_id, vacancyId));
+    }
+
+    /**
+     * Events of the history of an application, by their order of writing
+     *
+     * @param {number} applicationId
+     *
+     * @returns {Promise<{ status: string; at: string; source: string }[]>}
+     */
+    async function history(applicationId: number): Promise<{ status: string; at: string; source: string }[]> {
+      return database.db
+        .select({
+          status: applicationEvents.application_event_status,
+          at: applicationEvents.application_event_at,
+          source: applicationEvents.application_event_source
+        })
+        .from(applicationEvents)
+        .where(eq(applicationEvents.application_id, applicationId))
+        .orderBy(applicationEvents.application_event_id);
+    }
+
+    it('writes the closing once per application, with the status it has, of closed vacancies only', async () => {
+      const closed = await applied();
+      const open = await applied();
+      const unapplied = (await insertVacancy(database, sourceId)).vacancy_id;
+
+      await repository.createEvent({
+        applicationId: closed.applicationId,
+        status: ApplicationStatusEnum.INTERVIEW,
+        at: '2026-11-25',
+        note: null
+      });
+      await close(closed.vacancyId);
+      await close(unapplied);
+
+      const ids = [closed.vacancyId, open.vacancyId, unapplied];
+
+      await expect(repository.createVacancyClosedEvents(ids, '2026-12-01')).resolves.toEqual([closed.applicationId]);
+      await expect(repository.createVacancyClosedEvents(ids, '2026-12-02')).resolves.toEqual([]);
+      await expect(repository.createVacancyClosedEvents([], '2026-12-02')).resolves.toEqual([]);
+
+      expect((await history(closed.applicationId)).at(-1)).toEqual({ status: 'interview', at: '2026-12-01', source: 'vacancy_closed' });
+      expect(await history(open.applicationId)).toHaveLength(1);
+    });
+
+    it('never makes the closing the status: a status written later for an earlier day still becomes it', async () => {
+      const { vacancyId, applicationId } = await applied();
+
+      await close(vacancyId);
+      await repository.createVacancyClosedEvents([vacancyId], '2026-12-05');
+      await repository.createEvent({ applicationId, status: ApplicationStatusEnum.REJECTED, at: '2026-12-01', note: null });
+
+      const [row] = await database.db
+        .select({ status: applications.application_status, at: applications.application_status_at })
+        .from(applications)
+        .where(eq(applications.application_id, applicationId));
+
+      expect(row).toEqual({ status: 'rejected', at: '2026-12-01' });
     });
   });
 });

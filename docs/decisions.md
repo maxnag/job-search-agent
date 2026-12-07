@@ -779,6 +779,10 @@ with the buttons: its card and the notice of a change. The id of a sent message 
 - (−) A choice made through the MCP server reaches Telegram only with the next sweep (`NOTIFY_SWEEP_MINUTES`)
 - (−) One more table to keep in step with the messages the bot sends
 
+**Amendment (2026-12-07):** a message about a vacancy is built with what the owner already did about it. A message
+with buttons sent after a choice comes with that choice ticked; the closed notice, which has no buttons, writes out the
+latest choice and the application — its day and its status now
+
 ---
 
 ## ADR-027: An application opens with Applied from any channel; its status is the owner's, in the web
@@ -815,6 +819,11 @@ and needs the contacts of the resume at hand while doing it.
 
 **Amendment (2026-12-05):** a status is also written by code from a reply in the mailbox (ADR-031). An event keeps
 its source (`web` or `mail`) and, from the mail, the e-mail it was read from
+
+**Amendment (2026-12-07):** the closing of a vacancy with an application is an event of its history too, written once
+by code (source `vacancy_closed`) on the day it closed. It carries the status the application had and never becomes
+its status — a status entered later for an earlier day still does; the web shows it as *Vacancy closed*. The
+vacancies closed before were marked once by the migration
 
 ## ADR-028: Filling in ATS forms — a visible browser, code without an LLM, a stop before Submit
 

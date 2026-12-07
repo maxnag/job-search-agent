@@ -88,6 +88,31 @@ describe('ApplicationHistory', () => {
     ]);
   });
 
+  it('shows the closing of the vacancy as itself, not as a status of the application', () => {
+    renderWithProviders(
+      <ApplicationHistory
+        applicationId={12}
+        events={[
+          ...EVENTS,
+          {
+            applicationEventId: 4,
+            status: ApplicationStatusEnum.INTERVIEW,
+            at: '2026-11-28',
+            note: null,
+            source: ApplicationEventSourceEnum.VACANCY_CLOSED
+          }
+        ]}
+      />
+    );
+
+    const items = [...document.querySelectorAll('.mantine-Timeline-item')].map(item => item.textContent);
+
+    expect(items).toHaveLength(3);
+    expect(items[2]).toMatch(/^Vacancy closed/);
+    expect(items[2]).not.toContain('Interview');
+    expect(screen.getByText('Vacancy closed').closest('.mantine-Badge-root')?.getAttribute('style')).toContain('--mantine-color-gray');
+  });
+
   it('asks for a status before sending anything', async () => {
     renderWithProviders(<ApplicationHistory applicationId={12} events={EVENTS} />);
 

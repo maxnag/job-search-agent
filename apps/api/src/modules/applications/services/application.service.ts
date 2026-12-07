@@ -50,6 +50,22 @@ export class ApplicationService {
   }
 
   /**
+   * Mark in the history of their applications that these vacancies closed — today, once per application; the status
+   * of an application stays as it is
+   *
+   * @param {readonly number[]} vacancyIds
+   *
+   * @returns {Promise<void>}
+   */
+  async recordVacanciesClosed(vacancyIds: readonly number[]): Promise<void> {
+    const applicationIds = await this.applicationRepository.createVacancyClosedEvents(vacancyIds, localDay());
+
+    if (applicationIds.length > 0) {
+      this.logger.log({ message: 'Closed vacancies marked in applications', applicationIds });
+    }
+  }
+
+  /**
    * Add a status to the history of an application — the one way the web and the mail write it
    *
    * @param {IApplicationEventCreate} event

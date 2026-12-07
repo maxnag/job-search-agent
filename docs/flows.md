@@ -252,6 +252,9 @@ flowchart TD
 - A failed read below the limit fails the job and is counted in `vacancy_extract_failures`; a successful read resets
   it. A timeout, `429` or a truncated answer is not counted — it says nothing about the page
 - A vacancy seen before and changed sends a card with its new verdict; one closed sends a card only if the owner saw it
+- Every message about a vacancy carries what the owner already did: the latest choice ticked under its buttons; a closed
+  notice, which has none, writes out the choice and the application. A closed vacancy with an application gets the
+  event *Vacancy closed* in the history of the application, its status kept
 
 ## 7. Applying
 

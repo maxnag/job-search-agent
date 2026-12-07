@@ -1,6 +1,6 @@
 'use client';
 
-import { Alert, Button, Card, Group, Select, Stack, Text, Textarea, Timeline, Title } from '@mantine/core';
+import { Alert, Badge, Button, Card, Group, Select, Stack, Text, Textarea, Timeline, Title } from '@mantine/core';
 import { DatePickerInput } from '@mantine/dates';
 import { IconCalendar, IconMail, IconPlus } from '@tabler/icons-react';
 import { useFormatter, useTranslations } from 'next-intl';
@@ -16,6 +16,13 @@ import { dayStart } from '@/applications/days-since.helper';
 import type { ApplicationCardType } from '@/server/schemas/application-card.schema';
 
 import { APPLICATION_STATUS_COLORS, ApplicationStatusBadge } from './application-status-badge';
+
+/**
+ * Colour of the event of a closed vacancy — not a status of the application
+ *
+ * @type {string}
+ */
+const CLOSED_COLOR = 'gray';
 
 /**
  * An event of the history, as the timeline shows it; a pending one is not stored yet
@@ -148,10 +155,16 @@ export function ApplicationHistory({ applicationId, events }: Readonly<IApplicat
           {byDay(optimistic).map((item, index) => (
             <Timeline.Item
               key={item.pending ? `pending-${index}` : item.applicationEventId}
-              color={APPLICATION_STATUS_COLORS[item.status]}
+              color={item.source === ApplicationEventSourceEnum.VACANCY_CLOSED ? CLOSED_COLOR : APPLICATION_STATUS_COLORS[item.status]}
               title={
                 <Group gap="xs">
-                  <ApplicationStatusBadge status={item.status} />
+                  {item.source === ApplicationEventSourceEnum.VACANCY_CLOSED ? (
+                    <Badge color={CLOSED_COLOR} variant="light">
+                      {t('vacancyClosed')}
+                    </Badge>
+                  ) : (
+                    <ApplicationStatusBadge status={item.status} />
+                  )}
                   <Text size="sm" c="dimmed">
                     {format.dateTime(dayStart(item.at), 'date')}
                   </Text>
