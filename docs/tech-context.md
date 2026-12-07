@@ -110,6 +110,7 @@ Secrets live in `.env` (gitignored); every key is listed in `.env.example`. The 
 | `OLLAMA_URL` | required when `LLM_PROVIDER=ollama` |
 | `EXTRACT_CONCURRENCY` | `1` for Ollama, more for the cloud |
 | `HEALTH_CHECK_TIMEOUT_MS` | limit of each `/health` check |
+| `UI_EVENTS_COALESCE_MS`, `UI_EVENTS_HEARTBEAT_SECONDS` | live pages of the web: window in which changes of one topic are told once at its start and once at its end; pause between heartbeats of the stream (ADR-033) |
 | `STORAGE_DIR` | resume files (`profiles/<profile_id>/resumes/<sha256>.<ext>`), a relative path is read from the repository root (the API and the commands share it) |
 | `RESUME_UPLOAD_MAX_BYTES` | largest resume the web may upload (10 MB); the web refuses a larger file before sending it |
 | `JOB_ATTEMPTS`, `JOB_BACKOFF_MS` | attempts of a failed job and the first pause of its exponential backoff |

@@ -989,3 +989,56 @@ together, and kept the company in the title now and then, or took the sender for
 
 Rejected: a better lookup on ATS boards (company names without suffixes, titles compared as word sets, boards sorted
 by name) — it would have found 3 more descriptions of 43 at the same cost per search.
+
+## ADR-033: Live pages — a "topic changed" signal from Postgres triggers over one stream per browser
+
+**Status:** Accepted
+
+**Context:** a page of the web is rendered on the server from the API once, when it is opened. The web's own actions
+refresh what they changed, but the workers (`extract`, `email`, `search`), the commands (`sources:add`, `cv:import`)
+and the MCP server write without the browser knowing: a vacancy extracted after a source was added, or a reply read
+from the mailbox, showed only after a reload. A browser opens at most six HTTP/1.1 connections to a site for all its
+tabs, so a stream per tab blocks ordinary requests once six tabs are open. The application has one user.
+
+**Decision:**
+- **Postgres tells what changed:** an `AFTER INSERT OR UPDATE OR DELETE … FOR EACH STATEMENT` trigger on each table a
+  page shows calls `notify_ui_change(<topic>)`, which sends `pg_notify('ui_changes', {"scope":"owner","topic":…})`.
+  Every writer is caught — workers, commands, MCP, raw SQL — without a line in their code. A statement is one
+  notification however many rows it writes; Postgres delivers them at the commit and drops repeats within one
+  transaction. Topics: `vacancies` (`vacancies`, `vacancy_matches`, `vacancy_actions`), `applications`
+  (`applications`, `application_events`), `sources`, `candidates` (`source_candidates`), `resumes` (`profiles`,
+  `resumes`), `viewed` (`viewed_records`)
+- **Only the topic travels, never the data:** the page reads its data again from the API as on any render
+- **The API listens on one connection of its own** outside the pool (`PgNotifyUIChangeSource` behind the abstract
+  `UIChangeSource`); a lost connection is opened again after 5 s and then every topic is told as changed. A burst of
+  one topic is coalesced to its first and last change within `UI_EVENTS_COALESCE_MS`; `GET /api/events` sends them
+  as server-sent events (`change` with the topic, `heartbeat` every `UI_EVENTS_HEARTBEAT_SECONDS`) to the events of
+  its scope
+- **Next passes the stream on** at its own `/api/events` (ADR-025: the browser never knows the API), uncompressed and
+  uncached, for as long as the browser holds it; an API that gives no stream is answered 502
+- **One stream per browser:** every tab asks for the Web Lock `jsa-live-updates`; the tab that holds it opens the
+  `EventSource` and passes each message to the other tabs over `BroadcastChannel('jsa-live-updates')`. When it closes,
+  the next tab takes the lock and the stream. A refused stream is opened again after 5 s
+- **A tab refreshes itself** (`router.refresh()`) when the topic is one its section shows — at once, then at most once
+  a second; a hidden tab once it is shown again. The filters live in the address and client state is kept. After a
+  lost stream comes back, every tab refreshes once: what changed meanwhile is unknown, and no history is replayed
+- **A lost stream means the API is not reachable:** the badge of the API in the header turns *not reachable* at once,
+  the list stays as it was
+- **The event carries a scope** (`owner` today) and the source is an abstract class, so a scope per user and a broker
+  can come in without changing the browser part
+
+**Consequences:**
+- (+) Every page shows what any process wrote, within about a second, with no polling
+- (+) Ten tabs hold one connection to the site
+- (−) One write of several tables refreshes a page once per topic, and each refresh renders the whole route and reads
+  its lists again
+- (−) A notification takes a global lock at the commit of every writing transaction
+
+**Only for one user.** With many users this design must not be reused as it is: each change would re-render every
+page of every user who has it open, and a trigger cannot know whom a row concerns. Before a second user: the
+addressee is decided by code (who the change is for), changes go through an outbox to a broker (Redis Streams, NATS)
+with the ids of the rows, and the browser shows "N new" or reads only the changed list instead of refreshing the route.
+
+Rejected: WebSocket / socket.io — a route handler of Next cannot upgrade a connection, so the API would have to be
+opened to the browser, and the channel is one-way anyway; polling — requests for nothing and a delay; a publish call
+in the code of every writer — a command, MCP or raw SQL that forgets it leaves a page stale.

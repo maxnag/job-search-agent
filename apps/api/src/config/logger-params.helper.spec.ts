@@ -56,12 +56,13 @@ describe('loggerParams', () => {
     ]);
   });
 
-  it('does not log requests of /health', () => {
+  it('does not log requests of /health and of the event stream', () => {
     const pinoHttp = loggerParams(createConfigMock({ NODE_ENV: 'production', LOG_LEVEL: 'info' })).pinoHttp as {
       autoLogging: { ignore: (request: Request) => boolean };
     };
 
     expect(pinoHttp.autoLogging.ignore({ url: '/health' } as Request)).toBe(true);
+    expect(pinoHttp.autoLogging.ignore({ url: '/api/events' } as Request)).toBe(true);
     expect(pinoHttp.autoLogging.ignore({ url: '/queues' } as Request)).toBe(false);
   });
 });

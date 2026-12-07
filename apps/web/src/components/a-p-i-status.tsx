@@ -1,6 +1,7 @@
 import { Badge } from '@mantine/core';
 import { getTranslations } from 'next-intl/server';
 
+import { APIStatusLive } from '@/components/a-p-i-status-live';
 import { APIHealthStatusEnum } from '@/server/a-p-i-health-status.enum';
 import { healthAPI } from '@/server/api/health.a-p-i';
 
@@ -40,7 +41,7 @@ interface IAPIStatusProps {
 
 /**
  * Badge with the state of the API — an async server component: it awaits the API on the server, the browser gets
- * the finished badge
+ * the finished badge, turned to "down" at once when the stream of data changes is lost
  *
  * @param {IAPIStatusProps} props
  *
@@ -50,9 +51,11 @@ export async function APIStatus({ compact = false }: Readonly<IAPIStatusProps>):
   const [status, t] = await Promise.all([healthAPI.status(), getTranslations('apiStatus')]);
 
   return (
-    <Badge color={COLORS[status]} variant="light" title={t(LABELS[status])}>
-      {compact ? t('short') : t(LABELS[status])}
-    </Badge>
+    <APIStatusLive compact={compact}>
+      <Badge color={COLORS[status]} variant="light" title={t(LABELS[status])}>
+        {compact ? t('short') : t(LABELS[status])}
+      </Badge>
+    </APIStatusLive>
   );
 }
 

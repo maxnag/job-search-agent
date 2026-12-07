@@ -84,6 +84,9 @@ export const envSchema = z
 
     HEALTH_CHECK_TIMEOUT_MS: positiveInt().default(3000),
 
+    UI_EVENTS_COALESCE_MS: positiveInt().default(700),
+    UI_EVENTS_HEARTBEAT_SECONDS: positiveInt().default(25),
+
     STORAGE_DIR: z
       .string()
       .min(1)

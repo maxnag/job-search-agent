@@ -33,6 +33,11 @@ servers plug into Claude Code and Claude Desktop to ask about the owner's applic
 source and switches one on or off (ADR-029);
 `browser`, `gmail` and `notify` come with the agents that need them.
 
+**Live pages:** an open page of the web shows what any process wrote — a worker, a command, MCP — within about a
+second, without a reload. Postgres triggers tell which topic changed, the API streams it, the browser holds one
+stream for all its tabs and each tab refreshes itself when its section shows that topic. It is built for one user
+(ADR-033).
+
 **LinkedIn and Glassdoor are not scraped:** it violates their terms and risks the account. Their vacancies
 arrive only through Job Alert e-mails; their links are never opened, so such a vacancy has no description and comes
 to the owner as a card with what the alert says (ADR-022, ADR-032).
