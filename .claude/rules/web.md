@@ -95,4 +95,6 @@ installed version live in `node_modules/next/dist/docs` — read them before wri
 
 - [ ] Mantine components and its theme (`src/theme.ts`) first; no second UI kit, no CSS framework
 - [ ] Icons only from `@tabler/icons-react`
+- [ ] A `renderOption` of its own on a `Select` / `MultiSelect` draws the option through `CheckedOption`
+      (`components/checked-option.tsx`) — Mantine draws the check of a picked option only for the options it renders
 - [ ] The colour scheme is Mantine's (`auto` by default, `ColorSchemeScript` in the layout) — never a hand-made toggle of a class

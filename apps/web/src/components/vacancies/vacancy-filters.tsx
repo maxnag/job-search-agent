@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 
 import { SeniorityLevelEnum, VacancyLastActionEnum, VacancyMatchVerdictEnum, VacancyStageEnum, WorkModeEnum } from '@job-agent/shared';
 
+import { CheckedOption } from '@/components/checked-option';
 import { DebouncedText } from '@/components/debounced-text';
 import { DEFAULT_COUNTRIES } from '@/search/default-countries.constants';
 import type { VacancyFilterOptionsType } from '@/server/schemas/vacancy-filter-options.schema';
@@ -111,17 +112,19 @@ export function VacancyFilters({ search, options, compact, ofCompany, onChange }
         data={Object.values(VacancyStageEnum).map(value => ({ value, label: tEnums(`stage.${value}`) }))}
         value={search.stage}
         onChange={values => onChange({ stage: values })}
-        renderOption={({ option }) =>
-          option.value === VacancyStageEnum.SKIPPED ? (
-            <Tooltip multiline w={280} withArrow label={t('stageSkippedHint')} events={TOOLTIP_EVENTS}>
-              <Text size={size} w="100%" style={{ cursor: 'help' }}>
-                {option.label}
-              </Text>
-            </Tooltip>
-          ) : (
-            option.label
-          )
-        }
+        renderOption={({ option, checked }) => (
+          <CheckedOption checked={checked}>
+            {option.value === VacancyStageEnum.SKIPPED ? (
+              <Tooltip multiline w={280} withArrow label={t('stageSkippedHint')} events={TOOLTIP_EVENTS}>
+                <Text size={size} w="100%" style={{ cursor: 'help' }}>
+                  {option.label}
+                </Text>
+              </Tooltip>
+            ) : (
+              option.label
+            )}
+          </CheckedOption>
+        )}
         renderPill={({ option, onRemove }) =>
           option.value === VacancyStageEnum.SKIPPED ? (
             <Tooltip multiline w={280} withArrow label={t('stageSkippedHint')} events={TOOLTIP_EVENTS}>

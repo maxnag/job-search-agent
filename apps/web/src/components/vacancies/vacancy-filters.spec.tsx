@@ -69,6 +69,26 @@ describe('VacancyFilters', () => {
     expect(await screen.findByText(/Screened out by the code by its title or place/)).toBeDefined();
   });
 
+  it('checks the chosen stages in the list of stages, as every other list does', async () => {
+    const search = parseVacancySearch(
+      new URLSearchParams([
+        ['stage', VacancyStageEnum.EXTRACTED],
+        ['stage', VacancyStageEnum.SKIPPED]
+      ])
+    );
+
+    renderWithProviders(<VacancyFilters search={search} options={OPTIONS} compact={false} ofCompany={false} onChange={vi.fn()} />);
+
+    await userEvent.click(screen.getByRole('combobox', { name: 'Stage' }));
+
+    const option = async (name: string): Promise<HTMLElement> => screen.findByRole('option', { name, hidden: true });
+
+    expect((await option('Extracted')).querySelector('svg')).not.toBeNull();
+    expect((await option('Skipped by filter')).querySelector('svg')).not.toBeNull();
+    expect((await option('Closed')).querySelector('svg')).toBeNull();
+    expect((await option('Awaiting extraction')).querySelector('svg')).toBeNull();
+  });
+
   it('removes a chosen stage through its pill', () => {
     const onChange = vi.fn();
 
