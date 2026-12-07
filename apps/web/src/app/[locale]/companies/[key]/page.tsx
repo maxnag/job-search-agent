@@ -22,6 +22,22 @@ import { parseVacancySearch, toVacancyAPIQuery } from '@/vacancies/vacancy-searc
 import { VACANCY_SEARCH_COMPANY } from '@/vacancies/vacancy-search.schema';
 
 /**
+ * The company key of the address — Next gives the segment still encoded (`global%20e`); undefined when its encoding
+ * is broken
+ *
+ * @param {string} segment
+ *
+ * @returns {string | undefined}
+ */
+function companyKeyOf(segment: string): string | undefined {
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    return undefined;
+  }
+}
+
+/**
  * Title of the browser tab — the name of the company
  *
  * @param {PageProps<'/[locale]/companies/[key]'>} props
@@ -29,7 +45,8 @@ import { VACANCY_SEARCH_COMPANY } from '@/vacancies/vacancy-search.schema';
  * @returns {Promise<Metadata>}
  */
 export async function generateMetadata({ params }: PageProps<'/[locale]/companies/[key]'>): Promise<Metadata> {
-  const company = await companiesAPI.get((await params).key).catch(() => undefined);
+  const companyKey = companyKeyOf((await params).key);
+  const company = companyKey === undefined ? undefined : await companiesAPI.get(companyKey).catch(() => undefined);
 
   if (company) {
     return { title: company.name };
@@ -102,7 +119,8 @@ export default async function CompanyPage({
   searchParams
 }: Readonly<PageProps<'/[locale]/companies/[key]'>>): Promise<React.JSX.Element> {
   const [{ key }, query] = await Promise.all([params, searchParams]);
-  const company = await companiesAPI.get(key);
+  const companyKey = companyKeyOf(key);
+  const company = companyKey === undefined ? undefined : await companiesAPI.get(companyKey);
 
   if (!company) {
     notFound();

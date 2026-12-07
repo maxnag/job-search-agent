@@ -57,6 +57,29 @@ describe('CompanyPage', () => {
     });
   });
 
+  it('asks the API for the decoded key, which Next gives still encoded', async () => {
+    vi.mocked(companiesAPI.get)
+      .mockClear()
+      .mockResolvedValue({ ...COMPANY, companyKey: 'global e', name: 'Global-e' });
+
+    await expect(generateMetadata({ params: Promise.resolve({ locale: 'en', key: 'global%20e' }) } as never)).resolves.toEqual({
+      title: 'Global-e'
+    });
+    await renderPage('global%20e');
+
+    expect(vi.mocked(companiesAPI.get).mock.calls).toEqual([['global e'], ['global e']]);
+  });
+
+  it('answers 404 for a key of a broken encoding without asking the API', async () => {
+    vi.mocked(companiesAPI.get).mockClear();
+
+    await expect(generateMetadata({ params: Promise.resolve({ locale: 'en', key: '%E0%A4%A' }) } as never)).resolves.toEqual({
+      title: 'Companies'
+    });
+    await expect(renderPage('%E0%A4%A')).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;404');
+    expect(companiesAPI.get).not.toHaveBeenCalled();
+  });
+
   it('answers 404 for a key no vacancy has, before anything is sent', async () => {
     vi.mocked(companiesAPI.get).mockResolvedValue(undefined);
 
