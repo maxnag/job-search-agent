@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.27.1](https://github.com/maxnag/job-search-agent/compare/v0.27.0...v0.27.1) (2026-12-07)
+
+
+### Bug Fixes
+
+* **web:** open a company whose name has several words ([#111](https://github.com/maxnag/job-search-agent/issues/111)) ([0278e9f](https://github.com/maxnag/job-search-agent/commit/0278e9f66c507233f1445142ad7071b0f39b98b7))
+
 ## [0.27.0](https://github.com/maxnag/job-search-agent/compare/v0.26.2...v0.27.0) (2026-12-07)
 
 
