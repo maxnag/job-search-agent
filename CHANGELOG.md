@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.28.1](https://github.com/maxnag/job-search-agent/compare/v0.28.0...v0.28.1) (2026-12-07)
+
+
+### Bug Fixes
+
+* **web:** drop the Show closed switch from the vacancy filters ([#115](https://github.com/maxnag/job-search-agent/issues/115)) ([a0b5d9e](https://github.com/maxnag/job-search-agent/commit/a0b5d9ea3caecc3b0213636e33b0cea79835721e))
+
 ## [0.28.0](https://github.com/maxnag/job-search-agent/compare/v0.27.1...v0.28.0) (2026-12-07)
 
 
