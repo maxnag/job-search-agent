@@ -30,17 +30,17 @@ describe('HealthController (unit)', () => {
   });
 
   it('answers the report when the application is healthy', async () => {
-    health.check.mockResolvedValue({ status: 'ok', version: '1.2.3' });
+    health.check.mockResolvedValue({ status: 'ok', version: '1.2.3', uptime_seconds: 60 });
 
-    await expect(subjectUnderTest.check()).resolves.toEqual({ status: 'ok', version: '1.2.3' });
+    await expect(subjectUnderTest.check()).resolves.toEqual({ status: 'ok', version: '1.2.3', uptime_seconds: 60 });
   });
 
   it('answers 503 with the same report when it is not', async () => {
-    health.check.mockResolvedValue({ status: 'error', version: '1.2.3' });
+    health.check.mockResolvedValue({ status: 'error', version: '1.2.3', uptime_seconds: 60 });
 
     const error = await subjectUnderTest.check().catch((reason: unknown) => reason);
 
     expect(error).toBeInstanceOf(ServiceUnavailableException);
-    expect((error as ServiceUnavailableException).getResponse()).toEqual({ status: 'error', version: '1.2.3' });
+    expect((error as ServiceUnavailableException).getResponse()).toEqual({ status: 'error', version: '1.2.3', uptime_seconds: 60 });
   });
 });

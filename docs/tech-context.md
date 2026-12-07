@@ -91,10 +91,10 @@ Secrets live in `.env` (gitignored); every key is listed in `.env.example`. The 
 
 | Key | Purpose |
 |---|---|
-| `NODE_ENV` | `development` \| `test` \| `production`; in production `/health` shows only `status` and `version`, and a failed job keeps only the message of an error with a code |
+| `NODE_ENV` | `development` \| `test` \| `production`; in production `/health` shows only `status`, `version` and `uptime_seconds`, and a failed job keeps only the message of an error with a code |
 | `APP_HOST` | address the API listens on; `127.0.0.1` — nothing outside the machine reaches it |
 | `APP_PORT` | HTTP port of the API |
-| `APP_VERSION` | version reported by `/health` and in the logs; `dev` when not set |
+| `APP_VERSION` | version reported by `/health`, in the logs and in the tooltip of the API badge of the web; the version of `apps/api/package.json` when not set |
 | `TZ` | time zone of the app process and of every container (`Asia/Jerusalem` / `Europe/Kyiv`); Postgres also gets it as `timezone`, so dates in the database show in local time, and Grafana as its default time zone |
 | `LOG_LEVEL` | `trace` … `fatal`, default `info` |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | OTLP endpoint of Loki (`http://localhost:3100/otlp`; its port follows `LOKI_PORT`); empty — stdout only |

@@ -1,4 +1,5 @@
 import { screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import { APIHealthStatusEnum } from '@/server/a-p-i-health-status.enum';
@@ -9,6 +10,20 @@ import { APIStatus, APIStatusFallback } from './a-p-i-status';
 
 vi.mock('next-intl/server', () => import('../../test/next-intl-server.mock'));
 vi.mock('@/server/api/health.a-p-i', () => ({ healthAPI: { status: vi.fn() } }));
+vi.mock('@/server/web-version', () => ({ WEB_VERSION: '2.0.0' }));
+
+/**
+ * Hover the badge with the given text and return the text of its tooltip
+ *
+ * @param {string} text
+ *
+ * @returns {Promise<string>}
+ */
+async function tooltipOf(text: string): Promise<string> {
+  await userEvent.hover(screen.getByText(text));
+
+  return (await screen.findByRole('tooltip')).textContent;
+}
 
 describe('APIStatus', () => {
   it.each([
@@ -16,13 +31,30 @@ describe('APIStatus', () => {
     [APIHealthStatusEnum.DEGRADED, 'API: running, but a database, Redis or the LLM is not', 'yellow'],
     [APIHealthStatusEnum.DOWN, 'API: not reachable', 'red']
   ])('shows %s as its text in its colour', async (status, text, color) => {
-    vi.mocked(healthAPI.status).mockResolvedValue(status);
+    vi.mocked(healthAPI.status).mockResolvedValue({ status });
 
     renderWithProviders(await APIStatus({}));
 
     const badge = screen.getByText(text).closest('.mantine-Badge-root');
 
     expect(badge?.getAttribute('style')).toContain(`--mantine-color-${color}`);
+  });
+
+  it('shows the versions and the uptime in the tooltip, nothing more on the badge', async () => {
+    vi.mocked(healthAPI.status).mockResolvedValue({ status: APIHealthStatusEnum.OK, version: '1.0.0', uptimeSeconds: 177600 });
+
+    renderWithProviders(await APIStatus({}));
+
+    expect(screen.getByText('API: running').closest('.mantine-Badge-root')?.textContent).toBe('API: running');
+    expect(await tooltipOf('API: running')).toBe('API 1.0.0UI 2.0.0Up 2d 1h 20m');
+  });
+
+  it('shows only the version of the UI when the API is not reachable', async () => {
+    vi.mocked(healthAPI.status).mockResolvedValue({ status: APIHealthStatusEnum.DOWN });
+
+    renderWithProviders(await APIStatus({}));
+
+    expect(await tooltipOf('API: not reachable')).toBe('UI 2.0.0');
   });
 });
 
@@ -37,15 +69,15 @@ describe('APIStatusFallback', () => {
 });
 
 describe('APIStatus on a phone', () => {
-  it('shows only the word API, the state in its colour and in the title', async () => {
-    vi.mocked(healthAPI.status).mockResolvedValue(APIHealthStatusEnum.DOWN);
+  it('shows only the word API, the state in its colour and first in the tooltip', async () => {
+    vi.mocked(healthAPI.status).mockResolvedValue({ status: APIHealthStatusEnum.DOWN });
 
     renderWithProviders(await APIStatus({ compact: true }));
 
     const badge = screen.getByText('API').closest('.mantine-Badge-root');
 
     expect(badge?.getAttribute('style')).toContain('--mantine-color-red');
-    expect(badge?.getAttribute('title')).toBe('API: not reachable');
+    expect(await tooltipOf('API')).toBe('API: not reachableUI 2.0.0');
   });
 
   it('shows only the word API while the API is asked', async () => {

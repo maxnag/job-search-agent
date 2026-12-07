@@ -1,7 +1,7 @@
 import { type DeepMocked, createMock } from '@golevelup/ts-vitest';
 import { ConfigService } from '@nestjs/config';
 import { Test, type TestingModule } from '@nestjs/testing';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { LLMProviderEnum, LLMStepEnum } from '@job-agent/shared';
 
@@ -35,7 +35,12 @@ describe('HealthService (unit)', () => {
     return moduleFixture.get(HealthService);
   };
 
+  beforeEach(() => {
+    vi.spyOn(process, 'uptime').mockReturnValue(125.7);
+  });
+
   afterEach(async () => {
+    vi.restoreAllMocks();
     await moduleFixture.close();
   });
 
@@ -49,15 +54,16 @@ describe('HealthService (unit)', () => {
     await expect(service.check()).resolves.toEqual({
       status: 'ok',
       version: '1.2.3',
+      uptime_seconds: 125,
       checks: { postgres: 'up', redis: 'up', llm: 'up' },
       llm: { provider: LLMProviderEnum.ANTHROPIC, missing_models: [], missing_settings: [] }
     });
   });
 
-  it('shows only the status and the version in production', async () => {
+  it('shows only the status, the version and the whole seconds of uptime in production', async () => {
     const service = await create('production');
 
-    await expect(service.check()).resolves.toEqual({ status: 'ok', version: '1.2.3' });
+    await expect(service.check()).resolves.toEqual({ status: 'ok', version: '1.2.3', uptime_seconds: 125 });
   });
 
   it.each([

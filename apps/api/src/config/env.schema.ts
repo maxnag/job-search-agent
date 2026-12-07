@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -14,6 +15,16 @@ import { BrowserChannelEnum } from '../modules/crawler/enums/browser-channel.enu
  * @type {string}
  */
 const REPOSITORY_ROOT = fileURLToPath(new URL('../../../../', import.meta.url));
+
+/**
+ * Version of the API package — `src/config` or `dist/config` is two levels below `apps/api`. Release-please bumps it,
+ * so the version is right without `APP_VERSION`; launchd starts `node` directly, `npm_package_version` is never set
+ *
+ * @type {string}
+ */
+const PACKAGE_VERSION = z
+  .object({ version: z.string().min(1) })
+  .parse(JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'))).version;
 
 /**
  * Treat an empty value (`KEY=` in `.env`) as a missing one
@@ -62,7 +73,7 @@ export const envSchema = z
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
     APP_HOST: z.string().min(1).default('127.0.0.1'),
     APP_PORT: positiveInt().default(3000),
-    APP_VERSION: z.preprocess(emptyToUndefined, z.string().default('dev')),
+    APP_VERSION: z.preprocess(emptyToUndefined, z.string().default(PACKAGE_VERSION)),
 
     LOG_LEVEL: z.enum(LogLevelEnum).default(LogLevelEnum.INFO),
     OTEL_EXPORTER_OTLP_ENDPOINT: z.preprocess(emptyToUndefined, z.url().optional()),

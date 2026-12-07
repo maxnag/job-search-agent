@@ -56,7 +56,10 @@
     "degraded": "API: працює, але база, Redis або LLM — ні",
     "down": "API: недоступний",
     "checking": "API: перевірка…",
-    "short": "API"
+    "short": "API",
+    "apiVersion": "API {version}",
+    "uiVersion": "UI {version}",
+    "uptime": "Активний {uptime}"
   },
   "errors": {
     "title": "Щось пішло не так",

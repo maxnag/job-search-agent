@@ -2,8 +2,11 @@ import { Badge } from '@mantine/core';
 import { getTranslations } from 'next-intl/server';
 
 import { APIStatusLive } from '@/components/a-p-i-status-live';
+import { APIStatusTooltip } from '@/components/a-p-i-status-tooltip';
+import { formatUptime } from '@/components/uptime.helper';
 import { APIHealthStatusEnum } from '@/server/a-p-i-health-status.enum';
 import { healthAPI } from '@/server/api/health.a-p-i';
+import { WEB_VERSION } from '@/server/web-version';
 
 /**
  * Colour of the badge for each state of the API
@@ -41,20 +44,29 @@ interface IAPIStatusProps {
 
 /**
  * Badge with the state of the API — an async server component: it awaits the API on the server, the browser gets
- * the finished badge, turned to "down" at once when the stream of data changes is lost
+ * the finished badge, turned to "down" at once when the stream of data changes is lost. Its tooltip shows the
+ * versions of the API and the UI and the uptime of the API; a compact badge puts the state there too
  *
  * @param {IAPIStatusProps} props
  *
  * @returns {Promise<React.JSX.Element>}
  */
 export async function APIStatus({ compact = false }: Readonly<IAPIStatusProps>): Promise<React.JSX.Element> {
-  const [status, t] = await Promise.all([healthAPI.status(), getTranslations('apiStatus')]);
+  const [{ status, version, uptimeSeconds }, t] = await Promise.all([healthAPI.status(), getTranslations('apiStatus')]);
+  const lines = [
+    compact ? t(LABELS[status]) : undefined,
+    version === undefined ? undefined : t('apiVersion', { version }),
+    t('uiVersion', { version: WEB_VERSION }),
+    uptimeSeconds === undefined ? undefined : t('uptime', { uptime: formatUptime(uptimeSeconds) })
+  ].filter(line => line !== undefined);
 
   return (
-    <APIStatusLive compact={compact}>
-      <Badge color={COLORS[status]} variant="light" title={t(LABELS[status])}>
-        {compact ? t('short') : t(LABELS[status])}
-      </Badge>
+    <APIStatusLive compact={compact} webVersion={WEB_VERSION}>
+      <APIStatusTooltip lines={lines}>
+        <Badge color={COLORS[status]} variant="light">
+          {compact ? t('short') : t(LABELS[status])}
+        </Badge>
+      </APIStatusTooltip>
     </APIStatusLive>
   );
 }

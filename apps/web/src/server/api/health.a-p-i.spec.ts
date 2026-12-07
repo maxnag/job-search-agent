@@ -17,6 +17,13 @@ function answer(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 }
 
+/**
+ * Body of `/health` of a running API
+ *
+ * @type {Readonly<{ status: string, version: string, uptime_seconds: number }>}
+ */
+const HEALTHY = { status: 'ok', version: '1.0.0', uptime_seconds: 125 } as const;
+
 describe('healthAPI.status', () => {
   const fetchMock = vi.fn<typeof fetch>();
   let warnSpy: ReturnType<typeof vi.spyOn>;
@@ -33,24 +40,24 @@ describe('healthAPI.status', () => {
   });
 
   it('asks /health of the configured API', async () => {
-    fetchMock.mockResolvedValue(answer(200, { status: 'ok' }));
+    fetchMock.mockResolvedValue(answer(200, HEALTHY));
 
     await healthAPI.status();
 
     expect(fetchMock.mock.calls[0]?.[0]).toEqual(new URL('http://127.0.0.1:3000/health'));
   });
 
-  it('is OK when the API answers ok', async () => {
-    fetchMock.mockResolvedValue(answer(200, { status: 'ok', checks: { postgres: 'up' } }));
+  it('is OK with the version and the uptime when the API answers ok', async () => {
+    fetchMock.mockResolvedValue(answer(200, { ...HEALTHY, checks: { postgres: 'up' } }));
 
-    await expect(healthAPI.status()).resolves.toBe('OK');
+    await expect(healthAPI.status()).resolves.toEqual({ status: 'OK', version: '1.0.0', uptimeSeconds: 125 });
     expect(warnSpy).not.toHaveBeenCalled();
   });
 
   it('is DEGRADED when the API answers 503 — it runs, a dependency does not', async () => {
-    fetchMock.mockResolvedValue(answer(503, { status: 'error' }));
+    fetchMock.mockResolvedValue(answer(503, { ...HEALTHY, status: 'error' }));
 
-    await expect(healthAPI.status()).resolves.toBe('DEGRADED');
+    await expect(healthAPI.status()).resolves.toEqual({ status: 'DEGRADED', version: '1.0.0', uptimeSeconds: 125 });
   });
 
   it.each([
@@ -59,24 +66,25 @@ describe('healthAPI.status', () => {
   ])('is DOWN when the API is %s, and warns with the code only', async (_case, error, code) => {
     fetchMock.mockRejectedValue(error);
 
-    await expect(healthAPI.status()).resolves.toBe('DOWN');
+    await expect(healthAPI.status()).resolves.toEqual({ status: 'DOWN' });
     expect(warnSpy).toHaveBeenCalledWith({ message: 'API health check failed', code });
   });
 
   it('is DOWN when the API answers another error status', async () => {
     fetchMock.mockResolvedValue(answer(500, { status: 'error' }));
 
-    await expect(healthAPI.status()).resolves.toBe('DOWN');
+    await expect(healthAPI.status()).resolves.toEqual({ status: 'DOWN' });
     expect(warnSpy).toHaveBeenCalledWith({ message: 'API health check failed', code: APIErrorCodeEnum.API_ERROR });
   });
 
   it.each([
-    ['an unknown status', { status: 'maybe' }],
-    ['no status', {}]
+    ['an unknown status', { ...HEALTHY, status: 'maybe' }],
+    ['no status', {}],
+    ['no uptime', { status: 'ok', version: '1.0.0' }]
   ])('is DOWN when the answer has %s', async (_case, body) => {
     fetchMock.mockResolvedValue(answer(200, body));
 
-    await expect(healthAPI.status()).resolves.toBe('DOWN');
+    await expect(healthAPI.status()).resolves.toEqual({ status: 'DOWN' });
     expect(warnSpy).toHaveBeenCalledWith({
       message: 'API health check failed',
       code: APIErrorCodeEnum.API_INVALID_ANSWER
@@ -86,7 +94,7 @@ describe('healthAPI.status', () => {
   it('is DOWN when the body is not JSON', async () => {
     fetchMock.mockResolvedValue(new Response('<html></html>', { status: 200 }));
 
-    await expect(healthAPI.status()).resolves.toBe('DOWN');
+    await expect(healthAPI.status()).resolves.toEqual({ status: 'DOWN' });
   });
 
   it('does not swallow an error that is not about the API', async () => {
