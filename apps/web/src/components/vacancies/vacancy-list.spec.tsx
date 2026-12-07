@@ -7,6 +7,7 @@ import { VacancyActionKindEnum, VacancyMatchVerdictEnum, VacancyStageEnum, WorkM
 import type { VacancyListType } from '@/server/schemas/vacancy-list.schema';
 import { rememberFiltersOpenAction } from '@/ui-state/ui-state.actions';
 import { parseVacancySearch } from '@/vacancies/vacancy-search.helper';
+import { VACANCY_SEARCH_COMPANY } from '@/vacancies/vacancy-search.schema';
 
 import { renderWithProviders } from '../../../test/render';
 import { VacancyList } from './vacancy-list';
@@ -151,6 +152,28 @@ describe('VacancyList', () => {
 
     expect(screen.queryByRole('link', { name: 'Northwind' })).toBeNull();
     expect(screen.getByRole('link', { name: 'Backend Developer' }).getAttribute('href')).toContain('company=northwind');
+  });
+
+  it.each([
+    ['leaves the countries of the search of a company page out of the link of the card', {}, null],
+    ['carries cleared countries of a company page into the link of the card', { country: '' }, 'country=']
+  ])('%s', (_case, query, from) => {
+    renderWithProviders(
+      <VacancyList
+        list={LIST}
+        options={OPTIONS}
+        search={parseVacancySearch(query, VACANCY_SEARCH_COMPANY)}
+        phone={false}
+        filtersOpened
+        companyKey="northwind"
+      />
+    );
+
+    const href = new URL(screen.getByRole('link', { name: 'Backend Developer' }).getAttribute('href') ?? '', 'http://localhost');
+
+    expect(href.pathname).toBe('/en/vacancies/7');
+    expect(href.searchParams.get('company')).toBe('northwind');
+    expect(href.searchParams.get('from')).toBe(from);
   });
 
   it('carries the filters of the list into the link of the card', () => {

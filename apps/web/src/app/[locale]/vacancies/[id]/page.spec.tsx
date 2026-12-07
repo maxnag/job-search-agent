@@ -76,7 +76,10 @@ describe('VacancyPage', () => {
   it.each([
     ['the plain list without filters', {}, '/vacancies'],
     ['the list with the filters it came from', { from: 'country=&page=2' }, '/vacancies?country=&page=2'],
-    ['only the filters the list knows', { from: 'page=2&next=https://example.com' }, '/vacancies?page=2']
+    ['only the filters the list knows', { from: 'page=2&next=https://example.com' }, '/vacancies?page=2'],
+    ['the company page in the countries of the search', { company: 'northwind', from: 'country=IL&country=UA' }, '/companies/northwind'],
+    ['the company page with its filters', { company: 'northwind', from: 'verdict=fit' }, '/companies/northwind?verdict=fit'],
+    ['the company page with every country', { company: 'northwind', from: 'country=&page=2' }, '/companies/northwind?country=&page=2']
   ])('links back to %s', async (_case, query, expected) => {
     vi.mocked(vacanciesAPI.get).mockResolvedValue(CARD);
 

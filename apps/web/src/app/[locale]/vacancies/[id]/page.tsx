@@ -11,7 +11,7 @@ import { VacancyCard } from '@/components/vacancies/vacancy-card';
 import { MarkViewed } from '@/components/viewed/mark-viewed';
 import { vacanciesAPI } from '@/server/api/vacancies.a-p-i';
 import { parseVacancySearch, toVacancyQuery } from '@/vacancies/vacancy-search.helper';
-import { VACANCY_SEARCH_DEFAULTS, VACANCY_SEARCH_NONE } from '@/vacancies/vacancy-search.schema';
+import { VACANCY_SEARCH_COMPANY, VACANCY_SEARCH_DEFAULTS } from '@/vacancies/vacancy-search.schema';
 
 /**
  * Layer of the bar with the way back: over the card, under the header of the application, the windows and the lists
@@ -54,7 +54,7 @@ export async function generateMetadata({ params }: PageProps<'/[locale]/vacancie
 /**
  * Card of a vacancy at `/vacancies/<id>`. `from` carries the filters of the list it was opened from — read through
  * the same schema as the list, so only known filters go back into the link; `company` names the company page it was
- * opened from, whose list has no defaults
+ * opened from, whose list has the countries of the search as its only default
  *
  * @param {PageProps<'/[locale]/vacancies/[id]'>} props
  *
@@ -74,7 +74,7 @@ export default async function VacancyPage({
 
   const t = await getTranslations('vacancies.card');
   const company = typeof query.company === 'string' && query.company ? query.company : undefined;
-  const defaults = company === undefined ? VACANCY_SEARCH_DEFAULTS : VACANCY_SEARCH_NONE;
+  const defaults = company === undefined ? VACANCY_SEARCH_DEFAULTS : VACANCY_SEARCH_COMPANY;
   const from =
     typeof query.from === 'string'
       ? toVacancyQuery(parseVacancySearch(new URLSearchParams(query.from), defaults), defaults).toString()

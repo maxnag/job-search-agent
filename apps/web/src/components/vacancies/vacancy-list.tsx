@@ -10,7 +10,7 @@ import type { VacancyFilterOptionsType } from '@/server/schemas/vacancy-filter-o
 import type { VacancyListType } from '@/server/schemas/vacancy-list.schema';
 import { useVacancySearch } from '@/vacancies/use-vacancy-search';
 import type { IVacancySearchDefaults } from '@/vacancies/vacancy-search-defaults.interface';
-import { VACANCY_SEARCH_DEFAULTS, VACANCY_SEARCH_NONE, type VacancySearchType } from '@/vacancies/vacancy-search.schema';
+import { VACANCY_SEARCH_COMPANY, VACANCY_SEARCH_DEFAULTS, type VacancySearchType } from '@/vacancies/vacancy-search.schema';
 
 import { VacancyFilterSets } from './vacancy-filter-sets';
 import { VacancyFilters } from './vacancy-filters';
@@ -74,7 +74,8 @@ interface IVacancyListProps {
   readonly filtersOpened: boolean;
 
   /**
-   * The list of one company page — its key: no defaults, no company filter, the cards lead back to the company
+   * The list of one company page — its key: the countries of the search as the only default, no company filter, the
+   * cards lead back to the company
    *
    * @var {string}
    */
@@ -94,7 +95,7 @@ interface IVacancyListProps {
  */
 export function VacancyList({ list, options, search, phone, filtersOpened, companyKey }: Readonly<IVacancyListProps>): React.JSX.Element {
   const t = useTranslations('vacancies.filters');
-  const defaults: IVacancySearchDefaults = companyKey === undefined ? VACANCY_SEARCH_DEFAULTS : VACANCY_SEARCH_NONE;
+  const defaults: IVacancySearchDefaults = companyKey === undefined ? VACANCY_SEARCH_DEFAULTS : VACANCY_SEARCH_COMPANY;
   const { isPending, update } = useVacancySearch(search, defaults, companyKey === undefined ? UIStatePageEnum.VACANCIES : undefined);
 
   return (
