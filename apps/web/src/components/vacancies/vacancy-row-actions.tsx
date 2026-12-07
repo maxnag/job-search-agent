@@ -3,13 +3,11 @@
 import { ActionIcon, Group, Tooltip } from '@mantine/core';
 import { IconAlertTriangle } from '@tabler/icons-react';
 import { useTranslations } from 'next-intl';
-import { useActionState, useOptimistic } from 'react';
 
 import { VacancyActionKindEnum } from '@job-agent/shared';
 
-import { recordAction } from '@/app/[locale]/vacancies/actions';
+import { useVacancyAction } from '@/vacancies/use-vacancy-action';
 import { CHOSEN_BORDER, UNCHOSEN_BORDER, VACANCY_ACTION_BUTTONS } from '@/vacancies/vacancy-action-buttons.constants';
-import type { IVacancyActionState } from '@/vacancies/vacancy-action-state.interface';
 
 /**
  * Choices a row offers — *Applied* asks how it was sent, so it stays on the card
@@ -51,15 +49,7 @@ interface IVacancyRowActionsProps {
 export function VacancyRowActions({ vacancyId, current }: Readonly<IVacancyRowActionsProps>): React.JSX.Element {
   const t = useTranslations('vacancies.actions');
   const tEnums = useTranslations('enums.action');
-  const [optimistic, setOptimistic] = useOptimistic(current);
-  const [state, formAction, isPending] = useActionState(
-    async (previous: IVacancyActionState, form: FormData): Promise<IVacancyActionState> => {
-      setOptimistic(form.get('kind') as VacancyActionKindEnum);
-
-      return recordAction(previous, form);
-    },
-    { kind: current, failed: false }
-  );
+  const { optimistic, state, formAction, isPending } = useVacancyAction(current);
 
   return (
     <form action={formAction}>

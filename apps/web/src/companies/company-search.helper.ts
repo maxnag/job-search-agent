@@ -1,21 +1,19 @@
-import { CompanySortEnum, DEFAULT_VACANCY_PAGE_SIZE, SortOrderEnum } from '@job-agent/shared';
+import { CompanySortEnum, DEFAULT_LIST_PAGE_SIZE, SortOrderEnum } from '@job-agent/shared';
 
 import { DEFAULT_COUNTRIES } from '@/search/default-countries.constants';
+import { appendAll, appendList, setValues, unlessDefault } from '@/search/query-writer.helper';
+import type { SearchParamsType } from '@/search/search-params.type';
 
 import { type CompanySearchType, companySearchSchema } from './company-search.schema';
 
 /**
  * Read the filters of the list of companies from the query of the address
  *
- * @param {Record<string, string | string[] | undefined> | URLSearchParams} query
+ * @param {SearchParamsType} query
  *
  * @returns {CompanySearchType}
  */
-export function parseCompanySearch(query: Record<string, string | string[] | undefined> | URLSearchParams): CompanySearchType {
-  if (query instanceof URLSearchParams) {
-    return companySearchSchema.parse({ ...Object.fromEntries(query), country: query.has('country') ? query.getAll('country') : undefined });
-  }
-
+export function parseCompanySearch(query: SearchParamsType): CompanySearchType {
   return companySearchSchema.parse(query);
 }
 
@@ -29,32 +27,17 @@ export function parseCompanySearch(query: Record<string, string | string[] | und
  */
 export function toCompanyQuery(search: CompanySearchType): URLSearchParams {
   const query = new URLSearchParams();
-  const isDefault =
-    search.country.length === DEFAULT_COUNTRIES.length && search.country.every(country => DEFAULT_COUNTRIES.includes(country));
 
-  if (!isDefault && search.country.length === 0) {
-    query.set('country', '');
-  }
-
-  for (const country of isDefault ? [] : search.country) {
-    query.append('country', country);
-  }
-
-  const single: [string, string | number | boolean | undefined][] = [
+  appendList(query, 'country', search.country, DEFAULT_COUNTRIES);
+  setValues(query, [
     ['q', search.q],
     ['matched', search.matched ? undefined : false],
     ['closed', search.closed],
-    ['sort', search.sort === CompanySortEnum.MATCHED ? undefined : search.sort],
-    ['order', search.order === SortOrderEnum.DESC ? undefined : search.order],
-    ['page', search.page === 1 ? undefined : search.page],
-    ['page_size', search.pageSize === DEFAULT_VACANCY_PAGE_SIZE ? undefined : search.pageSize]
-  ];
-
-  for (const [key, value] of single) {
-    if (value !== undefined) {
-      query.set(key, String(value));
-    }
-  }
+    ['sort', unlessDefault(search.sort, CompanySortEnum.MATCHED)],
+    ['order', unlessDefault(search.order, SortOrderEnum.DESC)],
+    ['page', unlessDefault(search.page, 1)],
+    ['page_size', unlessDefault(search.pageSize, DEFAULT_LIST_PAGE_SIZE)]
+  ]);
 
   return query;
 }
@@ -69,11 +52,8 @@ export function toCompanyQuery(search: CompanySearchType): URLSearchParams {
 export function toCompanyAPIQuery(search: CompanySearchType): URLSearchParams {
   const query = new URLSearchParams();
 
-  for (const country of search.country) {
-    query.append('country', country);
-  }
-
-  const single: [string, string | number | boolean | undefined][] = [
+  appendAll(query, 'country', search.country);
+  setValues(query, [
     ['q', search.q],
     ['matched', search.matched],
     ['closed', search.closed],
@@ -81,13 +61,7 @@ export function toCompanyAPIQuery(search: CompanySearchType): URLSearchParams {
     ['order', search.order],
     ['page', search.page],
     ['page_size', search.pageSize]
-  ];
-
-  for (const [key, value] of single) {
-    if (value !== undefined) {
-      query.set(key, String(value));
-    }
-  }
+  ]);
 
   return query;
 }

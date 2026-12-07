@@ -4,32 +4,8 @@ import { z } from 'zod';
 
 import { UIColorSchemeEnum, UIDeviceEnum, UIStatePageEnum } from '@job-agent/shared';
 
-import { APIClientError } from '@/server/a-p-i-client.error';
+import { onAPIError } from '@/server/api-fallback.helper';
 import { uiStateAPI } from '@/server/api/ui-state.a-p-i';
-
-/**
- * Send a choice to the API; a failure of the API only leaves it unremembered
- *
- * @param {string} what What is remembered, for the warning
- * @param {() => Promise<void>} send
- *
- * @throws {Error} If something other than the API fails
- *
- * @returns {Promise<void>}
- */
-async function remember(what: string, send: () => Promise<void>): Promise<void> {
-  try {
-    await send();
-  } catch (error) {
-    if (error instanceof APIClientError) {
-      console.warn({ message: 'UI state not remembered', what, code: error.code });
-
-      return;
-    }
-
-    throw error;
-  }
-}
 
 /**
  * Server Action: remember the query of a list, before the list is opened with it
@@ -45,7 +21,11 @@ export async function rememberSearchAction(page: UIStatePageEnum, query: string)
   const request = z.object({ page: z.enum(UIStatePageEnum), query: z.string() }).safeParse({ page, query });
 
   if (request.success) {
-    await remember('search', async () => uiStateAPI.rememberSearch(request.data));
+    await onAPIError(
+      { message: 'UI state not remembered', what: 'search' },
+      () => undefined,
+      async () => uiStateAPI.rememberSearch(request.data)
+    );
   }
 }
 
@@ -62,7 +42,11 @@ export async function rememberColorSchemeAction(colorScheme: UIColorSchemeEnum):
   const scheme = z.enum(UIColorSchemeEnum).safeParse(colorScheme);
 
   if (scheme.success) {
-    await remember('color_scheme', async () => uiStateAPI.rememberColorScheme({ color_scheme: scheme.data }));
+    await onAPIError(
+      { message: 'UI state not remembered', what: 'color_scheme' },
+      () => undefined,
+      async () => uiStateAPI.rememberColorScheme({ color_scheme: scheme.data })
+    );
   }
 }
 
@@ -80,6 +64,10 @@ export async function rememberFiltersOpenAction(device: UIDeviceEnum, opened: bo
   const request = z.object({ device: z.enum(UIDeviceEnum), opened: z.boolean() }).safeParse({ device, opened });
 
   if (request.success) {
-    await remember('filters_open', async () => uiStateAPI.rememberFiltersOpen(request.data));
+    await onAPIError(
+      { message: 'UI state not remembered', what: 'filters_open' },
+      () => undefined,
+      async () => uiStateAPI.rememberFiltersOpen(request.data)
+    );
   }
 }

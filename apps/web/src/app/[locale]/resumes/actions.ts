@@ -5,7 +5,7 @@ import { revalidatePath } from 'next/cache';
 import { validateResumeForm } from '@/resumes/resume-form.validator';
 import { ResumeUploadErrorEnum } from '@/resumes/resume-upload-error.enum';
 import type { IResumeUploadState } from '@/resumes/resume-upload-state.interface';
-import { APIClientError } from '@/server/a-p-i-client.error';
+import { errorByAPICode, onAPIError } from '@/server/api-fallback.helper';
 import { resumesAPI } from '@/server/api/resumes.a-p-i';
 
 /**
@@ -40,19 +40,15 @@ export async function uploadResumeAction(_previous: IResumeUploadState, form: Fo
     return { answer: null, error: fields[0] ?? ResumeUploadErrorEnum.FAILED };
   }
 
-  try {
-    const answer = await resumesAPI.upload(fields.file, fields.profile);
+  return onAPIError<IResumeUploadState>(
+    { message: 'Resume not uploaded' },
+    error => ({ answer: null, error: errorByAPICode(ERRORS, error, ResumeUploadErrorEnum.FAILED) }),
+    async () => {
+      const answer = await resumesAPI.upload(fields.file, fields.profile);
 
-    revalidatePath('/[locale]', 'layout');
+      revalidatePath('/[locale]', 'layout');
 
-    return { answer, error: null };
-  } catch (error) {
-    if (error instanceof APIClientError) {
-      console.warn({ message: 'Resume not uploaded', code: error.code, apiCode: error.apiCode });
-
-      return { answer: null, error: (error.apiCode === undefined ? undefined : ERRORS[error.apiCode]) ?? ResumeUploadErrorEnum.FAILED };
+      return { answer, error: null };
     }
-
-    throw error;
-  }
+  );
 }

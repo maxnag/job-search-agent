@@ -1,6 +1,6 @@
 import type { IUIState } from '@job-agent/shared';
 
-import type { SearchParamsType } from './search-params.type';
+import type { SearchParamsType } from '@/search/search-params.type';
 
 /**
  * What a list of the menu renders with: the remembered state of the web and the query in force

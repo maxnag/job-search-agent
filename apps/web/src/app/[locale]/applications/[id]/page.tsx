@@ -13,6 +13,7 @@ import { ApplicationHistory } from '@/components/applications/application-histor
 import { ApplicationStatusBadge } from '@/components/applications/application-status-badge';
 import { ButtonLink } from '@/components/button-link';
 import { MarkViewed } from '@/components/viewed/mark-viewed';
+import { queryRecord } from '@/search/query-record.helper';
 import { applicationsAPI } from '@/server/api/applications.a-p-i';
 
 /**
@@ -66,7 +67,7 @@ export default async function ApplicationPage({
   }
 
   const [t, format] = await Promise.all([getTranslations('applications.card'), getFormatter()]);
-  const from = typeof query.from === 'string' ? toApplicationQuery(parseApplicationSearch(new URLSearchParams(query.from))).toString() : '';
+  const from = typeof query.from === 'string' ? toApplicationQuery(parseApplicationSearch(queryRecord(query.from))).toString() : '';
   const { vacancy, resume } = application;
   const place = [vacancy.country, vacancy.city].filter(Boolean).join(', ');
 

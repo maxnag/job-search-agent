@@ -1,6 +1,8 @@
-import { DEFAULT_VACANCY_PAGE_SIZE, SortOrderEnum, VacancySortEnum } from '@job-agent/shared';
+import { DEFAULT_LIST_PAGE_SIZE, SortOrderEnum, VacancySortEnum } from '@job-agent/shared';
 
 import { DEFAULT_COUNTRIES } from '@/search/default-countries.constants';
+import { appendAll, appendList, setValues, unlessDefault } from '@/search/query-writer.helper';
+import type { SearchParamsType } from '@/search/search-params.type';
 
 import type { IVacancySearchDefaults } from './vacancy-search-defaults.interface';
 import { VACANCY_SEARCH_DEFAULTS, VACANCY_SEARCH_NONE, type VacancySearchType, createVacancySearchSchema } from './vacancy-search.schema';
@@ -8,42 +10,13 @@ import { VACANCY_SEARCH_DEFAULTS, VACANCY_SEARCH_NONE, type VacancySearchType, c
 /**
  * Read the filters of a list from the query of the address, with the defaults of that list
  *
- * @param {Record<string, string | string[] | undefined> | URLSearchParams} query
+ * @param {SearchParamsType} query
  * @param {IVacancySearchDefaults} [defaults] Those of `/vacancies` unless given
  *
  * @returns {VacancySearchType}
  */
-export function parseVacancySearch(
-  query: Record<string, string | string[] | undefined> | URLSearchParams,
-  defaults: IVacancySearchDefaults = VACANCY_SEARCH_DEFAULTS
-): VacancySearchType {
-  const schema = createVacancySearchSchema(defaults);
-
-  if (query instanceof URLSearchParams) {
-    const record: Record<string, string | string[]> = {};
-
-    for (const key of new Set(query.keys())) {
-      const values = query.getAll(key);
-
-      record[key] = values.length > 1 ? values : (values[0] ?? '');
-    }
-
-    return schema.parse(record);
-  }
-
-  return schema.parse(query);
-}
-
-/**
- * True when two lists hold the same values, order aside
- *
- * @param {readonly string[]} left
- * @param {readonly string[]} right
- *
- * @returns {boolean}
- */
-function sameValues(left: readonly string[], right: readonly string[]): boolean {
-  return left.length === right.length && left.every(value => right.includes(value));
+export function parseVacancySearch(query: SearchParamsType, defaults: IVacancySearchDefaults = VACANCY_SEARCH_DEFAULTS): VacancySearchType {
+  return createVacancySearchSchema(defaults).parse(query);
 }
 
 /**
@@ -57,47 +30,25 @@ function sameValues(left: readonly string[], right: readonly string[]): boolean 
  */
 export function toVacancyQuery(search: VacancySearchType, defaults: IVacancySearchDefaults = VACANCY_SEARCH_DEFAULTS): URLSearchParams {
   const query = new URLSearchParams();
-  const lists: [string, readonly string[], readonly string[]][] = [
-    ['stage', search.stage, defaults.stage],
-    ['verdict', search.verdict, defaults.verdict],
-    ['country', search.country, defaults.country],
-    ['level', search.level, defaults.level],
-    ['last_action', search.lastAction, defaults.lastAction]
-  ];
 
-  for (const [key, values, defaults] of lists) {
-    if (sameValues(values, defaults)) {
-      continue;
-    }
-
-    if (values.length === 0) {
-      query.set(key, '');
-    }
-
-    for (const value of values) {
-      query.append(key, value);
-    }
-  }
-
-  const single: [string, string | number | boolean | undefined][] = [
+  appendList(query, 'stage', search.stage, defaults.stage);
+  appendList(query, 'verdict', search.verdict, defaults.verdict);
+  appendList(query, 'country', search.country, defaults.country);
+  appendList(query, 'level', search.level, defaults.level);
+  appendList(query, 'last_action', search.lastAction, defaults.lastAction);
+  setValues(query, [
     ['source_id', search.sourceId],
     ['city', search.city],
     ['work_mode', search.workMode],
     ['since_days', search.sinceDays === defaults.sinceDays ? undefined : (search.sinceDays ?? '')],
     ['q', search.q],
     ['company', search.company],
-    ['viewed', search.viewed === defaults.viewed ? undefined : search.viewed],
-    ['sort', search.sort === VacancySortEnum.FIRST_SEEN_AT ? undefined : search.sort],
-    ['order', search.order === SortOrderEnum.DESC ? undefined : search.order],
-    ['page', search.page === 1 ? undefined : search.page],
-    ['page_size', search.pageSize === DEFAULT_VACANCY_PAGE_SIZE ? undefined : search.pageSize]
-  ];
-
-  for (const [key, value] of single) {
-    if (value !== undefined) {
-      query.set(key, String(value));
-    }
-  }
+    ['viewed', unlessDefault(search.viewed, defaults.viewed)],
+    ['sort', unlessDefault(search.sort, VacancySortEnum.FIRST_SEEN_AT)],
+    ['order', unlessDefault(search.order, SortOrderEnum.DESC)],
+    ['page', unlessDefault(search.page, 1)],
+    ['page_size', unlessDefault(search.pageSize, DEFAULT_LIST_PAGE_SIZE)]
+  ]);
 
   return query;
 }
@@ -114,19 +65,12 @@ export function toVacancyQuery(search: VacancySearchType, defaults: IVacancySear
 export function toVacancyAPIQuery(search: VacancySearchType, companyKey?: string): URLSearchParams {
   const query = new URLSearchParams();
 
-  for (const [key, values] of [
-    ['stage', search.stage],
-    ['verdict', search.verdict],
-    ['country', search.country],
-    ['level', search.level],
-    ['last_action', search.lastAction]
-  ] as const) {
-    for (const value of values) {
-      query.append(key, value);
-    }
-  }
-
-  const single: [string, string | number | boolean | undefined][] = [
+  appendAll(query, 'stage', search.stage);
+  appendAll(query, 'verdict', search.verdict);
+  appendAll(query, 'country', search.country);
+  appendAll(query, 'level', search.level);
+  appendAll(query, 'last_action', search.lastAction);
+  setValues(query, [
     ['source_id', search.sourceId],
     ['city', search.city],
     ['work_mode', search.workMode],
@@ -139,13 +83,7 @@ export function toVacancyAPIQuery(search: VacancySearchType, companyKey?: string
     ['order', search.order],
     ['page', search.page],
     ['page_size', search.pageSize]
-  ];
-
-  for (const [key, value] of single) {
-    if (value !== undefined) {
-      query.set(key, String(value));
-    }
-  }
+  ]);
 
   return query;
 }

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { CompanySortEnum, DEFAULT_VACANCY_PAGE_SIZE, SortOrderEnum, VACANCY_PAGE_SIZES } from '@job-agent/shared';
+import { CompanySortEnum, DEFAULT_LIST_PAGE_SIZE, LIST_PAGE_SIZES, SortOrderEnum } from '@job-agent/shared';
 
 import { queryList } from '../../../common/helpers/query-list.helper.js';
 
@@ -19,8 +19,8 @@ export const companyListQuerySchema = z
     page_size: z.coerce
       .number()
       .int()
-      .refine(size => VACANCY_PAGE_SIZES.includes(size))
-      .default(DEFAULT_VACANCY_PAGE_SIZE)
+      .refine(size => LIST_PAGE_SIZES.includes(size))
+      .default(DEFAULT_LIST_PAGE_SIZE)
   })
   .transform(({ page_size, ...query }) => ({ ...query, pageSize: page_size }));
 

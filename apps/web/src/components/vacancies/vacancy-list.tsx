@@ -6,10 +6,11 @@ import { useTranslations } from 'next-intl';
 import { UIStatePageEnum } from '@job-agent/shared';
 
 import { FilterPanel } from '@/components/filter-panel';
+import { useListSearch } from '@/search/use-list-search';
 import type { VacancyFilterOptionsType } from '@/server/schemas/vacancy-filter-options.schema';
 import type { VacancyListType } from '@/server/schemas/vacancy-list.schema';
-import { useVacancySearch } from '@/vacancies/use-vacancy-search';
 import type { IVacancySearchDefaults } from '@/vacancies/vacancy-search-defaults.interface';
+import { toVacancyQuery } from '@/vacancies/vacancy-search.helper';
 import { VACANCY_SEARCH_COMPANY, VACANCY_SEARCH_DEFAULTS, type VacancySearchType } from '@/vacancies/vacancy-search.schema';
 
 import { VacancyFilterSets } from './vacancy-filter-sets';
@@ -96,7 +97,11 @@ interface IVacancyListProps {
 export function VacancyList({ list, options, search, phone, filtersOpened, companyKey }: Readonly<IVacancyListProps>): React.JSX.Element {
   const t = useTranslations('vacancies.filters');
   const defaults: IVacancySearchDefaults = companyKey === undefined ? VACANCY_SEARCH_DEFAULTS : VACANCY_SEARCH_COMPANY;
-  const { isPending, update } = useVacancySearch(search, defaults, companyKey === undefined ? UIStatePageEnum.VACANCIES : undefined);
+  const { isPending, update } = useListSearch(
+    search,
+    changed => toVacancyQuery(changed, defaults),
+    companyKey === undefined ? UIStatePageEnum.VACANCIES : undefined
+  );
 
   return (
     <Stack gap="md">

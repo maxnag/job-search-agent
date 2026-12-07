@@ -1,15 +1,17 @@
 'use client';
 
 import { Anchor, Badge, Group, Stack, Text } from '@mantine/core';
-import { DataTable, type DataTableSortStatus } from 'mantine-datatable';
+import { DataTable } from 'mantine-datatable';
 import { useFormatter, useNow, useTranslations } from 'next-intl';
 
-import { ApplicationSortEnum, SortOrderEnum, VACANCY_PAGE_SIZES, VacancyStageEnum } from '@job-agent/shared';
+import { ApplicationSortEnum, VacancyStageEnum } from '@job-agent/shared';
 
 import { toApplicationQuery } from '@/applications/application-search.helper';
 import type { ApplicationSearchType } from '@/applications/application-search.schema';
 import { dayStart, daysSince } from '@/applications/days-since.helper';
+import { listTableProps } from '@/components/list-table.helper';
 import { Link } from '@/i18n/navigation';
+import { backQuery } from '@/search/back-query.helper';
 import type { ApplicationListType } from '@/server/schemas/application-list.schema';
 
 import { RecordLink } from '../viewed/record-link';
@@ -73,41 +75,14 @@ export function ApplicationTable({ list, search, fetching, onChange }: Readonly<
   const tEnums = useTranslations('enums');
   const format = useFormatter();
   const now = useNow();
-  const from = toApplicationQuery(search).toString();
-  const back = from ? `?from=${encodeURIComponent(from)}` : '';
-  const sortStatus: DataTableSortStatus<ApplicationRowType> = {
-    columnAccessor: search.sort,
-    direction: search.order === SortOrderEnum.ASC ? 'asc' : 'desc'
-  };
+  const back = backQuery(toApplicationQuery(search).toString());
 
   return (
     <DataTable<ApplicationRowType>
-      withTableBorder
-      borderRadius="sm"
-      striped
-      highlightOnHover
-      minHeight={180}
+      {...listTableProps<ApplicationRowType, typeof search>({ list, search, sortable: SORTABLE, onChange, t })}
       idAccessor="applicationId"
       records={[...list.applications]}
       fetching={fetching}
-      noRecordsText={t('empty')}
-      totalRecords={list.total}
-      recordsPerPage={list.pageSize}
-      page={list.page}
-      onPageChange={page => onChange({ page })}
-      recordsPerPageOptions={[...VACANCY_PAGE_SIZES]}
-      onRecordsPerPageChange={pageSize => onChange({ pageSize })}
-      recordsPerPageLabel={t('perPage')}
-      paginationText={({ from: first, to, totalRecords }) => t('pagination', { from: first, to, total: totalRecords })}
-      sortStatus={sortStatus}
-      onSortStatusChange={status => {
-        if (SORTABLE.has(String(status.columnAccessor))) {
-          onChange({
-            sort: status.columnAccessor as ApplicationSortEnum,
-            order: status.direction === 'asc' ? SortOrderEnum.ASC : SortOrderEnum.DESC
-          });
-        }
-      }}
       columns={[
         { accessor: ApplicationSortEnum.ID, title: t('id'), sortable: true, render: application => application.applicationId },
         {

@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { VacancyStageEnum } from '@job-agent/shared';
 
+import { queryRecord } from '@/search/query-record.helper';
 import { parseVacancySearch } from '@/vacancies/vacancy-search.helper';
 
 import { renderWithProviders } from '../../../test/render';
@@ -70,10 +71,12 @@ describe('VacancyFilters', () => {
 
   it('checks the chosen stages in the list of stages, as every other list does', async () => {
     const search = parseVacancySearch(
-      new URLSearchParams([
-        ['stage', VacancyStageEnum.EXTRACTED],
-        ['stage', VacancyStageEnum.SKIPPED]
-      ])
+      queryRecord(
+        new URLSearchParams([
+          ['stage', VacancyStageEnum.EXTRACTED],
+          ['stage', VacancyStageEnum.SKIPPED]
+        ])
+      )
     );
 
     renderWithProviders(<VacancyFilters search={search} options={OPTIONS} compact={false} ofCompany={false} onChange={vi.fn()} />);

@@ -3,10 +3,13 @@
 import { Group, MultiSelect, SimpleGrid, Stack, Switch } from '@mantine/core';
 import { useTranslations } from 'next-intl';
 
+import { UIStatePageEnum } from '@job-agent/shared';
+
+import { toCompanyQuery } from '@/companies/company-search.helper';
 import type { CompanySearchType } from '@/companies/company-search.schema';
-import { useCompanySearch } from '@/companies/use-company-search';
 import { DebouncedText } from '@/components/debounced-text';
 import { DEFAULT_COUNTRIES } from '@/search/default-countries.constants';
+import { useListSearch } from '@/search/use-list-search';
 import type { CompanyListType } from '@/server/schemas/company-list.schema';
 
 import { CompanyTable } from './company-table';
@@ -53,7 +56,7 @@ interface ICompanyListProps {
  */
 export function CompanyList({ list, search, countries, phone }: Readonly<ICompanyListProps>): React.JSX.Element {
   const t = useTranslations('companies.filters');
-  const { isPending, update } = useCompanySearch(search);
+  const { isPending, update } = useListSearch(search, toCompanyQuery, UIStatePageEnum.COMPANIES);
   const size = phone ? 'xs' : 'sm';
 
   return (

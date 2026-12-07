@@ -5,7 +5,7 @@ import { z } from 'zod';
 
 import { SourceCandidateDecisionEnum } from '@job-agent/shared';
 
-import { APIClientError } from '@/server/a-p-i-client.error';
+import { errorByAPICode, onAPIError } from '@/server/api-fallback.helper';
 import { sourcesAPI } from '@/server/api/sources.a-p-i';
 import { SourceAddErrorEnum } from '@/sources/source-add-error.enum';
 import type { ISourceAddState } from '@/sources/source-add-state.interface';
@@ -41,21 +41,17 @@ export async function addSourceAction(_previous: ISourceAddState, form: FormData
     return { answer: null, error: fields };
   }
 
-  try {
-    const answer = await sourcesAPI.add(fields.url, fields.name);
+  return onAPIError<ISourceAddState>(
+    { message: 'Source not added' },
+    error => ({ answer: null, error: errorByAPICode(ERRORS, error, SourceAddErrorEnum.FAILED) }),
+    async () => {
+      const answer = await sourcesAPI.add(fields.url, fields.name);
 
-    revalidatePath('/[locale]/sources', 'page');
+      revalidatePath('/[locale]/sources', 'page');
 
-    return { answer, error: null };
-  } catch (error) {
-    if (error instanceof APIClientError) {
-      console.warn({ message: 'Source not added', code: error.code, apiCode: error.apiCode });
-
-      return { answer: null, error: (error.apiCode === undefined ? undefined : ERRORS[error.apiCode]) ?? SourceAddErrorEnum.FAILED };
+      return { answer, error: null };
     }
-
-    throw error;
-  }
+  );
 }
 
 /**
@@ -84,20 +80,16 @@ export async function decideCandidateAction(sourceCandidateId: number, decision:
     return false;
   }
 
-  try {
-    await sourcesAPI.decideCandidate(fields.data.sourceCandidateId, fields.data.decision);
-    revalidatePath('/[locale]/sources', 'page');
+  return onAPIError(
+    { message: 'Source candidate not decided', sourceCandidateId },
+    () => false,
+    async () => {
+      await sourcesAPI.decideCandidate(fields.data.sourceCandidateId, fields.data.decision);
+      revalidatePath('/[locale]/sources', 'page');
 
-    return true;
-  } catch (error) {
-    if (error instanceof APIClientError) {
-      console.warn({ message: 'Source candidate not decided', code: error.code, apiCode: error.apiCode, sourceCandidateId });
-
-      return false;
+      return true;
     }
-
-    throw error;
-  }
+  );
 }
 
 /**
@@ -122,18 +114,14 @@ export async function setSourceActiveAction(sourceId: number, isActive: boolean)
     return false;
   }
 
-  try {
-    await sourcesAPI.setActive(fields.data.sourceId, fields.data.isActive);
-    revalidatePath('/[locale]/sources', 'page');
+  return onAPIError(
+    { message: 'Source not switched', sourceId },
+    () => false,
+    async () => {
+      await sourcesAPI.setActive(fields.data.sourceId, fields.data.isActive);
+      revalidatePath('/[locale]/sources', 'page');
 
-    return true;
-  } catch (error) {
-    if (error instanceof APIClientError) {
-      console.warn({ message: 'Source not switched', code: error.code, apiCode: error.apiCode, sourceId });
-
-      return false;
+      return true;
     }
-
-    throw error;
-  }
+  );
 }

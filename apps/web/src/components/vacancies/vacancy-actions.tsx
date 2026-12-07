@@ -2,13 +2,12 @@
 
 import { Alert, Button, Group, Stack, Text } from '@mantine/core';
 import { useTranslations } from 'next-intl';
-import { startTransition, useActionState, useOptimistic, useState } from 'react';
+import { startTransition, useState } from 'react';
 
 import { type ApplicationChannelEnum, VacancyActionKindEnum } from '@job-agent/shared';
 
-import { recordAction } from '@/app/[locale]/vacancies/actions';
+import { useVacancyAction } from '@/vacancies/use-vacancy-action';
 import { CHOSEN_BORDER, UNCHOSEN_BORDER, VACANCY_ACTION_BUTTONS } from '@/vacancies/vacancy-action-buttons.constants';
-import type { IVacancyActionState } from '@/vacancies/vacancy-action-state.interface';
 
 import { AppliedModal } from './applied-modal';
 
@@ -80,15 +79,7 @@ export function VacancyActions({
 }: Readonly<IVacancyActionsProps>): React.JSX.Element {
   const t = useTranslations('vacancies.actions');
   const tEnums = useTranslations('enums.action');
-  const [optimistic, setOptimistic] = useOptimistic(current);
-  const [state, formAction, isPending] = useActionState(
-    async (previous: IVacancyActionState, form: FormData): Promise<IVacancyActionState> => {
-      setOptimistic(form.get('kind') as VacancyActionKindEnum);
-
-      return recordAction(previous, form);
-    },
-    { kind: current, failed: false }
-  );
+  const { optimistic, state, formAction, isPending } = useVacancyAction(current);
   const [appliedOpened, setAppliedOpened] = useState(false);
 
   /**
