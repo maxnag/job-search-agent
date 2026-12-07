@@ -1,0 +1,37 @@
+import { describe, expect, it } from 'vitest';
+
+import { UIChangeTopicEnum } from '@job-agent/shared';
+
+import { pageShowsTopic } from './page-topics.helper';
+
+/**
+ * A topic by its value on the wire
+ *
+ * @param {string} value
+ *
+ * @returns {UIChangeTopicEnum}
+ */
+const topic = (value: string): UIChangeTopicEnum => value as UIChangeTopicEnum;
+
+describe('pageShowsTopic', () => {
+  it.each([
+    ['/vacancies', ['vacancies', 'applications', 'viewed']],
+    ['/applications', ['applications', 'viewed']],
+    ['/companies', ['vacancies', 'sources', 'viewed']],
+    ['/sources', ['sources', 'candidates']],
+    ['/resumes', ['resumes']]
+  ])('refreshes %s for exactly the topics %j', (pathname, shown) => {
+    const all = ['vacancies', 'applications', 'sources', 'candidates', 'resumes', 'viewed'];
+
+    expect(all.filter(value => pageShowsTopic(pathname, topic(value)))).toEqual(shown);
+  });
+
+  it('reads the section of a page deeper in it', () => {
+    expect(pageShowsTopic('/vacancies/12', topic('vacancies'))).toBe(true);
+    expect(pageShowsTopic('/companies/northwind', topic('sources'))).toBe(true);
+  });
+
+  it.each(['/', '', '/settings', '/unknown/vacancies'])('refreshes %j for no topic', pathname => {
+    expect(pageShowsTopic(pathname, topic('vacancies'))).toBe(false);
+  });
+});

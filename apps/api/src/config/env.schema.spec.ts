@@ -88,6 +88,19 @@ describe('envSchema', () => {
   });
 });
 
+describe('envSchema — live updates of the web', () => {
+  it('fills the coalescing window and the heartbeat', () => {
+    expect(envSchema.parse(BASE)).toMatchObject({ UI_EVENTS_COALESCE_MS: 700, UI_EVENTS_HEARTBEAT_SECONDS: 25 });
+  });
+
+  it('refuses a window or a heartbeat that is not positive', () => {
+    expect(issues({ ...BASE, UI_EVENTS_COALESCE_MS: '0', UI_EVENTS_HEARTBEAT_SECONDS: '-1' })).toEqual([
+      'UI_EVENTS_COALESCE_MS',
+      'UI_EVENTS_HEARTBEAT_SECONDS'
+    ]);
+  });
+});
+
 describe('envSchema — crawling and Telegram', () => {
   it('fills the defaults of the crawler, the search and the sweep', () => {
     expect(envSchema.parse(BASE)).toMatchObject({

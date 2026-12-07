@@ -13,6 +13,7 @@ import { UIColorSchemeEnum } from '@job-agent/shared';
 
 import { APIStatus, APIStatusFallback } from '@/components/a-p-i-status';
 import { AppLayout } from '@/components/app-layout';
+import { LiveUpdates } from '@/components/live-updates';
 import { NAVBAR_COLLAPSED_COOKIE, parseNavbarCollapsed } from '@/components/navbar.cookie';
 import { ThemeProvider } from '@/components/theme-provider';
 import { routing } from '@/i18n/routing';
@@ -71,6 +72,7 @@ export default async function LocaleLayout({ children, params }: LayoutProps<'/[
       <body>
         <ThemeProvider colorScheme={colorScheme} locale={locale}>
           <NextIntlClientProvider>
+            <LiveUpdates />
             <AppLayout
               phone={phone}
               navbarCollapsed={navbarCollapsed}

@@ -24,6 +24,14 @@ export interface IRequestOptions {
   readonly timeoutMs?: number;
 
   /**
+   * Signal that ends the request instead of `timeoutMs` — for a stream, which lives as long as its reader; the caller
+   * limits the wait for the answer itself
+   *
+   * @var {AbortSignal}
+   */
+  readonly signal?: AbortSignal;
+
+  /**
    * Statuses besides 2xx whose body is still an answer
    *
    * @var {readonly number[]}

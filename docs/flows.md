@@ -10,6 +10,7 @@ Decisions behind them: [decisions.md](decisions.md); goals and data model: [proj
 5. [Where the LLM works — and where it never does](#5-where-the-llm-works--and-where-it-never-does)
 6. [Extraction, matching and Telegram cards](#6-extraction-matching-and-telegram-cards)
 7. [Applying](#7-applying)
+8. [Live pages of the web](#8-live-pages-of-the-web)
 
 ## 1. The whole picture
 
@@ -281,3 +282,35 @@ sequenceDiagram
 
 - `APPLY_BROWSER_ENABLED` is on only on the machine with a screen; LinkedIn and job sites with an account are never
   filled — their link opens in the owner's browser (ADR-003, ADR-028)
+
+## 8. Live pages of the web
+
+Any process writes; the open page refreshes itself. Only the topic travels, the page reads its data again (ADR-033).
+
+```mermaid
+sequenceDiagram
+  participant Writer as Worker · command · MCP · web
+  participant PG as PostgreSQL
+  participant API
+  participant Next as Next /api/events
+  participant Lead as Tab with the lock
+  participant Tab as Other tabs
+
+  Lead->>Next: EventSource /api/events (one per browser, Web Lock jsa-live-updates)
+  Next->>API: GET /api/events (SSE)
+  Writer->>PG: INSERT / UPDATE / DELETE
+  PG-->>API: at commit — NOTIFY ui_changes {scope: owner, topic}
+  Note over API: first and last change of a topic within UI_EVENTS_COALESCE_MS
+  API-->>Next: event: change {topic}
+  Next-->>Lead: event: change {topic}
+  Lead-->>Tab: BroadcastChannel jsa-live-updates
+  Note over Lead,Tab: the section shows the topic → router.refresh(), at most once a second
+  Lead->>Next: page render
+  Next->>API: GET /api/vacancies … (filters from the address)
+```
+
+- `heartbeat` every `UI_EVENTS_HEARTBEAT_SECONDS` keeps a quiet stream open
+- The API down: Next answers 502, every tab shows the API *not reachable*, the tab with the lock opens the stream
+  again every 5 s; when it opens, every tab refreshes once
+- Sections and their topics: vacancies — `vacancies`, `applications`, `viewed`; applications — `applications`,
+  `viewed`; companies — `vacancies`, `sources`, `viewed`; sources — `sources`, `candidates`; resumes — `resumes`

@@ -17,6 +17,7 @@ import { RedisModule } from './modules/redis/redis.module.js';
 import { ResumesAPIModule } from './modules/resumes-api/resumes-a-p-i.module.js';
 import { SearchWorkerModule } from './modules/search/search-worker.module.js';
 import { SourcesAPIModule } from './modules/sources-api/sources-a-p-i.module.js';
+import { UIEventsModule } from './modules/ui-events/ui-events.module.js';
 import { UIStateAPIModule } from './modules/ui-state-api/ui-state-a-p-i.module.js';
 import { VacanciesAPIModule } from './modules/vacancies-api/vacancies-a-p-i.module.js';
 import { ViewedAPIModule } from './modules/viewed-api/viewed-a-p-i.module.js';
@@ -43,6 +44,7 @@ import { ViewedAPIModule } from './modules/viewed-api/viewed-a-p-i.module.js';
     ResumesAPIModule,
     ApplicationsAPIModule,
     UIStateAPIModule,
+    UIEventsModule,
     ViewedAPIModule
   ]
 })

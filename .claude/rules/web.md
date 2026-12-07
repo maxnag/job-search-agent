@@ -23,6 +23,9 @@ installed version live in `node_modules/next/dist/docs` — read them before wri
       address of a page and fields of a form sent to a Server Action are snake_case too
 - [ ] A function that reads the API starts with `await connection()` — a catch around the request would otherwise
       swallow the signal that the page is dynamic, and the build would prerender it
+- [ ] A page refreshes itself by the topics of its section (ADR-033): a new section names them in `SECTION_TOPICS`
+      (`src/live-updates/page-topics.helper.ts`); a new table a page shows gets the statement trigger
+      `notify_ui_change('<topic>')` in its migration, the topic in `UIChangeTopicEnum`
 - [ ] `process.env` is read only in `src/server/env.ts` (Zod, defaults); a new `WEB_*` key goes into `.env.example`.
       No `NEXT_PUBLIC_*` variable — nothing of the configuration reaches the browser
 

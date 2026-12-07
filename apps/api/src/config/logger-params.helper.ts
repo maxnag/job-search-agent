@@ -18,11 +18,12 @@ import type { IEnv } from './env.schema.js';
 export const LOG_SERVICE_NAME = 'api';
 
 /**
- * Routes whose requests are not logged: polled by Docker and monitors, they would bury the real events
+ * Routes whose requests are not logged: polled by Docker and monitors, or a stream the web opens again on every
+ * reconnect — they would bury the real events
  *
  * @type {ReadonlySet<string>}
  */
-const UNLOGGED_PATHS: ReadonlySet<string> = new Set(['/health']);
+const UNLOGGED_PATHS: ReadonlySet<string> = new Set(['/health', '/api/events']);
 
 /**
  * File descriptor of stdout — where the API writes its lines

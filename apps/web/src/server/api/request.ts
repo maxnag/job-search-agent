@@ -49,13 +49,13 @@ export function bodyOf(body: unknown): RequestInit {
  * @returns {Promise<Response>}
  */
 export async function requestRaw(path: string, options: IRequestOptions = {}): Promise<Response> {
-  const { method = 'GET', body, timeoutMs = webEnv.WEB_API_TIMEOUT_MS } = options;
+  const { method = 'GET', body, timeoutMs = webEnv.WEB_API_TIMEOUT_MS, signal = AbortSignal.timeout(timeoutMs) } = options;
 
   try {
     return await fetch(new URL(path, webEnv.WEB_API_URL), {
       method,
       cache: 'no-store',
-      signal: AbortSignal.timeout(timeoutMs),
+      signal,
       ...bodyOf(body)
     });
   } catch (error) {

@@ -2,6 +2,8 @@ export * from './client.js';
 export * from './columns/timestamp.columns.js';
 export * from './interfaces/database-connection.interface.js';
 export * from './interfaces/database-executor.interface.js';
+export * from './interfaces/database-listener.interface.js';
+export * from './interfaces/database-notification.interface.js';
 export * from './interfaces/database.interface.js';
 export * from './interfaces/upsert-request.interface.js';
 export * from './schema/index.js';

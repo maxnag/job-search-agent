@@ -44,6 +44,16 @@ describe('the request core', () => {
     expect(init?.body).toBeUndefined();
   });
 
+  it('waits on the given signal instead of the time limit', async () => {
+    const signal = new AbortController().signal;
+
+    fetchMock.mockResolvedValue(new Response('data'));
+
+    await requestRaw('/api/events', { signal });
+
+    expect(fetchMock.mock.calls[0]?.[1]?.signal).toBe(signal);
+  });
+
   it('sends a body as JSON and a form as it is', async () => {
     const form = new FormData();
 
