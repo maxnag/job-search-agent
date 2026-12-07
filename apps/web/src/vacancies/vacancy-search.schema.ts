@@ -45,7 +45,7 @@ export const VACANCY_SEARCH_DEFAULTS: IVacancySearchDefaults = {
 export const VACANCY_SEARCH_NOT_FIT: IVacancySearchDefaults = { ...VACANCY_SEARCH_DEFAULTS, stage: [], verdict: [] };
 
 /**
- * No default at all — the list of a company page shows every open vacancy of the company
+ * No default at all — a reset of every filter
  */
 export const VACANCY_SEARCH_NONE: IVacancySearchDefaults = {
   stage: [],
@@ -56,6 +56,12 @@ export const VACANCY_SEARCH_NONE: IVacancySearchDefaults = {
   sinceDays: undefined,
   viewed: true
 };
+
+/**
+ * The list of a company page: every vacancy of the company in the countries of the search — an aggregator or a
+ * worldwide company has thousands elsewhere
+ */
+export const VACANCY_SEARCH_COMPANY: IVacancySearchDefaults = { ...VACANCY_SEARCH_NONE, country: DEFAULT_COUNTRIES };
 
 /**
  * A text of the query: trimmed, an empty one is no filter

@@ -679,7 +679,8 @@ list to work through. There is no production: the UI lives on the owner's machin
 - `/api/companies` — the vacancies grouped by company. The key of a company is its normalized name, the part of the
   dedup key before the separator (`Acme Ltd.` and `ACME` are `acme`): no new column, the same rule as the dedup. A
   vacancy counts as `fit` when it fits the current resume of some profile, as `almost` when it almost fits some and
-  fits none. A company page is the list of vacancies with its key and no defaults
+  fits none. A company page is the list of vacancies with its key; its only default is the countries of the search,
+  *Clear filters* shows every vacancy of the company
 - `/api/sources` — the sources with their counts and the discovery candidates (ADR-021 amendment); a career page is
   added by the same registration as `sources:add` (ADR-029), and its first scan is queued at once
 - `/api/resumes` — the versions, a new upload (ADR-016 amendment) and the PDF of a version, streamed through a route of

@@ -19,7 +19,7 @@ import { vacanciesAPI } from '@/server/api/vacancies.a-p-i';
 import { isPhone } from '@/server/device';
 import { filtersOpened } from '@/ui-state/ui-state.server';
 import { parseVacancySearch, toVacancyAPIQuery } from '@/vacancies/vacancy-search.helper';
-import { VACANCY_SEARCH_NONE } from '@/vacancies/vacancy-search.schema';
+import { VACANCY_SEARCH_COMPANY } from '@/vacancies/vacancy-search.schema';
 
 /**
  * Title of the browser tab — the name of the company
@@ -60,15 +60,15 @@ interface ICompanyVacanciesProps {
 }
 
 /**
- * The vacancies of the company — the list of `/vacancies` without its defaults. An async component of its own: the
- * page sends the head at once and streams this part in when the API answers
+ * The vacancies of the company — the list of `/vacancies` with the countries of the search as its only default. An
+ * async component of its own: the page sends the head at once and streams this part in when the API answers
  *
  * @param {ICompanyVacanciesProps} props
  *
  * @returns {Promise<React.JSX.Element>}
  */
 async function CompanyVacancies({ companyKey, query }: Readonly<ICompanyVacanciesProps>): Promise<React.JSX.Element> {
-  const search = parseVacancySearch(query, VACANCY_SEARCH_NONE);
+  const search = parseVacancySearch(query, VACANCY_SEARCH_COMPANY);
   const [list, options, phone, state] = await Promise.all([
     vacanciesAPI.list(toVacancyAPIQuery(search, companyKey)),
     vacanciesAPI.filterOptions(),

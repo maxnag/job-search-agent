@@ -11,7 +11,7 @@ import {
 } from '@job-agent/shared';
 
 import { parseVacancySearch, sourceVacanciesHref, toVacancyAPIQuery, toVacancyQuery } from './vacancy-search.helper';
-import { VACANCY_SEARCH_DEFAULTS, VACANCY_SEARCH_NONE, VACANCY_SEARCH_NOT_FIT } from './vacancy-search.schema';
+import { VACANCY_SEARCH_COMPANY, VACANCY_SEARCH_DEFAULTS, VACANCY_SEARCH_NONE, VACANCY_SEARCH_NOT_FIT } from './vacancy-search.schema';
 
 /**
  * The filters of an address with no query — the defaults
@@ -159,7 +159,22 @@ describe('toVacancyAPIQuery', () => {
 });
 
 describe('the defaults of a list', () => {
-  it('reads an address of a company page with no defaults at all', () => {
+  it('reads an address of a company page as the countries of the search, every other filter empty', () => {
+    const search = parseVacancySearch({}, VACANCY_SEARCH_COMPANY);
+
+    expect(search).toMatchObject({ stage: [], verdict: [], country: ['IL', 'UA'], level: [], lastAction: [], viewed: true });
+    expect(search.sinceDays).toBeUndefined();
+  });
+
+  it('writes a company page without its countries as a clean address, and cleared countries as cleared', () => {
+    const company = parseVacancySearch({}, VACANCY_SEARCH_COMPANY);
+
+    expect(toVacancyQuery(company, VACANCY_SEARCH_COMPANY).toString()).toBe('');
+    expect(toVacancyQuery({ ...company, country: [] }, VACANCY_SEARCH_COMPANY).toString()).toBe('country=');
+    expect(parseVacancySearch({ country: '' }, VACANCY_SEARCH_COMPANY).country).toEqual([]);
+  });
+
+  it('reads an address with no defaults at all for a reset', () => {
     const search = parseVacancySearch({}, VACANCY_SEARCH_NONE);
 
     expect(search).toMatchObject({ stage: [], verdict: [], country: [], level: [], lastAction: [] });

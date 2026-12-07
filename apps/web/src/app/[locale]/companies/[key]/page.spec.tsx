@@ -75,23 +75,42 @@ describe('CompanyPage', () => {
     expect((head?.props as { company: typeof COMPANY }).company).toBe(COMPANY);
   });
 
-  it('streams the vacancies of the company with no defaults, the address its only filter, the fold as remembered', async () => {
+  /**
+   * Render the streamed list of a company page at this address, and give the query it sent to the API
+   *
+   * @param {Record<string, string>} search
+   *
+   * @returns {Promise<{ list: React.JSX.Element; query: URLSearchParams | undefined }>}
+   */
+  async function streamList(search: Record<string, string>): Promise<{ list: React.JSX.Element; query: URLSearchParams | undefined }> {
     vi.mocked(companiesAPI.get).mockResolvedValue(COMPANY);
-    vi.mocked(vacanciesAPI.list).mockResolvedValue({ total: 0, page: 1, pageSize: 25, vacancies: [] });
+    vi.mocked(vacanciesAPI.list).mockClear().mockResolvedValue({ total: 0, page: 1, pageSize: 25, vacancies: [] });
     vi.mocked(vacanciesAPI.filterOptions).mockResolvedValue({ sources: [], countries: [], cities: [] });
     vi.mocked(isPhone).mockResolvedValue(false);
     vi.mocked(uiStateAPI.find).mockResolvedValue({ color_scheme: UIColorSchemeEnum.AUTO, filters_open: { desktop: false }, searches: {} });
 
-    const page = await renderPage('acme', { verdict: 'fit' });
+    const page = await renderPage('acme', search);
     const boundary = (page.props as { children: React.JSX.Element[] }).children.find(child => child.type === Suspense) as React.JSX.Element;
     const streamed = (boundary.props as { children: React.JSX.Element }).children;
     const list = await (streamed.type as (props: unknown) => Promise<React.JSX.Element>)(streamed.props);
-    const query = vi.mocked(vacanciesAPI.list).mock.calls[0]?.[0];
+
+    return { list, query: vi.mocked(vacanciesAPI.list).mock.calls[0]?.[0] };
+  }
+
+  it('streams the vacancies of the company in the countries of the search, the address adding its filters, the fold as remembered', async () => {
+    const { list, query } = await streamList({ verdict: 'fit' });
 
     expect(list.type).toBe(VacancyList);
     expect(list.props).toMatchObject({ companyKey: 'acme', filtersOpened: false });
     expect(query?.get('company_key')).toBe('acme');
     expect(query?.getAll('verdict')).toEqual(['fit']);
+    expect(query?.getAll('country')).toEqual(['IL', 'UA']);
+    expect(query?.has('stage')).toBe(false);
+  });
+
+  it('streams every country of the company once the address clears the countries', async () => {
+    const { query } = await streamList({ country: '' });
+
     expect(query?.has('country')).toBe(false);
   });
 });
