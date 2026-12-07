@@ -1,6 +1,6 @@
 'use client';
 
-import { Badge, CloseButton, Group, MultiSelect, Pill, Select, SimpleGrid, Stack, Switch, Text, Tooltip } from '@mantine/core';
+import { Badge, CloseButton, Group, MultiSelect, Pill, Select, SimpleGrid, Switch, Text, Tooltip } from '@mantine/core';
 import { useTranslations } from 'next-intl';
 
 import { SeniorityLevelEnum, VacancyLastActionEnum, VacancyMatchVerdictEnum, VacancyStageEnum, WorkModeEnum } from '@job-agent/shared';
@@ -216,22 +216,15 @@ export function VacancyFilters({ search, options, compact, ofCompany, onChange }
         clearable
       />
       <Group gap="sm" align="flex-end" wrap="wrap">
-        <Stack gap="xs" mb={8}>
+        {ofCompany ? null : (
           <Switch
             size={size}
-            label={t('closed')}
-            checked={search.closed === true}
-            onChange={event => onChange({ closed: event.currentTarget.checked || undefined })}
+            mb={8}
+            label={t('viewed')}
+            checked={search.viewed}
+            onChange={event => onChange({ viewed: event.currentTarget.checked })}
           />
-          {ofCompany ? null : (
-            <Switch
-              size={size}
-              label={t('viewed')}
-              checked={search.viewed}
-              onChange={event => onChange({ viewed: event.currentTarget.checked })}
-            />
-          )}
-        </Stack>
+        )}
         {search.company ? (
           <Badge
             variant="light"

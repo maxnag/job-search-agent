@@ -47,7 +47,6 @@ describe('VacancyFilters', () => {
     renderWithProviders(<VacancyFilters search={parseVacancySearch({})} options={OPTIONS} compact={false} ofCompany onChange={vi.fn()} />);
 
     expect(screen.queryByRole('switch', { name: 'Show viewed' })).toBeNull();
-    expect(screen.getByRole('switch', { name: 'Show closed' })).toBeDefined();
   });
 
   it('explains the stage Skipped by filter on its chosen value', async () => {
@@ -158,15 +157,6 @@ describe('VacancyFilters', () => {
     await userEvent.click(within(screen.getByText('Company: Acme').closest('.mantine-Badge-root') as HTMLElement).getByRole('button'));
 
     expect(onChange).toHaveBeenCalledWith({ company: undefined });
-  });
-
-  it('applies the switch of the closed vacancies', async () => {
-    const onChange = vi.fn();
-
-    renderFilters({}, onChange);
-    await userEvent.click(screen.getByRole('switch', { name: 'Show closed' }));
-
-    expect(onChange).toHaveBeenCalledWith({ closed: true });
   });
 
   it.each([

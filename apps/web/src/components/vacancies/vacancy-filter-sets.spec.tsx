@@ -22,7 +22,6 @@ describe('VacancyFilterSets', () => {
         sinceDays: 3,
         q: undefined,
         sourceId: undefined,
-        closed: undefined,
         viewed: false
       })
     );

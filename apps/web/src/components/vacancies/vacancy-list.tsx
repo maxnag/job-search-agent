@@ -26,7 +26,7 @@ import { VacancyTable } from './vacancy-table';
  */
 function countFilters(search: VacancySearchType, defaults: IVacancySearchDefaults): number {
   const lists = [search.stage, search.verdict, search.country, search.level, search.lastAction];
-  const values = [search.sourceId, search.city, search.workMode, search.sinceDays, search.q, search.company, search.closed];
+  const values = [search.sourceId, search.city, search.workMode, search.sinceDays, search.q, search.company];
 
   const viewed = search.viewed === defaults.viewed ? 0 : 1;
 
