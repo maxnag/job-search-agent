@@ -19,6 +19,13 @@ export interface IHealthStatus {
    * @var {string}
    */
   readonly version: string;
+
+  /**
+   * Whole seconds the process runs since its start
+   *
+   * @var {number}
+   */
+  readonly uptime_seconds: number;
 }
 
 /**

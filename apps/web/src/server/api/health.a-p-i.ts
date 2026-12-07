@@ -4,6 +4,7 @@ import { z } from 'zod';
 
 import { APIClientError } from '../a-p-i-client.error';
 import { APIHealthStatusEnum } from '../a-p-i-health-status.enum';
+import type { IAPIHealth } from '../a-p-i-health.interface';
 import { requestJSON } from './request';
 
 /**
@@ -16,33 +17,42 @@ const SERVICE_UNAVAILABLE = 503;
 /**
  * The part of the `/health` answer the header needs
  */
-const healthSchema = z.object({
-  status: z.enum(['ok', 'error'])
-});
+const healthSchema = z
+  .object({
+    status: z.enum(['ok', 'error']),
+    version: z.string(),
+    uptime_seconds: z.number().int().nonnegative()
+  })
+  .transform(({ uptime_seconds, ...health }) => ({ ...health, uptimeSeconds: uptime_seconds }));
 
 /**
  * The health of the API
  */
 export const healthAPI = {
   /**
-   * State of the API: running, running without a dependency, or not reachable at all. It is read on every request —
+   * State of the API — running, running without a dependency, or not reachable at all — with its version and uptime
+   * when it answered. It is read on every request —
    * `connection()` tells Next the component is dynamic before the request is sent, so the catch below never hides that
    * signal from the build
    *
-   * @returns {Promise<APIHealthStatusEnum>}
+   * @returns {Promise<IAPIHealth>}
    */
-  status: async (): Promise<APIHealthStatusEnum> => {
+  status: async (): Promise<IAPIHealth> => {
     await connection();
 
     try {
       const health = await requestJSON('/health', healthSchema, { acceptedStatuses: [SERVICE_UNAVAILABLE] });
 
-      return health.status === 'ok' ? APIHealthStatusEnum.OK : APIHealthStatusEnum.DEGRADED;
+      return {
+        status: health.status === 'ok' ? APIHealthStatusEnum.OK : APIHealthStatusEnum.DEGRADED,
+        version: health.version,
+        uptimeSeconds: health.uptimeSeconds
+      };
     } catch (error) {
       if (error instanceof APIClientError) {
         console.warn({ message: 'API health check failed', code: error.code });
 
-        return APIHealthStatusEnum.DOWN;
+        return { status: APIHealthStatusEnum.DOWN };
       }
 
       throw error;

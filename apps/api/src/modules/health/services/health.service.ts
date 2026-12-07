@@ -35,7 +35,7 @@ export class HealthService {
   ) {}
 
   /**
-   * Check every dependency; production shows only the status and the version, development and test — the full report.
+   * Check every dependency; production shows only the status, the version and the uptime, development and test — the full report.
    * A failed check is logged in every mode, so the details stay in the logs
    *
    * @returns {Promise<IHealthStatus | IHealthReport>}
@@ -44,7 +44,7 @@ export class HealthService {
     const report = await this.collect();
 
     if (this.configService.get('NODE_ENV', { infer: true }) === 'production') {
-      return { status: report.status, version: report.version };
+      return { status: report.status, version: report.version, uptime_seconds: report.uptime_seconds };
     }
 
     return report;
@@ -77,6 +77,7 @@ export class HealthService {
     return {
       status: postgres === 'up' && redis === 'up' ? 'ok' : 'error',
       version: this.configService.get('APP_VERSION', { infer: true }),
+      uptime_seconds: Math.floor(process.uptime()),
       checks: { postgres, redis, llm: llm.up ? 'up' : 'down' },
       llm: { provider: llm.provider, missing_models: llm.missingModels, missing_settings: llm.missingSettings }
     };

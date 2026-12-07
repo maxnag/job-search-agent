@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
@@ -15,6 +16,8 @@ const BASE = {
   ANTHROPIC_API_KEY: 'test-key'
 };
 
+const PACKAGE_VERSION = (JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')) as { version: string }).version;
+
 const issues = (env: Record<string, string>): string[] => {
   const result = envSchema.safeParse(env);
 
@@ -29,7 +32,7 @@ describe('envSchema', () => {
       NODE_ENV: 'development',
       APP_HOST: '127.0.0.1',
       APP_PORT: 3000,
-      APP_VERSION: 'dev',
+      APP_VERSION: PACKAGE_VERSION,
       LLM_TIMEOUT_MS: 60000,
       RESUME_UPLOAD_MAX_BYTES: 10485760
     });
@@ -48,7 +51,12 @@ describe('envSchema', () => {
   });
 
   it('treats an empty value as a missing one', () => {
-    expect(envSchema.parse({ ...BASE, APP_VERSION: '' }).APP_VERSION).toBe('dev');
+    expect(envSchema.parse({ ...BASE, APP_VERSION: '' }).APP_VERSION).toBe(PACKAGE_VERSION);
+  });
+
+  it('takes the version of the API package without APP_VERSION and keeps a given one', () => {
+    expect(PACKAGE_VERSION).toMatch(/^\d+\.\d+\.\d+/);
+    expect(envSchema.parse({ ...BASE, APP_VERSION: '9.9.9' }).APP_VERSION).toBe('9.9.9');
   });
 
   it('listens only on this machine unless told otherwise', () => {

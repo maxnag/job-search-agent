@@ -623,7 +623,8 @@ Dependencies stay checked by `pnpm audit` in CI; the one-week delay still applie
 
 **Consequences:**
 - (+) Shorter CI and release runs; no image to keep secure that nobody uses
-- (−) `APP_VERSION` is no longer set by a build — `/health` and the logs say `dev` unless it is set by hand
+- (+) No build sets `APP_VERSION`: the API reports the version of `apps/api/package.json`, which the release bumps;
+  `APP_VERSION` overrides it
 - (−) A deploy, if it ever comes, starts with a new image and a new ADR
 
 ---

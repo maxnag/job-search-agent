@@ -56,7 +56,10 @@
     "degraded": "API: running, but a database, Redis or the LLM is not",
     "down": "API: not reachable",
     "checking": "API: checking…",
-    "short": "API"
+    "short": "API",
+    "apiVersion": "API {version}",
+    "uiVersion": "UI {version}",
+    "uptime": "Up {uptime}"
   },
   "errors": {
     "title": "Something went wrong",
