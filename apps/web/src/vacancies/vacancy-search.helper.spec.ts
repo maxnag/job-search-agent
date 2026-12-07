@@ -68,14 +68,13 @@ describe('parseVacancySearch', () => {
   });
 
   it('reads the filters of a record and of URLSearchParams alike, a country in upper case', () => {
-    const query = new URLSearchParams('stage=closed&country=ua&country=il&level=junior&q=%20react%20&closed=true&page=3');
+    const query = new URLSearchParams('stage=closed&country=ua&country=il&level=junior&q=%20react%20&page=3');
 
     expect(parseVacancySearch(query)).toMatchObject({
       stage: [VacancyStageEnum.CLOSED],
       country: ['UA', 'IL'],
       level: [SeniorityLevelEnum.JUNIOR],
       q: 'react',
-      closed: true,
       page: 3
     });
     expect(parseVacancySearch({ stage: 'closed', country: ['ua', 'il'] })).toMatchObject({
@@ -95,6 +94,10 @@ describe('parseVacancySearch', () => {
     ['a name of the old camelCase address is no filter', { sourceId: '3', sinceDays: '30' }, { sourceId: undefined, sinceDays: 3 }]
   ])('never breaks on a hand-edited link: %s', (_case, query, expected) => {
     expect(parseVacancySearch(query)).toMatchObject(expected);
+  });
+
+  it('drops a key the list has no filter for', () => {
+    expect(parseVacancySearch({ closed: 'true' })).not.toHaveProperty('closed');
   });
 });
 
@@ -122,7 +125,6 @@ describe('toVacancyQuery', () => {
       sourceId: 3,
       city: 'Tel Aviv',
       company: 'Northwind',
-      closed: true as const,
       sort: VacancySortEnum.TITLE,
       order: SortOrderEnum.ASC,
       page: 2,
@@ -131,7 +133,7 @@ describe('toVacancyQuery', () => {
     const query = toVacancyQuery(search);
 
     expect(query.toString()).toBe(
-      'stage=closed&source_id=3&city=Tel+Aviv&work_mode=remote&company=Northwind&closed=true&sort=title&order=asc&page=2&page_size=50'
+      'stage=closed&source_id=3&city=Tel+Aviv&work_mode=remote&company=Northwind&sort=title&order=asc&page=2&page_size=50'
     );
     expect(parseVacancySearch(query)).toEqual(search);
   });
