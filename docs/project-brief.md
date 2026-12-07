@@ -147,8 +147,8 @@ with *Add as a source* / *Ignore*; a reply about an application, without buttons
 before the title — the search field of the web list finds a vacancy by it — and shows what the owner already did:
 the latest choice ticked under the buttons, or written out with the application in a closed notice. `no_fit` is never sent. Presses are stored and
 used to tune the rules; a choice made by a button, in the web UI or through the MCP server is ticked under every
-message of its vacancy (ADR-026). In the web a list of only `no_fit` vacancies offers *Interested* / *Skip* in each
-row, so a vacancy the code got wrong is kept and the rest are marked away without opening them. The owner sends the CV themselves; *Applied* from any channel opens an application,
+message of its vacancy (ADR-026). In the web each row of a list of vacancies offers *Interested* / *Skip*, so a
+vacancy is marked without opening it. The owner sends the CV themselves; *Applied* from any channel opens an application,
 whose status — a reply, an interview, an offer, a refusal — the owner keeps in the web (the closing of its vacancy is
 marked in its history by code), and code writes the ones a
 reply in the mailbox names (ADR-027, ADR-031). On the Mac, a form

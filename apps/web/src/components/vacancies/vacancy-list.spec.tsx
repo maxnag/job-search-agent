@@ -251,23 +251,17 @@ describe('VacancyList', () => {
     expect(rememberFiltersOpenAction).toHaveBeenCalledWith('phone', true);
   });
 
-  it('adds the column of actions right after the ID only to a list of No fit vacancies', () => {
-    renderList({ query: { verdict: 'no_fit' } });
+  it.each<Record<string, string | string[]>>([{}, { verdict: 'no_fit' }, { verdict: ['no_fit', 'almost'] }])(
+    'shows the column of actions right after the ID whatever the verdict filter (%o)',
+    query => {
+      renderList({ query });
 
-    const headers = [...document.querySelectorAll('thead th')].map(header => header.textContent);
-    const row = screen.getByRole('link', { name: 'Backend Developer' }).closest('tr') as HTMLElement;
+      const headers = [...document.querySelectorAll('thead th')].map(header => header.textContent);
+      const row = screen.getByRole('link', { name: 'Backend Developer' }).closest('tr') as HTMLElement;
 
-    expect(headers.slice(0, 3)).toEqual(['ID', 'Actions', 'Title']);
-    expect(within(row).getByRole('button', { name: 'Interested' })).toBeDefined();
-    expect(within(row).getByRole('button', { name: 'Skip' })).toBeDefined();
-    cleanup();
-
-    renderList({ query: { verdict: ['no_fit', 'almost'] } });
-    expect(screen.queryByText('Actions')).toBeNull();
-    cleanup();
-
-    renderList();
-    expect(screen.queryByText('Actions')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Skip' })).toBeNull();
-  });
+      expect(headers.slice(0, 3)).toEqual(['ID', 'Actions', 'Title']);
+      expect(within(row).getByRole('button', { name: 'Interested' })).toBeDefined();
+      expect(within(row).getByRole('button', { name: 'Skip' })).toBeDefined();
+    }
+  );
 });
