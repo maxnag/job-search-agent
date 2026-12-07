@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.26.1](https://github.com/maxnag/job-search-agent/compare/v0.26.0...v0.26.1) (2026-12-07)
+
+
+### Bug Fixes
+
+* **web:** check the chosen stages in the stage filter ([#104](https://github.com/maxnag/job-search-agent/issues/104)) ([6892d90](https://github.com/maxnag/job-search-agent/commit/6892d90f93edda48e62f8a957edfa0bbea030ab1))
+
 ## [0.26.0](https://github.com/maxnag/job-search-agent/compare/v0.25.0...v0.26.0) (2026-12-07)
 
 
