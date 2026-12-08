@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.32.0](https://github.com/maxnag/job-search-agent/compare/v0.31.0...v0.32.0) (2026-12-08)
+
+
+### Features
+
+* **web:** start the request chain in the web and log it to Loki ([#127](https://github.com/maxnag/job-search-agent/issues/127)) ([9563d3b](https://github.com/maxnag/job-search-agent/commit/9563d3b9442c90188227526295c440942141e496))
+
 ## [0.31.0](https://github.com/maxnag/job-search-agent/compare/v0.30.0...v0.31.0) (2026-12-08)
 
 
