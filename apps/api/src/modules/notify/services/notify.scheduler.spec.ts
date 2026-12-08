@@ -22,7 +22,7 @@ describe('NotifyScheduler (unit)', () => {
       providers: [
         NotifyScheduler,
         { provide: getQueueToken(QueueNameEnum.NOTIFY), useValue: queue },
-        { provide: ConfigService, useValue: createConfigMock({ NOTIFY_SWEEP_MINUTES: 15 }) }
+        { provide: ConfigService, useValue: createConfigMock({ NOTIFY_SWEEP_MINUTES: 15, QUIET_HOURS_START: 21, QUIET_HOURS_END: 7 }) }
       ]
     }).compile();
 
@@ -38,13 +38,13 @@ describe('NotifyScheduler (unit)', () => {
     expect(subjectUnderTest).toBeDefined();
   });
 
-  it('schedules the sweep of pending cards every configured number of minutes', async () => {
+  it('schedules the sweep of pending cards every configured number of minutes outside the quiet hours', async () => {
     subjectUnderTest.onApplicationBootstrap();
 
     await vi.waitFor(() => {
       expect(queue.upsertJobScheduler).toHaveBeenCalledWith(
         SchedulerIdEnum.NOTIFY_PENDING,
-        { every: 900_000 },
+        { pattern: '*/15 7,8,9,10,11,12,13,14,15,16,17,18,19,20 * * *', tz: Intl.DateTimeFormat().resolvedOptions().timeZone },
         { name: JobNameEnum.NOTIFY_PENDING }
       );
     });

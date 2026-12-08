@@ -120,6 +120,27 @@ describe('envSchema — crawling and Telegram', () => {
     expect(envSchema.parse(BASE).RENDER_BROWSER_CHANNEL).toBeUndefined();
   });
 
+  it('keeps the schedulers quiet from 21 to 7 unless told otherwise, an hour of a day only', () => {
+    expect(envSchema.parse(BASE)).toMatchObject({ QUIET_HOURS_START: 21, QUIET_HOURS_END: 7 });
+    expect(envSchema.parse({ ...BASE, QUIET_HOURS_START: '0', QUIET_HOURS_END: '23' })).toMatchObject({
+      QUIET_HOURS_START: 0,
+      QUIET_HOURS_END: 23
+    });
+    expect(issues({ ...BASE, QUIET_HOURS_START: '24', QUIET_HOURS_END: '-1' })).toEqual(['QUIET_HOURS_START', 'QUIET_HOURS_END']);
+  });
+
+  it('takes the intervals that divide their cycle — 60 minutes or 24 hours — and refuses the others', () => {
+    expect(issues({ ...BASE, JOB_MAIL_INTERVAL_MINUTES: '60', NOTIFY_SWEEP_MINUTES: '1', SEARCH_INTERVAL_HOURS: '24' })).toEqual([]);
+    expect(issues({ ...BASE, JOB_MAIL_INTERVAL_MINUTES: '45', NOTIFY_SWEEP_MINUTES: '120', SEARCH_INTERVAL_HOURS: '5' })).toEqual([
+      'JOB_MAIL_INTERVAL_MINUTES',
+      'NOTIFY_SWEEP_MINUTES',
+      'SEARCH_INTERVAL_HOURS'
+    ]);
+    expect(envSchema.safeParse({ ...BASE, SEARCH_INTERVAL_HOURS: '5' }).error?.issues[0]?.message).toBe(
+      'must divide 24: one of 1, 2, 3, 4, 6, 8, 12, 24'
+    );
+  });
+
   it('accepts equal crawl pauses and refuses a lower bound above the upper one', () => {
     expect(issues({ ...BASE, CRAWL_DELAY_MIN_MS: '5000', CRAWL_DELAY_MAX_MS: '5000' })).toEqual([]);
     expect(issues({ ...BASE, CRAWL_DELAY_MIN_MS: '5001', CRAWL_DELAY_MAX_MS: '5000' })).toEqual(['CRAWL_DELAY_MAX_MS']);

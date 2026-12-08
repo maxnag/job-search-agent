@@ -7,6 +7,8 @@ import { z } from 'zod';
 import { JobMailProviderEnum, LLMProviderEnum, LogLevelEnum } from '@job-agent/shared';
 
 import { BrowserChannelEnum } from '../modules/crawler/enums/browser-channel.enum.js';
+import { HOURS_IN_DAY, MINUTES_IN_HOUR } from '../modules/queues/constants/day.constants.js';
+import { cycleDivisors, dividesCycle } from '../modules/queues/helpers/day-schedule.helper.js';
 
 /**
  * Root of the repository — `src/config` or `dist/config` of `apps/api` is four levels below it. The API runs in
@@ -63,6 +65,33 @@ const DEFAULT_USER_AGENT =
  */
 function positiveInt() {
   return z.coerce.number().int().positive();
+}
+
+/**
+ * An hour of a day, 0–23
+ *
+ * @returns {z.ZodCoercedNumber<unknown>}
+ */
+function hourOfDay() {
+  return z.coerce
+    .number()
+    .int()
+    .min(0)
+    .max(HOURS_IN_DAY - 1);
+}
+
+/**
+ * The interval of a scheduler must divide its cycle, so the runs fall on the same minutes or hours every day
+ *
+ * @param {z.RefinementCtx} context
+ * @param {[string, number, number]} interval The key, its value and the cycle it divides — 60 minutes or 24 hours
+ *
+ * @returns {void}
+ */
+function checkInterval(context: z.RefinementCtx, [key, value, cycle]: [string, number, number]): void {
+  if (!dividesCycle(value, cycle)) {
+    context.addIssue({ code: 'custom', path: [key], message: `must divide ${cycle}: one of ${cycleDivisors(cycle).join(', ')}` });
+  }
 }
 
 /**
@@ -126,6 +155,9 @@ export const envSchema = z
       .default('storage/apply-browser')
       .transform(dir => resolve(REPOSITORY_ROOT, dir)),
     APPLY_FILL_TIMEOUT_MS: positiveInt().default(30000),
+
+    QUIET_HOURS_START: hourOfDay().default(21),
+    QUIET_HOURS_END: hourOfDay().default(7),
 
     SEARCH_INTERVAL_HOURS: positiveInt().default(3),
     SEARCH_JITTER_MINUTES: z.coerce.number().int().nonnegative().default(30),
@@ -194,6 +226,10 @@ export const envSchema = z
     if (env.CRAWL_API_DELAY_MIN_MS > env.CRAWL_API_DELAY_MAX_MS) {
       context.addIssue({ code: 'custom', path: ['CRAWL_API_DELAY_MAX_MS'], message: 'must not be less than CRAWL_API_DELAY_MIN_MS' });
     }
+
+    checkInterval(context, ['JOB_MAIL_INTERVAL_MINUTES', env.JOB_MAIL_INTERVAL_MINUTES, MINUTES_IN_HOUR]);
+    checkInterval(context, ['NOTIFY_SWEEP_MINUTES', env.NOTIFY_SWEEP_MINUTES, MINUTES_IN_HOUR]);
+    checkInterval(context, ['SEARCH_INTERVAL_HOURS', env.SEARCH_INTERVAL_HOURS, HOURS_IN_DAY]);
   });
 
 /**

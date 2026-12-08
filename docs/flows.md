@@ -55,7 +55,9 @@ flowchart LR
 
 - `scan-sources` every `SEARCH_INTERVAL_HOURS` (± `SEARCH_JITTER_MINUTES`) queues one `scan-source` per source;
   `discover-sources` runs by `DISCOVER_CRON`; `read-job-mail` every `JOB_MAIL_INTERVAL_MINUTES`; `notify-pending`
-  every `NOTIFY_SWEEP_MINUTES` picks up cards not sent yet
+  every `NOTIFY_SWEEP_MINUTES` picks up cards not sent yet. All of them only outside the quiet hours
+  (`QUIET_HOURS_START` → `QUIET_HOURS_END`, 21 → 7): the first run of the day at their end; work queued before them
+  finishes, and its cards go out at once (ADR-035)
 - `extract` runs `EXTRACT_CONCURRENCY` jobs at once (`1` for Ollama); `notify` sends one message a second
 - The web, Telegram and MCP store a choice the same way; it is ticked under every card of the vacancy (ADR-026)
 
