@@ -3,11 +3,13 @@ import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { type Job, UnrecoverableError } from 'bullmq';
+import { PinoLogger } from 'nestjs-pino';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { JobNameEnum } from '@job-agent/shared';
 
 import { createConfigMock } from '../../../../test/config-service.mock.js';
+import { createPinoLoggerMock } from '../../../../test/pino-logger.mock.js';
 import { RedisService } from '../../redis/services/redis.service.js';
 import { PipelineEventsService } from '../../vacancies/services/pipeline-events.service.js';
 import type { IJobMailReadSummary } from '../interfaces/job-mail-read-summary.interface.js';
@@ -67,7 +69,8 @@ describe('JobMailConsumer (unit)', () => {
         { provide: PipelineEventsService, useValue: events },
         { provide: JobMailScheduler, useValue: scheduler },
         { provide: ConfigService, useValue: createConfigMock(env) },
-        { provide: RedisService, useValue: createMock<RedisService>() }
+        { provide: RedisService, useValue: createMock<RedisService>() },
+        { provide: PinoLogger, useValue: createPinoLoggerMock() }
       ]
     }).compile();
 
@@ -123,12 +126,12 @@ describe('JobMailConsumer (unit)', () => {
     expect(warn).toHaveBeenCalledWith(expect.objectContaining({ message: 'Job will be retried' }));
   });
 
-  it('onCompleted logs the job at debug level', () => {
+  it('onCompleted logs the job at debug level, its fields come from the context of the job', () => {
     const debug = vi.spyOn(Logger.prototype, 'debug').mockImplementation(() => undefined);
 
     subjectUnderTest.onCompleted(job(JobNameEnum.READ_JOB_MAIL));
 
-    expect(debug).toHaveBeenCalledWith({ message: 'Job mail job completed', job: JobNameEnum.READ_JOB_MAIL, jobId: '1' });
+    expect(debug).toHaveBeenCalledWith('Job mail job completed');
   });
   describe('the error a failed job keeps', () => {
     it('is one line — name and message — for an error with a code in production', async () => {

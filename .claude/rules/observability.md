@@ -19,8 +19,13 @@
       `OTEL_EXPORTER_OTLP_ENDPOINT` set, lines also go to Loki over OTLP — view them in Grafana (`GRAFANA_PORT`)
 - [ ] Loki labels are only the resource attributes (`service_name`, `service_namespace`, environment). A vacancy id,
       a mail `providerId`, a request id or a site are **fields**, never labels — a label per value explodes the index
-- [ ] A request line carries method, url, status and duration only — never headers or bodies; `/health`, the event
-      stream and everything under `BULL_BOARD_PATH` are not logged
+- [ ] A consumer extends `QueueWorkerHost` and implements `handle(job)`: every line inside a job, in any class,
+      carries `queue`, `job_name` and `job_id` — never write them by hand; an event of the worker
+      (`@OnWorkerEvent`) logs inside `inJobContext(job, …)`
+- [ ] The text of an error is said once: it is the message of the line, `err` keeps the type, the code and the stack
+      frames
+- [ ] A request line carries `context=HTTP`, method, url, status and duration only — never headers or bodies;
+      `/health`, the event stream and everything under `BULL_BOARD_PATH` are not logged
 - [ ] Secret-shaped keys are redacted by `LOG_REDACT_PATHS` (`@job-agent/shared`) — a new secret field goes there
 
 ## Personal data

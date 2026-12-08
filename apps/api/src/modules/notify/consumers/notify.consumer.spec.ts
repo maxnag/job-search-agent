@@ -4,11 +4,13 @@ import { ConfigService } from '@nestjs/config';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { type Job, UnrecoverableError } from 'bullmq';
 import { GrammyError } from 'grammy';
+import { PinoLogger } from 'nestjs-pino';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { JobNameEnum } from '@job-agent/shared';
 
 import { createConfigMock } from '../../../../test/config-service.mock.js';
+import { createPinoLoggerMock } from '../../../../test/pino-logger.mock.js';
 import { RedisService } from '../../redis/services/redis.service.js';
 import { NotificationService } from '../services/notification.service.js';
 import { NotifyConsumer } from './notify.consumer.js';
@@ -56,7 +58,8 @@ describe('NotifyConsumer (unit)', () => {
         NotifyConsumer,
         { provide: NotificationService, useValue: notifications },
         { provide: ConfigService, useValue: createConfigMock(env) },
-        { provide: RedisService, useValue: createMock<RedisService>() }
+        { provide: RedisService, useValue: createMock<RedisService>() },
+        { provide: PinoLogger, useValue: createPinoLoggerMock() }
       ]
     }).compile();
 
@@ -188,12 +191,12 @@ describe('NotifyConsumer (unit)', () => {
     expect(warn).toHaveBeenCalledWith(expect.objectContaining({ message: 'Job will be retried', reason: 'timeout' }));
   });
 
-  it('onCompleted logs the job at debug level', () => {
+  it('onCompleted logs the job at debug level, its fields come from the context of the job', () => {
     const debug = vi.spyOn(Logger.prototype, 'debug').mockImplementation(() => undefined);
 
     subjectUnderTest.onCompleted(job(JobNameEnum.VACANCY_MATCHED));
 
-    expect(debug).toHaveBeenCalledWith({ message: 'Notify job completed', job: JobNameEnum.VACANCY_MATCHED, jobId: '1' });
+    expect(debug).toHaveBeenCalledWith('Notify job completed');
   });
   describe('the error a failed job keeps', () => {
     it('is one line — name and message — for an error with a code in production', async () => {

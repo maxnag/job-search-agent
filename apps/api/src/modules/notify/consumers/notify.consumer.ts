@@ -66,7 +66,7 @@ export class NotifyConsumer extends QueueWorkerHost {
    *
    * @returns {Promise<boolean | number>}
    */
-  async process(job: Job<NotifyJobDataType, unknown, JobNameEnum>): Promise<boolean | number> {
+  async handle(job: Job<NotifyJobDataType, unknown, JobNameEnum>): Promise<boolean | number> {
     try {
       return await this.dispatch(job);
     } catch (error) {
@@ -89,7 +89,7 @@ export class NotifyConsumer extends QueueWorkerHost {
    */
   @OnWorkerEvent('failed')
   onFailed(job: Job | undefined, error: Error): void {
-    logJobFailure(this.logger, job, error);
+    this.inJobContext(job, () => logJobFailure(this.logger, job, error));
   }
 
   /**
@@ -101,7 +101,7 @@ export class NotifyConsumer extends QueueWorkerHost {
    */
   @OnWorkerEvent('completed')
   onCompleted(job: Job): void {
-    this.logger.debug({ message: 'Notify job completed', job: job.name, jobId: job.id });
+    this.inJobContext(job, () => this.logger.debug('Notify job completed'));
   }
 
   /**

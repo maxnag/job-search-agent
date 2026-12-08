@@ -3,11 +3,13 @@ import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { type Job, UnrecoverableError } from 'bullmq';
+import { PinoLogger } from 'nestjs-pino';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ATSKindEnum, JobNameEnum, SourceCandidateStatusEnum } from '@job-agent/shared';
 
 import { createConfigMock } from '../../../../test/config-service.mock.js';
+import { createPinoLoggerMock } from '../../../../test/pino-logger.mock.js';
 import { CrawlErrorCodeEnum } from '../../crawler/enums/crawl-error-code.enum.js';
 import { CrawlError } from '../../crawler/errors/crawl.error.js';
 import { DiscoveryOrchestrator } from '../../discovery/services/discovery.orchestrator.js';
@@ -68,7 +70,8 @@ describe('SearchConsumer (unit)', () => {
         { provide: SourceScanOrchestrator, useValue: orchestrator },
         { provide: DiscoveryOrchestrator, useValue: discovery },
         { provide: ConfigService, useValue: createConfigMock(env) },
-        { provide: RedisService, useValue: createMock<RedisService>() }
+        { provide: RedisService, useValue: createMock<RedisService>() },
+        { provide: PinoLogger, useValue: createPinoLoggerMock() }
       ]
     }).compile();
 
@@ -171,12 +174,12 @@ describe('SearchConsumer (unit)', () => {
     expect(warn).toHaveBeenCalledWith(expect.objectContaining({ message: 'Job will be retried' }));
   });
 
-  it('onCompleted logs the job at debug level', () => {
+  it('onCompleted logs the job at debug level, its fields come from the context of the job', () => {
     const debug = vi.spyOn(Logger.prototype, 'debug').mockImplementation(() => undefined);
 
     subjectUnderTest.onCompleted(job(JobNameEnum.SCAN_SOURCE));
 
-    expect(debug).toHaveBeenCalledWith({ message: 'Search job completed', job: JobNameEnum.SCAN_SOURCE, jobId: '1' });
+    expect(debug).toHaveBeenCalledWith('Search job completed');
   });
   describe('the error a failed job keeps', () => {
     it('is one line — name and message — for an error with a code in production', async () => {

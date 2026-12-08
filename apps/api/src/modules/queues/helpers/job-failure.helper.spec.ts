@@ -27,8 +27,6 @@ describe('logJobFailure', () => {
 
     expect(warn).toHaveBeenCalledWith({
       message: 'Job will be retried',
-      job: 'extract-vacancy',
-      jobId: '42',
       attempt: 1,
       attempts: 3,
       reason: 'timeout'

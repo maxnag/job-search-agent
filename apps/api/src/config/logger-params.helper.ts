@@ -4,7 +4,7 @@ import { HttpStatus } from '@nestjs/common';
 import type { ConfigService } from '@nestjs/config';
 import type { Request, Response } from 'express';
 import type { Params } from 'nestjs-pino';
-import type { LevelWithSilent, TransportTargetOptions } from 'pino';
+import { type LevelWithSilent, type TransportTargetOptions, stdSerializers } from 'pino';
 
 import type { MCPServerNameEnum } from '@job-agent/mcp';
 import {
@@ -47,6 +47,21 @@ function isUnloggedRequest(url: string, bullBoardPath: string): boolean {
  * @type {number}
  */
 const STDOUT_FD = 1;
+
+/**
+ * `context` of the line that closes an HTTP request — the request line has no class of its own
+ *
+ * @type {string}
+ */
+const HTTP_CONTEXT = 'HTTP';
+
+/**
+ * Start of the first frame of a V8 stack: everything before it is the `Type: message` header that repeats the text of
+ * the error
+ *
+ * @type {string}
+ */
+const FIRST_FRAME = '\n    at ';
 
 /**
  * File descriptor of stderr — where an MCP server writes its lines: its stdout carries the protocol only
@@ -120,6 +135,27 @@ export function requestLogLevel(_request: Request, response: Response, error?: E
 }
 
 /**
+ * An error as pino's standard serializer gives it: type, message, stack and the error's own fields
+ */
+type SerializedError = ReturnType<typeof stdSerializers.err>;
+
+/**
+ * An error as a log line keeps it: its type, code and other own fields, and the stack without the `Type: message`
+ * header — the text of the error is the message of the line already, said once. pino-http passes the error through
+ * pino's standard serializer before this one
+ *
+ * @param {SerializedError} error
+ *
+ * @returns {Record<string, unknown>}
+ */
+function serializeError(error: SerializedError): Record<string, unknown> {
+  const { message: _message, stack, ...fields } = error;
+  const firstFrame = stack.indexOf(FIRST_FRAME);
+
+  return { ...fields, stack: firstFrame === -1 ? stack : stack.slice(firstFrame + 1) };
+}
+
+/**
  * Where the lines go: one readable line each in development or for a command at the terminal, JSON otherwise — both
  * to the descriptor of the output; with an OTLP endpoint also to Loki, under the service name of the output. The
  * exporter reads the endpoint from `OTEL_EXPORTER_OTLP_ENDPOINT` itself
@@ -189,8 +225,11 @@ function paramsFor(configService: ConfigService<IEnv, true>, output: ILogOutput)
       quietReqLogger: true,
       customAttributeKeys: { reqId: LOG_REQUEST_ID_KEY, responseTime: 'duration_ms' },
       customLogLevel: requestLogLevel,
+      customSuccessObject: (_request, _response, value: object) => ({ ...value, context: HTTP_CONTEXT }),
+      customErrorObject: (_request, _response, _error, value: object) => ({ ...value, context: HTTP_CONTEXT }),
       autoLogging: { ignore: request => isUnloggedRequest(request.url ?? '', bullBoardPath) },
       serializers: {
+        err: serializeError,
         req: (request: Pick<Request, 'method' | 'url'>) => ({ method: request.method, url: request.url }),
         res: (response: Pick<Response, 'statusCode'>) => ({ status_code: response.statusCode })
       }
