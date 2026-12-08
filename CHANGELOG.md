@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.34.0](https://github.com/maxnag/job-search-agent/compare/v0.33.0...v0.34.0) (2026-12-08)
+
+
+### Features
+
+* **web:** show the request id with every failed save ([#131](https://github.com/maxnag/job-search-agent/issues/131)) ([37a1749](https://github.com/maxnag/job-search-agent/commit/37a174991a64529ae03282d198370dd784eb927a))
+
 ## [0.33.0](https://github.com/maxnag/job-search-agent/compare/v0.32.0...v0.33.0) (2026-12-08)
 
 
