@@ -14,7 +14,8 @@
       `OTEL_EXPORTER_OTLP_ENDPOINT` set, lines also go to Loki over OTLP — view them in Grafana (`GRAFANA_PORT`)
 - [ ] Loki labels are only the resource attributes (`service_name`, `service_namespace`, environment). A vacancy id,
       a mail `providerId`, a request id or a site are **fields**, never labels — a label per value explodes the index
-- [ ] A request line carries method, url, status and duration only — never headers or bodies; `/health` is not logged
+- [ ] A request line carries method, url, status and duration only — never headers or bodies; `/health`, the event
+      stream and everything under `BULL_BOARD_PATH` are not logged
 - [ ] Secret-shaped keys are redacted by `LOG_REDACT_PATHS` (`@job-agent/shared`) — a new secret field goes there
 
 ## Personal data

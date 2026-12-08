@@ -19,11 +19,26 @@ export const LOG_SERVICE_NAME = 'api';
 
 /**
  * Routes whose requests are not logged: polled by Docker and monitors, or a stream the web opens again on every
- * reconnect — they would bury the real events
+ * reconnect — they would bury the real events. Bull Board, polling itself from an open tab, is skipped by its prefix
  *
  * @type {ReadonlySet<string>}
  */
 const UNLOGGED_PATHS: ReadonlySet<string> = new Set(['/health', '/api/events']);
+
+/**
+ * Whether a request is left out of the log: a route of `UNLOGGED_PATHS`, or anything under Bull Board — its page,
+ * assets and the API its page polls. The query string is ignored
+ *
+ * @param {string} url
+ * @param {string} bullBoardPath
+ *
+ * @returns {boolean}
+ */
+function isUnloggedRequest(url: string, bullBoardPath: string): boolean {
+  const [path = ''] = url.split('?', 1);
+
+  return UNLOGGED_PATHS.has(path) || path === bullBoardPath || path.startsWith(`${bullBoardPath}/`);
+}
 
 /**
  * File descriptor of stdout — where the API writes its lines
@@ -107,6 +122,8 @@ function logTargets(configService: ConfigService<IEnv, true>, destination: numbe
  * @returns {Params<Request, Response>}
  */
 function paramsFor(configService: ConfigService<IEnv, true>, destination: number): Params<Request, Response> {
+  const bullBoardPath = configService.get('BULL_BOARD_PATH', { infer: true });
+
   return {
     pinoHttp: {
       level: configService.get('LOG_LEVEL', { infer: true }),
@@ -117,7 +134,7 @@ function paramsFor(configService: ConfigService<IEnv, true>, destination: number
       quietReqLogger: true,
       customAttributeKeys: { reqId: LOG_REQUEST_ID_KEY, responseTime: 'duration_ms' },
       customLogLevel: requestLogLevel,
-      autoLogging: { ignore: request => UNLOGGED_PATHS.has(request.url ?? '') },
+      autoLogging: { ignore: request => isUnloggedRequest(request.url ?? '', bullBoardPath) },
       serializers: {
         req: (request: Pick<Request, 'method' | 'url'>) => ({ method: request.method, url: request.url }),
         res: (response: Pick<Response, 'statusCode'>) => ({ status_code: response.statusCode })
