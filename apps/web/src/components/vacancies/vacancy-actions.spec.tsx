@@ -104,6 +104,19 @@ describe('VacancyActions', () => {
     expect(pressed()).toEqual(['Skip']);
   });
 
+  it('shows the request id of a failed press under the error, to find it in the logs', async () => {
+    vi.mocked(recordAction).mockResolvedValue({
+      kind: VacancyActionKindEnum.SKIPPED,
+      failed: true,
+      requestId: '0b8a7c6d-1e2f-4a3b-9c8d-7e6f5a4b3c2d'
+    });
+    renderWithProviders(actions({ current: VacancyActionKindEnum.SKIPPED }));
+
+    await userEvent.click(screen.getByRole('button', { name: 'Applied' }));
+
+    expect(await screen.findByText('0b8a7c6d-1e2f-4a3b-9c8d-7e6f5a4b3c2d')).toBeDefined();
+  });
+
   describe('applied before the application is open', () => {
     it('asks how the application went, the channel of the vacancy chosen, and sends nothing yet', async () => {
       renderWithProviders(actions({ hasApplication: false }));

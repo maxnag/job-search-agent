@@ -88,4 +88,14 @@ describe('VacancyRowActions', () => {
     expect(await screen.findByLabelText('The choice was not saved — the API did not answer. Try again.')).toBeDefined();
     expect(pressed()).toEqual([]);
   });
+
+  it('names the request id of a failed press in the hint of the mark, to find it in the logs', async () => {
+    vi.mocked(recordAction).mockResolvedValue({ kind: null, failed: true, requestId: '0b8a7c6d-1e2f-4a3b-9c8d-7e6f5a4b3c2d' });
+    renderWithProviders(<VacancyRowActions vacancyId={7} current={null} />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Skip' }));
+    await userEvent.hover(await screen.findByLabelText('The choice was not saved — the API did not answer. Try again.'));
+
+    expect(await screen.findByText('0b8a7c6d-1e2f-4a3b-9c8d-7e6f5a4b3c2d')).toBeDefined();
+  });
 });

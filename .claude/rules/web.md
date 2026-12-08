@@ -99,8 +99,8 @@ installed version live in `node_modules/next/dist/docs` — read them before wri
       (`startTransition` + the action of `useActionState`), never by `action` — React would clear the fields
 - [ ] A Server Action sends its request through `onAPIError` (`src/server/api-fallback.helper.ts`): a failure of the API
       is a warning and the answer the form shows; a refusal code becomes the error of the form through
-      `errorByAPICode`; the answer of a failure carries the `requestId` the fallback is given, and the `Alert` of the
-      form shows it through `ErrorReference`
+      `errorByAPICode`; the answer of a failure carries the `requestId` the fallback is given, and every place that
+      shows the failure — an `Alert`, the error of a field, the hint of a mark — shows it through `ErrorReference`
 - [ ] One press, one request: a button that calls a Server Action or the API is `disabled` (or Mantine `loading`,
       which disables too) while its request runs; in a group every button of the group is disabled
 - [ ] The column of actions of a table is the second one, right after ID, `noWrap`, titled *Actions*

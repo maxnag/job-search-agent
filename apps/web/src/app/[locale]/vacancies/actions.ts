@@ -77,7 +77,7 @@ export async function recordAction(previous: IVacancyActionState, form: FormData
 
   return onAPIError<IVacancyActionState>(
     { message: 'Vacancy action not saved', vacancyId },
-    () => ({ kind: previous.kind, failed: true }),
+    (_error, requestId) => ({ kind: previous.kind, failed: true, requestId }),
     async () => {
       const answer = await vacanciesAPI.recordAction(vacancyId, { kind, channel, profileId });
 

@@ -7,6 +7,7 @@ import { startTransition, useActionState } from 'react';
 import { ApplicationChannelEnum } from '@job-agent/shared';
 
 import { setChannelAction } from '@/app/[locale]/applications/actions';
+import { ErrorReference } from '@/components/error-reference';
 
 /**
  * Props of the channel of an application
@@ -37,7 +38,7 @@ interface IApplicationChannelSelectProps {
 export function ApplicationChannelSelect({ applicationId, channel }: Readonly<IApplicationChannelSelectProps>): React.JSX.Element {
   const t = useTranslations('applications.card');
   const tChannel = useTranslations('enums.channel');
-  const [failed, formAction, isPending] = useActionState(setChannelAction, false);
+  const [{ failed, requestId }, formAction, isPending] = useActionState(setChannelAction, { failed: false });
 
   return (
     <Select
@@ -49,7 +50,14 @@ export function ApplicationChannelSelect({ applicationId, channel }: Readonly<IA
       value={channel}
       allowDeselect={false}
       disabled={isPending}
-      error={failed && !isPending ? t('channelFailed') : undefined}
+      error={
+        failed && !isPending ? (
+          <>
+            {t('channelFailed')}
+            <ErrorReference requestId={requestId} />
+          </>
+        ) : undefined
+      }
       onChange={value => {
         if (value === null) {
           return;

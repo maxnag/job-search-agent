@@ -6,6 +6,7 @@ import { startTransition, useState } from 'react';
 
 import { type ApplicationChannelEnum, VacancyActionKindEnum } from '@job-agent/shared';
 
+import { ErrorReference } from '@/components/error-reference';
 import { useVacancyAction } from '@/vacancies/use-vacancy-action';
 import { CHOSEN_BORDER, UNCHOSEN_BORDER, VACANCY_ACTION_BUTTONS } from '@/vacancies/vacancy-action-buttons.constants';
 
@@ -144,6 +145,7 @@ export function VacancyActions({
       {state.failed && !isPending ? (
         <Alert color="red" variant="light" p="xs">
           {t('failed')}
+          <ErrorReference requestId={state.requestId} />
         </Alert>
       ) : null}
     </Stack>

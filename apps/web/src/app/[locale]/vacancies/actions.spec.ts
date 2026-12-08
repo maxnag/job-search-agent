@@ -78,10 +78,14 @@ describe('recordAction', () => {
     });
   });
 
-  it('keeps the choice as it was and says so when the API fails', async () => {
+  it('keeps the choice as it was and says so with the request id when the API fails', async () => {
     vi.mocked(vacanciesAPI.recordAction).mockRejectedValue(new APIClientError(APIErrorCodeEnum.API_UNAVAILABLE, 'down'));
 
-    await expect(recordAction(BEFORE, press({ vacancy_id: '7', kind: 'applied' }))).resolves.toEqual({ ...BEFORE, failed: true });
+    await expect(recordAction(BEFORE, press({ vacancy_id: '7', kind: 'applied' }))).resolves.toEqual({
+      ...BEFORE,
+      failed: true,
+      requestId: TEST_REQUEST_ID
+    });
     expect(revalidatePath).not.toHaveBeenCalled();
   });
 

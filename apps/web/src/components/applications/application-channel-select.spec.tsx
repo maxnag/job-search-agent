@@ -42,7 +42,7 @@ describe('ApplicationChannelSelect', () => {
   });
 
   it('sends the channel picked with the application', async () => {
-    vi.mocked(setChannelAction).mockResolvedValue(false);
+    vi.mocked(setChannelAction).mockResolvedValue({ failed: false });
     renderWithProviders(<ApplicationChannelSelect applicationId={12} channel={ApplicationChannelEnum.FORM} />);
 
     await pick('E-mail');
@@ -57,12 +57,13 @@ describe('ApplicationChannelSelect', () => {
     expect(form?.get('channel')).toBe('email');
   });
 
-  it('says the channel was not saved when the server fails', async () => {
-    vi.mocked(setChannelAction).mockResolvedValue(true);
+  it('says the channel was not saved when the server fails, with the request id to find it in the logs', async () => {
+    vi.mocked(setChannelAction).mockResolvedValue({ failed: true, requestId: '0b8a7c6d-1e2f-4a3b-9c8d-7e6f5a4b3c2d' });
     renderWithProviders(<ApplicationChannelSelect applicationId={12} channel={null} />);
 
     await pick('LinkedIn');
 
     expect(await screen.findByText('The channel was not saved')).toBeDefined();
+    expect(screen.getByText('0b8a7c6d-1e2f-4a3b-9c8d-7e6f5a4b3c2d')).toBeDefined();
   });
 });

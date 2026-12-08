@@ -17,4 +17,11 @@ export interface IVacancyActionState {
    * @var {boolean}
    */
   readonly failed: boolean;
+
+  /**
+   * Request id of a press the API failed — shown under the error
+   *
+   * @var {string}
+   */
+  readonly requestId?: string;
 }
