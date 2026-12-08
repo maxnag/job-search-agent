@@ -118,6 +118,16 @@ describe('ApplicationRepository (e2e)', () => {
     await expect(repository.findOne(second.applicationId)).resolves.toMatchObject({ isViewed: false });
   });
 
+  it('sorts by the id of the vacancy, not by the order the applications were opened', async () => {
+    const older = (await insertVacancy(database, sourceId)).vacancy_id;
+    const newer = (await insertVacancy(database, sourceId, { vacancy_title: 'Frontend Developer' })).vacancy_id;
+
+    await repository.create({ vacancyId: newer, resumeId: null, channel: null, today: '2026-11-20' });
+    await repository.create({ vacancyId: older, resumeId: null, channel: null, today: '2026-11-21' });
+
+    await expect(listed({}, { sort: ApplicationSortEnum.ID, order: SortOrderEnum.ASC })).resolves.toEqual([older, newer]);
+  });
+
   describe('create', () => {
     it('opens the application with its first applied event of the day', async () => {
       const vacancyId = (await insertVacancy(database, sourceId)).vacancy_id;
@@ -218,6 +228,53 @@ describe('ApplicationRepository (e2e)', () => {
         expect.objectContaining({ status: 'responded', at: '2026-11-22', note: 'Application received', source: 'mail' })
       ]);
       await expect(repository.findOne(applicationId)).resolves.toMatchObject({ status: 'responded', statusAt: '2026-11-22' });
+    });
+
+    it('takes the mark opened off the application with an event that is news, once the event is written', async () => {
+      const { applicationId } = await applied();
+      const mark = { viewed_record_kind: ViewedKindEnum.APPLICATION, viewed_record_key: String(applicationId) };
+      const event = { applicationId, status: ApplicationStatusEnum.INTERVIEW, at: '2026-11-22', note: null };
+
+      await database.db.insert(viewedRecords).values(mark);
+      await repository.createEvent(event);
+      await expect(repository.findOne(applicationId)).resolves.toMatchObject({ isViewed: true });
+
+      await repository.createEvent({ ...event, unview: true });
+      await expect(repository.findOne(applicationId)).resolves.toMatchObject({ isViewed: false });
+    });
+
+    it('leaves the mark opened alone when the event of the same e-mail is not written again', async () => {
+      const { applicationId } = await applied();
+      const [mail] = await database.db
+        .insert(jobMailMessages)
+        .values({
+          job_mail_message_key: '<reply-3@example.com>',
+          job_mail_message_provider: JobMailProviderEnum.IMAP,
+          job_mail_message_provider_id: '7:3',
+          job_mail_message_sender_domain: 'careers.example.com',
+          job_mail_message_received_at: new Date('2026-11-22T09:00:00Z'),
+          job_mail_message_kind: JobMailKindEnum.RECRUITER,
+          job_mail_message_status: JobMailMessageStatusEnum.PROCESSED,
+          application_id: applicationId
+        })
+        .returning();
+      const event = {
+        applicationId,
+        status: ApplicationStatusEnum.INTERVIEW,
+        at: '2026-11-22',
+        note: null,
+        source: ApplicationEventSourceEnum.MAIL,
+        jobMailMessageId: mail?.job_mail_message_id ?? 0,
+        unview: true
+      };
+
+      await repository.createEvent(event);
+      await database.db
+        .insert(viewedRecords)
+        .values({ viewed_record_kind: ViewedKindEnum.APPLICATION, viewed_record_key: String(applicationId) });
+      await repository.createEvent(event);
+
+      await expect(repository.findOne(applicationId)).resolves.toMatchObject({ isViewed: true });
     });
 
     it('keeps the event when its e-mail row is deleted', async () => {
@@ -336,6 +393,30 @@ describe('ApplicationRepository (e2e)', () => {
       );
       await expect(listed({ query: '_' })).resolves.toEqual([]);
       await expect(listed({ query: '0%' })).resolves.toHaveLength(1);
+    });
+
+    it('finds by the id of the vacancy too', async () => {
+      const wanted = await applied({ vacancy_company: 'Northwind' });
+
+      await applied({ vacancy_company: 'Fabrikam' });
+
+      await expect(listed({ query: String(wanted.vacancyId) })).resolves.toEqual([wanted.vacancyId]);
+      await expect(listed({ query: '2147483648' })).resolves.toEqual([]);
+    });
+
+    it('leaves out the opened applications when they are not wanted, takes both otherwise', async () => {
+      const opened = await applied();
+      const fresh = await applied({ vacancy_title: 'Frontend Developer' });
+
+      await database.db
+        .insert(viewedRecords)
+        .values({ viewed_record_kind: ViewedKindEnum.APPLICATION, viewed_record_key: String(opened.applicationId) });
+
+      await expect(listed({ viewed: false })).resolves.toEqual([fresh.vacancyId]);
+      expect(await repository.findPage({ viewed: false }, PAGE)).toMatchObject({ total: 1 });
+      expect((await listed({})).sort((left, right) => left - right)).toEqual(
+        [opened.vacancyId, fresh.vacancyId].sort((left, right) => left - right)
+      );
     });
 
     it('filters by the status, the country (any case) and the period of applied', async () => {

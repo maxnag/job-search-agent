@@ -6,6 +6,7 @@ import { SortOrderEnum, VacancyLastActionEnum, VacancySortEnum, VacancyStageEnum
 
 import { DatabaseService } from '../../database/services/database.service.js';
 import type { IMatchReason } from '../../matching/interfaces/match-reason.interface.js';
+import { vacancyIdOfQuery } from '../../vacancies/helpers/vacancy-id-query.helper.js';
 import { isViewed, viewedJoin } from '../../viewed-api/helpers/viewed-record.helper.js';
 import { companyKey } from '../helpers/company-key.helper.js';
 import type { IVacancyReportFilter } from '../interfaces/vacancy-report-filter.interface.js';
@@ -18,20 +19,6 @@ import type { IVacancyReportData } from '../interfaces/vacancy-report.interface.
  * @type {RegExp}
  */
 const LIKE_SPECIAL = /[\\%_]/g;
-
-/**
- * A query that may be the id of a vacancy: digits only
- *
- * @type {RegExp}
- */
-const VACANCY_ID_QUERY = /^\d+$/;
-
-/**
- * The largest id a vacancy can have — its column is `integer`
- *
- * @type {number}
- */
-const MAX_VACANCY_ID = 2_147_483_647;
 
 /**
  * The column each sort of the list orders by
@@ -285,10 +272,10 @@ export class VacancyReportRepository {
    * @returns {SQL | undefined}
    */
   private queryCondition(text: string): SQL | undefined {
-    const id = VACANCY_ID_QUERY.test(text) ? +text : undefined;
+    const id = vacancyIdOfQuery(text);
 
     return or(
-      id !== undefined && id <= MAX_VACANCY_ID ? eq(vacancies.vacancy_id, id) : undefined,
+      id === undefined ? undefined : eq(vacancies.vacancy_id, id),
       ilike(vacancies.vacancy_title, this.containing(text)),
       ilike(vacancies.vacancy_company, this.containing(text))
     );

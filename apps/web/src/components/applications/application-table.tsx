@@ -84,7 +84,7 @@ export function ApplicationTable({ list, search, fetching, onChange }: Readonly<
       records={[...list.applications]}
       fetching={fetching}
       columns={[
-        { accessor: ApplicationSortEnum.ID, title: t('id'), sortable: true, render: application => application.applicationId },
+        { accessor: ApplicationSortEnum.ID, title: t('id'), sortable: true, render: application => application.vacancyId },
         {
           accessor: 'title',
           title: t('title'),

@@ -163,7 +163,7 @@ flowchart TD
   vacancy --> queue[["extract: extract-vacancy"]]
   triage -->|recruiter| reply["LLM step mail_reply: kind, company, position,<br/>day, one sentence (prompt mail-reply.md)"]
   reply --> match{"Code: one application opened before the e-mail<br/>(or a day after) — company, Comeet board, company domain, position"}
-  match -->|found| event[("application_events: the status the reply names,<br/>source mail; none for other")]
+  match -->|found| event[("application_events: the status the reply names,<br/>source mail; none for other;<br/>a reply but received takes the mark opened off")]
   match -->|"none or several"| none["no status written"]
   event --> notice[["notify: mail-reply — a notice without buttons"]]
   none --> notice

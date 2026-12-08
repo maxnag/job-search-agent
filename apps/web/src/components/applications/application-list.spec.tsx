@@ -161,7 +161,7 @@ describe('ApplicationList', () => {
   it('puts the search into the address a moment after the typing stops', async () => {
     renderList();
 
-    await userEvent.type(screen.getByLabelText('Company or title'), 'north');
+    await userEvent.type(screen.getByLabelText('Vacancy ID, company or title'), 'north');
 
     await vi.waitFor(() => expect(replace).toHaveBeenLastCalledWith('/applications?q=north', { scroll: false }));
   });
@@ -185,5 +185,19 @@ describe('ApplicationList', () => {
     fireEvent.click(within(listbox(field('Sent'))).getByRole('option', { name: 'last 30 days', hidden: true }));
 
     await vi.waitFor(() => expect(replace).toHaveBeenLastCalledWith('/applications?since_days=30', { scroll: false }));
+  });
+
+  it('shows the opened applications by the switch beside the filters, folded too, and counts it', async () => {
+    renderList({ filtersOpened: false });
+
+    fireEvent.click(screen.getByRole('switch', { name: 'Show viewed' }));
+
+    await vi.waitFor(() => expect(replace).toHaveBeenLastCalledWith('/applications?viewed=true', { scroll: false }));
+  });
+
+  it('counts the opened applications shown as a filter in force', () => {
+    renderList({ query: { viewed: 'true', status: '', country: '' } });
+
+    expect(screen.getByRole('button', { name: /^Filters/ }).textContent).toBe('Filters1');
   });
 });

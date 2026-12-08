@@ -34,6 +34,7 @@ export function toApplicationQuery(search: ApplicationSearchType): URLSearchPara
   setValues(query, [
     ['q', search.q],
     ['since_days', search.sinceDays],
+    ['viewed', unlessDefault(search.viewed, false)],
     ['sort', unlessDefault(search.sort, ApplicationSortEnum.STATUS_AT)],
     ['order', unlessDefault(search.order, SortOrderEnum.DESC)],
     ['page', unlessDefault(search.page, 1)],
@@ -59,6 +60,7 @@ export function toApplicationAPIQuery(search: ApplicationSearchType): URLSearchP
   setValues(query, [
     ['q', search.q],
     ['since_days', search.sinceDays],
+    ['viewed', search.viewed ? undefined : false],
     ['sort', search.sort],
     ['order', search.order],
     ['page', search.page],

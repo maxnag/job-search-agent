@@ -47,7 +47,7 @@ export class ApplicationsAPIService {
    * @returns {Promise<IApplicationListPage>}
    */
   async findAll(query: ApplicationListQueryType): Promise<IApplicationListPage> {
-    const { page, pageSize, sort, order, q, status, channel, country, sinceDays } = query;
+    const { page, pageSize, sort, order, q, status, channel, country, sinceDays, viewed } = query;
     const channels = channel?.filter((value): value is ApplicationChannelEnum => value !== APPLICATION_NO_CHANNEL);
     const result = await this.applicationRepository.findPage(
       {
@@ -56,7 +56,8 @@ export class ApplicationsAPIService {
         channels,
         noChannel: channel?.includes(APPLICATION_NO_CHANNEL),
         countries: country,
-        sinceDays
+        sinceDays,
+        viewed
       },
       { page, pageSize, sort, order }
     );

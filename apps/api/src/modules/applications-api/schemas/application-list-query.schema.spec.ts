@@ -41,8 +41,15 @@ describe('applicationListQuerySchema', () => {
     });
   });
 
+  it('reads whether the opened applications are wanted, and leaves it out when the address does not name it', () => {
+    expect(applicationListQuerySchema.parse({ viewed: 'false' }).viewed).toBe(false);
+    expect(applicationListQuerySchema.parse({ viewed: 'true' }).viewed).toBe(true);
+    expect(applicationListQuerySchema.parse({}).viewed).toBeUndefined();
+  });
+
   it.each([
     ['an unknown status', { status: 'ghosted' }],
+    ['a word for opened that is no boolean', { viewed: 'maybe' }],
     ['an unknown channel', { channel: 'ats' }],
     ['a country that is no code', { country: 'Israel' }],
     ['an empty search', { q: '   ' }],

@@ -27,6 +27,7 @@ describe('parseApplicationSearch', () => {
       channel: [],
       country: ['IL', 'UA'],
       sinceDays: undefined,
+      viewed: false,
       sort: ApplicationSortEnum.STATUS_AT,
       order: SortOrderEnum.DESC,
       page: 1,
@@ -68,13 +69,19 @@ describe('parseApplicationSearch', () => {
     ['a page that is no number', { page: 'two' }, { page: 1 }],
     ['a page size the list does not offer', { page_size: '30' }, { pageSize: 25 }],
     ['an unknown sort', { sort: 'title' }, { sort: ApplicationSortEnum.STATUS_AT }],
-    ['a blank search', { q: '   ' }, { q: undefined }]
+    ['a blank search', { q: '   ' }, { q: undefined }],
+    ['a word for opened that is no boolean', { viewed: 'yes' }, { viewed: false }]
   ])('falls back to the default for %s', (_case, query, expected) => {
     expect(parseApplicationSearch(query)).toMatchObject(expected);
   });
 });
 
 describe('toApplicationQuery', () => {
+  it('shows the opened applications only when the address asks for them', () => {
+    expect(parseApplicationSearch({ viewed: 'true' }).viewed).toBe(true);
+    expect(toApplicationQuery({ ...DEFAULTS, viewed: true }).toString()).toBe('viewed=true');
+  });
+
   it('writes nothing for the defaults', () => {
     expect(toApplicationQuery(DEFAULTS).toString()).toBe('');
   });
@@ -114,7 +121,7 @@ describe('toApplicationQuery', () => {
 describe('toApplicationAPIQuery', () => {
   it('sends every filter in force, the defaults included, and no empty list', () => {
     expect(toApplicationAPIQuery({ ...DEFAULTS, status: [] }).toString()).toBe(
-      'country=IL&country=UA&sort=statusAt&order=desc&page=1&page_size=25'
+      'country=IL&country=UA&viewed=false&sort=statusAt&order=desc&page=1&page_size=25'
     );
   });
 
@@ -124,5 +131,9 @@ describe('toApplicationAPIQuery', () => {
     );
     expect(toApplicationAPIQuery({ ...DEFAULTS, q: 'north', sinceDays: 7 }).get('q')).toBe('north');
     expect(toApplicationAPIQuery({ ...DEFAULTS, q: 'north', sinceDays: 7 }).get('since_days')).toBe('7');
+  });
+
+  it('asks for every application, the opened ones included, when they are shown', () => {
+    expect(toApplicationAPIQuery({ ...DEFAULTS, viewed: true }).has('viewed')).toBe(false);
   });
 });

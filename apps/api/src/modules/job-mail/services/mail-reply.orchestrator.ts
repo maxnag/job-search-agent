@@ -9,7 +9,7 @@ import { toJobError } from '../../queues/helpers/job-error.helper.js';
 import { PipelineEventsService } from '../../vacancies/services/pipeline-events.service.js';
 import { senderDomain } from '../helpers/job-mail-address.helper.js';
 import { matchMailReply } from '../helpers/mail-reply-match.helper.js';
-import { mailReplyNote, mailReplyStatus } from '../helpers/mail-reply-status.helper.js';
+import { mailReplyIsNews, mailReplyNote, mailReplyStatus } from '../helpers/mail-reply-status.helper.js';
 import type { IJobMailHeaders } from '../interfaces/job-mail-message.interface.js';
 import type { IJobMailbox } from '../interfaces/job-mail-provider.interface.js';
 import type { IMailReplyOutcome, IMailReplyPreview, IMailReplyRequest } from '../interfaces/mail-reply-outcome.interface.js';
@@ -26,7 +26,8 @@ const APPLICATION_RECORD_GRACE_MS = 24 * 60 * 60 * 1000;
 
 /**
  * Reads a reply about an application: the LLM says what the body tells, code finds the application among those opened
- * before the e-mail or within a day after it, writes the status the reply names into its history and tells the owner. A reply with no
+ * before the e-mail or within a day after it, writes the status the reply names into its history — a reply that is news
+ * shows the application as not opened again — and tells the owner. A reply with no
  * application found writes nothing but the message to the owner. Of the e-mail only what it said is kept — the kind,
  * and one sentence in the note of the event
  */
@@ -136,7 +137,8 @@ export class MailReplyOrchestrator {
             at: localDay(headers.receivedAt),
             note: mailReplyNote(reply.summary, reply.eventDate),
             source: ApplicationEventSourceEnum.MAIL,
-            jobMailMessageId
+            jobMailMessageId,
+            unview: mailReplyIsNews(reply.kind)
           })
         : false;
     const status = written ? replyStatus : null;

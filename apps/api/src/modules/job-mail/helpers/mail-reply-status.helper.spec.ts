@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { MailReplyKindEnum } from '@job-agent/shared';
 
-import { mailReplyNote, mailReplyStatus } from './mail-reply-status.helper.js';
+import { mailReplyIsNews, mailReplyNote, mailReplyStatus } from './mail-reply-status.helper.js';
 
 describe('mailReplyStatus', () => {
   it.each([
@@ -17,6 +17,22 @@ describe('mailReplyStatus', () => {
 
   it('writes no status for any other reply', () => {
     expect(mailReplyStatus(MailReplyKindEnum.OTHER)).toBeNull();
+  });
+});
+
+describe('mailReplyIsNews', () => {
+  it.each([
+    MailReplyKindEnum.REJECTED,
+    MailReplyKindEnum.INTERVIEW,
+    MailReplyKindEnum.ASSIGNMENT,
+    MailReplyKindEnum.OFFER,
+    MailReplyKindEnum.OTHER
+  ])('is news to the owner: %s', kind => {
+    expect(mailReplyIsNews(kind)).toBe(true);
+  });
+
+  it('is no news when it only confirms the application arrived', () => {
+    expect(mailReplyIsNews(MailReplyKindEnum.RECEIVED)).toBe(false);
   });
 });
 

@@ -111,7 +111,7 @@ step tells its kind from the headers only — sender name, domain, subject:
 | E-mail kind | Action |
 |---|---|
 | Job alert (LinkedIn, Glassdoor, AllJobs, a company's own mailing …) | body fetched, links read like a listing → screen → `extract`; the cards of a LinkedIn alert are read from its plain text by code — title, company and place as the alert writes them; a LinkedIn / Glassdoor vacancy is never opened and gets a card without a description; then archived |
-| Reply about an application (`recruiter`) | body read by the `mail_reply` step: kind, company, position, day, one sentence; code ties it to an application opened before it (or within a day after) and writes the status it names into the history (`application_events`, source `mail`); a Telegram notice without buttons; then archived |
+| Reply about an application (`recruiter`) | body read by the `mail_reply` step: kind, company, position, day, one sentence; code ties it to an application opened before it (or within a day after) and writes the status it names into the history (`application_events`, source `mail`) — any reply but `received` takes the mark *opened* off the application, so the list shows it again; a Telegram notice without buttons; then archived |
 | Anything else | recorded, body not read, left as it was |
 
 Archived: marked as read and moved to `JOB_MAIL_IMAP_DONE_MAILBOX`; nothing else in the mailbox is ever changed.

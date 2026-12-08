@@ -14,7 +14,7 @@ import { queryList } from '../../../common/helpers/query-list.helper.js';
 
 /**
  * Query of `GET /api/applications`: the filter of the list, its order and its page. `channel=none` selects the
- * applications whose channel is not told
+ * applications whose channel is not told; `viewed=false` leaves out the ones the owner opened, no `viewed` takes both
  */
 export const applicationListQuerySchema = z
   .object({
@@ -23,6 +23,7 @@ export const applicationListQuerySchema = z
     channel: queryList(z.union([z.enum(ApplicationChannelEnum), z.literal(APPLICATION_NO_CHANNEL)])),
     country: queryList(z.string().trim().length(2)),
     since_days: z.coerce.number().int().positive().optional(),
+    viewed: z.stringbool().optional(),
     sort: z.enum(ApplicationSortEnum).default(ApplicationSortEnum.STATUS_AT),
     order: z.enum(SortOrderEnum).default(SortOrderEnum.DESC),
     page: z.coerce.number().int().positive().default(1),
