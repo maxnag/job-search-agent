@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.28.3](https://github.com/maxnag/job-search-agent/compare/v0.28.2...v0.28.3) (2026-12-08)
+
+
+### Bug Fixes
+
+* **api:** keep Bull Board requests out of the logs ([#119](https://github.com/maxnag/job-search-agent/issues/119)) ([0c4da57](https://github.com/maxnag/job-search-agent/commit/0c4da57d4bf0e6222b29d0ac5401b7e12a9a7e29))
+
 ## [0.28.2](https://github.com/maxnag/job-search-agent/compare/v0.28.1...v0.28.2) (2026-12-07)
 
 
