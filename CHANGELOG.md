@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.36.0](https://github.com/maxnag/job-search-agent/compare/v0.35.1...v0.36.0) (2026-12-08)
+
+
+### Features
+
+* **queues:** rest the schedulers in quiet hours ([#137](https://github.com/maxnag/job-search-agent/issues/137)) ([c697784](https://github.com/maxnag/job-search-agent/commit/c697784ac2d86cc0f8fca6723d61f0bbcddbd942))
+
 ## [0.35.1](https://github.com/maxnag/job-search-agent/compare/v0.35.0...v0.35.1) (2026-12-08)
 
 
