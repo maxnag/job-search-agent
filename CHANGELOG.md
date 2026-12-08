@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.35.1](https://github.com/maxnag/job-search-agent/compare/v0.35.0...v0.35.1) (2026-12-08)
+
+
+### Bug Fixes
+
+* **notify:** send nothing about a vacancy the owner skipped last ([#135](https://github.com/maxnag/job-search-agent/issues/135)) ([d80de3a](https://github.com/maxnag/job-search-agent/commit/d80de3a884a09085eed5fb43fa0bdee6556741f0))
+
 ## [0.35.0](https://github.com/maxnag/job-search-agent/compare/v0.34.0...v0.35.0) (2026-12-08)
 
 
