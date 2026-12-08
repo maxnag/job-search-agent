@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.30.0](https://github.com/maxnag/job-search-agent/compare/v0.29.0...v0.30.0) (2026-12-08)
+
+
+### Features
+
+* **api:** tag every job log line with its queue, name and id ([#123](https://github.com/maxnag/job-search-agent/issues/123)) ([5838985](https://github.com/maxnag/job-search-agent/commit/58389855c8f063aa3a6c0303583d81a2e91f7c54))
+
 ## [0.29.0](https://github.com/maxnag/job-search-agent/compare/v0.28.3...v0.29.0) (2026-12-08)
 
 
