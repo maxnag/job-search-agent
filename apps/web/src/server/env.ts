@@ -1,18 +1,34 @@
 import 'server-only';
 import { z } from 'zod';
 
+import { LogLevelEnum } from '@job-agent/shared';
+
+/**
+ * An empty variable as if it were not set — `.env` leaves an unused key empty
+ *
+ * @param {unknown} value
+ *
+ * @returns {unknown}
+ */
+function emptyToUndefined(value: unknown): unknown {
+  return value === '' ? undefined : value;
+}
+
 /**
  * Settings of the web server, read once on start; the browser never sees them
  */
 const envSchema = z.object({
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('production'),
   WEB_API_URL: z.url().default('http://127.0.0.1:3000'),
   WEB_API_TIMEOUT_MS: z.coerce.number().int().positive().default(5000),
-  WEB_API_SLOW_TIMEOUT_MS: z.coerce.number().int().positive().default(180000)
+  WEB_API_SLOW_TIMEOUT_MS: z.coerce.number().int().positive().default(180000),
+  LOG_LEVEL: z.enum(LogLevelEnum).default(LogLevelEnum.INFO),
+  OTEL_EXPORTER_OTLP_ENDPOINT: z.preprocess(emptyToUndefined, z.url().optional())
 });
 
 /**
  * Validated settings of the web server
  *
- * @type {{ WEB_API_URL: string, WEB_API_TIMEOUT_MS: number, WEB_API_SLOW_TIMEOUT_MS: number }}
+ * @type {z.infer<typeof envSchema>}
  */
 export const webEnv = envSchema.parse(process.env);

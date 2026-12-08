@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
+import { TEST_REQUEST_ID, serverLogger, testLogger } from '../../../test/server-logger.mock';
 import { APIErrorCodeEnum } from '../a-p-i-error-code.enum';
 import { requestJSON, requestOptional, requestRaw } from './request';
 
@@ -42,6 +43,35 @@ describe('the request core', () => {
     expect(init?.cache).toBe('no-store');
     expect(init?.signal).toBeInstanceOf(AbortSignal);
     expect(init?.body).toBeUndefined();
+  });
+
+  it('sends the request id of the page or the action it serves, so the API goes on with the same chain', async () => {
+    fetchMock.mockImplementation(() => Promise.resolve(answer(200, { name: 'Northwind' })));
+
+    await requestJSON('/api/things', schema);
+    await requestJSON('/api/things', schema, { method: 'POST', body: { name: 'Northwind' } });
+
+    const get = fetchMock.mock.calls[0]?.[1];
+    const post = fetchMock.mock.calls[1]?.[1];
+
+    expect(new Headers(get?.headers).get('x-request-id')).toBe(TEST_REQUEST_ID);
+    expect(new Headers(post?.headers).get('x-request-id')).toBe(TEST_REQUEST_ID);
+    expect(new Headers(post?.headers).get('content-type')).toBe('application/json');
+  });
+
+  it('names each answer of the API in a debug line: method, path, status and duration', async () => {
+    fetchMock.mockResolvedValue(answer(200, { name: 'Northwind' }));
+
+    await requestJSON('/api/things', schema);
+
+    expect(serverLogger).toHaveBeenCalledWith('APIClient');
+    expect(testLogger.debug).toHaveBeenCalledWith({
+      message: 'API answered',
+      method: 'GET',
+      path: '/api/things',
+      status: 200,
+      duration_ms: expect.any(Number) as number
+    });
   });
 
   it('waits on the given signal instead of the time limit', async () => {

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { testLogger } from '../../../test/server-logger.mock';
 import { APIErrorCodeEnum } from '../a-p-i-error-code.enum';
 import { healthAPI } from './health.a-p-i';
 
@@ -26,11 +27,9 @@ const HEALTHY = { status: 'ok', version: '1.0.0', uptime_seconds: 125 } as const
 
 describe('healthAPI.status', () => {
   const fetchMock = vi.fn<typeof fetch>();
-  let warnSpy: ReturnType<typeof vi.spyOn>;
 
   beforeEach(() => {
     vi.stubGlobal('fetch', fetchMock);
-    warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
   });
 
   afterEach(() => {
@@ -51,7 +50,7 @@ describe('healthAPI.status', () => {
     fetchMock.mockResolvedValue(answer(200, { ...HEALTHY, checks: { postgres: 'up' } }));
 
     await expect(healthAPI.status()).resolves.toEqual({ status: 'OK', version: '1.0.0', uptimeSeconds: 125 });
-    expect(warnSpy).not.toHaveBeenCalled();
+    expect(testLogger.warn).not.toHaveBeenCalled();
   });
 
   it('is DEGRADED when the API answers 503 — it runs, a dependency does not', async () => {
@@ -67,14 +66,14 @@ describe('healthAPI.status', () => {
     fetchMock.mockRejectedValue(error);
 
     await expect(healthAPI.status()).resolves.toEqual({ status: 'DOWN' });
-    expect(warnSpy).toHaveBeenCalledWith({ message: 'API health check failed', code });
+    expect(testLogger.warn).toHaveBeenCalledWith({ message: 'API health check failed', code });
   });
 
   it('is DOWN when the API answers another error status', async () => {
     fetchMock.mockResolvedValue(answer(500, { status: 'error' }));
 
     await expect(healthAPI.status()).resolves.toEqual({ status: 'DOWN' });
-    expect(warnSpy).toHaveBeenCalledWith({ message: 'API health check failed', code: APIErrorCodeEnum.API_ERROR });
+    expect(testLogger.warn).toHaveBeenCalledWith({ message: 'API health check failed', code: APIErrorCodeEnum.API_ERROR });
   });
 
   it.each([
@@ -85,7 +84,7 @@ describe('healthAPI.status', () => {
     fetchMock.mockResolvedValue(answer(200, body));
 
     await expect(healthAPI.status()).resolves.toEqual({ status: 'DOWN' });
-    expect(warnSpy).toHaveBeenCalledWith({
+    expect(testLogger.warn).toHaveBeenCalledWith({
       message: 'API health check failed',
       code: APIErrorCodeEnum.API_INVALID_ANSWER
     });

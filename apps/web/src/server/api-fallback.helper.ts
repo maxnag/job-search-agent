@@ -1,13 +1,16 @@
 import 'server-only';
 
 import { APIClientError } from './a-p-i-client.error';
+import { serverLogger } from './logger';
+import { currentRequestId } from './request-id';
 
 /**
  * Run a request of a Server Action to the API. A failure of the API is a warning and the answer the form shows
  * instead; any other error is thrown on
  *
  * @param {Readonly<Record<string, unknown>>} warning `message` and the ids of the warning line; the codes are added
- * @param {(error: APIClientError) => TAnswer} fallback
+ * @param {(error: APIClientError, requestId: string) => TAnswer} fallback The answer to show; the request id lets the
+ * owner find the failure in the logs
  * @param {() => Promise<TAnswer>} send
  *
  * @template TAnswer
@@ -18,16 +21,16 @@ import { APIClientError } from './a-p-i-client.error';
  */
 export async function onAPIError<TAnswer>(
   warning: Readonly<Record<string, unknown>>,
-  fallback: (error: APIClientError) => TAnswer,
+  fallback: (error: APIClientError, requestId: string) => TAnswer,
   send: () => Promise<TAnswer>
 ): Promise<TAnswer> {
   try {
     return await send();
   } catch (error) {
     if (error instanceof APIClientError) {
-      console.warn({ ...warning, code: error.code, apiCode: error.apiCode });
+      (await serverLogger('ServerAction')).warn({ ...warning, code: error.code, apiCode: error.apiCode });
 
-      return fallback(error);
+      return fallback(error, await currentRequestId());
     }
 
     throw error;

@@ -28,7 +28,7 @@ ranges, the lockfile holds the versions below. Peer compatibility was checked by
 | Web dates | `@mantine/dates` + `dayjs` (date picker) | 9.8.2, 1.11.23 | host |
 | Web table | `mantine-datatable` (pagination, sorting) | 9.8.4 | host |
 | Web languages | `next-intl` (language in the address) | 4.15.3 | host |
-| Logs | `nestjs-pino`, `pino`, `pino-opentelemetry-transport` | 5.3.2, 10.4.0, 4.0.2 | host |
+| Logs | `nestjs-pino`, `pino`, `pino-opentelemetry-transport` (the web: `pino` and the transport) | 5.3.2, 10.4.0, 4.0.2 | host |
 | Tests | Vitest + `unplugin-swc` (`@swc/core`) | 5.1.1, 2.0.0 (1.16.22) | host |
 | Web tests | Testing Library (`react`, `dom`, `user-event`) + `jsdom`, the Vitest project `web` | 16.3.3, 10.4.2, 14.6.13 + 31.0.1 | host |
 | Lint / format | ESLint, `typescript-eslint`, Prettier | 10.15.0, 8.73.0, 3.10.1 | host |
@@ -96,8 +96,8 @@ Secrets live in `.env` (gitignored); every key is listed in `.env.example`. The 
 | `APP_PORT` | HTTP port of the API |
 | `APP_VERSION` | version reported by `/health`, in the logs and in the tooltip of the API badge of the web; the version of `apps/api/package.json` when not set |
 | `TZ` | time zone of the app process and of every container (`Asia/Jerusalem` / `Europe/Kyiv`); Postgres also gets it as `timezone`, so dates in the database show in local time, and Grafana as its default time zone |
-| `LOG_LEVEL` | `trace` … `fatal`, default `info` |
-| `OTEL_EXPORTER_OTLP_ENDPOINT` | OTLP endpoint of Loki (`http://localhost:3100/otlp`; its port follows `LOKI_PORT`) — the API, the MCP servers and the commands ship there, each under its own `service_name`; empty — the terminal only |
+| `LOG_LEVEL` | `trace` … `fatal`, default `info` — the API and the web |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | OTLP endpoint of Loki (`http://localhost:3100/otlp`; its port follows `LOKI_PORT`) — the API, the MCP servers, the commands and the web ship there, each under its own `service_name`; empty — the terminal only |
 | `LOKI_PORT`, `GRAFANA_PORT` | host ports of Loki and Grafana |
 | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `POSTGRES_PORT` | Postgres container |
 | `DATABASE_URL`, `DATABASE_URL_TEST` | dev and test databases |

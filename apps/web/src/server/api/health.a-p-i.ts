@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { APIClientError } from '../a-p-i-client.error';
 import { APIHealthStatusEnum } from '../a-p-i-health-status.enum';
 import type { IAPIHealth } from '../a-p-i-health.interface';
+import { serverLogger } from '../logger';
 import { requestJSON } from './request';
 
 /**
@@ -50,7 +51,7 @@ export const healthAPI = {
       };
     } catch (error) {
       if (error instanceof APIClientError) {
-        console.warn({ message: 'API health check failed', code: error.code });
+        (await serverLogger('HealthAPI')).warn({ message: 'API health check failed', code: error.code });
 
         return { status: APIHealthStatusEnum.DOWN };
       }

@@ -15,6 +15,7 @@ import {
 
 import { APIClientError } from '../a-p-i-client.error';
 import { APIErrorCodeEnum } from '../a-p-i-error-code.enum';
+import { serverLogger } from '../logger';
 import { requestJSON, requestRaw } from './request';
 
 /**
@@ -70,7 +71,7 @@ export const uiStateAPI = {
       return await requestJSON('/api/ui-state', uiStateSchema);
     } catch (error) {
       if (error instanceof APIClientError) {
-        console.warn({ message: 'UI state not read', code: error.code });
+        (await serverLogger('UIStateAPI')).warn({ message: 'UI state not read', code: error.code });
 
         return NOTHING_REMEMBERED;
       }

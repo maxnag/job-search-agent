@@ -51,7 +51,7 @@ export async function addEventAction(previous: IApplicationEventState, form: For
 
   return onAPIError(
     { message: 'Application status not saved', applicationId: applicationId.data },
-    () => ({ errors: { form: ApplicationEventErrorEnum.FAILED }, saved: previous.saved }),
+    (_error, requestId) => ({ errors: { form: ApplicationEventErrorEnum.FAILED }, saved: previous.saved, requestId }),
     async () => {
       await applicationsAPI.addEvent(applicationId.data, checked.fields);
       revalidateApplications();

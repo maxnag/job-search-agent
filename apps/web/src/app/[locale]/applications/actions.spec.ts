@@ -8,6 +8,7 @@ import { APIClientError } from '@/server/a-p-i-client.error';
 import { APIErrorCodeEnum } from '@/server/a-p-i-error-code.enum';
 import { applicationsAPI } from '@/server/api/applications.a-p-i';
 
+import { TEST_REQUEST_ID } from '../../../../test/server-logger.mock';
 import { addEventAction, setChannelAction } from './actions';
 
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
@@ -36,7 +37,6 @@ describe('applications actions', () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(2026, 10, 29, 12));
-    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
   });
 
   afterEach(() => {
@@ -81,7 +81,8 @@ describe('applications actions', () => {
 
       await expect(addEventAction(BEFORE, form({ application_id: '12', status: 'offer', at: '2026-11-25' }))).resolves.toEqual({
         errors: { form: ApplicationEventErrorEnum.FAILED },
-        saved: 2
+        saved: 2,
+        requestId: TEST_REQUEST_ID
       });
       expect(revalidatePath).not.toHaveBeenCalled();
     });

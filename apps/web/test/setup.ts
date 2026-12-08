@@ -4,6 +4,16 @@ import { afterEach, vi } from 'vitest';
 vi.mock('server-only', () => ({}));
 
 /**
+ * The logger and the request id of the server write nothing and answer one fixed id; their own specs unmock them
+ */
+vi.mock('@/server/logger', () => import('./server-logger.mock'));
+vi.mock('@/server/request-id', () => import('./server-logger.mock'));
+
+afterEach(() => {
+  vi.clearAllMocks();
+});
+
+/**
  * The hooks of the App Router need a mounted router; a spec sets the address through `usePathname` and
  * `useSearchParams`, everything else of `next/navigation` stays real
  */

@@ -15,10 +15,12 @@ import { APIStatus, APIStatusFallback } from '@/components/a-p-i-status';
 import { AppLayout } from '@/components/app-layout';
 import { LiveUpdates } from '@/components/live-updates';
 import { NAVBAR_COLLAPSED_COOKIE, parseNavbarCollapsed } from '@/components/navbar.cookie';
+import { RequestIdProvider } from '@/components/request-id-context';
 import { ThemeProvider } from '@/components/theme-provider';
 import { routing } from '@/i18n/routing';
 import { uiStateAPI } from '@/server/api/ui-state.a-p-i';
 import { isPhone } from '@/server/device';
+import { currentRequestId } from '@/server/request-id';
 
 /**
  * Both languages are known in advance — Next builds a variant of the frame for each
@@ -57,7 +59,7 @@ export default async function LocaleLayout({ children, params }: LayoutProps<'/[
     notFound();
   }
 
-  const [phone, jar, state] = await Promise.all([isPhone(), cookies(), uiStateAPI.find()]);
+  const [phone, jar, state, requestId] = await Promise.all([isPhone(), cookies(), uiStateAPI.find(), currentRequestId()]);
   const colorScheme = state.color_scheme;
   const navbarCollapsed = !phone && parseNavbarCollapsed(jar.get(NAVBAR_COLLAPSED_COOKIE)?.value);
 
@@ -72,17 +74,19 @@ export default async function LocaleLayout({ children, params }: LayoutProps<'/[
       <body>
         <ThemeProvider colorScheme={colorScheme} locale={locale}>
           <NextIntlClientProvider>
-            <LiveUpdates />
-            <AppLayout
-              phone={phone}
-              navbarCollapsed={navbarCollapsed}
-              apiStatus={
-                <Suspense fallback={<APIStatusFallback compact={phone} />}>
-                  <APIStatus compact={phone} />
-                </Suspense>
-              }>
-              {children}
-            </AppLayout>
+            <RequestIdProvider requestId={requestId}>
+              <LiveUpdates />
+              <AppLayout
+                phone={phone}
+                navbarCollapsed={navbarCollapsed}
+                apiStatus={
+                  <Suspense fallback={<APIStatusFallback compact={phone} />}>
+                    <APIStatus compact={phone} />
+                  </Suspense>
+                }>
+                {children}
+              </AppLayout>
+            </RequestIdProvider>
           </NextIntlClientProvider>
         </ThemeProvider>
       </body>

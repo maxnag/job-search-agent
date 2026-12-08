@@ -8,6 +8,7 @@ import { APIErrorCodeEnum } from '@/server/a-p-i-error-code.enum';
 import { vacanciesAPI } from '@/server/api/vacancies.a-p-i';
 import { ApplyFormErrorEnum } from '@/vacancies/apply-form-error.enum';
 
+import { TEST_REQUEST_ID } from '../../../../test/server-logger.mock';
 import { fillApplyFormAction, recordAction } from './actions';
 
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
@@ -143,7 +144,11 @@ describe('fillApplyFormAction', () => {
   ])('tells the refusal %s (%s) as %s', async (apiCode, code, error) => {
     vi.mocked(vacanciesAPI.fillApplyForm).mockRejectedValue(new APIClientError(code, 'refused', undefined, apiCode));
 
-    await expect(fillApplyFormAction(BEFORE, press({ vacancy_id: '7', profile_id: '3' }))).resolves.toEqual({ answer: null, error });
+    await expect(fillApplyFormAction(BEFORE, press({ vacancy_id: '7', profile_id: '3' }))).resolves.toEqual({
+      answer: null,
+      error,
+      requestId: TEST_REQUEST_ID
+    });
   });
 
   it('lets a failure that is not of the API through', async () => {

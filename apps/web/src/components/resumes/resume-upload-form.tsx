@@ -8,6 +8,7 @@ import { startTransition, useActionState, useEffect, useState } from 'react';
 import { ResumeImportStatusEnum, VacancyMatchVerdictEnum } from '@job-agent/shared';
 
 import { uploadResumeAction } from '@/app/[locale]/resumes/actions';
+import { ErrorReference } from '@/components/error-reference';
 import { FormModal } from '@/components/form-modal';
 import { validateResumeForm } from '@/resumes/resume-form.validator';
 import { ResumeUploadErrorEnum } from '@/resumes/resume-upload-error.enum';
@@ -75,7 +76,7 @@ const PROFILE_ERRORS: ReadonlySet<ResumeUploadErrorEnum> = new Set([
 function ResumeForm({ profiles, onBusyChange }: Readonly<IResumeFormProps>): React.JSX.Element {
   const t = useTranslations('resumes.upload');
   const tEnums = useTranslations('enums');
-  const [{ answer, error: sent }, action, isPending] = useActionState(uploadResumeAction, INITIAL);
+  const [{ answer, error: sent, requestId }, action, isPending] = useActionState(uploadResumeAction, INITIAL);
   const [checked, setChecked] = useState<readonly ResumeUploadErrorEnum[]>([]);
   const [file, setFile] = useState<File | null>(null);
   const sentErrors = sent ? [sent] : [];
@@ -144,6 +145,7 @@ function ResumeForm({ profiles, onBusyChange }: Readonly<IResumeFormProps>): Rea
         {formError ? (
           <Alert color="red" variant="light">
             {t(`errors.${formError}`)}
+            <ErrorReference requestId={requestId} />
           </Alert>
         ) : null}
         {answer && errors.length === 0 ? (

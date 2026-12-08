@@ -6,6 +6,7 @@ import { useTranslations } from 'next-intl';
 import { startTransition, useActionState, useEffect, useState } from 'react';
 
 import { addSourceAction } from '@/app/[locale]/sources/actions';
+import { ErrorReference } from '@/components/error-reference';
 import { FormModal } from '@/components/form-modal';
 import { SourceAddErrorEnum } from '@/sources/source-add-error.enum';
 import type { ISourceAddState } from '@/sources/source-add-state.interface';
@@ -60,7 +61,7 @@ interface ISourceFormProps {
 function SourceForm({ onBusyChange }: Readonly<ISourceFormProps>): React.JSX.Element {
   const t = useTranslations('sources.add');
   const tEnums = useTranslations('enums');
-  const [{ answer, error: sent }, action, isPending] = useActionState(addSourceAction, INITIAL);
+  const [{ answer, error: sent, requestId }, action, isPending] = useActionState(addSourceAction, INITIAL);
   const [checked, setChecked] = useState<SourceAddErrorEnum | null>(null);
   const error = checked ?? sent;
 
@@ -114,6 +115,7 @@ function SourceForm({ onBusyChange }: Readonly<ISourceFormProps>): React.JSX.Ele
         {error && FORM_ERRORS.has(error) ? (
           <Alert color="red" variant="light">
             {t(`errors.${error}`)}
+            <ErrorReference requestId={requestId} />
           </Alert>
         ) : null}
         {answer && !error ? (

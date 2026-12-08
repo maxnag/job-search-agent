@@ -1,5 +1,6 @@
 import { APIClientError } from '@/server/a-p-i-client.error';
 import { resumesAPI } from '@/server/api/resumes.a-p-i';
+import { serverLogger } from '@/server/logger';
 
 /**
  * Headers of the answer of the API passed on to the browser — the type, the size and the name to show
@@ -46,7 +47,7 @@ export async function GET(_request: Request, context: RouteContext<'/api/resume-
     return new Response(file.body, { status: 200, headers });
   } catch (error) {
     if (error instanceof APIClientError) {
-      console.warn({ message: 'Resume file not shown', code: error.code, resumeId: id });
+      (await serverLogger('ResumeFilesRoute')).warn({ message: 'Resume file not shown', code: error.code, resumeId: id });
 
       return new Response(null, { status: 502 });
     }

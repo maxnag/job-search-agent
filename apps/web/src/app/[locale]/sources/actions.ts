@@ -43,7 +43,7 @@ export async function addSourceAction(_previous: ISourceAddState, form: FormData
 
   return onAPIError<ISourceAddState>(
     { message: 'Source not added' },
-    error => ({ answer: null, error: errorByAPICode(ERRORS, error, SourceAddErrorEnum.FAILED) }),
+    (error, requestId) => ({ answer: null, error: errorByAPICode(ERRORS, error, SourceAddErrorEnum.FAILED), requestId }),
     async () => {
       const answer = await sourcesAPI.add(fields.url, fields.name);
 

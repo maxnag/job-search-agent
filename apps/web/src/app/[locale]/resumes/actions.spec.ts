@@ -8,6 +8,7 @@ import { APIClientError } from '@/server/a-p-i-client.error';
 import { APIErrorCodeEnum } from '@/server/a-p-i-error-code.enum';
 import { resumesAPI } from '@/server/api/resumes.a-p-i';
 
+import { TEST_REQUEST_ID } from '../../../../test/server-logger.mock';
 import { uploadResumeAction } from './actions';
 
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
@@ -80,7 +81,7 @@ describe('uploadResumeAction', () => {
   ])('tells why the API refused the file — %s', async (apiCode, error) => {
     vi.mocked(resumesAPI.upload).mockRejectedValue(new APIClientError(APIErrorCodeEnum.API_ERROR, 'refused', undefined, apiCode));
 
-    await expect(uploadResumeAction(BEFORE, form(PDF, 'developer'))).resolves.toEqual({ answer: null, error });
+    await expect(uploadResumeAction(BEFORE, form(PDF, 'developer'))).resolves.toEqual({ answer: null, error, requestId: TEST_REQUEST_ID });
   });
 
   it('passes on a failure that is not of the API', async () => {

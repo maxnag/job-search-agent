@@ -8,6 +8,7 @@ import { APIErrorCodeEnum } from '@/server/a-p-i-error-code.enum';
 import { sourcesAPI } from '@/server/api/sources.a-p-i';
 import { SourceAddErrorEnum } from '@/sources/source-add-error.enum';
 
+import { TEST_REQUEST_ID } from '../../../../test/server-logger.mock';
 import { addSourceAction, decideCandidateAction, setSourceActiveAction } from './actions';
 
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
@@ -81,7 +82,11 @@ describe('addSourceAction', () => {
   ])('tells why the API refused the link — %s', async (apiCode, error) => {
     vi.mocked(sourcesAPI.add).mockRejectedValue(new APIClientError(APIErrorCodeEnum.API_ERROR, 'refused', undefined, apiCode));
 
-    await expect(addSourceAction(BEFORE, form({ url: 'https://jobs.lever.co/nobody' }))).resolves.toEqual({ answer: null, error });
+    await expect(addSourceAction(BEFORE, form({ url: 'https://jobs.lever.co/nobody' }))).resolves.toEqual({
+      answer: null,
+      error,
+      requestId: TEST_REQUEST_ID
+    });
   });
 
   it('passes on a failure that is not of the API', async () => {

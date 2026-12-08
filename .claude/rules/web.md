@@ -26,6 +26,9 @@ installed version live in `node_modules/next/dist/docs` — read them before wri
 - [ ] A page refreshes itself by the topics of its section (ADR-033): a new section names them in `SECTION_TOPICS`
       (`src/live-updates/page-topics.helper.ts`); a new table a page shows gets the statement trigger
       `notify_ui_change('<topic>')` in its migration, the topic in `UIChangeTopicEnum`
+- [ ] Every request of a page or a Server Action gets a new `x-request-id` in `proxy.ts`; the server reads it with
+      `currentRequestId()` and `requestRaw` sends it on to the API — a browser never chooses it. The error page shows
+      it (`RequestIdProvider` in the layout)
 - [ ] `process.env` is read only in `src/server/env.ts` (Zod, defaults); a new `WEB_*` key goes into `.env.example`.
       No `NEXT_PUBLIC_*` variable — nothing of the configuration reaches the browser
 
@@ -95,7 +98,9 @@ installed version live in `node_modules/next/dist/docs` — read them before wri
       Server Action; an error shows under its field from the dictionary. The form is sent by hand
       (`startTransition` + the action of `useActionState`), never by `action` — React would clear the fields
 - [ ] A Server Action sends its request through `onAPIError` (`src/server/api-fallback.helper.ts`): a failure of the API
-      is a warning and the answer the form shows; a refusal code becomes the error of the form through `errorByAPICode`
+      is a warning and the answer the form shows; a refusal code becomes the error of the form through
+      `errorByAPICode`; the answer of a failure carries the `requestId` the fallback is given, and the `Alert` of the
+      form shows it through `ErrorReference`
 - [ ] One press, one request: a button that calls a Server Action or the API is `disabled` (or Mantine `loading`,
       which disables too) while its request runs; in a group every button of the group is disabled
 - [ ] The column of actions of a table is the second one, right after ID, `noWrap`, titled *Actions*
