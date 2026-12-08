@@ -175,7 +175,7 @@ describe('VacancyActions', () => {
 
       await userEvent.click(screen.getByRole('button', { name: 'Applied' }));
 
-      const select = within(await screen.findByRole('dialog')).getByLabelText('Resume of the profile');
+      const select = within(await screen.findByRole('dialog')).getByRole('combobox', { name: 'Resume of the profile' });
 
       expect((select as HTMLInputElement).value).toBe('developer');
 

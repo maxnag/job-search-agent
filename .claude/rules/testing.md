@@ -35,7 +35,9 @@ pnpm test apps/api/src/modules/resume/helpers/experience.helper.spec.ts   # one 
 - [ ] They run in the Vitest project `web` (`jsdom`, the JSX transform of Vitest — the SWC of the `api` project parses
       no JSX); `pnpm test` runs both projects, `npx vitest run --project web` only the web
 - [ ] A component is rendered with `renderWithProviders(ui, locale)` (`apps/web/test/render.tsx`) — the Mantine theme
-      and the real dictionary; texts are found by what the user reads, never by a class name
+      in its test environment (`env="test"`: no delayed transitions, no portals, no detached-target check — jsdom gives
+      every element a zero size) and the real dictionary; texts are found by what the user reads, never by a class
+      name. A dropdown renders in place, so a field of a `Select` is found by its role (`combobox`) and name
 - [ ] Queries of Testing Library are the assertion — no `jest-dom`; an element hidden by a breakpoint (`hiddenFrom`)
       is found by its label, jsdom applies the media query of a 1024px window
 - [ ] `test/setup.ts` replaces `server-only` and the hooks of `next/navigation` for every spec — a spec sets the address

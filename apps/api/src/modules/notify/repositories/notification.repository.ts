@@ -16,6 +16,7 @@ import { type VacancyActionKindEnum, VacancyMatchVerdictEnum, VacancyStageEnum }
 import { DatabaseService } from '../../database/services/database.service.js';
 import type { IMatchReason } from '../../matching/interfaces/match-reason.interface.js';
 import { UNREAD_VACANCY_REASON } from '../../vacancies/constants/vacancy-skip-reason.constants.js';
+import { isLastActionSkipped, isNotLastActionSkipped } from '../../vacancies/helpers/vacancy-last-action.helper.js';
 import type { IVacancyActionSync } from '../interfaces/vacancy-action-sync.interface.js';
 import type { IMatchCard, ISourceNotice, IVacancyNotice } from '../interfaces/vacancy-notice.interface.js';
 import type { IVacancyPrevious } from '../interfaces/vacancy-previous.interface.js';
@@ -82,6 +83,22 @@ export class NotificationRepository {
   }
 
   /**
+   * Whether the owner skipped the vacancy last — the bot then tells them nothing more about it
+   *
+   * @param {number} vacancyId
+   *
+   * @returns {Promise<boolean>}
+   */
+  async isSkipped(vacancyId: number): Promise<boolean> {
+    const [row] = await this.databaseService.db
+      .select({ skipped: isLastActionSkipped(vacancies.vacancy_id) })
+      .from(vacancies)
+      .where(eq(vacancies.vacancy_id, vacancyId));
+
+    return row?.skipped === true;
+  }
+
+  /**
    * A vacancy with its latest verdict against a current resume version, if any
    *
    * @param {number} vacancyId
@@ -102,7 +119,8 @@ export class NotificationRepository {
   }
 
   /**
-   * `fit` and `almost` verdicts against current resume versions of open extracted vacancies whose card was not sent
+   * `fit` and `almost` verdicts against current resume versions of open extracted vacancies whose card was not sent,
+   * the vacancies the owner skipped last left out
    *
    * @returns {Promise<number[]>}
    */
@@ -117,7 +135,8 @@ export class NotificationRepository {
           isNull(vacancyMatches.vacancy_match_notified_at),
           inArray(vacancyMatches.vacancy_match_verdict, [...CARD_VERDICTS]),
           sql`${resumes.resume_is_current}`,
-          eq(vacancies.vacancy_stage, VacancyStageEnum.EXTRACTED)
+          eq(vacancies.vacancy_stage, VacancyStageEnum.EXTRACTED),
+          isNotLastActionSkipped(vacancies.vacancy_id)
         )
       )
       .orderBy(vacancyMatches.vacancy_match_id);
@@ -350,7 +369,7 @@ export class NotificationRepository {
 
   /**
    * Condition of a vacancy due for the card without a description: `listed`, no description found, the reason of a
-   * page never read, and no message about it yet
+   * page never read, not skipped last, and no message about it yet
    *
    * @returns {SQL | undefined}
    */
@@ -359,6 +378,7 @@ export class NotificationRepository {
       eq(vacancies.vacancy_stage, VacancyStageEnum.LISTED),
       isNull(vacancies.vacancy_text_url),
       eq(vacancies.vacancy_skip_reason, UNREAD_VACANCY_REASON),
+      isNotLastActionSkipped(vacancies.vacancy_id),
       notExists(
         this.databaseService.db
           .select({ vacancyMessageId: vacancyMessages.vacancy_message_id })

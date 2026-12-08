@@ -5,6 +5,7 @@ import { vacancies, vacancyActions, vacancyMatches } from '@job-agent/db';
 import { VacancyStageEnum } from '@job-agent/shared';
 
 import { DatabaseService } from '../../database/services/database.service.js';
+import { isNotLastActionSkipped } from '../helpers/vacancy-last-action.helper.js';
 import type { IListedVacancy } from '../interfaces/listed-vacancy.interface.js';
 import type { IListingScanPlan, IListingScanResult } from '../interfaces/listing-scan-plan.interface.js';
 import type { VacancyRowType } from '../interfaces/vacancy-row.interface.js';
@@ -184,7 +185,8 @@ export class VacancyRepository {
   }
 
   /**
-   * The vacancies among the given ones the owner has heard of: a card was sent or a button pressed
+   * The vacancies among the given ones the owner has heard of: a card was sent or a button pressed — and not skipped
+   * last, as a skipped vacancy no longer interests them
    *
    * @param {readonly number[]} vacancyIds
    *
@@ -202,6 +204,7 @@ export class VacancyRepository {
       .where(
         and(
           inArray(vacancies.vacancy_id, [...vacancyIds]),
+          isNotLastActionSkipped(vacancies.vacancy_id),
           or(
             exists(
               db

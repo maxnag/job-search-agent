@@ -52,8 +52,8 @@ export class NotificationService {
   ) {}
 
   /**
-   * Send the card of a verdict once: one already sent, a `no_fit`, a verdict of an older resume version or of a
-   * vacancy no longer open is left alone
+   * Send the card of a verdict once: one already sent, a `no_fit`, a verdict of an older resume version, of a vacancy
+   * no longer open or of one the owner skipped last is left alone
    *
    * @param {number} vacancyMatchId
    *
@@ -77,7 +77,8 @@ export class NotificationService {
       card.notifiedAt === null &&
       card.isCurrentResume &&
       card.stage === VacancyStageEnum.EXTRACTED &&
-      card.verdict !== VacancyMatchVerdictEnum.NO_FIT;
+      card.verdict !== VacancyMatchVerdictEnum.NO_FIT &&
+      !(await this.notificationRepository.isSkipped(card.vacancyId));
 
     if (!due) {
       this.logger.debug({ message: 'Card not due', vacancyMatchId });
@@ -96,7 +97,7 @@ export class NotificationService {
 
   /**
    * Send the card of a vacancy whose page is never read once: one with a message about it already, one that got a
-   * description or left `listed` is left alone
+   * description, left `listed` or was skipped last is left alone
    *
    * @param {number} vacancyId
    *
@@ -126,7 +127,7 @@ export class NotificationService {
   }
 
   /**
-   * Tell the owner a vacancy closed, with what they already did about it
+   * Tell the owner a vacancy closed, with what they already did about it — nothing for one they skipped last
    *
    * @param {number} vacancyId
    *
@@ -139,12 +140,15 @@ export class NotificationService {
       return false;
     }
 
-    const [vacancy, previous] = await Promise.all([
+    const [vacancy, previous, skipped] = await Promise.all([
       this.notificationRepository.findVacancyNotice(vacancyId),
-      this.notificationRepository.findPrevious(vacancyId)
+      this.notificationRepository.findPrevious(vacancyId),
+      this.notificationRepository.isSkipped(vacancyId)
     ]);
 
-    if (!vacancy) {
+    if (!vacancy || skipped) {
+      this.logger.debug({ message: 'Closed notice not due', vacancyId });
+
       return false;
     }
 
@@ -155,7 +159,7 @@ export class NotificationService {
   }
 
   /**
-   * Tell the owner a vacancy changed, with its verdict now and the buttons
+   * Tell the owner a vacancy changed, with its verdict now and the buttons — nothing for one they skipped last
    *
    * @param {number} vacancyId
    *
@@ -168,9 +172,14 @@ export class NotificationService {
       return false;
     }
 
-    const vacancy = await this.notificationRepository.findVacancyNotice(vacancyId);
+    const [vacancy, skipped] = await Promise.all([
+      this.notificationRepository.findVacancyNotice(vacancyId),
+      this.notificationRepository.isSkipped(vacancyId)
+    ]);
 
-    if (!vacancy) {
+    if (!vacancy || skipped) {
+      this.logger.debug({ message: 'Changed notice not due', vacancyId });
+
       return false;
     }
 

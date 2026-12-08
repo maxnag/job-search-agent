@@ -2,7 +2,7 @@ import { Test, type TestingModule } from '@nestjs/testing';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { truncateTables } from '@job-agent/db';
-import { VacancyStageEnum } from '@job-agent/shared';
+import { VacancyActionKindEnum, VacancyStageEnum } from '@job-agent/shared';
 
 import { testDatabaseProvider } from '../../../../test/test-database.provider.js';
 import {
@@ -206,5 +206,22 @@ describe('VacancyRepository (e2e)', () => {
 
     expect(ids.toSorted((a, b) => a - b)).toEqual([carded.vacancy_id, pressed.vacancy_id]);
     await expect(repository.findNotifiedIds([])).resolves.toEqual([]);
+  });
+
+  it('leaves out the vacancies the owner skipped last, a card sent or not, and takes back one chosen again', async () => {
+    const { resumeId } = await insertProfileWithResume(database, 'developer');
+    const carded = await insertVacancy(database, sourceId);
+    const pressed = await insertVacancy(database, sourceId);
+    const chosenAgain = await insertVacancy(database, sourceId);
+
+    await insertMatch(database, carded.vacancy_id, resumeId, { vacancy_match_notified_at: new Date() });
+    await insertAction(database, carded.vacancy_id, VacancyActionKindEnum.SKIPPED);
+    await insertAction(database, pressed.vacancy_id, VacancyActionKindEnum.SKIPPED);
+    await insertAction(database, chosenAgain.vacancy_id, VacancyActionKindEnum.SKIPPED);
+    await insertAction(database, chosenAgain.vacancy_id, VacancyActionKindEnum.INTERESTED);
+
+    await expect(repository.findNotifiedIds([carded.vacancy_id, pressed.vacancy_id, chosenAgain.vacancy_id])).resolves.toEqual([
+      chosenAgain.vacancy_id
+    ]);
   });
 });

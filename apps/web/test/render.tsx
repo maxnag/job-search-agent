@@ -19,7 +19,7 @@ const MESSAGES = { en, uk } as const;
  */
 export function renderWithProviders(ui: React.ReactNode, locale: Locale = 'en'): RenderResult {
   return render(
-    <MantineProvider>
+    <MantineProvider env="test">
       <NextIntlClientProvider locale={locale} messages={MESSAGES[locale]} formats={formats} timeZone="UTC">
         {ui}
       </NextIntlClientProvider>

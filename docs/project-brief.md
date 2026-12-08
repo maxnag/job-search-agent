@@ -142,7 +142,8 @@ extracted vacancy without the LLM.
 
 **Telegram cards, on events:** a `fit` or `almost` vacancy at once, with buttons *Interested*, *Skip*, *Applied*;
 a LinkedIn or Glassdoor vacancy that passed the screening, once, without a description or a verdict, with the same
-buttons (ADR-032); a closed or changed vacancy the owner already saw; a stopped source; a company board the latest discovery run found,
+buttons (ADR-032); a closed or changed vacancy the owner already saw;
+nothing more about a vacancy the owner skipped last — from any channel — until they choose otherwise; a stopped source; a company board the latest discovery run found,
 with *Add as a source* / *Ignore*; a reply about an application, without buttons. A message about a vacancy puts its id
 before the title — the search field of the web list finds a vacancy by it — and shows what the owner already did:
 the latest choice ticked under the buttons, or written out with the application in a closed notice. `no_fit` is never sent. Presses are stored and
