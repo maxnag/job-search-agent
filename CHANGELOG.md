@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.29.0](https://github.com/maxnag/job-search-agent/compare/v0.28.3...v0.29.0) (2026-12-08)
+
+
+### Features
+
+* **api:** name log lines after the process that wrote them ([#121](https://github.com/maxnag/job-search-agent/issues/121)) ([f747ae8](https://github.com/maxnag/job-search-agent/commit/f747ae856bbe037c59c32a7ddea3f44c7446fcce))
+
 ## [0.28.3](https://github.com/maxnag/job-search-agent/compare/v0.28.2...v0.28.3) (2026-12-08)
 
 
