@@ -20,6 +20,9 @@
       stderr (stdout is its result), and Loki gets `LOG_LEVEL`
 - [ ] Development: one readable line per event (`pino-pretty`); elsewhere JSON on stdout. With
       `OTEL_EXPORTER_OTLP_ENDPOINT` set, lines also go to Loki over OTLP — view them in Grafana (`GRAFANA_PORT`)
+- [ ] A new field of a line that people search by becomes a filter or a column of the dashboard
+      (`docker/grafana/dashboards/job-agent-logs.json`); a field that is not a label is a text filter, never a
+      `label_values` list
 - [ ] Loki labels are only the resource attributes (`service_name`, `service_namespace`, environment). A vacancy id,
       a mail `providerId`, a request id or a site are **fields**, never labels — a label per value explodes the index
 - [ ] A consumer extends `QueueWorkerHost` and implements `handle(job)`: every line inside a job, in any class,
