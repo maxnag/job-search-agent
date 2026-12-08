@@ -395,6 +395,11 @@ stored in `vacancy_actions` with its history.
 - (+) No duplicates across scans and resume versions
 - (−) A busy scan may send several messages in a row; the notify queue sends at most one per second
 
+**Amendment (2026-12-08):** a vacancy whose latest choice is *Skip*, from any channel, gets no card at all — not
+matched (a new resume version included), not without a description, not closed, not changed. Its data change as
+usual; only the bot keeps quiet, and the cards waiting in the queue are checked again when they are sent. A later
+*Interested* or *Applied* lifts it. A reply about its application still comes (ADR-031)
+
 **Amendment (2026-11-24):** a vacancy gone from its listing is closed only when the scan saw the whole listing. A
 scan reports its gaps — pagination left unread (`rel="next"`, a "Next" link in English, Hebrew or Ukrainian, a
 numbered page or offset ahead, a row of page numbers or of numbered buttons, a "Load more" button — past

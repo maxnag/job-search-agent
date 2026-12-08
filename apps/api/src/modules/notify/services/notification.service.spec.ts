@@ -66,6 +66,7 @@ describe('NotificationService (unit)', () => {
     notifications.findUnsyncedActions.mockResolvedValue([]);
     notifications.findPendingUnreadIds.mockResolvedValue([]);
     notifications.findPrevious.mockResolvedValue({ choice: undefined, application: undefined });
+    notifications.isSkipped.mockResolvedValue(false);
     moduleFixture = await Test.createTestingModule({
       providers: [
         NotificationService,
@@ -136,6 +137,16 @@ describe('NotificationService (unit)', () => {
       notifications.findMatchCard.mockResolvedValue({ ...CARD, ...changes });
 
       await expect(subjectUnderTest.sendMatch(31)).resolves.toBe(false);
+      expect(telegram.send).not.toHaveBeenCalled();
+      expect(notifications.markNotified).not.toHaveBeenCalled();
+    });
+
+    it('sends no card for a vacancy the owner skipped last, and leaves the match untold', async () => {
+      notifications.findMatchCard.mockResolvedValue(CARD);
+      notifications.isSkipped.mockResolvedValue(true);
+
+      await expect(subjectUnderTest.sendMatch(31)).resolves.toBe(false);
+      expect(notifications.isSkipped).toHaveBeenCalledWith(CARD.vacancyId);
       expect(telegram.send).not.toHaveBeenCalled();
       expect(notifications.markNotified).not.toHaveBeenCalled();
     });
@@ -222,6 +233,19 @@ describe('NotificationService (unit)', () => {
       expect(telegram.send.mock.calls[0]?.[0]).toMatch(/^✏️ Changed/);
       expect(telegram.send.mock.calls[0]?.[1]).toBeDefined();
       expect(notifications.createMessage).toHaveBeenCalledWith(7, 555);
+    });
+
+    it.each([
+      ['closed', 'sendClosed'],
+      ['changed', 'sendChanged']
+    ] as const)('sends no %s notice for a vacancy the owner skipped last', async (_case, method) => {
+      notifications.findVacancyNotice.mockResolvedValue(NOTICE);
+      notifications.isSkipped.mockResolvedValue(true);
+
+      await expect(subjectUnderTest[method](7)).resolves.toBe(false);
+      expect(notifications.isSkipped).toHaveBeenCalledWith(7);
+      expect(telegram.send).not.toHaveBeenCalled();
+      expect(notifications.createMessage).not.toHaveBeenCalled();
     });
 
     it('sends a stopped source notice', async () => {

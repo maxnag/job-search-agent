@@ -232,7 +232,7 @@ flowchart TD
   jsonld -->|no| changed
   browser --> changed
   posting --> changed{"Text changed?<br/>(vacancy_text_hash)"}
-  fetch -->|"404 / gone"| closed["closed → card if the owner saw it"]
+  fetch -->|"404 / gone"| closed["closed → card if the owner saw it,<br/>none if skipped last"]
   changed -->|no| done(["nothing to do"])
   changed -->|"yes, empty"| failed["failed read: VACANCY_TEXT_EMPTY"]
   changed -->|yes| llm["LLM step extract → JSON"]
@@ -251,7 +251,9 @@ flowchart TD
 - A new resume version re-matches every open extracted vacancy without the LLM
 - A failed read below the limit fails the job and is counted in `vacancy_extract_failures`; a successful read resets
   it. A timeout, `429` or a truncated answer is not counted — it says nothing about the page
-- A vacancy seen before and changed sends a card with its new verdict; one closed sends a card only if the owner saw it
+- A vacancy seen before and changed sends a card with its new verdict; one closed sends a card only if the owner saw it.
+  A vacancy whose latest choice is *Skip* gets no card of any kind — matched, without a description, changed or closed;
+  a reply about its application still comes
 - Every message about a vacancy carries what the owner already did: the latest choice ticked under its buttons; a closed
   notice, which has none, writes out the choice and the application. A closed vacancy with an application gets the
   event *Vacancy closed* in the history of the application, its status kept

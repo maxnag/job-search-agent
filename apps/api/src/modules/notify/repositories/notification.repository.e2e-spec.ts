@@ -123,6 +123,44 @@ describe('NotificationRepository (e2e)', () => {
     await expect(repository.findPendingMatchIds()).resolves.toEqual([fit, almost]);
   });
 
+  it('leaves the cards of the vacancies the owner skipped last out of the pending ones', async () => {
+    const { resumeId } = await insertProfileWithResume(database, 'developer');
+    const extracted = async () => (await insertVacancy(database, sourceId, { vacancy_stage: VacancyStageEnum.EXTRACTED })).vacancy_id;
+    const skipped = await extracted();
+    const chosenAgain = await extracted();
+    const chosenAgainMatch = await insertMatch(database, chosenAgain, resumeId);
+
+    await insertMatch(database, skipped, resumeId);
+    await repository.createAction(skipped, VacancyActionKindEnum.SKIPPED);
+    await repository.createAction(chosenAgain, VacancyActionKindEnum.SKIPPED);
+    await repository.createAction(chosenAgain, VacancyActionKindEnum.INTERESTED);
+
+    await expect(repository.findPendingMatchIds()).resolves.toEqual([chosenAgainMatch]);
+  });
+
+  describe('isSkipped', () => {
+    it('tells a vacancy whose latest choice is skip, from any channel', async () => {
+      const vacancy = await insertVacancy(database, sourceId);
+
+      await repository.createAction(vacancy.vacancy_id, VacancyActionKindEnum.INTERESTED, 555);
+      await repository.createAction(vacancy.vacancy_id, VacancyActionKindEnum.SKIPPED);
+
+      await expect(repository.isSkipped(vacancy.vacancy_id)).resolves.toBe(true);
+    });
+
+    it('tells no skip for a vacancy chosen again after it, never chosen, or unknown', async () => {
+      const chosenAgain = await insertVacancy(database, sourceId);
+      const neverChosen = await insertVacancy(database, sourceId);
+
+      await repository.createAction(chosenAgain.vacancy_id, VacancyActionKindEnum.SKIPPED);
+      await repository.createAction(chosenAgain.vacancy_id, VacancyActionKindEnum.APPLIED);
+
+      await expect(repository.isSkipped(chosenAgain.vacancy_id)).resolves.toBe(false);
+      await expect(repository.isSkipped(neverChosen.vacancy_id)).resolves.toBe(false);
+      await expect(repository.isSkipped(2_000_000_000)).resolves.toBe(false);
+    });
+  });
+
   describe('cards of the vacancies with no description', () => {
     const UNREAD_REASON = 'no description: the page of this site is never read (LinkedIn, Glassdoor)';
 
@@ -163,6 +201,16 @@ describe('NotificationRepository (e2e)', () => {
 
       await expect(repository.findPendingUnreadIds()).resolves.toEqual([first.vacancy_id, second.vacancy_id]);
       await expect(repository.findUnreadCard(told.vacancy_id)).resolves.toBeUndefined();
+    });
+
+    it('gives no card to a vacancy the owner skipped last', async () => {
+      const skipped = await unread();
+      const waiting = await unread();
+
+      await repository.createAction(skipped.vacancy_id, VacancyActionKindEnum.SKIPPED);
+
+      await expect(repository.findPendingUnreadIds()).resolves.toEqual([waiting.vacancy_id]);
+      await expect(repository.findUnreadCard(skipped.vacancy_id)).resolves.toBeUndefined();
     });
   });
 
