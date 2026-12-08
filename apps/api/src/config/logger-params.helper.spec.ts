@@ -56,14 +56,31 @@ describe('loggerParams', () => {
     ]);
   });
 
-  it('does not log requests of /health and of the event stream', () => {
-    const pinoHttp = loggerParams(createConfigMock({ NODE_ENV: 'production', LOG_LEVEL: 'info' })).pinoHttp as {
-      autoLogging: { ignore: (request: Request) => boolean };
+  describe('autoLogging', () => {
+    const ignore = (url: string): boolean => {
+      const pinoHttp = loggerParams(createConfigMock({ NODE_ENV: 'production', LOG_LEVEL: 'info', BULL_BOARD_PATH: '/queues' }))
+        .pinoHttp as {
+        autoLogging: { ignore: (request: Request) => boolean };
+      };
+
+      return pinoHttp.autoLogging.ignore({ url } as Request);
     };
 
-    expect(pinoHttp.autoLogging.ignore({ url: '/health' } as Request)).toBe(true);
-    expect(pinoHttp.autoLogging.ignore({ url: '/api/events' } as Request)).toBe(true);
-    expect(pinoHttp.autoLogging.ignore({ url: '/queues' } as Request)).toBe(false);
+    it.each([
+      '/health',
+      '/health?probe=1',
+      '/api/events',
+      '/queues',
+      '/queues/',
+      '/queues/api/queues?activeQueue=search',
+      '/queues/static/app.js'
+    ])('does not log %s', url => {
+      expect(ignore(url)).toBe(true);
+    });
+
+    it.each(['/queuesX', '/api/vacancies?page=2'])('logs %s', url => {
+      expect(ignore(url)).toBe(false);
+    });
   });
 });
 
