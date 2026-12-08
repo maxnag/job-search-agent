@@ -36,7 +36,7 @@ ranges, the lockfile holds the versions below. Peer compatibility was checked by
 | Secret scan | gitleaks: the staged files in pre-commit (blocks the commit when gitleaks is missing), the whole history in CI; `.gitleaksignore` lists reviewed false positives by fingerprint | 8.30.1 | host, CI |
 | Database | PostgreSQL + pgvector | `pgvector/pgvector:0.8.7-pg18` | Docker |
 | Redis | official image, AOF on | `redis:8.12.0` | Docker |
-| Log store / UI | Loki / Grafana | `grafana/loki:3.7.10` / `grafana/grafana:13.3.1` | Docker |
+| Log store / UI | Loki / Grafana | `grafana/loki:3.7.11` / `grafana/grafana:13.3.2` | Docker |
 
 ## Notes
 
@@ -81,6 +81,13 @@ ranges, the lockfile holds the versions below. Peer compatibility was checked by
 
 Ollama runs on the host because Docker on macOS has no access to Metal; NestJS reaches it at `OLLAMA_URL`.
 Every container port is bound to `127.0.0.1` only; Loki and Grafana run without authentication for that reason.
+
+The Grafana dashboard *Job Search Agent: logs* (`docker/grafana/dashboards/`, the home page) goes from counts to one
+chain: errors, warnings and lines per process on top; lines per process over time and the warnings and errors per
+class beside it; then every line, then the warnings and errors. Process, level, class, request id and text filter the
+whole dashboard; a click on a count, a process or a class sets its filter. The `request_id` of a line opens with
+*Follow this chain* — a derived field of the Loki data source (`docker/grafana/provisioning/datasources/loki.yaml`,
+read when Grafana starts) — and shows the chain from the web through the API to its last job.
 Nothing of the project runs in an image of its own (ADR-024). Postgres creates the `job_agent_test` database on the first start of an empty volume
 (`docker/postgres/init`); an existing volume needs `CREATE DATABASE job_agent_test` by hand.
 
