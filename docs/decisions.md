@@ -1105,3 +1105,34 @@ of the web, a scheduled run, a Telegram button, an MCP call or a command, throug
 Rejected: `service_name` per NestJS class — a label value per class grows the index, and the class is already in
 `context`; OpenTelemetry tracing (`trace_id`) as the correlation key — spans and a collector for one user on one
 machine, where an id carried in the job data is enough.
+
+---
+
+## ADR-035: Quiet hours — the schedulers rest at night
+
+**Status:** Accepted
+
+**Context:** the owner sleeps from 21 to 7. Scans, mail reading and the sweep of pending cards ran around the clock
+on intervals (`every`): the LLM, the network and the Mac worked for nobody, and a scan due at 3 a.m. found what a scan
+at 7 would find as well.
+
+**Decision:**
+- **Every interval scheduler is a cron pattern of the day hours.** From `QUIET_HOURS_END` to the hour before
+  `QUIET_HOURS_START` (local time of the Mac, the time zone given explicitly): the mailbox and the sweep every N
+  minutes, the scans every N hours counted from `QUIET_HOURS_END` — the first run of the day comes right at its end.
+  Equal hours mean no quiet hours
+- **An interval divides its cycle** — minutes 60, hours 24 — so the runs fall on the same times every day; any other
+  value stops the start of the API with the allowed values named
+- **Work already queued finishes**, and its cards go out at once — a card is not held until the morning
+- **`DISCOVER_CRON` is the owner's**: kept as set, only warned about at start when its hours fall into the quiet
+  hours. The commands and the buttons of the web ignore the quiet hours
+
+**Consequences:**
+- (+) No LLM calls or requests to sites while nobody reads the result
+- (+) The schedule of a day is the same every day and can be read in Bull Board
+- (−) An interval of 45 minutes or 5 hours is no longer possible
+
+Rejected: a check of the hour inside each scheduled job — the jobs would still be created every night, and the first
+run of the morning would wait for the next tick of the interval; holding the cards until the morning — the owner
+prefers them at once.
+

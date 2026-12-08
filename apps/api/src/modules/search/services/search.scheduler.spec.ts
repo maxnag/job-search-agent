@@ -20,17 +20,24 @@ describe('SearchScheduler (unit)', () => {
    * Build the scheduler with the given web search key
    *
    * @param {string | undefined} key
+   * @param {string} [discoverCron]
    *
    * @returns {Promise<void>}
    */
-  async function compile(key: string | undefined): Promise<void> {
+  async function compile(key: string | undefined, discoverCron = '0 7 * * 1'): Promise<void> {
     moduleFixture = await Test.createTestingModule({
       providers: [
         SearchScheduler,
         { provide: getQueueToken(QueueNameEnum.SEARCH), useValue: queue },
         {
           provide: ConfigService,
-          useValue: createConfigMock({ SEARCH_INTERVAL_HOURS: 6, DISCOVER_CRON: '0 7 * * 1', BRAVE_SEARCH_API_KEY: key })
+          useValue: createConfigMock({
+            SEARCH_INTERVAL_HOURS: 6,
+            DISCOVER_CRON: discoverCron,
+            BRAVE_SEARCH_API_KEY: key,
+            QUIET_HOURS_START: 21,
+            QUIET_HOURS_END: 7
+          })
         }
       ]
     }).compile();
@@ -52,13 +59,13 @@ describe('SearchScheduler (unit)', () => {
     expect(subjectUnderTest).toBeDefined();
   });
 
-  it('schedules the scans of all sources every configured number of hours', async () => {
+  it('schedules the scans of all sources every configured number of hours from the end of the quiet hours', async () => {
     subjectUnderTest.onApplicationBootstrap();
 
     await vi.waitFor(() => {
       expect(queue.upsertJobScheduler).toHaveBeenCalledWith(
         SchedulerIdEnum.SCAN_SOURCES,
-        { every: 21_600_000 },
+        { pattern: '0 7,13,19 * * *', tz: Intl.DateTimeFormat().resolvedOptions().timeZone },
         { name: JobNameEnum.SCAN_SOURCES }
       );
     });
@@ -86,12 +93,43 @@ describe('SearchScheduler (unit)', () => {
       await vi.waitFor(() => {
         expect(queue.upsertJobScheduler).toHaveBeenCalledWith(
           SchedulerIdEnum.DISCOVER_SOURCES,
-          { pattern: '0 7 * * 1' },
+          { pattern: '0 7 * * 1', tz: Intl.DateTimeFormat().resolvedOptions().timeZone },
           { name: JobNameEnum.DISCOVER_SOURCES }
         );
       });
       expect(log).toHaveBeenCalledWith({ message: 'Discovery scheduled', cron: '0 7 * * 1' });
       expect(queue.removeJobScheduler).not.toHaveBeenCalled();
+    });
+
+    it('keeps the cron of the owner in the quiet hours, with a warning naming those hours', async () => {
+      const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+
+      await moduleFixture.close();
+      await compile('test-key', '0 6,9,22 * * 1');
+      subjectUnderTest.onApplicationBootstrap();
+
+      await vi.waitFor(() => {
+        expect(warn).toHaveBeenCalledWith({ message: 'Discovery runs in the quiet hours', cron: '0 6,9,22 * * 1', hours: [6, 22] });
+      });
+      expect(queue.upsertJobScheduler).toHaveBeenCalledWith(
+        SchedulerIdEnum.DISCOVER_SOURCES,
+        expect.objectContaining({ pattern: '0 6,9,22 * * 1' }),
+        { name: JobNameEnum.DISCOVER_SOURCES }
+      );
+    });
+
+    it('warns of nothing for a cron of the day', async () => {
+      const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+      const log = vi.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
+
+      await moduleFixture.close();
+      await compile('test-key');
+      subjectUnderTest.onApplicationBootstrap();
+
+      await vi.waitFor(() => {
+        expect(log).toHaveBeenCalledWith({ message: 'Discovery scheduled', cron: '0 7 * * 1' });
+      });
+      expect(warn).not.toHaveBeenCalled();
     });
 
     it('is unscheduled with one warning when the web search has no key', async () => {

@@ -6,18 +6,13 @@ import type { Queue } from 'bullmq';
 import { JobNameEnum, SchedulerIdEnum } from '@job-agent/shared';
 
 import type { IEnv } from '../../../config/env.schema.js';
+import { cronHours, everyHoursPattern, isQuietHour, localTimeZone, quietHoursOf } from '../../queues/helpers/day-schedule.helper.js';
 
 /**
- * Milliseconds in an hour
- *
- * @type {number}
- */
-const HOUR_MS = 3_600_000;
-
-/**
- * Keeps the Job Schedulers of the `search` queue: the scan of the sources every `SEARCH_INTERVAL_HOURS`, and the
- * discovery of company boards on the `DISCOVER_CRON` schedule — a cron schedule, so neither its creation nor a restart
- * runs it at once; removed while `BRAVE_SEARCH_API_KEY` is not set
+ * Keeps the Job Schedulers of the `search` queue: the scan of the sources every `SEARCH_INTERVAL_HOURS` outside the
+ * quiet hours, the first of the day at their end, and the discovery of company boards on the `DISCOVER_CRON` schedule —
+ * the owner's own, only warned about when it falls into the quiet hours; removed while `BRAVE_SEARCH_API_KEY` is not
+ * set. Cron schedules both, so neither their creation nor a restart runs them at once
  */
 @Injectable()
 export class SearchScheduler implements OnApplicationBootstrap {
@@ -65,15 +60,33 @@ export class SearchScheduler implements OnApplicationBootstrap {
     const hours = this.configService.get('SEARCH_INTERVAL_HOURS', { infer: true });
 
     try {
+      const pattern = everyHoursPattern(hours, quietHoursOf(this.configService));
+
       await this.searchQueue.upsertJobScheduler(
         SchedulerIdEnum.SCAN_SOURCES,
-        { every: hours * HOUR_MS },
+        { pattern, tz: localTimeZone() },
         { name: JobNameEnum.SCAN_SOURCES }
       );
 
-      this.logger.log({ message: 'Source scans scheduled', everyHours: hours });
+      this.logger.log({ message: 'Source scans scheduled', everyHours: hours, cron: pattern });
     } catch (error) {
       this.logger.error(`Source scans not scheduled: ${(error as Error).message}`, (error as Error).stack);
+    }
+  }
+
+  /**
+   * Warn when the discovery schedule of the owner runs in the quiet hours — the schedule stays as they set it
+   *
+   * @param {string} pattern
+   *
+   * @returns {void}
+   */
+  private warnQuietDiscovery(pattern: string): void {
+    const quiet = quietHoursOf(this.configService);
+    const quietHours = cronHours(pattern)?.filter(hour => isQuietHour(hour, quiet)) ?? [];
+
+    if (quietHours.length > 0) {
+      this.logger.warn({ message: 'Discovery runs in the quiet hours', cron: pattern, hours: quietHours });
     }
   }
 
@@ -93,9 +106,14 @@ export class SearchScheduler implements OnApplicationBootstrap {
         return;
       }
 
-      await this.searchQueue.upsertJobScheduler(SchedulerIdEnum.DISCOVER_SOURCES, { pattern }, { name: JobNameEnum.DISCOVER_SOURCES });
+      await this.searchQueue.upsertJobScheduler(
+        SchedulerIdEnum.DISCOVER_SOURCES,
+        { pattern, tz: localTimeZone() },
+        { name: JobNameEnum.DISCOVER_SOURCES }
+      );
 
       this.logger.log({ message: 'Discovery scheduled', cron: pattern });
+      this.warnQuietDiscovery(pattern);
     } catch (error) {
       this.logger.error(`Discovery not scheduled: ${(error as Error).message}`, (error as Error).stack);
     }

@@ -16,7 +16,8 @@ interface IErrorReferenceProps {
 }
 
 /**
- * The request id of a failure, under its message: the owner copies it into Grafana to find every line of the request
+ * The request id of a failure, under its message: the owner copies it into Grafana to find every line of the request.
+ * A span shown as a line of its own — it stands inside the paragraph of a field error too
  *
  * @param {IErrorReferenceProps} props
  *
@@ -30,7 +31,7 @@ export function ErrorReference({ requestId }: IErrorReferenceProps): React.JSX.E
   }
 
   return (
-    <Text size="xs" c="dimmed" mt={4}>
+    <Text component="span" display="block" size="xs" c="dimmed" mt={4}>
       {t('requestId')} <Code>{requestId}</Code>
     </Text>
   );

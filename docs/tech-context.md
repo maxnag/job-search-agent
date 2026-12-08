@@ -131,7 +131,8 @@ Secrets live in `.env` (gitignored); every key is listed in `.env.example`. The 
 | `APPLY_BROWSER_CHANNEL` | browser of the forms: empty — Playwright's own; `chrome` on the Mac — the system Chrome |
 | `APPLY_BROWSER_PROFILE_DIR` | persistent profile of that browser — cookies, a solved captcha; a relative path is read from the repository root (`storage/apply-browser`) |
 | `APPLY_FILL_TIMEOUT_MS` | wait for a form to appear before `APPLY_FORM_NOT_FOUND`; stays below `WEB_API_SLOW_TIMEOUT_MS`, the web waits for the whole fill |
-| `SEARCH_INTERVAL_HOURS`, `SEARCH_JITTER_MINUTES` | how often sources are scanned and the random shift of each |
+| `QUIET_HOURS_START`, `QUIET_HOURS_END` | quiet hours, local time of the machine (21 → 7): no scheduler creates a job, queued work finishes, the first run of the day comes at the end; equal hours — no quiet (ADR-035) |
+| `SEARCH_INTERVAL_HOURS`, `SEARCH_JITTER_MINUTES` | how often sources are scanned — a divisor of 24 — and the random shift of each |
 | `LISTING_MAX_PAGES` | most pages of a paginated listing read per scan, each after the crawl pause; a list left unread past it is incomplete |
 | `LISTING_MAX_LINKS` | most links of a listing — all its pages together — sent to the LLM; once the links fill it no next page is loaded, and the listing is incomplete |
 | `LISTING_LINK_FORGET_DAYS` | a link of a career page the LLM did not take for a posting is left out of the LLM while its text stays the same, for at most this long |
@@ -140,7 +141,7 @@ Secrets live in `.env` (gitignored); every key is listed in `.env.example`. The 
 | `VACANCY_MIN_TEXT_CHARS` | a vacancy page read as plain HTML that gives less text and has no JSON-LD posting is read again in a browser |
 | `VACANCY_EXTRACT_MAX_FAILURES` | reads in a row that give nothing usable — no text, or an LLM answer that fails the schema — before the vacancy is skipped |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | the owner's bot (`<bot id>:<secret>` from @BotFather) and the chat of the cards; both or neither — without them nothing is sent |
-| `NOTIFY_SWEEP_MINUTES` | how often cards not sent yet are picked up |
+| `NOTIFY_SWEEP_MINUTES` | how often cards not sent yet are picked up — a divisor of 60 |
 | `BRAVE_SEARCH_API_KEY` | key of the Brave Search API for the discovery; empty — no discovery, the API runs without it |
 | `DISCOVER_MAX_QUERIES`, `DISCOVER_CRON` | most web search queries of one discovery run; its schedule (cron, server time) |
 | `DISCOVER_RECHECK_DAYS` | a board with no fitting position is checked again after this many days |
@@ -151,7 +152,7 @@ Secrets live in `.env` (gitignored); every key is listed in `.env.example`. The 
 | `JOB_MAIL_IMAP_DONE_MAILBOX` | folder a handled job alert or reply is moved to, after it is marked as read — the path of a Gmail label as Gmail shows it (`JobSearch/Done`), created by hand; empty — only marked. A dry run says whether the server has it |
 | `JOB_MAIL_IMAP_USER`, `JOB_MAIL_IMAP_PASSWORD` | the mailbox and its app password (Gmail: 2-Step Verification on, then an app password); either empty — no mail reading, the API runs without it |
 | `JOB_MAIL_LOOKBACK_HOURS`, `JOB_MAIL_MAX_MESSAGES` | window of one reading and most e-mails it looks at |
-| `JOB_MAIL_INTERVAL_MINUTES` | how often the mailbox is read |
+| `JOB_MAIL_INTERVAL_MINUTES` | how often the mailbox is read — a divisor of 60 |
 | `JOB_MAIL_TRIAGE_BATCH_SIZE` | most e-mail headers in one LLM request |
 | `JOB_MAIL_TIMEOUT_MS` | connection, greeting and socket timeout of IMAP |
 | `WEB_HOST`, `WEB_PORT` | address and port of the web UI (`127.0.0.1`, `3001`) |
