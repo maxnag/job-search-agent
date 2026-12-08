@@ -45,4 +45,11 @@ export interface IApplicationEventCreate {
    * @var {number | undefined}
    */
   readonly jobMailMessageId?: number;
+
+  /**
+   * Take the mark *opened* off the application when the event is written — a reply the owner has not seen yet
+   *
+   * @var {boolean | undefined}
+   */
+  readonly unview?: boolean;
 }

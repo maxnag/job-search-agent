@@ -138,7 +138,8 @@ describe('MailReplyOrchestrator (unit)', () => {
         at: '2026-12-03',
         note: 'Invited to a call (2026-12-08)',
         source: 'mail',
-        jobMailMessageId: 90
+        jobMailMessageId: 90,
+        unview: true
       });
       expect(events.mailReplied).toHaveBeenCalledWith({
         job_mail_message_id: 90,
@@ -157,6 +158,14 @@ describe('MailReplyOrchestrator (unit)', () => {
       await subjectUnderTest.read({ jobMailbox, headers: HEADERS, row: ROW, replay: false });
 
       expect(jobMailMessages.findReplyCandidates).toHaveBeenCalledWith(new Date(2026, 11, 4, 12));
+    });
+
+    it('writes the confirmation that the application arrived, leaving the application opened', async () => {
+      mailReplyService.read.mockResolvedValue(reply({ kind: MailReplyKindEnum.RECEIVED, eventDate: null }));
+
+      await subjectUnderTest.read({ jobMailbox, headers: HEADERS, row: ROW, replay: false });
+
+      expect(applicationService.addEvent).toHaveBeenCalledWith(expect.objectContaining({ status: 'responded', unview: false }));
     });
 
     it('writes no status for a reply that names none, and still tells the owner', async () => {

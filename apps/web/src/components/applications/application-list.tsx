@@ -1,6 +1,6 @@
 'use client';
 
-import { MultiSelect, Select, SimpleGrid, Stack } from '@mantine/core';
+import { MultiSelect, Select, SimpleGrid, Stack, Switch } from '@mantine/core';
 import { useTranslations } from 'next-intl';
 
 import { APPLICATION_NO_CHANNEL, type ApplicationChannelEnum, ApplicationStatusEnum, UIStatePageEnum } from '@job-agent/shared';
@@ -25,8 +25,9 @@ import { ApplicationTable } from './application-table';
 function countFilters(search: ApplicationSearchType): number {
   const lists = [search.status, search.channel, search.country];
   const values = [search.sinceDays, search.q];
+  const viewed = search.viewed ? 1 : 0;
 
-  return lists.filter(values => values.length > 0).length + values.filter(value => value !== undefined).length;
+  return lists.filter(values => values.length > 0).length + values.filter(value => value !== undefined).length + viewed;
 }
 
 /**
@@ -86,7 +87,19 @@ export function ApplicationList({ list, search, countries, phone, filtersOpened 
 
   return (
     <Stack gap="md">
-      <FilterPanel label={t('toggle')} count={countFilters(search)} phone={phone} initiallyOpened={filtersOpened}>
+      <FilterPanel
+        label={t('toggle')}
+        count={countFilters(search)}
+        phone={phone}
+        initiallyOpened={filtersOpened}
+        aside={
+          <Switch
+            size="xs"
+            label={t('viewed')}
+            checked={search.viewed}
+            onChange={event => update({ viewed: event.currentTarget.checked })}
+          />
+        }>
         <SimpleGrid cols={phone ? { base: 2 } : { base: 1, sm: 2, md: 3, lg: 5 }} spacing={phone ? 'xs' : 'sm'} verticalSpacing="xs">
           <DebouncedText
             size={size}

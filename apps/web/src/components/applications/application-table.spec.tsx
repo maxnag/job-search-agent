@@ -72,6 +72,16 @@ describe('ApplicationTable', () => {
     expect(within(row).getByText('4')).toBeDefined();
   });
 
+  it('names a row by the id of its vacancy, not of the application', () => {
+    renderTable([ROW]);
+
+    const row = screen.getByRole('link', { name: 'Backend Developer' }).closest('tr') as HTMLElement;
+
+    expect(within(row).getByText('7')).toBeDefined();
+    expect(within(row).queryByText('12')).toBeNull();
+    expect(screen.getByText('Vacancy ID')).toBeDefined();
+  });
+
   it('leads to the card with the filters to come back to, none for the defaults', () => {
     renderTable([ROW], { channel: 'none' });
 

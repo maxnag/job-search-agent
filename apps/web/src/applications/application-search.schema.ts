@@ -32,8 +32,9 @@ export const APPLICATION_PERIODS: readonly number[] = [7, 30, 90];
 export const APPLICATION_CHANNEL_FILTERS: readonly string[] = [...Object.values(ApplicationChannelEnum), APPLICATION_NO_CHANNEL];
 
 /**
- * Filters, order and page of the list of applications as the address carries them. By default the applications under
- * way in the default countries, the latest change first; a wrong value falls back to its default
+ * Filters, order and page of the list of applications as the address carries them. By default, the applications under
+ * way in the default countries, not opened by the owner since their latest reply, the latest change first; a wrong value
+ * falls back to its default
  */
 export const applicationSearchSchema = z
   .object({
@@ -50,6 +51,11 @@ export const applicationSearchSchema = z
       .refine(days => APPLICATION_PERIODS.includes(days))
       .optional()
       .catch(undefined),
+    viewed: z
+      .enum(['true', 'false'])
+      .optional()
+      .transform(value => value === 'true')
+      .catch(false),
     sort: enumOr(ApplicationSortEnum, ApplicationSortEnum.STATUS_AT),
     order: sortOrder(),
     page: pageNumber(),

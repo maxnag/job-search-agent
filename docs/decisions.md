@@ -730,6 +730,15 @@ list to work through. There is no production: the UI lives on the owner's machin
   a source show them
 - Every list with an id is sorted by the API (`sort`, `order`), the order kept in the address; companies have no id
 
+**Amended with the replies seen at a glance (2026-12-08):**
+- The list of `/applications` hides the opened applications unless asked, as `/vacancies` does: `viewed=false` is the
+  default of the web, `GET /api/applications` hides them only for `viewed=false`. The switch *Show viewed* stands
+  beside the button of the filters, so it shows with the filters folded
+- A reply that is news takes the mark *opened* off its application (ADR-031): the owner opens every application
+  once, and the list without the opened ones shows exactly those with a new reply
+- The list of applications names a row by the id of its vacancy — the id the owner meets in the list of vacancies, in
+  Telegram and in `jobs-db` — sorts by it, and its search takes that id as well as a part of the company or the title
+
 **Amended with the switch of a source (2026-12-03):**
 - `PATCH /api/sources/:id` changes the owner's switch alone, with no confirmation — the same press undoes it. Both
   tables of the section have a column *Actions* right after the id: the switch of a source, *Add* / *Ignore* of a
@@ -962,6 +971,11 @@ was lost. The handled e-mails stayed unread in the inbox, and the owner could no
 - **A handled job alert or reply is archived:** marked `\Seen`, then moved by `MOVE` to `JOB_MAIL_IMAP_DONE_MAILBOX`
   (the path of a Gmail label). Without the folder it is only marked; a server without `MOVE` only marks it — the copy
   and delete fallback is never used. A failed e-mail stays unread where it was; any other e-mail is never touched
+
+**Amended with the replies seen at a glance (2026-12-08):** a reply that writes an event takes the mark *opened* off
+its application in the same transaction, so the list of applications shows it among the ones not opened (ADR-025).
+`received` does not — a confirmation that the application arrived tells the owner nothing new; nor does an event the
+owner writes in the web, nor a reply read again (`--replay`), whose event is not written twice.
 
 **Consequences:**
 - (+) The history of an application fills itself from the replies; the inbox keeps only what the owner has to read

@@ -51,6 +51,13 @@ export interface IApplicationFilter {
    * @var {number}
    */
   readonly sinceDays?: number;
+
+  /**
+   * Whether the applications the owner opened are wanted; `false` leaves them out, none takes both
+   *
+   * @var {boolean | undefined}
+   */
+  readonly viewed?: boolean;
 }
 
 /**

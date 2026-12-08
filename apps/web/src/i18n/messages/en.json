@@ -452,7 +452,7 @@
     },
     "filters": {
       "toggle": "Filters",
-      "search": "Company or title",
+      "search": "Vacancy ID, company or title",
       "searchPlaceholder": "Search…",
       "status": "Status",
       "channel": "Channel",
@@ -461,10 +461,11 @@
       "any": "Any",
       "anyTime": "Any time",
       "noChannel": "Not told",
-      "days": "last {days} days"
+      "days": "last {days} days",
+      "viewed": "Show viewed"
     },
     "table": {
-      "id": "ID",
+      "id": "Vacancy ID",
       "title": "Vacancy",
       "company": "Company",
       "status": "Status",

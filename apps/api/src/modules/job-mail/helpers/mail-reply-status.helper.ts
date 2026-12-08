@@ -26,6 +26,18 @@ export function mailReplyStatus(kind: MailReplyKindEnum): ApplicationStatusEnum 
 }
 
 /**
+ * Whether a reply is news to the owner, so its application shows as not opened again; the confirmation that the
+ * application arrived tells nothing new
+ *
+ * @param {MailReplyKindEnum} kind
+ *
+ * @returns {boolean}
+ */
+export function mailReplyIsNews(kind: MailReplyKindEnum): boolean {
+  return kind !== MailReplyKindEnum.RECEIVED;
+}
+
+/**
  * The note of the event a reply writes: what they said, and the day they set when there is one
  *
  * @param {string} summary

@@ -15,6 +15,7 @@ import {
 
 import { DatabaseService } from '../../database/services/database.service.js';
 import { companyKey } from '../../report/helpers/company-key.helper.js';
+import { vacancyIdOfQuery } from '../../vacancies/helpers/vacancy-id-query.helper.js';
 import { isViewed, viewedJoin } from '../../viewed-api/helpers/viewed-record.helper.js';
 import type { IApplicationEventCreate } from '../interfaces/application-event-create.interface.js';
 import type { IApplicationEventRow } from '../interfaces/application-event-row.interface.js';
@@ -313,7 +314,8 @@ export class ApplicationRepository {
   /**
    * Add a status to the history of an application; the application takes the latest status of its history — by day,
    * then by the order of writing, the closing of its vacancy left out — as its current status. The application row is
-   * locked, so two writes at once keep it right. A second event of the same e-mail is not written
+   * locked, so two writes at once keep it right. A second event of the same e-mail is not written. With `unview`, a
+   * written event takes the mark *opened* off the application
    *
    * @param {IApplicationEventCreate} event
    *
@@ -346,6 +348,10 @@ export class ApplicationRepository {
 
       if (inserted.length === 0) {
         return true;
+      }
+
+      if (event.unview) {
+        await tx.delete(viewedRecords).where(viewedJoin(ViewedKindEnum.APPLICATION, sql`${event.applicationId}`));
       }
 
       const [latest] = await tx
@@ -413,7 +419,7 @@ export class ApplicationRepository {
   private sortExpression(sort: ApplicationSortEnum): SQL {
     switch (sort) {
       case ApplicationSortEnum.ID: {
-        return sql`${applications.application_id}`;
+        return sql`${vacancies.vacancy_id}`;
       }
 
       case ApplicationSortEnum.APPLIED_AT: {
@@ -438,10 +444,8 @@ export class ApplicationRepository {
    * @returns {(SQL | undefined)[]}
    */
   private conditions(filter: IApplicationFilter): (SQL | undefined)[] {
-    const pattern = filter.query === undefined ? undefined : `%${filter.query.replace(LIKE_SPECIAL, '\\$&')}%`;
-
     return [
-      pattern === undefined ? undefined : or(ilike(vacancies.vacancy_company, pattern), ilike(vacancies.vacancy_title, pattern)),
+      filter.query === undefined ? undefined : this.queryCondition(filter.query),
       filter.statuses?.length ? inArray(applications.application_status, [...filter.statuses]) : undefined,
       this.channelCondition(filter),
       filter.countries?.length
@@ -452,8 +456,27 @@ export class ApplicationRepository {
         : undefined,
       filter.sinceDays === undefined
         ? undefined
-        : gte(applications.application_applied_at, sql`now() - make_interval(days => ${filter.sinceDays})`)
+        : gte(applications.application_applied_at, sql`now() - make_interval(days => ${filter.sinceDays})`),
+      filter.viewed === false ? isNull(viewedRecords.viewed_record_id) : undefined
     ];
+  }
+
+  /**
+   * The search text names the vacancy by its id, or stands in its company or title
+   *
+   * @param {string} text
+   *
+   * @returns {SQL | undefined}
+   */
+  private queryCondition(text: string): SQL | undefined {
+    const pattern = `%${text.replace(LIKE_SPECIAL, '\\$&')}%`;
+    const vacancyId = vacancyIdOfQuery(text);
+
+    return or(
+      vacancyId === undefined ? undefined : eq(vacancies.vacancy_id, vacancyId),
+      ilike(vacancies.vacancy_company, pattern),
+      ilike(vacancies.vacancy_title, pattern)
+    );
   }
 
   /**
