@@ -65,5 +65,6 @@ describe('ApplicationChannelSelect', () => {
 
     expect(await screen.findByText('The channel was not saved')).toBeDefined();
     expect(screen.getByText('0b8a7c6d-1e2f-4a3b-9c8d-7e6f5a4b3c2d')).toBeDefined();
+    expect(document.querySelector('p p')).toBeNull();
   });
 });

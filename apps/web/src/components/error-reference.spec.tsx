@@ -12,6 +12,15 @@ describe('ErrorReference', () => {
     expect(screen.getByText('0b8a7c6d-1e2f-4a3b-9c8d-7e6f5a4b3c2d')).toBeDefined();
   });
 
+  it('is a line of its own that a paragraph may hold — never a paragraph itself', () => {
+    renderWithProviders(<ErrorReference requestId="0b8a7c6d-1e2f-4a3b-9c8d-7e6f5a4b3c2d" />);
+
+    const line = screen.getByText('Request id:');
+
+    expect(line.tagName).toBe('SPAN');
+    expect(line.style.display).toBe('block');
+  });
+
   it.each([
     ['none', undefined],
     ['an empty one', null]
