@@ -7,6 +7,7 @@ import 'reflect-metadata';
 
 import { LogLevelEnum, VacancyMatchVerdictEnum } from '@job-agent/shared';
 
+import { RequestContextService } from '../modules/logging/services/request-context.service.js';
 import { VacancyMatchingService } from '../modules/matching/services/vacancy-matching.service.js';
 import { paint, paintVerdict } from '../modules/report/helpers/terminal-style.helper.js';
 import { formatResumeSummary } from '../modules/resume/helpers/resume-summary.helper.js';
@@ -42,22 +43,26 @@ if (file !== undefined && profile !== undefined) {
 
   app.useLogger(app.get(PinoLogger));
 
-  try {
-    const result = await app.get(ResumeImportOrchestrator).processImport({ filePath: resolve(file), profileName: profile });
+  await app.get(RequestContextService).run(async () => {
+    try {
+      const result = await app.get(ResumeImportOrchestrator).processImport({ filePath: resolve(file), profileName: profile });
 
-    process.stdout.write(formatResumeSummary(result));
+      process.stdout.write(formatResumeSummary(result));
 
-    const matched = await app.get(VacancyMatchingService).matchProfile(result.profileId);
+      const matched = await app.get(VacancyMatchingService).matchProfile(result.profileId);
 
-    const counts = Object.values(VacancyMatchVerdictEnum).map(verdict => paintVerdict(verdict, `${verdict} ${matched.verdicts[verdict]}`));
-    const heading = paint('bold', 'Vacancies matched against the current resume:');
-    const notifiable = paint('cyan', `${matched.notifiableMatchIds.length} new to be sent to Telegram`);
+      const counts = Object.values(VacancyMatchVerdictEnum).map(verdict =>
+        paintVerdict(verdict, `${verdict} ${matched.verdicts[verdict]}`)
+      );
+      const heading = paint('bold', 'Vacancies matched against the current resume:');
+      const notifiable = paint('cyan', `${matched.notifiableMatchIds.length} new to be sent to Telegram`);
 
-    process.stdout.write(`\n${heading} ${counts.join(', ')}; ${notifiable}\n`);
-  } catch (error) {
-    logger.error(error instanceof Error ? error.message : 'Import failed', error instanceof Error ? error.stack : undefined);
-    process.exitCode = 1;
-  } finally {
-    await app.close();
-  }
+      process.stdout.write(`\n${heading} ${counts.join(', ')}; ${notifiable}\n`);
+    } catch (error) {
+      logger.error(error instanceof Error ? error.message : 'Import failed', error instanceof Error ? error.stack : undefined);
+      process.exitCode = 1;
+    } finally {
+      await app.close();
+    }
+  });
 }

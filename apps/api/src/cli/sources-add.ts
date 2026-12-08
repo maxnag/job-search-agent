@@ -5,6 +5,7 @@ import 'reflect-metadata';
 
 import { LogLevelEnum } from '@job-agent/shared';
 
+import { RequestContextService } from '../modules/logging/services/request-context.service.js';
 import { paint } from '../modules/report/helpers/terminal-style.helper.js';
 import type { ISourceRegistrationResult } from '../modules/search/interfaces/source-registration.interface.js';
 import { SourceRegistrationService } from '../modules/search/services/source-registration.service.js';
@@ -83,12 +84,14 @@ if (url !== undefined) {
 
   app.useLogger(app.get(PinoLogger));
 
-  try {
-    process.stdout.write(resultLines(await app.get(SourceRegistrationService).add({ url, name: args?.values.name?.[0] })));
-  } catch (error) {
-    logger.error(error instanceof Error ? error.message : 'Adding the source failed');
-    process.exitCode = 1;
-  } finally {
-    await app.close();
-  }
+  await app.get(RequestContextService).run(async () => {
+    try {
+      process.stdout.write(resultLines(await app.get(SourceRegistrationService).add({ url, name: args?.values.name?.[0] })));
+    } catch (error) {
+      logger.error(error instanceof Error ? error.message : 'Adding the source failed');
+      process.exitCode = 1;
+    } finally {
+      await app.close();
+    }
+  });
 }

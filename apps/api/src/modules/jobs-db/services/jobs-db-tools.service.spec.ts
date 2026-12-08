@@ -5,6 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { McpServer } from '@job-agent/mcp';
 
+import { createRequestContextMock } from '../../../../test/request-context.mock.js';
+import { RequestContextService } from '../../logging/services/request-context.service.js';
 import { JobsDBErrorCodeEnum } from '../enums/jobs-db-error-code.enum.js';
 import { JobsDBToolError } from '../errors/jobs-db-tool.error.js';
 import type { IJobsDBTool } from '../interfaces/jobs-db-tool.interface.js';
@@ -59,7 +61,11 @@ describe('JobsDBToolsService (unit)', () => {
     tools = TOOLS.map(() => createMock<IJobsDBTool>());
     server = createMock<McpServer>();
     moduleFixture = await Test.createTestingModule({
-      providers: [JobsDBToolsService, ...TOOLS.map((tool, index) => ({ provide: tool, useValue: tools[index] }))]
+      providers: [
+        JobsDBToolsService,
+        { provide: RequestContextService, useValue: createRequestContextMock() },
+        ...TOOLS.map((tool, index) => ({ provide: tool, useValue: tools[index] }))
+      ]
     }).compile();
 
     subjectUnderTest = moduleFixture.get(JobsDBToolsService);
@@ -93,6 +99,16 @@ describe('JobsDBToolsService (unit)', () => {
       content: [{ type: 'text', text: '0 of 0 vacancies\n\n{"total":0}' }],
       structuredContent: { total: 0 }
     });
+  });
+
+  it('runs each call as a chain of its own, so its lines and the jobs it queues share one request id', async () => {
+    const requestContext = moduleFixture.get<DeepMocked<RequestContextService>>(RequestContextService);
+    const run = runner();
+
+    await run('find_vacancies', () => Promise.resolve({ data: { total: 0 }, summary: '0 of 0 vacancies' }));
+    await run('list_sources', () => Promise.resolve({ data: { total: 0 }, summary: '0 sources' }));
+
+    expect(requestContext.run).toHaveBeenCalledTimes(2);
   });
 
   it('answers a refusal with its code and detail, without an error line', async () => {

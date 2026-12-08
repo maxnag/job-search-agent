@@ -9,6 +9,7 @@ import type { IEnv } from '../config/env.schema.js';
 import { mcpLoggerParams } from '../config/logger-params.helper.js';
 import { DatabaseModule } from '../modules/database/database.module.js';
 import { JobsDBModule } from '../modules/jobs-db/jobs-db.module.js';
+import { LoggingModule } from '../modules/logging/logging.module.js';
 
 /**
  * Root module of the MCP servers: configuration, a logger that writes to stderr only, the database and the tools — no
@@ -21,6 +22,7 @@ import { JobsDBModule } from '../modules/jobs-db/jobs-db.module.js';
       inject: [ConfigService],
       useFactory: (configService: ConfigService<IEnv, true>) => mcpLoggerParams(configService, MCPServerNameEnum.JOBS_DB)
     }),
+    LoggingModule,
     DatabaseModule,
     JobsDBModule
   ]

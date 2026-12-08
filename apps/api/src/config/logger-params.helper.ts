@@ -13,7 +13,8 @@ import {
   LOG_REQUEST_ID_KEY,
   LOG_SERVICE_NAMESPACE,
   LogLevelEnum,
-  LogServiceNameEnum
+  LogServiceNameEnum,
+  REQUEST_ID_HEADER
 } from '@job-agent/shared';
 
 import type { IEnv } from './env.schema.js';
@@ -110,6 +111,31 @@ function lowerLevel(first: LogLevelEnum, second: LogLevelEnum): LogLevelEnum {
   const order = Object.values(LogLevelEnum);
 
   return order.indexOf(first) <= order.indexOf(second) ? first : second;
+}
+
+/**
+ * A request id as the web sends it: a UUID, nothing else
+ *
+ * @type {RegExp}
+ */
+const REQUEST_ID_FORMAT = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i;
+
+/**
+ * Request id of an HTTP request: the one the web sent when it is a UUID, a new one otherwise — the answer carries it
+ * back
+ *
+ * @param {Request} request
+ * @param {Response} response
+ *
+ * @returns {string}
+ */
+export function requestIdOf(request: Request, response: Response): string {
+  const sent = request.headers[REQUEST_ID_HEADER];
+  const requestId = typeof sent === 'string' && REQUEST_ID_FORMAT.test(sent) ? sent : randomUUID();
+
+  response.setHeader(REQUEST_ID_HEADER, requestId);
+
+  return requestId;
 }
 
 /**
@@ -221,7 +247,7 @@ function paramsFor(configService: ConfigService<IEnv, true>, output: ILogOutput)
       messageKey: LOG_MESSAGE_KEY,
       redact: [...LOG_REDACT_PATHS],
       transport: { targets: logTargets(configService, output) },
-      genReqId: () => randomUUID(),
+      genReqId: requestIdOf,
       quietReqLogger: true,
       customAttributeKeys: { reqId: LOG_REQUEST_ID_KEY, responseTime: 'duration_ms' },
       customLogLevel: requestLogLevel,

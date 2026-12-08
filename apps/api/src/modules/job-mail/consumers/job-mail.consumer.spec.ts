@@ -3,13 +3,13 @@ import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { type Job, UnrecoverableError } from 'bullmq';
-import { PinoLogger } from 'nestjs-pino';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { JobNameEnum } from '@job-agent/shared';
 
 import { createConfigMock } from '../../../../test/config-service.mock.js';
-import { createPinoLoggerMock } from '../../../../test/pino-logger.mock.js';
+import { createRequestContextMock } from '../../../../test/request-context.mock.js';
+import { RequestContextService } from '../../logging/services/request-context.service.js';
 import { RedisService } from '../../redis/services/redis.service.js';
 import { PipelineEventsService } from '../../vacancies/services/pipeline-events.service.js';
 import type { IJobMailReadSummary } from '../interfaces/job-mail-read-summary.interface.js';
@@ -64,13 +64,13 @@ describe('JobMailConsumer (unit)', () => {
     scheduler = createMock<JobMailScheduler>();
     moduleFixture = await Test.createTestingModule({
       providers: [
+        { provide: RequestContextService, useValue: createRequestContextMock() },
         JobMailConsumer,
         { provide: JobMailReadOrchestrator, useValue: orchestrator },
         { provide: PipelineEventsService, useValue: events },
         { provide: JobMailScheduler, useValue: scheduler },
         { provide: ConfigService, useValue: createConfigMock(env) },
-        { provide: RedisService, useValue: createMock<RedisService>() },
-        { provide: PinoLogger, useValue: createPinoLoggerMock() }
+        { provide: RedisService, useValue: createMock<RedisService>() }
       ]
     }).compile();
 

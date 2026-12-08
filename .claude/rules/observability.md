@@ -22,6 +22,10 @@
 - [ ] A consumer extends `QueueWorkerHost` and implements `handle(job)`: every line inside a job, in any class,
       carries `queue`, `job_name` and `job_id` — never write them by hand; an event of the worker
       (`@OnWorkerEvent`) logs inside `inJobContext(job, …)`
+- [ ] A job is queued with `requestContext.jobData(data)`, never bare data: the job goes on with the `request_id` of
+      the chain; the data interface of a job extends `IJobTraceData`
+- [ ] A new start of a chain outside HTTP and the queues (a bot handler, an MCP tool, a command) runs inside
+      `requestContext.run(…)` — one `request_id` per press, call or run
 - [ ] The text of an error is said once: it is the message of the line, `err` keeps the type, the code and the stack
       frames
 - [ ] A request line carries `context=HTTP`, method, url, status and duration only — never headers or bodies;

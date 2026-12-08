@@ -9,6 +9,7 @@ import { DiscoveryStageEnum } from '../modules/discovery/enums/discovery-stage.e
 import type { IDiscoveryProgress } from '../modules/discovery/interfaces/discovery-progress.interface.js';
 import type { IDiscoveredBoard, IDiscoverySummary } from '../modules/discovery/interfaces/discovery-summary.interface.js';
 import { DiscoveryOrchestrator } from '../modules/discovery/services/discovery.orchestrator.js';
+import { RequestContextService } from '../modules/logging/services/request-context.service.js';
 import { paint } from '../modules/report/helpers/terminal-style.helper.js';
 import { readCLI } from './helpers/c-l-i-args.helper.js';
 import type { ICLISpec } from './helpers/interfaces/c-l-i-spec.interface.js';
@@ -91,19 +92,21 @@ if (args) {
 
   app.useLogger(app.get(PinoLogger));
 
-  try {
-    const discovery = app.get(DiscoveryOrchestrator);
+  await app.get(RequestContextService).run(async () => {
+    try {
+      const discovery = app.get(DiscoveryOrchestrator);
 
-    if (discovery.isEnabled()) {
-      process.stdout.write(report(await discovery.discover(dryRun, showProgress)));
-    } else {
-      process.stderr.write('Discovery is off: set BRAVE_SEARCH_API_KEY in .env.\n');
+      if (discovery.isEnabled()) {
+        process.stdout.write(report(await discovery.discover(dryRun, showProgress)));
+      } else {
+        process.stderr.write('Discovery is off: set BRAVE_SEARCH_API_KEY in .env.\n');
+        process.exitCode = 1;
+      }
+    } catch (error) {
+      logger.error(error instanceof Error ? error.message : 'Discovery failed');
       process.exitCode = 1;
+    } finally {
+      await app.close();
     }
-  } catch (error) {
-    logger.error(error instanceof Error ? error.message : 'Discovery failed');
-    process.exitCode = 1;
-  } finally {
-    await app.close();
-  }
+  });
 }

@@ -11,6 +11,7 @@ import { ExtractionModule } from './modules/extraction/extraction.module.js';
 import { HealthModule } from './modules/health/health.module.js';
 import { JobMailWorkerModule } from './modules/job-mail/job-mail-worker.module.js';
 import { LLMModule } from './modules/llm/l-l-m.module.js';
+import { LoggingModule } from './modules/logging/logging.module.js';
 import { NotifyModule } from './modules/notify/notify.module.js';
 import { QueuesModule } from './modules/queues/queues.module.js';
 import { RedisModule } from './modules/redis/redis.module.js';
@@ -29,6 +30,7 @@ import { ViewedAPIModule } from './modules/viewed-api/viewed-a-p-i.module.js';
   imports: [
     createConfigModule(),
     LoggerModule.forRootAsync({ inject: [ConfigService], useFactory: loggerParams }),
+    LoggingModule,
     DatabaseModule,
     RedisModule,
     QueuesModule.forRoot(),

@@ -5,6 +5,7 @@ import 'reflect-metadata';
 
 import { LogLevelEnum } from '@job-agent/shared';
 
+import { RequestContextService } from '../modules/logging/services/request-context.service.js';
 import { paint } from '../modules/report/helpers/terminal-style.helper.js';
 import type { TextFormat } from '../modules/report/interfaces/text-format.interface.js';
 import { SourceScanOutcomeEnum } from '../modules/search/enums/source-scan-outcome.enum.js';
@@ -102,29 +103,31 @@ if (args) {
 
   app.useLogger(app.get(PinoLogger));
 
-  try {
-    const ids = sourceId === undefined ? await sourceIds(app.get(SourceRepository), force) : [sourceId];
+  await app.get(RequestContextService).run(async () => {
+    try {
+      const ids = sourceId === undefined ? await sourceIds(app.get(SourceRepository), force) : [sourceId];
 
-    if (ids.length === 0) {
-      process.stdout.write('No source to scan. Add career pages to the sources table, switch them on, or pass --force.\n');
-    }
-
-    for (const id of ids) {
-      try {
-        process.stdout.write(summaryLine(await app.get(SourceScanOrchestrator).scan({ sourceId: id, force })));
-      } catch (error) {
-        const reason = error instanceof Error ? error.message : String(error);
-
-        process.stdout.write(`${paint('bold', '#' + id)} ${paint('red', 'failed')}: ${reason}\n`);
-        process.exitCode = 1;
+      if (ids.length === 0) {
+        process.stdout.write('No source to scan. Add career pages to the sources table, switch them on, or pass --force.\n');
       }
-    }
 
-    process.stdout.write(paint('dim', 'The queued vacancies are extracted by the running API (pnpm api:dev).\n'));
-  } catch (error) {
-    logger.error(error instanceof Error ? error.message : 'Scan failed', error instanceof Error ? error.stack : undefined);
-    process.exitCode = 1;
-  } finally {
-    await app.close();
-  }
+      for (const id of ids) {
+        try {
+          process.stdout.write(summaryLine(await app.get(SourceScanOrchestrator).scan({ sourceId: id, force })));
+        } catch (error) {
+          const reason = error instanceof Error ? error.message : String(error);
+
+          process.stdout.write(`${paint('bold', '#' + id)} ${paint('red', 'failed')}: ${reason}\n`);
+          process.exitCode = 1;
+        }
+      }
+
+      process.stdout.write(paint('dim', 'The queued vacancies are extracted by the running API (pnpm api:dev).\n'));
+    } catch (error) {
+      logger.error(error instanceof Error ? error.message : 'Scan failed', error instanceof Error ? error.stack : undefined);
+      process.exitCode = 1;
+    } finally {
+      await app.close();
+    }
+  });
 }

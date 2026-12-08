@@ -4,6 +4,7 @@ import type { LogLevelEnum } from '@job-agent/shared';
 
 import { createConfigModule } from '../config/config-module.factory.js';
 import { DatabaseModule } from '../modules/database/database.module.js';
+import { LoggingModule } from '../modules/logging/logging.module.js';
 import { MatchingModule } from '../modules/matching/matching.module.js';
 import { ReportModule } from '../modules/report/report.module.js';
 import { ResumeModule } from '../modules/resume/resume.module.js';
@@ -24,6 +25,6 @@ export class CLIModule {
    * @returns {DynamicModule}
    */
   static forRoot(terminalLevel: LogLevelEnum): DynamicModule {
-    return { module: CLIModule, imports: [createCLILoggerModule(terminalLevel)] };
+    return { module: CLIModule, imports: [createCLILoggerModule(terminalLevel), LoggingModule] };
   }
 }

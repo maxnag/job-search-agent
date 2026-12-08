@@ -18,8 +18,10 @@ import {
 } from '@job-agent/shared';
 
 import { createConfigMock } from '../../../../test/config-service.mock.js';
+import { createRequestContextMock } from '../../../../test/request-context.mock.js';
 import { CrawlErrorCodeEnum } from '../../crawler/enums/crawl-error-code.enum.js';
 import { CrawlError } from '../../crawler/errors/crawl.error.js';
+import { RequestContextService } from '../../logging/services/request-context.service.js';
 import type { VacancyRowType } from '../../vacancies/interfaces/vacancy-row.interface.js';
 import { VacancyRepository } from '../../vacancies/repositories/vacancy.repository.js';
 import { PipelineEventsService } from '../../vacancies/services/pipeline-events.service.js';
@@ -116,6 +118,7 @@ describe('SourceScanOrchestrator (unit)', () => {
     });
     moduleFixture = await Test.createTestingModule({
       providers: [
+        { provide: RequestContextService, useValue: createRequestContextMock() },
         SourceScanOrchestrator,
         { provide: ListingPagesService, useValue: pages },
         { provide: ListingExtractionService, useValue: listing },
@@ -170,6 +173,20 @@ describe('SourceScanOrchestrator (unit)', () => {
   });
 
   describe('queueScan', () => {
+    it('carries the request id of the chain on to the scan job', async () => {
+      const requestContext = moduleFixture.get<DeepMocked<RequestContextService>>(RequestContextService);
+
+      requestContext.jobData.mockImplementation(data => ({ ...data, request_id: 'chain-of-the-owner' }));
+
+      await subjectUnderTest.queueScan(7);
+
+      expect(queue.add).toHaveBeenCalledWith(
+        JobNameEnum.SCAN_SOURCE,
+        { source_id: 7, request_id: 'chain-of-the-owner' },
+        expect.any(Object)
+      );
+    });
+
     it('queues the scan of one source now, deduplicated', async () => {
       await subjectUnderTest.queueScan(7);
 

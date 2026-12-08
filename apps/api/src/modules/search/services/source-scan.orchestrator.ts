@@ -10,6 +10,7 @@ import { JobNameEnum, SourceFetchModeEnum, SourceStatusEnum, VacancyStageEnum } 
 import type { IEnv } from '../../../config/env.schema.js';
 import { CrawlErrorCodeEnum } from '../../crawler/enums/crawl-error-code.enum.js';
 import { CrawlError } from '../../crawler/errors/crawl.error.js';
+import { RequestContextService } from '../../logging/services/request-context.service.js';
 import { vacancyDedupKey } from '../../vacancies/helpers/vacancy-key.helper.js';
 import { VacancyRepository } from '../../vacancies/repositories/vacancy.repository.js';
 import { PipelineEventsService } from '../../vacancies/services/pipeline-events.service.js';
@@ -105,6 +106,7 @@ export class SourceScanOrchestrator {
    * @param {ListingLinkRepository} listingLinkRepository
    * @param {Queue} searchQueue
    * @param {ConfigService<IEnv, true>} configService
+   * @param {RequestContextService} requestContext
    */
   constructor(
     private readonly listingPagesService: ListingPagesService,
@@ -116,7 +118,8 @@ export class SourceScanOrchestrator {
     private readonly vacancyRepository: VacancyRepository,
     private readonly listingLinkRepository: ListingLinkRepository,
     @InjectQueue('search') private readonly searchQueue: Queue,
-    private readonly configService: ConfigService<IEnv, true>
+    private readonly configService: ConfigService<IEnv, true>,
+    private readonly requestContext: RequestContextService
   ) {}
 
   /**
@@ -131,10 +134,14 @@ export class SourceScanOrchestrator {
 
     await Promise.all(
       sources.map(async source =>
-        this.searchQueue.add(JobNameEnum.SCAN_SOURCE, { source_id: source.source_id } satisfies IScanSourceJob, {
-          delay: randomInt(0, jitterMs + 1),
-          deduplication: { id: `${JobNameEnum.SCAN_SOURCE}:${source.source_id}` }
-        })
+        this.searchQueue.add(
+          JobNameEnum.SCAN_SOURCE,
+          this.requestContext.jobData({ source_id: source.source_id } satisfies IScanSourceJob),
+          {
+            delay: randomInt(0, jitterMs + 1),
+            deduplication: { id: `${JobNameEnum.SCAN_SOURCE}:${source.source_id}` }
+          }
+        )
       )
     );
 
@@ -151,7 +158,7 @@ export class SourceScanOrchestrator {
    * @returns {Promise<void>}
    */
   async queueScan(sourceId: number): Promise<void> {
-    await this.searchQueue.add(JobNameEnum.SCAN_SOURCE, { source_id: sourceId } satisfies IScanSourceJob, {
+    await this.searchQueue.add(JobNameEnum.SCAN_SOURCE, this.requestContext.jobData({ source_id: sourceId } satisfies IScanSourceJob), {
       deduplication: { id: `${JobNameEnum.SCAN_SOURCE}:${sourceId}` }
     });
   }

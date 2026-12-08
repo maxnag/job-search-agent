@@ -5,6 +5,7 @@ import type { Queue } from 'bullmq';
 import { JobNameEnum } from '@job-agent/shared';
 
 import { ApplicationService } from '../../applications/services/application.service.js';
+import { RequestContextService } from '../../logging/services/request-context.service.js';
 import type { IExtractVacancyJob } from '../interfaces/extract-vacancy-job.interface.js';
 import type { IExtractionOrigin } from '../interfaces/extraction-origin.interface.js';
 import type { IMailReplaySummaryJob } from '../interfaces/mail-replay-summary-job.interface.js';
@@ -25,12 +26,14 @@ export class PipelineEventsService {
    * @param {VacancyRepository} vacancyRepository
    * @param {Queue} extractQueue
    * @param {Queue} notifyQueue
+   * @param {RequestContextService} requestContext
    */
   constructor(
     private readonly applicationService: ApplicationService,
     private readonly vacancyRepository: VacancyRepository,
     @InjectQueue('extract') private readonly extractQueue: Queue,
-    @InjectQueue('notify') private readonly notifyQueue: Queue
+    @InjectQueue('notify') private readonly notifyQueue: Queue,
+    private readonly requestContext: RequestContextService
   ) {}
 
   /**
@@ -49,7 +52,11 @@ export class PipelineEventsService {
       vacancyIds.map(async vacancyId =>
         this.extractQueue.add(
           JobNameEnum.EXTRACT_VACANCY,
-          { vacancy_id: vacancyId, source_id: origin.sourceId, force: origin.force } satisfies IExtractVacancyJob,
+          this.requestContext.jobData({
+            vacancy_id: vacancyId,
+            source_id: origin.sourceId,
+            force: origin.force
+          } satisfies IExtractVacancyJob),
           { deduplication: { id: `${JobNameEnum.EXTRACT_VACANCY}:${vacancyId}${suffix}` } }
         )
       )
@@ -66,9 +73,13 @@ export class PipelineEventsService {
   async vacanciesMatched(vacancyMatchIds: readonly number[]): Promise<void> {
     await Promise.all(
       vacancyMatchIds.map(async vacancyMatchId =>
-        this.notifyQueue.add(JobNameEnum.VACANCY_MATCHED, { vacancy_match_id: vacancyMatchId } satisfies IVacancyMatchJob, {
-          deduplication: { id: `${JobNameEnum.VACANCY_MATCHED}:${vacancyMatchId}` }
-        })
+        this.notifyQueue.add(
+          JobNameEnum.VACANCY_MATCHED,
+          this.requestContext.jobData({ vacancy_match_id: vacancyMatchId } satisfies IVacancyMatchJob),
+          {
+            deduplication: { id: `${JobNameEnum.VACANCY_MATCHED}:${vacancyMatchId}` }
+          }
+        )
       )
     );
   }
@@ -87,7 +98,9 @@ export class PipelineEventsService {
     const notifiedIds = await this.vacancyRepository.findNotifiedIds(vacancyIds);
 
     await Promise.all(
-      notifiedIds.map(async vacancyId => this.notifyQueue.add(JobNameEnum.VACANCY_CLOSED, { vacancy_id: vacancyId } satisfies IVacancyJob))
+      notifiedIds.map(async vacancyId =>
+        this.notifyQueue.add(JobNameEnum.VACANCY_CLOSED, this.requestContext.jobData({ vacancy_id: vacancyId } satisfies IVacancyJob))
+      )
     );
   }
 
@@ -102,7 +115,7 @@ export class PipelineEventsService {
     const [notifiedId] = await this.vacancyRepository.findNotifiedIds([vacancyId]);
 
     if (notifiedId !== undefined) {
-      await this.notifyQueue.add(JobNameEnum.VACANCY_CHANGED, { vacancy_id: vacancyId } satisfies IVacancyJob);
+      await this.notifyQueue.add(JobNameEnum.VACANCY_CHANGED, this.requestContext.jobData({ vacancy_id: vacancyId } satisfies IVacancyJob));
     }
   }
 
@@ -115,7 +128,7 @@ export class PipelineEventsService {
    * @returns {Promise<void>}
    */
   async vacancyUnread(vacancyId: number): Promise<void> {
-    await this.notifyQueue.add(JobNameEnum.VACANCY_UNREAD, { vacancy_id: vacancyId } satisfies IVacancyJob, {
+    await this.notifyQueue.add(JobNameEnum.VACANCY_UNREAD, this.requestContext.jobData({ vacancy_id: vacancyId } satisfies IVacancyJob), {
       deduplication: { id: `${JobNameEnum.VACANCY_UNREAD}:${vacancyId}` }
     });
   }
@@ -129,9 +142,13 @@ export class PipelineEventsService {
    * @returns {Promise<void>}
    */
   async vacancyActionRecorded(vacancyId: number): Promise<void> {
-    await this.notifyQueue.add(JobNameEnum.VACANCY_ACTION_SYNC, { vacancy_id: vacancyId } satisfies IVacancyJob, {
-      deduplication: { id: `${JobNameEnum.VACANCY_ACTION_SYNC}:${vacancyId}` }
-    });
+    await this.notifyQueue.add(
+      JobNameEnum.VACANCY_ACTION_SYNC,
+      this.requestContext.jobData({ vacancy_id: vacancyId } satisfies IVacancyJob),
+      {
+        deduplication: { id: `${JobNameEnum.VACANCY_ACTION_SYNC}:${vacancyId}` }
+      }
+    );
   }
 
   /**
@@ -142,7 +159,10 @@ export class PipelineEventsService {
    * @returns {Promise<void>}
    */
   async sourceBlocked(sourceId: number): Promise<void> {
-    await this.notifyQueue.add(JobNameEnum.SOURCE_BLOCKED, { source_id: sourceId } satisfies ISourceBlockedJob);
+    await this.notifyQueue.add(
+      JobNameEnum.SOURCE_BLOCKED,
+      this.requestContext.jobData({ source_id: sourceId } satisfies ISourceBlockedJob)
+    );
   }
 
   /**
@@ -151,7 +171,7 @@ export class PipelineEventsService {
    * @returns {Promise<void>}
    */
   async jobMailDisabled(): Promise<void> {
-    await this.notifyQueue.add(JobNameEnum.JOB_MAIL_DISABLED, {});
+    await this.notifyQueue.add(JobNameEnum.JOB_MAIL_DISABLED, this.requestContext.jobData({}));
   }
 
   /**
@@ -162,7 +182,10 @@ export class PipelineEventsService {
    * @returns {Promise<void>}
    */
   async sourceCandidateProposed(sourceCandidateId: number): Promise<void> {
-    await this.notifyQueue.add(JobNameEnum.SOURCE_CANDIDATE, { source_candidate_id: sourceCandidateId } satisfies ISourceCandidateJob);
+    await this.notifyQueue.add(
+      JobNameEnum.SOURCE_CANDIDATE,
+      this.requestContext.jobData({ source_candidate_id: sourceCandidateId } satisfies ISourceCandidateJob)
+    );
   }
 
   /**
@@ -173,7 +196,7 @@ export class PipelineEventsService {
    * @returns {Promise<void>}
    */
   async mailReplied(reply: IMailReplyJob): Promise<void> {
-    await this.notifyQueue.add(JobNameEnum.MAIL_REPLY, reply, {
+    await this.notifyQueue.add(JobNameEnum.MAIL_REPLY, this.requestContext.jobData(reply), {
       deduplication: { id: `${JobNameEnum.MAIL_REPLY}:${reply.job_mail_message_id}` }
     });
   }
@@ -186,6 +209,6 @@ export class PipelineEventsService {
    * @returns {Promise<void>}
    */
   async mailReplayed(summary: IMailReplaySummaryJob): Promise<void> {
-    await this.notifyQueue.add(JobNameEnum.MAIL_REPLAY_SUMMARY, summary);
+    await this.notifyQueue.add(JobNameEnum.MAIL_REPLAY_SUMMARY, this.requestContext.jobData(summary));
   }
 }

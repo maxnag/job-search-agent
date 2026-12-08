@@ -3,16 +3,16 @@ import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { type Job, UnrecoverableError } from 'bullmq';
-import { PinoLogger } from 'nestjs-pino';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ATSKindEnum, JobNameEnum, SourceCandidateStatusEnum } from '@job-agent/shared';
 
 import { createConfigMock } from '../../../../test/config-service.mock.js';
-import { createPinoLoggerMock } from '../../../../test/pino-logger.mock.js';
+import { createRequestContextMock } from '../../../../test/request-context.mock.js';
 import { CrawlErrorCodeEnum } from '../../crawler/enums/crawl-error-code.enum.js';
 import { CrawlError } from '../../crawler/errors/crawl.error.js';
 import { DiscoveryOrchestrator } from '../../discovery/services/discovery.orchestrator.js';
+import { RequestContextService } from '../../logging/services/request-context.service.js';
 import { RedisService } from '../../redis/services/redis.service.js';
 import { SourceScanOutcomeEnum } from '../enums/source-scan-outcome.enum.js';
 import type { IScanSourceJob } from '../interfaces/scan-source-job.interface.js';
@@ -66,12 +66,12 @@ describe('SearchConsumer (unit)', () => {
     discovery = createMock<DiscoveryOrchestrator>();
     moduleFixture = await Test.createTestingModule({
       providers: [
+        { provide: RequestContextService, useValue: createRequestContextMock() },
         SearchConsumer,
         { provide: SourceScanOrchestrator, useValue: orchestrator },
         { provide: DiscoveryOrchestrator, useValue: discovery },
         { provide: ConfigService, useValue: createConfigMock(env) },
-        { provide: RedisService, useValue: createMock<RedisService>() },
-        { provide: PinoLogger, useValue: createPinoLoggerMock() }
+        { provide: RedisService, useValue: createMock<RedisService>() }
       ]
     }).compile();
 

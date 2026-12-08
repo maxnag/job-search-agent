@@ -2,14 +2,14 @@ import type { ConfigService } from '@nestjs/config';
 import type { Request, Response } from 'express';
 import type { Params } from 'nestjs-pino';
 import type { TransportMultiOptions, TransportTargetOptions } from 'pino';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { MCPServerNameEnum } from '@job-agent/mcp';
 import { LogLevelEnum } from '@job-agent/shared';
 
 import { createConfigMock } from '../../test/config-service.mock.js';
 import type { IEnv } from './env.schema.js';
-import { cliLoggerParams, loggerParams, mcpLoggerParams, requestLogLevel } from './logger-params.helper.js';
+import { cliLoggerParams, loggerParams, mcpLoggerParams, requestIdOf, requestLogLevel } from './logger-params.helper.js';
 
 const response = (statusCode: number): Response => ({ statusCode }) as Response;
 
@@ -211,5 +211,49 @@ describe('line of a request', () => {
       duration_ms: 5,
       context: 'HTTP'
     });
+  });
+});
+
+describe('requestIdOf', () => {
+  const SENT = '0b8a7c6d-1e2f-4a3b-9c8d-7e6f5a4b3c2d';
+  const UUID = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/;
+
+  const answer = (): { response: Response; setHeader: ReturnType<typeof vi.fn> } => {
+    const setHeader = vi.fn();
+
+    return { response: { setHeader } as unknown as Response, setHeader };
+  };
+
+  const request = (headers: Record<string, unknown>): Request => ({ headers }) as unknown as Request;
+
+  it('takes the request id the web sent and answers with it', () => {
+    const { response, setHeader } = answer();
+
+    expect(requestIdOf(request({ 'x-request-id': SENT }), response)).toBe(SENT);
+    expect(setHeader).toHaveBeenCalledWith('x-request-id', SENT);
+  });
+
+  it('takes a request id in capitals as it is', () => {
+    expect(requestIdOf(request({ 'x-request-id': SENT.toUpperCase() }), answer().response)).toBe(SENT.toUpperCase());
+  });
+
+  it.each([
+    ['nothing', undefined],
+    ['text that is not a UUID', 'not-a-uuid'],
+    ['a UUID with more around it', `${SENT}-x`],
+    ['a repeated header', [SENT, SENT]]
+  ])('starts a new request id when the web sent %s, and answers with it', (_case, sent) => {
+    const { response, setHeader } = answer();
+    const requestId = requestIdOf(request(sent === undefined ? {} : { 'x-request-id': sent }), response);
+
+    expect(requestId).toMatch(UUID);
+    expect(requestId).not.toBe(SENT);
+    expect(setHeader).toHaveBeenCalledWith('x-request-id', requestId);
+  });
+
+  it('is the request id of the HTTP logger', () => {
+    const pinoHttp = loggerParams(createConfigMock({ NODE_ENV: 'production', LOG_LEVEL: 'info' })).pinoHttp as { genReqId: unknown };
+
+    expect(pinoHttp.genReqId).toBe(requestIdOf);
   });
 });

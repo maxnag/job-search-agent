@@ -3,15 +3,15 @@ import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { type Job, UnrecoverableError, type Worker } from 'bullmq';
-import { PinoLogger } from 'nestjs-pino';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { JobNameEnum } from '@job-agent/shared';
 
 import { createConfigMock } from '../../../../test/config-service.mock.js';
-import { createPinoLoggerMock } from '../../../../test/pino-logger.mock.js';
+import { createRequestContextMock } from '../../../../test/request-context.mock.js';
 import { CrawlErrorCodeEnum } from '../../crawler/enums/crawl-error-code.enum.js';
 import { CrawlError } from '../../crawler/errors/crawl.error.js';
+import { RequestContextService } from '../../logging/services/request-context.service.js';
 import { RedisService } from '../../redis/services/redis.service.js';
 import type { IExtractVacancyJob } from '../../vacancies/interfaces/extract-vacancy-job.interface.js';
 import { VacancyExtractionOutcomeEnum } from '../enums/vacancy-extraction-outcome.enum.js';
@@ -30,7 +30,11 @@ function job(
   name: JobNameEnum = JobNameEnum.EXTRACT_VACANCY,
   data: IExtractVacancyJob = { vacancy_id: 7 }
 ): Job<IExtractVacancyJob, unknown, JobNameEnum> {
-  return { id: '1', name, data, attemptsMade: 3, opts: { attempts: 3 } } as Job<IExtractVacancyJob, unknown, JobNameEnum>;
+  return { id: '1', name, data, attemptsMade: 3, opts: { attempts: 3 }, updateData: async () => Promise.resolve() } as unknown as Job<
+    IExtractVacancyJob,
+    unknown,
+    JobNameEnum
+  >;
 }
 
 describe('ExtractConsumer (unit)', () => {
@@ -45,11 +49,11 @@ describe('ExtractConsumer (unit)', () => {
     orchestrator = createMock<VacancyExtractionOrchestrator>();
     moduleFixture = await Test.createTestingModule({
       providers: [
+        { provide: RequestContextService, useValue: createRequestContextMock() },
         ExtractConsumer,
         { provide: VacancyExtractionOrchestrator, useValue: orchestrator },
         { provide: ConfigService, useValue: createConfigMock(env) },
-        { provide: RedisService, useValue: createMock<RedisService>() },
-        { provide: PinoLogger, useValue: createPinoLoggerMock() }
+        { provide: RedisService, useValue: createMock<RedisService>() }
       ]
     }).compile();
 

@@ -1,15 +1,43 @@
+import { randomUUID } from 'node:crypto';
+
 import { WorkerHost } from '@nestjs/bullmq';
 import { Inject, Logger, type OnModuleDestroy } from '@nestjs/common';
 import type { Job } from 'bullmq';
-import { PinoLogger } from 'nestjs-pino';
 
+import type { IJobTraceData } from '../../logging/interfaces/job-trace-data.interface.js';
+import { RequestContextService } from '../../logging/services/request-context.service.js';
 import { RedisService } from '../../redis/services/redis.service.js';
 
 /**
- * A queue consumer whose every log line carries its job — `queue`, `job_name`, `job_id` — whichever class writes it,
- * and that lets the API stop when Redis is gone. BullMQ closes a worker by waiting for its jobs, and
- * without Redis that wait never ends — the process outlives SIGTERM. The consumers close before BullMQ does: with
- * Redis gone the worker is closed at once, its running job is left to the stalled check of the next start
+ * Request id the data of a job carries, if any
+ *
+ * @param {Job} job
+ *
+ * @returns {string | undefined}
+ */
+function requestIdOf(job: Job): string | undefined {
+  const requestId: unknown = (job.data as IJobTraceData | undefined)?.request_id;
+
+  return typeof requestId === 'string' ? requestId : undefined;
+}
+
+/**
+ * Fields of a job every line inside it carries
+ *
+ * @param {Job} job
+ *
+ * @returns {Record<string, unknown>}
+ */
+function jobBindings(job: Job): Record<string, unknown> {
+  return { queue: job.queueName, job_name: job.name, job_id: job.id };
+}
+
+/**
+ * A queue consumer who's every log line carries its job — `queue`, `job_name`, `job_id` — and the request id of the
+ * chain that queued it, whichever class writes it, and that lets the API stop when Redis is gone. BullMQ closes a
+ * worker by waiting for its jobs, and without Redis that wait never ends — the process outlives SIGTERM. The consumers
+ * close before BullMQ does: with Redis gone the worker is closed at once, its running job is left to the stalled check
+ * of the next start
  */
 export abstract class QueueWorkerHost extends WorkerHost implements OnModuleDestroy {
   /**
@@ -22,10 +50,10 @@ export abstract class QueueWorkerHost extends WorkerHost implements OnModuleDest
   /**
    * Opens the logging context of a job
    *
-   * @var {PinoLogger}
+   * @var {RequestContextService}
    */
-  @Inject(PinoLogger)
-  private readonly pinoLogger!: PinoLogger;
+  @Inject(RequestContextService)
+  private readonly requestContext!: RequestContextService;
 
   /**
    * @param {RedisService} redisService
@@ -35,13 +63,18 @@ export abstract class QueueWorkerHost extends WorkerHost implements OnModuleDest
   }
 
   /**
-   * Run a job inside its logging context
+   * Run a job inside its logging context, under the request id of the chain that queued it; a job a schedule queued
+   * starts a chain of its own, kept in its data so a retry goes on with it
    *
    * @param {Job} job
    *
    * @returns {Promise<unknown>}
    */
   async process(job: Job): Promise<unknown> {
+    if (requestIdOf(job) === undefined) {
+      await job.updateData({ ...(job.data as object), request_id: randomUUID() });
+    }
+
     return this.inJobContext(job, async () => this.handle(job));
   }
 
@@ -67,7 +100,7 @@ export abstract class QueueWorkerHost extends WorkerHost implements OnModuleDest
       return run();
     }
 
-    return this.pinoLogger.runInContext(run, { bindings: { queue: job.queueName, job_name: job.name, job_id: job.id } });
+    return this.requestContext.run(run, { requestId: requestIdOf(job), bindings: jobBindings(job) });
   }
 
   /**
