@@ -6,7 +6,9 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { ApplicationStatusEnum, JobNameEnum, MailReplyKindEnum, QueueNameEnum } from '@job-agent/shared';
 
+import { createRequestContextMock } from '../../../../test/request-context.mock.js';
 import { ApplicationService } from '../../applications/services/application.service.js';
+import { RequestContextService } from '../../logging/services/request-context.service.js';
 import { VacancyRepository } from '../repositories/vacancy.repository.js';
 import { PipelineEventsService } from './pipeline-events.service.js';
 
@@ -25,6 +27,7 @@ describe('PipelineEventsService (unit)', () => {
     notifyQueue = createMock<Queue>();
     moduleFixture = await Test.createTestingModule({
       providers: [
+        { provide: RequestContextService, useValue: createRequestContextMock() },
         PipelineEventsService,
         { provide: ApplicationService, useValue: applications },
         { provide: VacancyRepository, useValue: vacancies },
@@ -51,6 +54,18 @@ describe('PipelineEventsService (unit)', () => {
       [JobNameEnum.EXTRACT_VACANCY, { vacancy_id: 7 }, { deduplication: { id: `${JobNameEnum.EXTRACT_VACANCY}:7` } }],
       [JobNameEnum.EXTRACT_VACANCY, { vacancy_id: 8 }, { deduplication: { id: `${JobNameEnum.EXTRACT_VACANCY}:8` } }]
     ]);
+  });
+
+  it('carries the request id of the chain on to every job it queues', async () => {
+    const requestContext = moduleFixture.get<DeepMocked<RequestContextService>>(RequestContextService);
+
+    requestContext.jobData.mockImplementation(data => ({ ...data, request_id: 'chain-of-the-owner' }));
+
+    await subjectUnderTest.queueExtraction([7]);
+    await subjectUnderTest.sourceBlocked(3);
+
+    expect(extractQueue.add.mock.calls[0]?.[1]).toEqual({ vacancy_id: 7, request_id: 'chain-of-the-owner' });
+    expect(notifyQueue.add.mock.calls[0]?.[1]).toEqual({ source_id: 3, request_id: 'chain-of-the-owner' });
   });
 
   it('names the source that asked, a forced extraction apart from one that is not', async () => {

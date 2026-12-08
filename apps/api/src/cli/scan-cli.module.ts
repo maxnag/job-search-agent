@@ -6,6 +6,7 @@ import { createConfigModule } from '../config/config-module.factory.js';
 import { DatabaseModule } from '../modules/database/database.module.js';
 import { DiscoveryModule } from '../modules/discovery/discovery.module.js';
 import { JobMailModule } from '../modules/job-mail/job-mail.module.js';
+import { LoggingModule } from '../modules/logging/logging.module.js';
 import { QueuesModule } from '../modules/queues/queues.module.js';
 import { SearchModule } from '../modules/search/search.module.js';
 import { createCLILoggerModule } from './helpers/c-l-i-logger-module.helper.js';
@@ -26,6 +27,6 @@ export class ScanCLIModule {
    * @returns {DynamicModule}
    */
   static forRoot(terminalLevel: LogLevelEnum): DynamicModule {
-    return { module: ScanCLIModule, imports: [createCLILoggerModule(terminalLevel)] };
+    return { module: ScanCLIModule, imports: [createCLILoggerModule(terminalLevel), LoggingModule] };
   }
 }

@@ -4,13 +4,13 @@ import { ConfigService } from '@nestjs/config';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { type Job, UnrecoverableError } from 'bullmq';
 import { GrammyError } from 'grammy';
-import { PinoLogger } from 'nestjs-pino';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { JobNameEnum } from '@job-agent/shared';
 
 import { createConfigMock } from '../../../../test/config-service.mock.js';
-import { createPinoLoggerMock } from '../../../../test/pino-logger.mock.js';
+import { createRequestContextMock } from '../../../../test/request-context.mock.js';
+import { RequestContextService } from '../../logging/services/request-context.service.js';
 import { RedisService } from '../../redis/services/redis.service.js';
 import { NotificationService } from '../services/notification.service.js';
 import { NotifyConsumer } from './notify.consumer.js';
@@ -55,11 +55,11 @@ describe('NotifyConsumer (unit)', () => {
     notifications = createMock<NotificationService>();
     moduleFixture = await Test.createTestingModule({
       providers: [
+        { provide: RequestContextService, useValue: createRequestContextMock() },
         NotifyConsumer,
         { provide: NotificationService, useValue: notifications },
         { provide: ConfigService, useValue: createConfigMock(env) },
-        { provide: RedisService, useValue: createMock<RedisService>() },
-        { provide: PinoLogger, useValue: createPinoLoggerMock() }
+        { provide: RedisService, useValue: createMock<RedisService>() }
       ]
     }).compile();
 

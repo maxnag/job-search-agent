@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 
 import { type CallToolResult, type McpServer, toolError, toolResult } from '@job-agent/mcp';
 
+import { RequestContextService } from '../../logging/services/request-context.service.js';
 import { JobsDBErrorCodeEnum } from '../enums/jobs-db-error-code.enum.js';
 import { JobsDBToolError } from '../errors/jobs-db-tool.error.js';
 import type { IJobsDBTool, IToolAnswer } from '../interfaces/jobs-db-tool.interface.js';
@@ -45,6 +46,7 @@ export class JobsDBToolsService {
    * @param {PipelineSummaryTool} pipelineSummaryTool
    * @param {RecordActionTool} recordActionTool
    * @param {SetSourceActiveTool} setSourceActiveTool
+   * @param {RequestContextService} requestContext
    */
   constructor(
     addSourceTool: AddSourceTool,
@@ -55,7 +57,8 @@ export class JobsDBToolsService {
     listSourcesTool: ListSourcesTool,
     pipelineSummaryTool: PipelineSummaryTool,
     recordActionTool: RecordActionTool,
-    setSourceActiveTool: SetSourceActiveTool
+    setSourceActiveTool: SetSourceActiveTool,
+    private readonly requestContext: RequestContextService
   ) {
     this.tools = [
       addSourceTool,
@@ -84,7 +87,7 @@ export class JobsDBToolsService {
   }
 
   /**
-   * Run the work of a call and answer it
+   * Run a call as a chain of its own — its lines and the jobs it queues share one request id — and answer it
    *
    * @param {string} tool
    * @param {() => Promise<IToolAnswer>} work
@@ -92,6 +95,18 @@ export class JobsDBToolsService {
    * @returns {Promise<CallToolResult>}
    */
   private async run(tool: string, work: () => Promise<IToolAnswer>): Promise<CallToolResult> {
+    return this.requestContext.run(async () => this.answer(tool, work));
+  }
+
+  /**
+   * Run the work of a call and answer it
+   *
+   * @param {string} tool
+   * @param {() => Promise<IToolAnswer>} work
+   *
+   * @returns {Promise<CallToolResult>}
+   */
+  private async answer(tool: string, work: () => Promise<IToolAnswer>): Promise<CallToolResult> {
     try {
       const answer = await work();
 

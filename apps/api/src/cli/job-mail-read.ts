@@ -14,6 +14,7 @@ import type {
 import type { IJobMailReadOptions, IJobMailReadSummary } from '../modules/job-mail/interfaces/job-mail-read-summary.interface.js';
 import type { IMailReplyPreview } from '../modules/job-mail/interfaces/mail-reply-outcome.interface.js';
 import { JobMailReadOrchestrator } from '../modules/job-mail/services/job-mail-read.orchestrator.js';
+import { RequestContextService } from '../modules/logging/services/request-context.service.js';
 import { paint } from '../modules/report/helpers/terminal-style.helper.js';
 import type { TextFormat } from '../modules/report/interfaces/text-format.interface.js';
 import type { ILinkCandidate } from '../modules/search/interfaces/link-candidate.interface.js';
@@ -272,27 +273,29 @@ if (args) {
 
   app.useLogger(app.get(PinoLogger));
 
-  try {
-    const jobMail = app.get(JobMailReadOrchestrator);
+  await app.get(RequestContextService).run(async () => {
+    try {
+      const jobMail = app.get(JobMailReadOrchestrator);
 
-    if (!jobMail.isEnabled()) {
-      process.stderr.write('Job mail is off: set JOB_MAIL_IMAP_USER and JOB_MAIL_IMAP_PASSWORD in .env.\n');
+      if (!jobMail.isEnabled()) {
+        process.stderr.write('Job mail is off: set JOB_MAIL_IMAP_USER and JOB_MAIL_IMAP_PASSWORD in .env.\n');
+        process.exitCode = 1;
+      } else if (since === null) {
+        process.stderr.write(`--since takes a day as YYYY-MM-DD, not "${sinceValue}".\n`);
+        process.exitCode = 1;
+      } else if (replay && since === undefined) {
+        process.stderr.write('--replay needs --since: the day to read the mailbox again from.\n');
+        process.exitCode = 1;
+      } else if (args.flags.has('dry-run')) {
+        process.stdout.write(report(await jobMail.preview(options)));
+      } else {
+        process.stdout.write(readReport(await jobMail.read(options)));
+      }
+    } catch (error) {
+      logger.error(error instanceof Error ? error.message : 'Job mail reading failed');
       process.exitCode = 1;
-    } else if (since === null) {
-      process.stderr.write(`--since takes a day as YYYY-MM-DD, not "${sinceValue}".\n`);
-      process.exitCode = 1;
-    } else if (replay && since === undefined) {
-      process.stderr.write('--replay needs --since: the day to read the mailbox again from.\n');
-      process.exitCode = 1;
-    } else if (args.flags.has('dry-run')) {
-      process.stdout.write(report(await jobMail.preview(options)));
-    } else {
-      process.stdout.write(readReport(await jobMail.read(options)));
+    } finally {
+      await app.close();
     }
-  } catch (error) {
-    logger.error(error instanceof Error ? error.message : 'Job mail reading failed');
-    process.exitCode = 1;
-  } finally {
-    await app.close();
-  }
+  });
 }

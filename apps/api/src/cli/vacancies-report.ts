@@ -5,6 +5,7 @@ import 'reflect-metadata';
 
 import { LogLevelEnum, VacancyMatchVerdictEnum, VacancyStageEnum, WorkModeEnum } from '@job-agent/shared';
 
+import { RequestContextService } from '../modules/logging/services/request-context.service.js';
 import type { IVacancyReportFilter } from '../modules/report/interfaces/vacancy-report-filter.interface.js';
 import { VacancyReportService } from '../modules/report/services/vacancy-report.service.js';
 import { readCLI } from './helpers/c-l-i-args.helper.js';
@@ -84,12 +85,14 @@ if (args) {
 
   app.useLogger(app.get(PinoLogger));
 
-  try {
-    process.stdout.write(await app.get(VacancyReportService).build(reportFilter(args), args.flags.has('summary')));
-  } catch (error) {
-    logger.error(error instanceof Error ? error.message : 'Report failed', error instanceof Error ? error.stack : undefined);
-    process.exitCode = 1;
-  } finally {
-    await app.close();
-  }
+  await app.get(RequestContextService).run(async () => {
+    try {
+      process.stdout.write(await app.get(VacancyReportService).build(reportFilter(args), args.flags.has('summary')));
+    } catch (error) {
+      logger.error(error instanceof Error ? error.message : 'Report failed', error instanceof Error ? error.stack : undefined);
+      process.exitCode = 1;
+    } finally {
+      await app.close();
+    }
+  });
 }

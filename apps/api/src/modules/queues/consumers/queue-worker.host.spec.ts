@@ -1,9 +1,9 @@
 import { type DeepMocked, createMock } from '@golevelup/ts-vitest';
 import type { Job, Worker } from 'bullmq';
-import type { PinoLogger } from 'nestjs-pino';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { createPinoLoggerMock } from '../../../../test/pino-logger.mock.js';
+import { createRequestContextMock } from '../../../../test/request-context.mock.js';
+import type { RequestContextService } from '../../logging/services/request-context.service.js';
 import { RedisService } from '../../redis/services/redis.service.js';
 import { QueueWorkerHost } from './queue-worker.host.js';
 
@@ -47,21 +47,34 @@ class TestConsumer extends QueueWorkerHost {
   }
 }
 
-const JOB = { queueName: 'extract', name: 'extract-vacancy', id: '42' } as Job;
+const REQUEST_ID = '0b8a7c6d-1e2f-4a3b-9c8d-7e6f5a4b3c2d';
+
+/**
+ * A job of the extract queue
+ *
+ * @param {object} data
+ *
+ * @returns {DeepMocked<Job>}
+ */
+function jobWith(data: object): DeepMocked<Job> {
+  return createMock<Job>({ queueName: 'extract', name: 'extract-vacancy', id: '42', data });
+}
+
+const BINDINGS = { queue: 'extract', job_name: 'extract-vacancy', job_id: '42' };
 
 describe('QueueWorkerHost (unit)', () => {
   let redis: DeepMocked<RedisService>;
   let worker: DeepMocked<Worker>;
   let subjectUnderTest: TestConsumer;
-  let pinoLogger: DeepMocked<PinoLogger>;
+  let requestContext: DeepMocked<RequestContextService>;
 
   beforeEach(() => {
     redis = createMock<RedisService>();
     worker = createMock<Worker>({ name: 'search' });
     worker.close.mockResolvedValue(undefined);
-    pinoLogger = createPinoLoggerMock();
+    requestContext = createRequestContextMock();
     subjectUnderTest = new TestConsumer(redis);
-    Object.assign(subjectUnderTest, { _worker: worker, pinoLogger });
+    Object.assign(subjectUnderTest, { _worker: worker, requestContext });
   });
 
   it('should be defined', () => {
@@ -85,32 +98,48 @@ describe('QueueWorkerHost (unit)', () => {
   });
 
   describe('logging context of a job', () => {
-    it('runs the job inside a context that names its queue, name and id', async () => {
-      await expect(subjectUnderTest.process(JOB)).resolves.toBe('done');
+    it('runs a job queued from a chain under the request id of that chain, with its queue, name and id', async () => {
+      const job = jobWith({ vacancy_id: 7, request_id: REQUEST_ID });
 
-      expect(pinoLogger.runInContext).toHaveBeenCalledWith(expect.any(Function), {
-        bindings: { queue: 'extract', job_name: 'extract-vacancy', job_id: '42' }
+      await expect(subjectUnderTest.process(job)).resolves.toBe('done');
+
+      expect(requestContext.run).toHaveBeenCalledWith(expect.any(Function), { requestId: REQUEST_ID, bindings: BINDINGS });
+      expect(job.updateData).not.toHaveBeenCalled();
+    });
+
+    it('gives a job a schedule queued a request id of its own and keeps it in its data for a retry', async () => {
+      const job = jobWith({ vacancy_id: 7 });
+
+      job.updateData.mockImplementation(async (data: object) => {
+        Object.assign(job, { data });
+
+        return Promise.resolve();
       });
+
+      await subjectUnderTest.process(job);
+
+      const [[stored]] = job.updateData.mock.calls as [[{ vacancy_id: number; request_id: string }]];
+
+      expect(stored).toEqual({ vacancy_id: 7, request_id: expect.stringMatching(/^[\da-f-]{36}$/) as string });
+      expect(requestContext.run).toHaveBeenCalledWith(expect.any(Function), { requestId: stored.request_id, bindings: BINDINGS });
     });
 
     it('runs the job only from inside its context', async () => {
-      pinoLogger.runInContext.mockImplementation(() => undefined);
+      requestContext.run.mockImplementation(() => undefined);
 
-      await subjectUnderTest.process(JOB);
+      await subjectUnderTest.process(jobWith({ request_id: REQUEST_ID }));
 
       expect(subjectUnderTest.work).not.toHaveBeenCalled();
     });
 
     it('reports an event about a job inside the context of that job', () => {
-      expect(subjectUnderTest.report(JOB, () => 'reported')).toBe('reported');
-      expect(pinoLogger.runInContext).toHaveBeenCalledWith(expect.any(Function), {
-        bindings: { queue: 'extract', job_name: 'extract-vacancy', job_id: '42' }
-      });
+      expect(subjectUnderTest.report(jobWith({ request_id: REQUEST_ID }), () => 'reported')).toBe('reported');
+      expect(requestContext.run).toHaveBeenCalledWith(expect.any(Function), { requestId: REQUEST_ID, bindings: BINDINGS });
     });
 
     it('reports an event without a job outside any job context', () => {
       expect(subjectUnderTest.report(undefined, () => 'reported')).toBe('reported');
-      expect(pinoLogger.runInContext).not.toHaveBeenCalled();
+      expect(requestContext.run).not.toHaveBeenCalled();
     });
   });
 });

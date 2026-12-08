@@ -6,6 +6,7 @@ import { type SourceCandidateDecisionEnum, SourceCandidateStatusEnum, type Vacan
 
 import type { IEnv } from '../../../config/env.schema.js';
 import { SourceCandidateService } from '../../discovery/services/source-candidate.service.js';
+import { RequestContextService } from '../../logging/services/request-context.service.js';
 import { PipelineEventsService } from '../../vacancies/services/pipeline-events.service.js';
 import { CANDIDATE_DATA, candidateKeyboard } from '../helpers/source-candidate-card.helper.js';
 import { ACTION_DATA, actionKeyboard } from '../helpers/vacancy-card.helper.js';
@@ -78,12 +79,14 @@ export class TelegramService implements OnApplicationBootstrap, OnApplicationShu
    * @param {SourceCandidateService} sourceCandidateService
    * @param {PipelineEventsService} pipelineEventsService
    * @param {ConfigService<IEnv, true>} configService
+   * @param {RequestContextService} requestContext
    */
   constructor(
     private readonly vacancyActionService: VacancyActionService,
     private readonly sourceCandidateService: SourceCandidateService,
     private readonly pipelineEventsService: PipelineEventsService,
-    private readonly configService: ConfigService<IEnv, true>
+    private readonly configService: ConfigService<IEnv, true>,
+    private readonly requestContext: RequestContextService
   ) {
     const token = this.configService.get('TELEGRAM_BOT_TOKEN', { infer: true });
 
@@ -94,8 +97,8 @@ export class TelegramService implements OnApplicationBootstrap, OnApplicationShu
     }
 
     this.bot = new Bot(token);
-    this.bot.callbackQuery(ACTION_DATA, async context => this.onAction(context));
-    this.bot.callbackQuery(CANDIDATE_DATA, async context => this.onCandidate(context));
+    this.bot.callbackQuery(ACTION_DATA, async context => this.requestContext.run(async () => this.onAction(context)));
+    this.bot.callbackQuery(CANDIDATE_DATA, async context => this.requestContext.run(async () => this.onCandidate(context)));
     this.bot.catch(error => {
       this.logger.error(`Telegram update failed: ${error.message}`, error.stack);
     });

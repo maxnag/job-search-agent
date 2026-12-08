@@ -8,7 +8,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SourceCandidateDecisionEnum, SourceCandidateStatusEnum, VacancyActionKindEnum } from '@job-agent/shared';
 
 import { createConfigMock } from '../../../../test/config-service.mock.js';
+import { createRequestContextMock } from '../../../../test/request-context.mock.js';
 import { SourceCandidateService } from '../../discovery/services/source-candidate.service.js';
+import { RequestContextService } from '../../logging/services/request-context.service.js';
 import { PipelineEventsService } from '../../vacancies/services/pipeline-events.service.js';
 import { candidateKeyboard } from '../helpers/source-candidate-card.helper.js';
 import { actionKeyboard } from '../helpers/vacancy-card.helper.js';
@@ -84,6 +86,7 @@ describe('TelegramService (unit)', () => {
   async function compile(env: Record<string, string | undefined>): Promise<void> {
     moduleFixture = await Test.createTestingModule({
       providers: [
+        { provide: RequestContextService, useValue: createRequestContextMock() },
         TelegramService,
         { provide: VacancyActionService, useValue: actions },
         { provide: SourceCandidateService, useValue: candidates },
@@ -336,6 +339,16 @@ describe('TelegramService (unit)', () => {
       expect(actions.record).toHaveBeenCalledWith(7, VacancyActionKindEnum.INTERESTED, { messageId: 555 });
       expect(editedLabels(context)).toEqual(['✓ Interested', 'Skip', 'Applied']);
       expect(context.answerCallbackQuery).toHaveBeenCalledWith({ text: 'Saved' });
+    });
+
+    it('handles each press as a chain of its own, so its lines and the jobs it queues share one request id', async () => {
+      const requestContext = moduleFixture.get<DeepMocked<RequestContextService>>(RequestContextService);
+
+      await press(-1001234567890, 'action:7:interested');
+      await press(-1001234567890, 'action:7:skipped');
+
+      expect(requestContext.run).toHaveBeenCalledTimes(2);
+      expect(requestContext.run).toHaveBeenCalledWith(expect.any(Function));
     });
 
     it('queues the tick under the other messages of the vacancy once a choice is stored', async () => {

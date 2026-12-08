@@ -167,6 +167,8 @@ failure, and jobs that must survive the Mac's sleep.
 | `extract` | open a vacancy → JSON → match → save | `EXTRACT_CONCURRENCY` (`1` for Ollama), retries with growing backoff |
 | `notify` | cards and notices to Telegram, the tick of a choice under them | `concurrency: 1`, one message a second; sweep of unsent cards and unsynced choices every `NOTIFY_SWEEP_MINUTES` |
 
-Schedules are Job Schedulers. Bull Board is mounted in NestJS as a separate route. A failed job keeps every error it
-had; in production an error of this project — its message starts with its code (`VACANCY_TEXT_EMPTY: …`) — keeps its
-message alone, an error of a library or the runtime keeps its stack.
+Schedules are Job Schedulers. Bull Board is mounted in NestJS as a separate route. The data of a job carries the
+`request_id` of the chain that queued it — an HTTP request, a Telegram button, an MCP call or a command; a job a
+schedule queued gets one of its own on its first attempt — and every log line of the job carries it (ADR-034). A
+failed job keeps every error it had; in production an error of this project — its message starts with its code
+(`VACANCY_TEXT_EMPTY: …`) — keeps its message alone, an error of a library or the runtime keeps its stack.

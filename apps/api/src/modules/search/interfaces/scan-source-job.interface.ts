@@ -1,7 +1,9 @@
+import type { IJobTraceData } from '../../logging/interfaces/job-trace-data.interface.js';
+
 /**
  * Data of a `scan-source` job
  */
-export interface IScanSourceJob {
+export interface IScanSourceJob extends IJobTraceData {
   /**
    * Source to scan
    *

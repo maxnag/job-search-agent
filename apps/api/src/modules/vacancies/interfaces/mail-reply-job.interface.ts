@@ -1,9 +1,11 @@
 import type { ApplicationStatusEnum, MailReplyKindEnum } from '@job-agent/shared';
 
+import type { IJobTraceData } from '../../logging/interfaces/job-trace-data.interface.js';
+
 /**
  * Data of a `mail-reply` job: a reply about an application was read, the owner is told what it said
  */
-export interface IMailReplyJob {
+export interface IMailReplyJob extends IJobTraceData {
   /**
    * Row of the e-mail in `job_mail_messages`
    *

@@ -1,9 +1,10 @@
+import type { IJobTraceData } from '../../logging/interfaces/job-trace-data.interface.js';
 import type { IVacancyJob } from './vacancy-job.interface.js';
 
 /**
  * Data of the job `extract-vacancy`
  */
-export interface IExtractVacancyJob extends IVacancyJob {
+export interface IExtractVacancyJob extends IVacancyJob, IJobTraceData {
   /**
    * The source that listed the vacancy; absent — the vacancy's own
    *
