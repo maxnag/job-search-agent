@@ -161,3 +161,55 @@ describe('cliLoggerParams', () => {
     expect(pinoHttpOf(loggerParams, { NODE_ENV: 'production', LOG_LEVEL: 'warn' }).level).toBe('warn');
   });
 });
+
+describe('error of a line', () => {
+  const serializeErr = (error: Record<string, unknown>): Record<string, unknown> => {
+    const pinoHttp = loggerParams(createConfigMock({ NODE_ENV: 'production', LOG_LEVEL: 'info' })).pinoHttp as {
+      serializers: { err: (error: Record<string, unknown>) => Record<string, unknown> };
+    };
+
+    return pinoHttp.serializers.err(error);
+  };
+
+  const STACK = 'Error: ENOENT: no such file\n    at open (node:internal/fs/promises:1:1)\n    at readFile (node:internal/fs/promises:2:2)';
+
+  it('keeps the text of the error out of err — it is the message of the line', () => {
+    expect(serializeErr({ type: 'Error', message: 'ENOENT: no such file', stack: STACK })).not.toHaveProperty('message');
+  });
+
+  it('keeps the frames of the stack without the header that repeats the text', () => {
+    expect(serializeErr({ type: 'Error', message: 'ENOENT: no such file', stack: STACK }).stack).toBe(
+      '    at open (node:internal/fs/promises:1:1)\n    at readFile (node:internal/fs/promises:2:2)'
+    );
+  });
+
+  it('keeps a stack that has no frames as it is', () => {
+    expect(serializeErr({ type: 'Error', message: 'boom', stack: 'Error: boom' }).stack).toBe('Error: boom');
+  });
+
+  it('keeps the type, the code and the other fields of the error', () => {
+    expect(serializeErr({ type: 'Error', message: 'boom', stack: STACK, code: 'ENOENT' })).toMatchObject({ type: 'Error', code: 'ENOENT' });
+  });
+});
+
+describe('line of a request', () => {
+  const pinoHttp = (): {
+    customSuccessObject: (request: Request, response: Response, value: object) => object;
+    customErrorObject: (request: Request, response: Response, error: Error, value: object) => object;
+  } =>
+    loggerParams(createConfigMock({ NODE_ENV: 'production', LOG_LEVEL: 'info' })).pinoHttp as {
+      customSuccessObject: (request: Request, response: Response, value: object) => object;
+      customErrorObject: (request: Request, response: Response, error: Error, value: object) => object;
+    };
+
+  it('names HTTP as the context of a finished request', () => {
+    expect(pinoHttp().customSuccessObject({} as Request, response(200), { duration_ms: 5 })).toEqual({ duration_ms: 5, context: 'HTTP' });
+  });
+
+  it('names HTTP as the context of a failed request', () => {
+    expect(pinoHttp().customErrorObject({} as Request, response(500), new Error('boom'), { duration_ms: 5 })).toEqual({
+      duration_ms: 5,
+      context: 'HTTP'
+    });
+  });
+});

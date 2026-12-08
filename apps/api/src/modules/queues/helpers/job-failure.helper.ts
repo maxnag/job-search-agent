@@ -20,5 +20,5 @@ export function logJobFailure(logger: Logger, job: Job | undefined, error: Error
     return;
   }
 
-  logger.warn({ message: 'Job will be retried', job: job.name, jobId: job.id, attempt: job.attemptsMade, attempts, reason: error.message });
+  logger.warn({ message: 'Job will be retried', attempt: job.attemptsMade, attempts, reason: error.message });
 }

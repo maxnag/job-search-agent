@@ -62,7 +62,7 @@ export class JobMailConsumer extends QueueWorkerHost {
    *
    * @returns {Promise<IJobMailReadSummary>}
    */
-  async process(job: Job<unknown, unknown, JobNameEnum>): Promise<IJobMailReadSummary> {
+  async handle(job: Job<unknown, unknown, JobNameEnum>): Promise<IJobMailReadSummary> {
     if (job.name !== JobNameEnum.READ_JOB_MAIL) {
       throw toJobError(new Error(`JOB_NAME_UNKNOWN: ${job.name}`), jobErrorOptions(this.configService));
     }
@@ -89,7 +89,7 @@ export class JobMailConsumer extends QueueWorkerHost {
    */
   @OnWorkerEvent('failed')
   onFailed(job: Job | undefined, error: Error): void {
-    logJobFailure(this.logger, job, error);
+    this.inJobContext(job, () => logJobFailure(this.logger, job, error));
   }
 
   /**
@@ -101,6 +101,6 @@ export class JobMailConsumer extends QueueWorkerHost {
    */
   @OnWorkerEvent('completed')
   onCompleted(job: Job): void {
-    this.logger.debug({ message: 'Job mail job completed', job: job.name, jobId: job.id });
+    this.inJobContext(job, () => this.logger.debug('Job mail job completed'));
   }
 }

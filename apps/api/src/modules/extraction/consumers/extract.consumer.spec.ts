@@ -3,11 +3,13 @@ import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { type Job, UnrecoverableError, type Worker } from 'bullmq';
+import { PinoLogger } from 'nestjs-pino';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { JobNameEnum } from '@job-agent/shared';
 
 import { createConfigMock } from '../../../../test/config-service.mock.js';
+import { createPinoLoggerMock } from '../../../../test/pino-logger.mock.js';
 import { CrawlErrorCodeEnum } from '../../crawler/enums/crawl-error-code.enum.js';
 import { CrawlError } from '../../crawler/errors/crawl.error.js';
 import { RedisService } from '../../redis/services/redis.service.js';
@@ -46,7 +48,8 @@ describe('ExtractConsumer (unit)', () => {
         ExtractConsumer,
         { provide: VacancyExtractionOrchestrator, useValue: orchestrator },
         { provide: ConfigService, useValue: createConfigMock(env) },
-        { provide: RedisService, useValue: createMock<RedisService>() }
+        { provide: RedisService, useValue: createMock<RedisService>() },
+        { provide: PinoLogger, useValue: createPinoLoggerMock() }
       ]
     }).compile();
 
@@ -115,12 +118,12 @@ describe('ExtractConsumer (unit)', () => {
     expect(error).toHaveBeenCalledWith('Job extract-vacancy 1 failed: timeout', expect.any(String));
   });
 
-  it('onCompleted logs the job at debug level', () => {
+  it('onCompleted logs the job at debug level, its fields come from the context of the job', () => {
     const debug = vi.spyOn(Logger.prototype, 'debug').mockImplementation(() => undefined);
 
     subjectUnderTest.onCompleted(job());
 
-    expect(debug).toHaveBeenCalledWith({ message: 'Extract job completed', job: JobNameEnum.EXTRACT_VACANCY, jobId: '1' });
+    expect(debug).toHaveBeenCalledWith('Extract job completed');
   });
   describe('the error a failed job keeps', () => {
     it('is one line — name and message — for an error with a code in production', async () => {

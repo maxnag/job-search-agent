@@ -59,7 +59,7 @@ export class ExtractConsumer extends QueueWorkerHost implements OnApplicationBoo
    *
    * @returns {Promise<IVacancyExtractionJobResult>}
    */
-  async process(job: Job<IExtractVacancyJob, unknown, JobNameEnum>): Promise<IVacancyExtractionJobResult> {
+  async handle(job: Job<IExtractVacancyJob, unknown, JobNameEnum>): Promise<IVacancyExtractionJobResult> {
     if (job.name !== JobNameEnum.EXTRACT_VACANCY) {
       throw toJobError(new Error(`JOB_NAME_UNKNOWN: ${job.name}`), jobErrorOptions(this.configService));
     }
@@ -83,7 +83,7 @@ export class ExtractConsumer extends QueueWorkerHost implements OnApplicationBoo
    */
   @OnWorkerEvent('failed')
   onFailed(job: Job | undefined, error: Error): void {
-    logJobFailure(this.logger, job, error);
+    this.inJobContext(job, () => logJobFailure(this.logger, job, error));
   }
 
   /**
@@ -95,6 +95,6 @@ export class ExtractConsumer extends QueueWorkerHost implements OnApplicationBoo
    */
   @OnWorkerEvent('completed')
   onCompleted(job: Job): void {
-    this.logger.debug({ message: 'Extract job completed', job: job.name, jobId: job.id });
+    this.inJobContext(job, () => this.logger.debug('Extract job completed'));
   }
 }

@@ -55,7 +55,7 @@ export class SearchConsumer extends QueueWorkerHost {
    *
    * @returns {Promise<ISourceScanJobResult | IDiscoveryJobResult | number>}
    */
-  async process(job: Job<IScanSourceJob, unknown, JobNameEnum>): Promise<ISourceScanJobResult | IDiscoveryJobResult | number> {
+  async handle(job: Job<IScanSourceJob, unknown, JobNameEnum>): Promise<ISourceScanJobResult | IDiscoveryJobResult | number> {
     try {
       if (job.name === JobNameEnum.SCAN_SOURCES) {
         return await this.sourceScanOrchestrator.queueScans();
@@ -85,7 +85,7 @@ export class SearchConsumer extends QueueWorkerHost {
    */
   @OnWorkerEvent('failed')
   onFailed(job: Job | undefined, error: Error): void {
-    logJobFailure(this.logger, job, error);
+    this.inJobContext(job, () => logJobFailure(this.logger, job, error));
   }
 
   /**
@@ -97,6 +97,6 @@ export class SearchConsumer extends QueueWorkerHost {
    */
   @OnWorkerEvent('completed')
   onCompleted(job: Job): void {
-    this.logger.debug({ message: 'Search job completed', job: job.name, jobId: job.id });
+    this.inJobContext(job, () => this.logger.debug('Search job completed'));
   }
 }
