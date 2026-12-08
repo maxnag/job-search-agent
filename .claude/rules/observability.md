@@ -9,6 +9,9 @@
 
 ## Where the lines go
 
+- [ ] The web server logs through `serverLogger(<context>)` (`apps/web/src/server/logger.ts`): every line carries
+      `context` and the `request_id` of its request; the web code never writes to `console`, a client component
+      excepted
 - [ ] The API, the MCP servers and the commands log through `nestjs-pino`; code keeps `new Logger(ClassName.name)`
       from `@nestjs/common` — the class name becomes the field `context`
 - [ ] `service_name` is the process: `api`, `mcp-<server>`, `cli`, `web` (`LogServiceNameEnum`, ADR-034) — never a

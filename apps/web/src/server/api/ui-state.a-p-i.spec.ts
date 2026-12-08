@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { UIColorSchemeEnum, UIDeviceEnum, UIStatePageEnum } from '@job-agent/shared';
 
+import { testLogger } from '../../../test/server-logger.mock';
 import { APIErrorCodeEnum } from '../a-p-i-error-code.enum';
 import { uiStateAPI } from './ui-state.a-p-i';
 
@@ -33,12 +34,10 @@ describe('uiStateAPI', () => {
     ['the API does not answer', async () => Promise.reject(new TypeError('fetch failed'))],
     ['the API answers in another shape', async () => Promise.resolve(Response.json({ color_scheme: 'sepia' }))]
   ])('gives nothing remembered with a warning when %s', async (_case, answer) => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-
     fetchMock.mockImplementation(answer);
 
     await expect(uiStateAPI.find()).resolves.toEqual({ color_scheme: 'auto', filters_open: {}, searches: {} });
-    expect(warn).toHaveBeenCalledWith(expect.objectContaining({ message: 'UI state not read' }));
+    expect(testLogger.warn).toHaveBeenCalledWith(expect.objectContaining({ message: 'UI state not read' }));
   });
 
   it.each([

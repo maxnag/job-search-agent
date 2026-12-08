@@ -6,6 +6,7 @@ import { APIClientError } from '@/server/a-p-i-client.error';
 import { APIErrorCodeEnum } from '@/server/a-p-i-error-code.enum';
 import { uiStateAPI } from '@/server/api/ui-state.a-p-i';
 
+import { testLogger } from '../../test/server-logger.mock';
 import { rememberColorSchemeAction, rememberFiltersOpenAction, rememberSearchAction } from './ui-state.actions';
 
 vi.mock('@/server/api/ui-state.a-p-i', () => ({
@@ -13,9 +14,7 @@ vi.mock('@/server/api/ui-state.a-p-i', () => ({
 }));
 
 describe('ui-state actions', () => {
-  beforeEach(() => {
-    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-  });
+  beforeEach(() => {});
 
   afterEach(() => {
     vi.mocked(uiStateAPI.rememberSearch).mockReset();
@@ -54,7 +53,7 @@ describe('ui-state actions', () => {
     vi.mocked(uiStateAPI.rememberSearch).mockRejectedValue(new APIClientError(APIErrorCodeEnum.API_UNAVAILABLE, 'down'));
 
     await expect(rememberSearchAction(UIStatePageEnum.VACANCIES, 'stage=listed')).resolves.toBeUndefined();
-    expect(console.warn).toHaveBeenCalledWith({ message: 'UI state not remembered', what: 'search', code: 'API_UNAVAILABLE' });
+    expect(testLogger.warn).toHaveBeenCalledWith({ message: 'UI state not remembered', what: 'search', code: 'API_UNAVAILABLE' });
   });
 
   it('passes on a failure that is not of the API', async () => {

@@ -1,13 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { TEST_REQUEST_ID, testLogger } from '../../test/server-logger.mock';
 import { APIClientError } from './a-p-i-client.error';
 import { APIErrorCodeEnum } from './a-p-i-error-code.enum';
 import { errorByAPICode, onAPIError } from './api-fallback.helper';
 
 describe('onAPIError', () => {
-  beforeEach(() => {
-    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-  });
+  beforeEach(() => {});
 
   afterEach(() => {
     vi.restoreAllMocks();
@@ -21,7 +20,7 @@ describe('onAPIError', () => {
         async () => Promise.resolve('saved')
       )
     ).resolves.toBe('saved');
-    expect(console.warn).not.toHaveBeenCalled();
+    expect(testLogger.warn).not.toHaveBeenCalled();
   });
 
   it('warns with the codes and gives the fallback when the API fails', async () => {
@@ -31,8 +30,8 @@ describe('onAPIError', () => {
     await expect(onAPIError({ message: 'Source not added', sourceId: 3 }, fallback, async () => Promise.reject(error))).resolves.toBe(
       'fallback'
     );
-    expect(fallback).toHaveBeenCalledWith(error);
-    expect(console.warn).toHaveBeenCalledWith({
+    expect(fallback).toHaveBeenCalledWith(error, TEST_REQUEST_ID);
+    expect(testLogger.warn).toHaveBeenCalledWith({
       message: 'Source not added',
       sourceId: 3,
       code: 'API_ERROR',

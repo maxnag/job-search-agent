@@ -4,6 +4,7 @@ import { APIClientError } from '@/server/a-p-i-client.error';
 import { APIErrorCodeEnum } from '@/server/a-p-i-error-code.enum';
 import { eventsAPI } from '@/server/api/events.a-p-i';
 
+import { testLogger } from '../../../../test/server-logger.mock';
 import { GET } from './route';
 
 vi.mock('@/server/api/events.a-p-i', () => ({ eventsAPI: { stream: vi.fn() } }));
@@ -20,7 +21,6 @@ describe('GET /api/events', () => {
 
   beforeEach(() => {
     browser = new AbortController();
-    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
   });
 
   afterEach(() => {
@@ -50,7 +50,7 @@ describe('GET /api/events', () => {
     vi.mocked(eventsAPI.stream).mockRejectedValue(new APIClientError(APIErrorCodeEnum.API_UNAVAILABLE, 'down'));
 
     expect((await get()).status).toBe(502);
-    expect(console.warn).toHaveBeenCalledWith({ message: 'Event stream not opened', code: 'API_UNAVAILABLE' });
+    expect(testLogger.warn).toHaveBeenCalledWith({ message: 'Event stream not opened', code: 'API_UNAVAILABLE' });
   });
 
   it('answers 502 without a warning when the browser went before the answer', async () => {
@@ -58,7 +58,7 @@ describe('GET /api/events', () => {
     vi.mocked(eventsAPI.stream).mockRejectedValue(new Error('aborted'));
 
     expect((await get()).status).toBe(502);
-    expect(console.warn).not.toHaveBeenCalled();
+    expect(testLogger.warn).not.toHaveBeenCalled();
   });
 
   it('passes on a failure that is not of the API', async () => {

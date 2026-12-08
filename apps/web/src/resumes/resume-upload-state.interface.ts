@@ -19,4 +19,11 @@ export interface IResumeUploadState {
    * @var {ResumeUploadErrorEnum | null}
    */
   readonly error: ResumeUploadErrorEnum | null;
+
+  /**
+   * Request id of a failure of the API — the form shows it under the error
+   *
+   * @var {string}
+   */
+  readonly requestId?: string;
 }

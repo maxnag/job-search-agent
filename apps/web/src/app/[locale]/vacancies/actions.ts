@@ -112,7 +112,7 @@ export async function fillApplyFormAction(_previous: IApplyFormState, form: Form
 
   return onAPIError<IApplyFormState>(
     { message: 'Apply form not filled', vacancyId },
-    error => ({ answer: null, error: applyFormError(error) }),
+    (error, requestId) => ({ answer: null, error: applyFormError(error), requestId }),
     async () => ({ answer: await vacanciesAPI.fillApplyForm(vacancyId, profileId), error: null })
   );
 }

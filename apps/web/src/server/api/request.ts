@@ -1,9 +1,13 @@
 import 'server-only';
 import { z } from 'zod';
 
+import { REQUEST_ID_HEADER } from '@job-agent/shared';
+
 import { APIClientError } from '../a-p-i-client.error';
 import { APIErrorCodeEnum } from '../a-p-i-error-code.enum';
 import { webEnv } from '../env';
+import { serverLogger } from '../logger';
+import { currentRequestId } from '../request-id';
 import type { IRequestOptions } from './request-options.interface';
 
 /**
@@ -39,7 +43,8 @@ export function bodyOf(body: unknown): RequestInit {
 
 /**
  * Send a request to the API and give its answer as it is, whatever the status. Every answer is fresh — nothing is
- * cached
+ * cached. The request carries the request id of the page or the action it serves, so the API goes on with the same
+ * chain; a `debug` line names it
  *
  * @param {string} path
  * @param {IRequestOptions} [options]
@@ -51,13 +56,28 @@ export function bodyOf(body: unknown): RequestInit {
 export async function requestRaw(path: string, options: IRequestOptions = {}): Promise<Response> {
   const { method = 'GET', body, timeoutMs = webEnv.WEB_API_TIMEOUT_MS, signal = AbortSignal.timeout(timeoutMs) } = options;
 
+  const requestId = await currentRequestId();
+  const startedAt = performance.now();
+
   try {
-    return await fetch(new URL(path, webEnv.WEB_API_URL), {
+    const init = bodyOf(body);
+    const response = await fetch(new URL(path, webEnv.WEB_API_URL), {
       method,
       cache: 'no-store',
       signal,
-      ...bodyOf(body)
+      ...init,
+      headers: { ...(init.headers as Record<string, string> | undefined), [REQUEST_ID_HEADER]: requestId }
     });
+
+    (await serverLogger('APIClient')).debug({
+      message: 'API answered',
+      method,
+      path,
+      status: response.status,
+      duration_ms: Math.round(performance.now() - startedAt)
+    });
+
+    return response;
   } catch (error) {
     if (error instanceof DOMException && error.name === 'TimeoutError') {
       throw new APIClientError(APIErrorCodeEnum.API_TIMEOUT, `The API did not answer ${path} in time`, error);

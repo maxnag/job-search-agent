@@ -8,6 +8,7 @@ import { startTransition, useActionState, useState } from 'react';
 import type { ApplyFormFieldEnum } from '@job-agent/shared';
 
 import { fillApplyFormAction } from '@/app/[locale]/vacancies/actions';
+import { ErrorReference } from '@/components/error-reference';
 import type { ResumeContactsType } from '@/server/schemas/resume-contacts.schema';
 import type { VacancyCardType } from '@/server/schemas/vacancy-card.schema';
 import type { IApplyFormState } from '@/vacancies/apply-form-state.interface';
@@ -130,7 +131,7 @@ interface IFillFormButtonProps {
  */
 function FillFormButton({ vacancyId, profileId, hasContacts }: Readonly<IFillFormButtonProps>): React.JSX.Element {
   const t = useTranslations('vacancies.apply.fill');
-  const [{ answer, error }, action, isPending] = useActionState(fillApplyFormAction, INITIAL_FILL);
+  const [{ answer, error, requestId }, action, isPending] = useActionState(fillApplyFormAction, INITIAL_FILL);
   const fields = (list: readonly ApplyFormFieldEnum[]): string => list.map(field => t(`fields.${field}`)).join(', ');
 
   const fill = (): void => {
@@ -171,6 +172,7 @@ function FillFormButton({ vacancyId, profileId, hasContacts }: Readonly<IFillFor
       {!isPending && error ? (
         <Alert color="red" title={t('failed')}>
           <Text size="sm">{t(`errors.${error}`)}</Text>
+          <ErrorReference requestId={requestId} />
         </Alert>
       ) : null}
     </Stack>

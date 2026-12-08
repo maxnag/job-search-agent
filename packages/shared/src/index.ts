@@ -12,6 +12,7 @@ export * from './companies/company.interface.js';
 export * from './lists/list-page.constants.js';
 export * from './llm/l-l-m-provider.enum.js';
 export * from './llm/l-l-m-step.enum.js';
+export * from './logging/log-error.helper.js';
 export * from './logging/log-level.enum.js';
 export * from './logging/log-service-name.enum.js';
 export * from './logging/log.constants.js';

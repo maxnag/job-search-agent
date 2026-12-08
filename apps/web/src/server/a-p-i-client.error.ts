@@ -19,6 +19,6 @@ export class APIClientError extends Error {
     readonly apiCode?: string
   ) {
     super(message, { cause });
-    this.name = APIClientError.name;
+    this.name = 'APIClientError'; /** A literal: the build shortens the name of the class */
   }
 }

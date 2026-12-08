@@ -42,7 +42,7 @@ export async function uploadResumeAction(_previous: IResumeUploadState, form: Fo
 
   return onAPIError<IResumeUploadState>(
     { message: 'Resume not uploaded' },
-    error => ({ answer: null, error: errorByAPICode(ERRORS, error, ResumeUploadErrorEnum.FAILED) }),
+    (error, requestId) => ({ answer: null, error: errorByAPICode(ERRORS, error, ResumeUploadErrorEnum.FAILED), requestId }),
     async () => {
       const answer = await resumesAPI.upload(fields.file, fields.profile);
 

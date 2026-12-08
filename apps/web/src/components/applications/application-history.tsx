@@ -13,6 +13,7 @@ import { ApplicationEventErrorEnum } from '@/applications/application-event-erro
 import { APPLICATION_NOTE_MAX_LENGTH, localToday, validateApplicationEventForm } from '@/applications/application-event-form.validator';
 import type { IApplicationEventState } from '@/applications/application-event-state.interface';
 import { dayStart } from '@/applications/days-since.helper';
+import { ErrorReference } from '@/components/error-reference';
 import type { ApplicationCardType } from '@/server/schemas/application-card.schema';
 
 import { APPLICATION_STATUS_COLORS, ApplicationStatusBadge } from './application-status-badge';
@@ -226,6 +227,7 @@ export function ApplicationHistory({ applicationId, events }: Readonly<IApplicat
             {shown.form && !isPending ? (
               <Alert color="red" variant="light" p="xs">
                 {message(shown.form)}
+                <ErrorReference requestId={state.requestId} />
               </Alert>
             ) : null}
             <Button type="submit" leftSection={<IconPlus size={16} />} loading={isPending} w="fit-content">

@@ -85,6 +85,19 @@ describe('AddSourceForm', () => {
     expect(await screen.findByText(text)).toBeDefined();
   });
 
+  it('shows the request id of a refusal under its message, to find it in the logs', async () => {
+    vi.mocked(addSourceAction).mockResolvedValue({
+      answer: null,
+      error: SourceAddErrorEnum.PAGE_UNREADABLE,
+      requestId: '0b8a7c6d-1e2f-4a3b-9c8d-7e6f5a4b3c2d'
+    });
+    await open();
+    await userEvent.type(screen.getByLabelText(/Link to the career page/), 'https://careers.example.com');
+    await userEvent.click(screen.getByRole('button', { name: 'Add' }));
+
+    expect(await screen.findByText('0b8a7c6d-1e2f-4a3b-9c8d-7e6f5a4b3c2d')).toBeDefined();
+  });
+
   it('says a name too long under the name', async () => {
     await open();
     await userEvent.type(screen.getByLabelText(/Link to the career page/), 'https://careers.example.com');

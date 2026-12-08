@@ -1,5 +1,6 @@
 import { APIClientError } from '@/server/a-p-i-client.error';
 import { eventsAPI } from '@/server/api/events.a-p-i';
+import { serverLogger } from '@/server/logger';
 
 /**
  * Status of the answer when the API gives no stream; the browser tries again by itself
@@ -38,7 +39,7 @@ export async function GET(request: Request): Promise<Response> {
     }
 
     if (error instanceof APIClientError) {
-      console.warn({ message: 'Event stream not opened', code: error.code });
+      (await serverLogger('EventsRoute')).warn({ message: 'Event stream not opened', code: error.code });
 
       return new Response(null, { status: BAD_GATEWAY });
     }
