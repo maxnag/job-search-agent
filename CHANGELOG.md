@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.33.0](https://github.com/maxnag/job-search-agent/compare/v0.32.0...v0.33.0) (2026-12-08)
+
+
+### Features
+
+* **grafana:** lay the log dashboard out from counts to one chain ([#129](https://github.com/maxnag/job-search-agent/issues/129)) ([4a9d053](https://github.com/maxnag/job-search-agent/commit/4a9d05370b09536cd2c364c459984e12e83d941f))
+
 ## [0.32.0](https://github.com/maxnag/job-search-agent/compare/v0.31.0...v0.32.0) (2026-12-08)
 
 
