@@ -2,9 +2,10 @@ import { resolve } from 'node:path';
 
 import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import { Logger as PinoLogger } from 'nestjs-pino';
 import 'reflect-metadata';
 
-import { VacancyMatchVerdictEnum } from '@job-agent/shared';
+import { LogLevelEnum, VacancyMatchVerdictEnum } from '@job-agent/shared';
 
 import { VacancyMatchingService } from '../modules/matching/services/vacancy-matching.service.js';
 import { paint, paintVerdict } from '../modules/report/helpers/terminal-style.helper.js';
@@ -37,7 +38,9 @@ const profile = args?.values.profile?.[0];
 
 if (file !== undefined && profile !== undefined) {
   const { CLIModule } = await import('./cli.module.js');
-  const app = await NestFactory.createApplicationContext(CLIModule, { logger: ['error', 'warn', 'log', 'debug'] });
+  const app = await NestFactory.createApplicationContext(CLIModule.forRoot(LogLevelEnum.DEBUG), { bufferLogs: true });
+
+  app.useLogger(app.get(PinoLogger));
 
   try {
     const result = await app.get(ResumeImportOrchestrator).processImport({ filePath: resolve(file), profileName: profile });

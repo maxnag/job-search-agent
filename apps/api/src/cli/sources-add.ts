@@ -1,6 +1,9 @@
 import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import { Logger as PinoLogger } from 'nestjs-pino';
 import 'reflect-metadata';
+
+import { LogLevelEnum } from '@job-agent/shared';
 
 import { paint } from '../modules/report/helpers/terminal-style.helper.js';
 import type { ISourceRegistrationResult } from '../modules/search/interfaces/source-registration.interface.js';
@@ -76,7 +79,9 @@ function resultLines(result: ISourceRegistrationResult): string {
 
 if (url !== undefined) {
   const { ScanCLIModule } = await import('./scan-cli.module.js');
-  const app = await NestFactory.createApplicationContext(ScanCLIModule, { logger: ['error', 'warn'] });
+  const app = await NestFactory.createApplicationContext(ScanCLIModule.forRoot(LogLevelEnum.WARN), { bufferLogs: true });
+
+  app.useLogger(app.get(PinoLogger));
 
   try {
     process.stdout.write(resultLines(await app.get(SourceRegistrationService).add({ url, name: args?.values.name?.[0] })));

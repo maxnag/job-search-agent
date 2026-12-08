@@ -1,8 +1,9 @@
 import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import { Logger as PinoLogger } from 'nestjs-pino';
 import 'reflect-metadata';
 
-import { VacancyMatchVerdictEnum, VacancyStageEnum, WorkModeEnum } from '@job-agent/shared';
+import { LogLevelEnum, VacancyMatchVerdictEnum, VacancyStageEnum, WorkModeEnum } from '@job-agent/shared';
 
 import type { IVacancyReportFilter } from '../modules/report/interfaces/vacancy-report-filter.interface.js';
 import { VacancyReportService } from '../modules/report/services/vacancy-report.service.js';
@@ -79,7 +80,9 @@ const args = readCLI(SPEC);
 
 if (args) {
   const { CLIModule } = await import('./cli.module.js');
-  const app = await NestFactory.createApplicationContext(CLIModule, { logger: ['error', 'warn'] });
+  const app = await NestFactory.createApplicationContext(CLIModule.forRoot(LogLevelEnum.WARN), { bufferLogs: true });
+
+  app.useLogger(app.get(PinoLogger));
 
   try {
     process.stdout.write(await app.get(VacancyReportService).build(reportFilter(args), args.flags.has('summary')));

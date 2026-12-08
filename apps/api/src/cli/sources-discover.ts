@@ -1,8 +1,9 @@
 import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import { Logger as PinoLogger } from 'nestjs-pino';
 import 'reflect-metadata';
 
-import { SourceCandidateStatusEnum } from '@job-agent/shared';
+import { LogLevelEnum, SourceCandidateStatusEnum } from '@job-agent/shared';
 
 import { DiscoveryStageEnum } from '../modules/discovery/enums/discovery-stage.enum.js';
 import type { IDiscoveryProgress } from '../modules/discovery/interfaces/discovery-progress.interface.js';
@@ -86,7 +87,9 @@ function report(summary: IDiscoverySummary): string {
 
 if (args) {
   const { ScanCLIModule } = await import('./scan-cli.module.js');
-  const app = await NestFactory.createApplicationContext(ScanCLIModule, { logger: ['error', 'warn'] });
+  const app = await NestFactory.createApplicationContext(ScanCLIModule.forRoot(LogLevelEnum.WARN), { bufferLogs: true });
+
+  app.useLogger(app.get(PinoLogger));
 
   try {
     const discovery = app.get(DiscoveryOrchestrator);

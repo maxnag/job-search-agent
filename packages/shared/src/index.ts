@@ -13,6 +13,7 @@ export * from './lists/list-page.constants.js';
 export * from './llm/l-l-m-provider.enum.js';
 export * from './llm/l-l-m-step.enum.js';
 export * from './logging/log-level.enum.js';
+export * from './logging/log-service-name.enum.js';
 export * from './logging/log.constants.js';
 export * from './job-mail/job-mail-kind.enum.js';
 export * from './job-mail/job-mail-message-status.enum.js';

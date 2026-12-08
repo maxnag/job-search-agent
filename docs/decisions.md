@@ -1055,3 +1055,34 @@ with the ids of the rows, and the browser shows "N new" or reads only the change
 Rejected: WebSocket / socket.io — a route handler of Next cannot upgrade a connection, so the API would have to be
 opened to the browser, and the channel is one-way anyway; polling — requests for nothing and a delay; a publish call
 in the code of every writer — a command, MCP or raw SQL that forgets it leaves a page stale.
+
+---
+
+## ADR-034: A log line names its process and its class; one request id follows a chain
+
+**Status:** Accepted
+
+**Context:** every line in Loki carried `service_name=api`: the MCP server wrote under the API's name, and the
+commands wrote to the terminal only, so a failure of `jobs-db` or of `cv:import` looked like the API's or was not in
+Loki at all. Finding who failed needs the process, the class and the chain of steps that led there — an HTTP request
+of the web, a scheduled run, a Telegram button, an MCP call or a command, through every queue job it started.
+
+**Decision:**
+- **`service_name` is the process**, one per program: `api` (HTTP and the queue workers), `mcp-<server>` (each MCP
+  server, from its own name), `cli` (the `pnpm` commands), `web`. The names live in `LogServiceNameEnum`
+  (`@job-agent/shared`)
+- **The class is the field `context`**, never a label: the label set stays small (`service_name`,
+  `service_namespace`, environment), and the class, a queue, a job, a request id or a vacancy id are fields
+- **Every process writes to Loki** when `OTEL_EXPORTER_OTLP_ENDPOINT` is set. A command keeps its terminal: readable
+  lines on stderr at the level the command chose, its result on stdout; Loki gets every line of `LOG_LEVEL`
+- **One `request_id` follows a chain** from where it starts to its last step — across HTTP from the web, the data of
+  every queue job, a retry and a child job — and an error the web shows names it, so it can be searched in Grafana
+
+**Consequences:**
+- (+) A failure is found by process and class in one query
+- (+) A command run on the Mac leaves its lines in Loki, not only in a closed terminal
+- (−) A command prints its lines through `pino-pretty`, so it runs from a full install, dev dependencies included
+
+Rejected: `service_name` per NestJS class — a label value per class grows the index, and the class is already in
+`context`; OpenTelemetry tracing (`trace_id`) as the correlation key — spans and a collector for one user on one
+machine, where an id carried in the job data is enough.
