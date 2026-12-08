@@ -97,7 +97,7 @@ Secrets live in `.env` (gitignored); every key is listed in `.env.example`. The 
 | `APP_VERSION` | version reported by `/health`, in the logs and in the tooltip of the API badge of the web; the version of `apps/api/package.json` when not set |
 | `TZ` | time zone of the app process and of every container (`Asia/Jerusalem` / `Europe/Kyiv`); Postgres also gets it as `timezone`, so dates in the database show in local time, and Grafana as its default time zone |
 | `LOG_LEVEL` | `trace` … `fatal`, default `info` |
-| `OTEL_EXPORTER_OTLP_ENDPOINT` | OTLP endpoint of Loki (`http://localhost:3100/otlp`; its port follows `LOKI_PORT`); empty — stdout only |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | OTLP endpoint of Loki (`http://localhost:3100/otlp`; its port follows `LOKI_PORT`) — the API, the MCP servers and the commands ship there, each under its own `service_name`; empty — the terminal only |
 | `LOKI_PORT`, `GRAFANA_PORT` | host ports of Loki and Grafana |
 | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `POSTGRES_PORT` | Postgres container |
 | `DATABASE_URL`, `DATABASE_URL_TEST` | dev and test databases |

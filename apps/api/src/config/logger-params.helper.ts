@@ -6,16 +6,17 @@ import type { Request, Response } from 'express';
 import type { Params } from 'nestjs-pino';
 import type { LevelWithSilent, TransportTargetOptions } from 'pino';
 
-import { LOG_MESSAGE_KEY, LOG_REDACT_PATHS, LOG_REQUEST_ID_KEY, LOG_SERVICE_NAMESPACE, LogLevelEnum } from '@job-agent/shared';
+import type { MCPServerNameEnum } from '@job-agent/mcp';
+import {
+  LOG_MESSAGE_KEY,
+  LOG_REDACT_PATHS,
+  LOG_REQUEST_ID_KEY,
+  LOG_SERVICE_NAMESPACE,
+  LogLevelEnum,
+  LogServiceNameEnum
+} from '@job-agent/shared';
 
 import type { IEnv } from './env.schema.js';
-
-/**
- * OpenTelemetry `service.name` of the API — the `service_name` label of its lines in Loki
- *
- * @type {string}
- */
-export const LOG_SERVICE_NAME = 'api';
 
 /**
  * Routes whose requests are not logged: polled by Docker and monitors, or a stream the web opens again on every
@@ -55,6 +56,48 @@ const STDOUT_FD = 1;
 const STDERR_FD = 2;
 
 /**
+ * Where and as whom a process writes its lines
+ */
+interface ILogOutput {
+  /**
+   * OpenTelemetry `service.name` of the process — the `service_name` label of its lines in Loki
+   *
+   * @var {string}
+   */
+  readonly serviceName: string;
+
+  /**
+   * File descriptor the lines are written to
+   *
+   * @var {number}
+   */
+  readonly destination: number;
+
+  /**
+   * Level of the readable lines a command prints for the person at the terminal, whatever `NODE_ENV` is; Loki still
+   * gets `LOG_LEVEL`
+   *
+   * @var {LogLevelEnum}
+   */
+  readonly terminalLevel?: LogLevelEnum;
+}
+
+/**
+ * The lower of two levels: the logger lets through only what its own level allows, so it takes the lowest of its
+ * targets
+ *
+ * @param {LogLevelEnum} first
+ * @param {LogLevelEnum} second
+ *
+ * @returns {LogLevelEnum}
+ */
+function lowerLevel(first: LogLevelEnum, second: LogLevelEnum): LogLevelEnum {
+  const order = Object.values(LogLevelEnum);
+
+  return order.indexOf(first) <= order.indexOf(second) ? first : second;
+}
+
+/**
  * Level of the line that closes a request, by who has to act: unavailability and rate limits are handled (`warn`),
  * any other 5xx is a failure (`error`), everything else is an ordinary event (`info`)
  *
@@ -77,22 +120,33 @@ export function requestLogLevel(_request: Request, response: Response, error?: E
 }
 
 /**
- * Where the lines go: one readable line each in development, JSON otherwise — both to the given descriptor; with an
- * OTLP endpoint also to Loki. The exporter reads the endpoint from `OTEL_EXPORTER_OTLP_ENDPOINT` itself
+ * Where the lines go: one readable line each in development or for a command at the terminal, JSON otherwise — both
+ * to the descriptor of the output; with an OTLP endpoint also to Loki, under the service name of the output. The
+ * exporter reads the endpoint from `OTEL_EXPORTER_OTLP_ENDPOINT` itself
  *
  * @param {ConfigService<IEnv, true>} configService
- * @param {number} destination
+ * @param {ILogOutput} output
  *
  * @returns {TransportTargetOptions[]}
  */
-function logTargets(configService: ConfigService<IEnv, true>, destination: number): TransportTargetOptions[] {
+function logTargets(configService: ConfigService<IEnv, true>, output: ILogOutput): TransportTargetOptions[] {
   const level = configService.get('LOG_LEVEL', { infer: true });
   const nodeEnv = configService.get('NODE_ENV', { infer: true });
-  const targets: TransportTargetOptions[] = [
-    nodeEnv === 'development'
-      ? { target: 'pino-pretty', level, options: { messageKey: LOG_MESSAGE_KEY, singleLine: true, ignore: 'pid,hostname', destination } }
-      : { target: 'pino/file', level, options: { destination } }
-  ];
+  const { destination, terminalLevel } = output;
+  const readable = (readableLevel: LogLevelEnum): TransportTargetOptions => ({
+    target: 'pino-pretty',
+    level: readableLevel,
+    options: { messageKey: LOG_MESSAGE_KEY, singleLine: true, ignore: 'pid,hostname', destination }
+  });
+  const targets: TransportTargetOptions[] = [];
+
+  if (terminalLevel !== undefined) {
+    targets.push(readable(terminalLevel));
+  } else if (nodeEnv === 'development') {
+    targets.push(readable(level));
+  } else {
+    targets.push({ target: 'pino/file', level, options: { destination } });
+  }
 
   if (configService.get('OTEL_EXPORTER_OTLP_ENDPOINT', { infer: true }) !== undefined) {
     targets.push({
@@ -101,7 +155,7 @@ function logTargets(configService: ConfigService<IEnv, true>, destination: numbe
       options: {
         messageKey: LOG_MESSAGE_KEY,
         resourceAttributes: {
-          'service.name': LOG_SERVICE_NAME,
+          'service.name': output.serviceName,
           'service.namespace': LOG_SERVICE_NAMESPACE,
           'service.version': configService.get('APP_VERSION', { infer: true }),
           'deployment.environment.name': nodeEnv
@@ -114,22 +168,23 @@ function logTargets(configService: ConfigService<IEnv, true>, destination: numbe
 }
 
 /**
- * Settings of the logger, its lines written to the given descriptor
+ * Settings of the logger of a process, its lines written to its output
  *
  * @param {ConfigService<IEnv, true>} configService
- * @param {number} destination
+ * @param {ILogOutput} output
  *
  * @returns {Params<Request, Response>}
  */
-function paramsFor(configService: ConfigService<IEnv, true>, destination: number): Params<Request, Response> {
+function paramsFor(configService: ConfigService<IEnv, true>, output: ILogOutput): Params<Request, Response> {
   const bullBoardPath = configService.get('BULL_BOARD_PATH', { infer: true });
+  const level = configService.get('LOG_LEVEL', { infer: true });
 
   return {
     pinoHttp: {
-      level: configService.get('LOG_LEVEL', { infer: true }),
+      level: output.terminalLevel === undefined ? level : lowerLevel(level, output.terminalLevel),
       messageKey: LOG_MESSAGE_KEY,
       redact: [...LOG_REDACT_PATHS],
-      transport: { targets: logTargets(configService, destination) },
+      transport: { targets: logTargets(configService, output) },
       genReqId: () => randomUUID(),
       quietReqLogger: true,
       customAttributeKeys: { reqId: LOG_REQUEST_ID_KEY, responseTime: 'duration_ms' },
@@ -152,16 +207,31 @@ function paramsFor(configService: ConfigService<IEnv, true>, destination: number
  * @returns {Params<Request, Response>}
  */
 export function loggerParams(configService: ConfigService<IEnv, true>): Params<Request, Response> {
-  return paramsFor(configService, STDOUT_FD);
+  return paramsFor(configService, { serviceName: LogServiceNameEnum.API, destination: STDOUT_FD });
 }
 
 /**
- * Settings of the logger of an MCP server: the same lines, written to stderr — one line on stdout breaks the session
+ * Settings of the logger of an MCP server: the same lines under `mcp-<server>`, written to stderr — one line on stdout
+ * breaks the session
  *
  * @param {ConfigService<IEnv, true>} configService
+ * @param {MCPServerNameEnum} serverName
  *
  * @returns {Params<Request, Response>}
  */
-export function mcpLoggerParams(configService: ConfigService<IEnv, true>): Params<Request, Response> {
-  return paramsFor(configService, STDERR_FD);
+export function mcpLoggerParams(configService: ConfigService<IEnv, true>, serverName: MCPServerNameEnum): Params<Request, Response> {
+  return paramsFor(configService, { serviceName: `mcp-${serverName}`, destination: STDERR_FD });
+}
+
+/**
+ * Settings of the logger of a command: readable lines of the given level on stderr — stdout carries the result of the
+ * command — and every line of `LOG_LEVEL` to Loki under `cli`
+ *
+ * @param {ConfigService<IEnv, true>} configService
+ * @param {LogLevelEnum} terminalLevel
+ *
+ * @returns {Params<Request, Response>}
+ */
+export function cliLoggerParams(configService: ConfigService<IEnv, true>, terminalLevel: LogLevelEnum): Params<Request, Response> {
+  return paramsFor(configService, { serviceName: LogServiceNameEnum.CLI, destination: STDERR_FD, terminalLevel });
 }

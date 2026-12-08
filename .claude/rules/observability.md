@@ -9,7 +9,12 @@
 
 ## Where the lines go
 
-- [ ] The API logs through `nestjs-pino`; code keeps `new Logger(ClassName.name)` from `@nestjs/common`
+- [ ] The API, the MCP servers and the commands log through `nestjs-pino`; code keeps `new Logger(ClassName.name)`
+      from `@nestjs/common` — the class name becomes the field `context`
+- [ ] `service_name` is the process: `api`, `mcp-<server>`, `cli`, `web` (`LogServiceNameEnum`, ADR-034) — never a
+      class; a new process gets its name there
+- [ ] An MCP server writes to stderr (stdout is the protocol); a command writes readable lines of its own level to
+      stderr (stdout is its result), and Loki gets `LOG_LEVEL`
 - [ ] Development: one readable line per event (`pino-pretty`); elsewhere JSON on stdout. With
       `OTEL_EXPORTER_OTLP_ENDPOINT` set, lines also go to Loki over OTLP — view them in Grafana (`GRAFANA_PORT`)
 - [ ] Loki labels are only the resource attributes (`service_name`, `service_namespace`, environment). A vacancy id,

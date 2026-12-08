@@ -2,7 +2,10 @@ import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { LoggerModule } from 'nestjs-pino';
 
+import { MCPServerNameEnum } from '@job-agent/mcp';
+
 import { createConfigModule } from '../config/config-module.factory.js';
+import type { IEnv } from '../config/env.schema.js';
 import { mcpLoggerParams } from '../config/logger-params.helper.js';
 import { DatabaseModule } from '../modules/database/database.module.js';
 import { JobsDBModule } from '../modules/jobs-db/jobs-db.module.js';
@@ -14,7 +17,10 @@ import { JobsDBModule } from '../modules/jobs-db/jobs-db.module.js';
 @Module({
   imports: [
     createConfigModule(),
-    LoggerModule.forRootAsync({ inject: [ConfigService], useFactory: mcpLoggerParams }),
+    LoggerModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: (configService: ConfigService<IEnv, true>) => mcpLoggerParams(configService, MCPServerNameEnum.JOBS_DB)
+    }),
     DatabaseModule,
     JobsDBModule
   ]

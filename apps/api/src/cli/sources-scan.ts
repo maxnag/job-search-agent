@@ -1,6 +1,9 @@
 import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import { Logger as PinoLogger } from 'nestjs-pino';
 import 'reflect-metadata';
+
+import { LogLevelEnum } from '@job-agent/shared';
 
 import { paint } from '../modules/report/helpers/terminal-style.helper.js';
 import type { TextFormat } from '../modules/report/interfaces/text-format.interface.js';
@@ -95,7 +98,9 @@ async function sourceIds(sources: SourceRepository, force: boolean): Promise<num
 
 if (args) {
   const { ScanCLIModule } = await import('./scan-cli.module.js');
-  const app = await NestFactory.createApplicationContext(ScanCLIModule, { logger: ['error', 'warn'] });
+  const app = await NestFactory.createApplicationContext(ScanCLIModule.forRoot(LogLevelEnum.WARN), { bufferLogs: true });
+
+  app.useLogger(app.get(PinoLogger));
 
   try {
     const ids = sourceId === undefined ? await sourceIds(app.get(SourceRepository), force) : [sourceId];
