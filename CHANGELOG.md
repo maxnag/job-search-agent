@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.35.0](https://github.com/maxnag/job-search-agent/compare/v0.34.0...v0.35.0) (2026-12-08)
+
+
+### Features
+
+* **web:** show applications with a new reply as not opened ([#133](https://github.com/maxnag/job-search-agent/issues/133)) ([84ff766](https://github.com/maxnag/job-search-agent/commit/84ff766723a14f1499da51b869b81857ea527532))
+
 ## [0.34.0](https://github.com/maxnag/job-search-agent/compare/v0.33.0...v0.34.0) (2026-12-08)
 
 
