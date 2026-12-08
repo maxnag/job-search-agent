@@ -6,6 +6,7 @@ import { useTranslations } from 'next-intl';
 
 import { VacancyActionKindEnum } from '@job-agent/shared';
 
+import { ErrorReference } from '@/components/error-reference';
 import { useVacancyAction } from '@/vacancies/use-vacancy-action';
 import { CHOSEN_BORDER, UNCHOSEN_BORDER, VACANCY_ACTION_BUTTONS } from '@/vacancies/vacancy-action-buttons.constants';
 
@@ -73,7 +74,16 @@ export function VacancyRowActions({ vacancyId, current }: Readonly<IVacancyRowAc
           </Tooltip>
         ))}
         {state.failed && !isPending ? (
-          <Tooltip label={t('failed')} withArrow multiline w={240}>
+          <Tooltip
+            label={
+              <>
+                {t('failed')}
+                <ErrorReference requestId={state.requestId} />
+              </>
+            }
+            withArrow
+            multiline
+            w={240}>
             <IconAlertTriangle size={18} color="var(--mantine-color-red-filled)" aria-label={t('failed')} />
           </Tooltip>
         ) : null}

@@ -8,6 +8,7 @@ import { ApplicationChannelEnum } from '@job-agent/shared';
 import { ApplicationEventErrorEnum } from '@/applications/application-event-error.enum';
 import { localToday, validateApplicationEventForm } from '@/applications/application-event-form.validator';
 import type { IApplicationEventState } from '@/applications/application-event-state.interface';
+import type { IChannelState } from '@/applications/channel-state.interface';
 import { onAPIError } from '@/server/api-fallback.helper';
 import { applicationsAPI } from '@/server/api/applications.a-p-i';
 
@@ -64,29 +65,29 @@ export async function addEventAction(previous: IApplicationEventState, form: For
 /**
  * Server Action of the channel of an application
  *
- * @param {boolean} _previous
+ * @param {IChannelState} _previous
  * @param {FormData} form
  *
  * @throws {Error} If something other than the API fails
  *
- * @returns {Promise<boolean>} true when the channel was not saved
+ * @returns {Promise<IChannelState>}
  */
-export async function setChannelAction(_previous: boolean, form: FormData): Promise<boolean> {
+export async function setChannelAction(_previous: IChannelState, form: FormData): Promise<IChannelState> {
   const applicationId = applicationIdSchema.safeParse(form.get('application_id'));
   const channel = z.enum(ApplicationChannelEnum).safeParse(form.get('channel'));
 
   if (!applicationId.success || !channel.success) {
-    return true;
+    return { failed: true };
   }
 
-  return onAPIError(
+  return onAPIError<IChannelState>(
     { message: 'Application channel not saved', applicationId: applicationId.data },
-    () => true,
+    (_error, requestId) => ({ failed: true, requestId }),
     async () => {
       await applicationsAPI.setChannel(applicationId.data, channel.data);
       revalidateApplications();
 
-      return false;
+      return { failed: false };
     }
   );
 }

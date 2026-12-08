@@ -96,7 +96,9 @@ describe('applications actions', () => {
 
   describe('setChannelAction', () => {
     it('sends the channel and answers no failure', async () => {
-      await expect(setChannelAction(true, form({ application_id: '12', channel: 'email' }))).resolves.toBe(false);
+      await expect(setChannelAction({ failed: true }, form({ application_id: '12', channel: 'email' }))).resolves.toEqual({
+        failed: false
+      });
       expect(applicationsAPI.setChannel).toHaveBeenCalledWith(12, ApplicationChannelEnum.EMAIL);
       expect(revalidatePath).toHaveBeenCalledWith('/[locale]/applications', 'layout');
     });
@@ -105,20 +107,23 @@ describe('applications actions', () => {
       ['an unknown channel', { application_id: '12', channel: 'ats' }],
       ['an application that is no number', { application_id: 'x', channel: 'email' }]
     ])('fails without a request for %s', async (_case, fields) => {
-      await expect(setChannelAction(false, form(fields))).resolves.toBe(true);
+      await expect(setChannelAction({ failed: false }, form(fields))).resolves.toEqual({ failed: true });
       expect(applicationsAPI.setChannel).not.toHaveBeenCalled();
     });
 
-    it('fails when the API fails', async () => {
+    it('fails with the request id when the API fails', async () => {
       vi.mocked(applicationsAPI.setChannel).mockRejectedValue(new APIClientError(APIErrorCodeEnum.API_ERROR, 'boom'));
 
-      await expect(setChannelAction(false, form({ application_id: '12', channel: 'email' }))).resolves.toBe(true);
+      await expect(setChannelAction({ failed: false }, form({ application_id: '12', channel: 'email' }))).resolves.toEqual({
+        failed: true,
+        requestId: TEST_REQUEST_ID
+      });
     });
 
     it('does not swallow an error that is not about the API', async () => {
       vi.mocked(applicationsAPI.setChannel).mockRejectedValue(new RangeError('bug'));
 
-      await expect(setChannelAction(false, form({ application_id: '12', channel: 'email' }))).rejects.toThrow(RangeError);
+      await expect(setChannelAction({ failed: false }, form({ application_id: '12', channel: 'email' }))).rejects.toThrow(RangeError);
     });
   });
 });
