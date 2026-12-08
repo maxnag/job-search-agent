@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.31.0](https://github.com/maxnag/job-search-agent/compare/v0.30.0...v0.31.0) (2026-12-08)
+
+
+### Features
+
+* **api:** carry one request id through a chain of requests and jobs ([#125](https://github.com/maxnag/job-search-agent/issues/125)) ([9a1ba1f](https://github.com/maxnag/job-search-agent/commit/9a1ba1f7912a40cd380ccd9e73f0b4eaea6f1edd))
+
 ## [0.30.0](https://github.com/maxnag/job-search-agent/compare/v0.29.0...v0.30.0) (2026-12-08)
 
 
