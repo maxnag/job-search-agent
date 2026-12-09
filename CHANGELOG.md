@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.37.0](https://github.com/maxnag/job-search-agent/compare/v0.36.0...v0.37.0) (2026-12-09)
+
+
+### Features
+
+* **job-mail:** leave unmatched replies for the owner to tie in the web ([#139](https://github.com/maxnag/job-search-agent/issues/139)) ([b2256d7](https://github.com/maxnag/job-search-agent/commit/b2256d74d662c3d6711748a856767fb2b0c40d66))
+
 ## [0.36.0](https://github.com/maxnag/job-search-agent/compare/v0.35.1...v0.36.0) (2026-12-08)
 
 
