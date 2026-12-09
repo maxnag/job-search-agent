@@ -3,6 +3,7 @@ import type { InlineKeyboard } from 'grammy';
 
 import { SourceCandidateStatusEnum, VacancyMatchVerdictEnum, VacancyStageEnum } from '@job-agent/shared';
 
+import { ApplicationService } from '../../applications/services/application.service.js';
 import { SourceCandidateRepository } from '../../discovery/repositories/source-candidate.repository.js';
 import type { IMailReplaySummaryJob } from '../../vacancies/interfaces/mail-replay-summary-job.interface.js';
 import type { IMailReplyJob } from '../../vacancies/interfaces/mail-reply-job.interface.js';
@@ -41,12 +42,14 @@ export class NotificationService {
   /**
    * @param {TelegramService} telegramService
    * @param {PipelineEventsService} pipelineEventsService
+   * @param {ApplicationService} applicationService
    * @param {NotificationRepository} notificationRepository
    * @param {SourceCandidateRepository} sourceCandidateRepository
    */
   constructor(
     private readonly telegramService: TelegramService,
     private readonly pipelineEventsService: PipelineEventsService,
+    private readonly applicationService: ApplicationService,
     private readonly notificationRepository: NotificationRepository,
     private readonly sourceCandidateRepository: SourceCandidateRepository
   ) {}
@@ -86,7 +89,8 @@ export class NotificationService {
       return false;
     }
 
-    const messageId = await this.telegramService.send(formatMatchCard(card), await this.keyboardOf(card.vacancyId));
+    const similar = await this.applicationService.findSimilar(card.vacancyId);
+    const messageId = await this.telegramService.send(formatMatchCard(card, similar), await this.keyboardOf(card.vacancyId));
 
     await this.notificationRepository.createMessage(card.vacancyId, messageId);
     await this.notificationRepository.markNotified(vacancyMatchId);
@@ -118,7 +122,8 @@ export class NotificationService {
       return false;
     }
 
-    const messageId = await this.telegramService.send(formatUnreadCard(card), await this.keyboardOf(vacancyId));
+    const similar = await this.applicationService.findSimilar(vacancyId);
+    const messageId = await this.telegramService.send(formatUnreadCard(card, similar), await this.keyboardOf(vacancyId));
 
     await this.notificationRepository.createMessage(vacancyId, messageId);
     this.logger.log({ message: 'Unread card sent', vacancyId });

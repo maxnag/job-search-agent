@@ -29,7 +29,8 @@ everywhere else. The LLM does not evaluate vacancies — it only understands tex
 
 Both channels converge into one extraction and one set of filters. Agent tools are MCP servers, and the same
 servers plug into Claude Code and Claude Desktop to ask about the owner's applications in plain words. The first one,
-`jobs-db`, reads the vacancies, verdicts, choices and sources, records a choice like a card button (ADR-023), adds a
+`jobs-db`, reads the vacancies, verdicts, choices, similar applications and sources, records a choice like a card
+button (ADR-023), adds a
 source and switches one on or off (ADR-029);
 `browser`, `gmail` and `notify` come with the agents that need them.
 
@@ -152,7 +153,13 @@ before the title — the search field of the web list finds a vacancy by it — 
 the latest choice ticked under the buttons, or written out with the application in a closed notice. `no_fit` is never sent. Presses are stored and
 used to tune the rules; a choice made by a button, in the web UI or through the MCP server is ticked under every
 message of its vacancy (ADR-026). In the web each row of a list of vacancies offers *Interested* / *Skip*, so a
-vacancy is marked without opening it. The owner sends the CV themselves; *Applied* from any channel opens an application,
+vacancy is marked without opening it. **Similar applications:** one position may come as two vacancies the dedup
+keeps apart (`Port` on its board, `Port.io` on LinkedIn). An application to another vacancy of the same country whose
+company and title match by words — one stands inside the other, never a part of a word — is shown as a warning with its
+links: on the card of the vacancy in the web and in the window of *Applied* (its page in the web, its original page), on
+the Telegram card of a new vacancy and in a reply to a press of *Applied* (its original page — the API does not know the
+address of the web), in `get_vacancy` and in the answer of `record_action` with `applied`. Code never refuses the
+application: the owner opens both and decides. The owner sends the CV themselves; *Applied* from any channel opens an application,
 whose status — a reply, an interview, an offer, a refusal — the owner keeps in the web (the closing of its vacancy is
 marked in its history by code), and code writes the ones a
 reply in the mailbox names (ADR-027, ADR-031). On the Mac, a form

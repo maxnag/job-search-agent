@@ -2,6 +2,7 @@ import { ATSKindEnum, SourceFetchModeEnum } from '@job-agent/shared';
 
 import { ATS_ADDRESSES, parseATSBoard } from '../../ats/helpers/a-t-s-board.helper.js';
 import { normalizeCompany, words } from '../../vacancies/helpers/vacancy-key.helper.js';
+import { containsWords, sameCompany, samePosition } from '../../vacancies/helpers/vacancy-similarity.helper.js';
 import type { IMailReplyCandidate, IMailReplyClues, IMailReplyMatch } from '../interfaces/mail-reply-match.interface.js';
 
 /**
@@ -91,28 +92,6 @@ function compact(value: string): string {
 }
 
 /**
- * Whether the words of `needle` stand together, in order, among the words of `haystack`
- *
- * @param {readonly string[]} haystack
- * @param {readonly string[]} needle
- *
- * @returns {boolean}
- */
-function containsWords(haystack: readonly string[], needle: readonly string[]): boolean {
-  if (needle.length === 0 || needle.length > haystack.length) {
-    return false;
-  }
-
-  for (let start = 0; start + needle.length <= haystack.length; start++) {
-    if (needle.every((word, offset) => haystack[start + offset] === word)) {
-      return true;
-    }
-  }
-
-  return false;
-}
-
-/**
  * The company named by the e-mail or its sender is the company of the vacancy
  *
  * @param {IMailReplyCandidate} candidate
@@ -125,11 +104,12 @@ function companyMatches(candidate: IMailReplyCandidate, clues: IMailReplyClues):
     return true;
   }
 
-  const company = words(normalizeCompany(candidate.company));
-  const named = clues.company ? words(normalizeCompany(clues.company)) : [];
   const sender = clues.senderName ? words(clues.senderName) : [];
 
-  return containsWords(named, company) || containsWords(company, named) || containsWords(sender, company);
+  return (
+    (clues.company !== null && sameCompany(candidate.company, clues.company)) ||
+    containsWords(sender, words(normalizeCompany(candidate.company)))
+  );
 }
 
 /**
@@ -214,10 +194,7 @@ function hostMatches(url: string, domain: string): boolean {
  * @returns {boolean}
  */
 function positionMatches(candidate: IMailReplyCandidate, position: string): boolean {
-  const title = words(candidate.title);
-  const named = words(position);
-
-  return containsWords(title, named) || containsWords(named, title);
+  return samePosition(candidate.title, position);
 }
 
 /**

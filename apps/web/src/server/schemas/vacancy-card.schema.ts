@@ -75,6 +75,24 @@ export const vacancyCardSchema = z
         appliedAt: applied_at
       }))
       .nullable(),
+    similar_applications: z.array(
+      z
+        .object({
+          application_id: z.number().int(),
+          vacancy_id: z.number().int(),
+          title: z.string(),
+          company: z.string(),
+          url: z.string(),
+          applied_at: z.string(),
+          status: z.enum(ApplicationStatusEnum)
+        })
+        .transform(({ application_id, vacancy_id, applied_at, ...application }) => ({
+          ...application,
+          applicationId: application_id,
+          vacancyId: vacancy_id,
+          appliedAt: applied_at
+        }))
+    ),
     apply: z.object({
       url: z.string(),
       channel: z.enum(ApplicationChannelEnum),
@@ -99,8 +117,21 @@ export const vacancyCardSchema = z
     })
   })
   .transform(
-    ({ vacancy_id, company_key, work_mode, skip_reason, text_url, first_seen_at, last_seen_at, closed_at, is_viewed, ...card }) => ({
+    ({
+      vacancy_id,
+      company_key,
+      work_mode,
+      skip_reason,
+      text_url,
+      first_seen_at,
+      last_seen_at,
+      closed_at,
+      is_viewed,
+      similar_applications,
+      ...card
+    }) => ({
       ...card,
+      similarApplications: similar_applications,
       vacancyId: vacancy_id,
       companyKey: company_key,
       workMode: work_mode,

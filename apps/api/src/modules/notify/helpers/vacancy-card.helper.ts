@@ -3,6 +3,7 @@ import { InlineKeyboard } from 'grammy';
 import { VacancyActionKindEnum, VacancyMatchVerdictEnum, WorkModeEnum } from '@job-agent/shared';
 
 import { localDay } from '../../applications/helpers/local-day.helper.js';
+import type { ISimilarApplicationRow } from '../../applications/interfaces/similar-application.interface.js';
 import { MatchRuleEnum } from '../../matching/enums/match-rule.enum.js';
 import type { IMatchReason } from '../../matching/interfaces/match-reason.interface.js';
 import { VACANCY_FIELD_LIMITS, clipText } from '../../vacancies/helpers/vacancy-fields.helper.js';
@@ -139,18 +140,35 @@ function link(vacancy: IVacancyNotice): string {
 }
 
 /**
+ * A line per application to another vacancy that may be the same position: its id links to the page of that position,
+ * which opens on a phone too — the API does not know the address of the web
+ *
+ * @param {readonly ISimilarApplicationRow[]} similar
+ *
+ * @returns {string[]}
+ */
+export function similarApplicationLines(similar: readonly ISimilarApplicationRow[]): string[] {
+  return similar.map(
+    application =>
+      `⚠️ Already applied to a similar one: <a href="${escapeHTML(application.url)}">#${application.vacancyId}</a> · ` +
+      `${escapeHTML(clipText(application.company, VACANCY_FIELD_LIMITS.company))} · ${localDay(application.appliedAt)} · ${application.status}`
+  );
+}
+
+/**
  * Card of a `fit` or `almost` verdict: title, company, place, matched languages and the marks — never the owner's
- * own years
+ * own years —, then the applications that may be the same position
  *
  * @param {IVacancyNotice} vacancy
+ * @param {readonly ISimilarApplicationRow[]} [similar]
  *
  * @returns {string}
  */
-export function formatMatchCard(vacancy: IVacancyNotice): string {
+export function formatMatchCard(vacancy: IVacancyNotice, similar: readonly ISimilarApplicationRow[] = []): string {
   const header = vacancy.verdict ? VERDICT_HEADERS[vacancy.verdict] : '';
   const marks = vacancy.reasons.map(reasonLine).filter(line => line !== undefined);
 
-  return [header, ...vacancyLines(vacancy), ...marks, link(vacancy)].filter(Boolean).join('\n');
+  return [header, ...vacancyLines(vacancy), ...marks, ...similarApplicationLines(similar), link(vacancy)].filter(Boolean).join('\n');
 }
 
 /**
@@ -161,15 +179,16 @@ export function formatMatchCard(vacancy: IVacancyNotice): string {
 const UNREAD_HEADER = '🔍 No description — check it yourself';
 
 /**
- * Card of a vacancy whose page is never read: title, company and place as its listing said, the link — no verdict,
- * there is nothing to match against the resume
+ * Card of a vacancy whose page is never read: title, company and place as its listing said, the applications that
+ * may be the same position, the link — no verdict, there is nothing to match against the resume
  *
  * @param {IVacancyNotice} vacancy
+ * @param {readonly ISimilarApplicationRow[]} [similar]
  *
  * @returns {string}
  */
-export function formatUnreadCard(vacancy: IVacancyNotice): string {
-  return [UNREAD_HEADER, ...vacancyLines(vacancy), link(vacancy)].join('\n');
+export function formatUnreadCard(vacancy: IVacancyNotice, similar: readonly ISimilarApplicationRow[] = []): string {
+  return [UNREAD_HEADER, ...vacancyLines(vacancy), ...similarApplicationLines(similar), link(vacancy)].join('\n');
 }
 
 /**

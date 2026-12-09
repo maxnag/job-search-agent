@@ -7,6 +7,7 @@ export * from './applications/application-sort.enum.js';
 export * from './applications/application-status.enum.js';
 export * from './applications/apply-form-field.enum.js';
 export * from './applications/apply-form.interface.js';
+export * from './applications/similar-application.interface.js';
 export * from './companies/company-sort.enum.js';
 export * from './companies/company.interface.js';
 export * from './lists/list-page.constants.js';

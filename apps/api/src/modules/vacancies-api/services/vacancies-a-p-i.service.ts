@@ -12,8 +12,10 @@ import {
 } from '@job-agent/shared';
 
 import { applyURL } from '../../applications/helpers/apply-url.helper.js';
+import { toSimilarApplication } from '../../applications/helpers/similar-application.helper.js';
 import { suggestChannel } from '../../applications/helpers/suggest-channel.helper.js';
 import { ApplicationRepository } from '../../applications/repositories/application.repository.js';
+import { ApplicationService } from '../../applications/services/application.service.js';
 import { ApplyFormService } from '../../apply-form/services/apply-form.service.js';
 import { JobsDBRepository } from '../../jobs-db/repositories/jobs-db.repository.js';
 import { readVacancyData } from '../../matching/helpers/vacancy-data.helper.js';
@@ -35,6 +37,7 @@ export class VacanciesAPIService {
    * @param {VacancyActionService} vacancyActionService
    * @param {PipelineEventsService} pipelineEventsService
    * @param {ApplyFormService} applyFormService
+   * @param {ApplicationService} applicationService
    * @param {ApplicationRepository} applicationRepository
    * @param {VacancyReportRepository} vacancyReportRepository
    * @param {JobsDBRepository} jobsDBRepository
@@ -44,6 +47,7 @@ export class VacanciesAPIService {
     private readonly vacancyActionService: VacancyActionService,
     private readonly pipelineEventsService: PipelineEventsService,
     private readonly applyFormService: ApplyFormService,
+    private readonly applicationService: ApplicationService,
     private readonly applicationRepository: ApplicationRepository,
     private readonly vacancyReportRepository: VacancyReportRepository,
     private readonly jobsDBRepository: JobsDBRepository,
@@ -114,7 +118,8 @@ export class VacanciesAPIService {
   }
 
   /**
-   * A vacancy with its extraction, verdicts, the owner's choices, its application and what is needed to apply
+   * A vacancy with its extraction, verdicts, the owner's choices, its application, the applications to other vacancies
+   * that may be the same position and what is needed to apply
    *
    * @param {number} vacancyId
    *
@@ -123,11 +128,12 @@ export class VacanciesAPIService {
    * @returns {Promise<IVacancyCard>}
    */
   async findOne(vacancyId: number): Promise<IVacancyCard> {
-    const [vacancy, matches, actions, application, apply, autofill] = await Promise.all([
+    const [vacancy, matches, actions, application, similar, apply, autofill] = await Promise.all([
       this.jobsDBRepository.findVacancy(vacancyId),
       this.jobsDBRepository.findVacancyMatches(vacancyId),
       this.jobsDBRepository.findVacancyActions(vacancyId),
       this.application(vacancyId),
+      this.applicationService.findSimilar(vacancyId),
       this.applyProfiles(vacancyId),
       this.applyFormService.findAutofill(vacancyId)
     ]);
@@ -163,6 +169,7 @@ export class VacanciesAPIService {
       })),
       actions: actions.map(action => ({ kind: action.kind, at: action.at.toISOString() })),
       application,
+      similar_applications: similar.map(toSimilarApplication),
       apply: {
         url: applyURL(vacancy.url, vacancy.textURL),
         channel: suggestChannel(applyURL(vacancy.url, vacancy.textURL)),

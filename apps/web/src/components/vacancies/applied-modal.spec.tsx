@@ -2,7 +2,7 @@ import { fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
-import { ApplicationChannelEnum } from '@job-agent/shared';
+import { ApplicationChannelEnum, ApplicationStatusEnum } from '@job-agent/shared';
 
 import { renderWithProviders } from '../../../test/render';
 import { AppliedModal } from './applied-modal';
@@ -31,6 +31,7 @@ function renderModal(props: Partial<React.ComponentProps<typeof AppliedModal>> =
       opened
       profiles={PROFILES.slice(0, 1)}
       suggested={ApplicationChannelEnum.PLATFORM}
+      similar={[]}
       phone={false}
       onClose={onClose}
       onSubmit={onSubmit}
@@ -112,5 +113,36 @@ describe('AppliedModal', () => {
     renderModal({ phone: true });
 
     expect((await screen.findByRole('dialog')).getAttribute('data-full-screen')).toBe('true');
+  });
+
+  it('shows no warning without similar applications', async () => {
+    renderModal();
+
+    expect(within(await screen.findByRole('dialog')).queryByText('You already applied to a similar position')).toBeNull();
+  });
+
+  it('warns of the applications that may be the same position and still saves', async () => {
+    const { onSubmit } = renderModal({
+      similar: [
+        {
+          applicationId: 3,
+          vacancyId: 5,
+          title: 'Backend Developer',
+          company: 'Northwind.io',
+          url: 'https://boards.example.com/northwind/5',
+          appliedAt: '2026-11-18T08:00:00.000Z',
+          status: ApplicationStatusEnum.RESPONDED
+        }
+      ]
+    });
+
+    const dialog = await screen.findByRole('dialog');
+
+    expect(within(dialog).getByText('You already applied to a similar position')).toBeDefined();
+    expect(within(dialog).getByRole('link', { name: '#5 · Backend Developer' }).getAttribute('href')).toBe('/en/vacancies/5');
+
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+
+    expect(onSubmit).toHaveBeenCalled();
   });
 });

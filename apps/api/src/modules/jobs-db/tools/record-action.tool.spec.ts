@@ -2,9 +2,10 @@ import { type DeepMocked, createMock } from '@golevelup/ts-vitest';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { VacancyActionKindEnum, VacancyStageEnum } from '@job-agent/shared';
+import { ApplicationStatusEnum, VacancyActionKindEnum, VacancyStageEnum } from '@job-agent/shared';
 
 import { type IRegisteredJobsDBTool, registerJobsDBTool } from '../../../../test/jobs-db-tool.harness.js';
+import { ApplicationService } from '../../applications/services/application.service.js';
 import { VacancyActionService } from '../../notify/services/vacancy-action.service.js';
 import { JobsDBErrorCodeEnum } from '../enums/jobs-db-error-code.enum.js';
 import type { IJobsDBVacancy } from '../interfaces/jobs-db-vacancy.interface.js';
@@ -36,17 +37,21 @@ const VACANCY: IJobsDBVacancy = {
 describe('RecordActionTool (unit)', () => {
   let moduleFixture: TestingModule;
   let actions: DeepMocked<VacancyActionService>;
+  let applications: DeepMocked<ApplicationService>;
   let repository: DeepMocked<JobsDBRepository>;
   let tool: IRegisteredJobsDBTool;
 
   beforeEach(async () => {
     actions = createMock<VacancyActionService>();
+    applications = createMock<ApplicationService>();
+    applications.findSimilar.mockResolvedValue([]);
     repository = createMock<JobsDBRepository>();
     repository.findVacancy.mockResolvedValue(VACANCY);
     moduleFixture = await Test.createTestingModule({
       providers: [
         RecordActionTool,
         { provide: VacancyActionService, useValue: actions },
+        { provide: ApplicationService, useValue: applications },
         { provide: JobsDBRepository, useValue: repository }
       ]
     }).compile();
@@ -82,6 +87,49 @@ describe('RecordActionTool (unit)', () => {
       recorded: true
     });
     expect(answer.summary).toBe('Vacancy 7 (Backend Developer at Northwind) marked applied');
+  });
+
+  it('adds to applied the applications that may be the same position, and says so in the summary', async () => {
+    actions.record.mockResolvedValue(true);
+    applications.findSimilar.mockResolvedValue([
+      {
+        applicationId: 3,
+        vacancyId: 5,
+        title: 'Backend Developer',
+        company: 'Northwind.io',
+        url: 'https://boards.example.com/northwind/5',
+        appliedAt: new Date('2026-11-18T08:00:00.000Z'),
+        status: ApplicationStatusEnum.APPLIED
+      }
+    ]);
+
+    const answer = await tool.call({ vacancy_id: 7, kind: VacancyActionKindEnum.APPLIED });
+
+    expect(applications.findSimilar).toHaveBeenCalledWith(7);
+    expect(answer.data).toMatchObject({
+      recorded: true,
+      similar_applications: [
+        {
+          application_id: 3,
+          vacancy_id: 5,
+          title: 'Backend Developer',
+          company: 'Northwind.io',
+          url: 'https://boards.example.com/northwind/5',
+          applied_at: '2026-11-18T08:00:00.000Z',
+          status: 'applied'
+        }
+      ]
+    });
+    expect(answer.summary).toBe('Vacancy 7 (Backend Developer at Northwind) marked applied; similar applications: 5');
+  });
+
+  it('looks for similar applications only for applied', async () => {
+    actions.record.mockResolvedValue(true);
+
+    const answer = await tool.call({ vacancy_id: 7, kind: VacancyActionKindEnum.INTERESTED });
+
+    expect(applications.findSimilar).not.toHaveBeenCalled();
+    expect(answer.data).not.toHaveProperty('similar_applications');
   });
 
   it('refuses a vacancy that does not exist and stores nothing', async () => {

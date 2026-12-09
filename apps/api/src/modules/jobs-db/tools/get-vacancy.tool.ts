@@ -3,6 +3,7 @@ import { z } from 'zod';
 
 import type { McpServer } from '@job-agent/mcp';
 import {
+  ApplicationStatusEnum,
   RoleFamilyEnum,
   SeniorityLevelEnum,
   VacancyActionKindEnum,
@@ -11,6 +12,8 @@ import {
   WorkModeEnum
 } from '@job-agent/shared';
 
+import { toSimilarApplication } from '../../applications/helpers/similar-application.helper.js';
+import { ApplicationService } from '../../applications/services/application.service.js';
 import { JobsDBErrorCodeEnum } from '../enums/jobs-db-error-code.enum.js';
 import { JobsDBToolError } from '../errors/jobs-db-tool.error.js';
 import { READ_ONLY_TOOL, UNTRUSTED_TEXT_NOTE } from '../helpers/jobs-db-tool.constants.js';
@@ -76,7 +79,23 @@ const OUTPUT = {
       })
     )
     .describe('Verdicts of the matching code against the current resume of each profile'),
-  actions: z.array(z.object({ kind: z.enum(VacancyActionKindEnum), at: z.string() })).describe("The owner's choices, oldest first")
+  actions: z.array(z.object({ kind: z.enum(VacancyActionKindEnum), at: z.string() })).describe("The owner's choices, oldest first"),
+  similar_applications: z
+    .array(
+      z.object({
+        application_id: z.number().int(),
+        vacancy_id: z.number().int().describe('Open it with get_vacancy to compare the two'),
+        title: z.string(),
+        company: z.string(),
+        url: z.string().describe('Page of that position'),
+        applied_at: z.string(),
+        status: z.enum(ApplicationStatusEnum)
+      })
+    )
+    .describe(
+      'Applications to other vacancies of the same country whose company and title match by words — maybe the same ' +
+        'position under another name; empty when none. Only a warning: the owner decides whether it is a duplicate'
+    )
 };
 
 /**
@@ -85,9 +104,13 @@ const OUTPUT = {
 @Injectable()
 export class GetVacancyTool implements IJobsDBTool {
   /**
+   * @param {ApplicationService} applicationService
    * @param {JobsDBRepository} jobsDBRepository
    */
-  constructor(private readonly jobsDBRepository: JobsDBRepository) {}
+  constructor(
+    private readonly applicationService: ApplicationService,
+    private readonly jobsDBRepository: JobsDBRepository
+  ) {}
 
   /**
    * Register the tool on the server
@@ -104,7 +127,8 @@ export class GetVacancyTool implements IJobsDBTool {
         title: 'Get a vacancy',
         description:
           'One vacancy in full: the fields extracted from its page, the verdict against the current resume of each ' +
-          'profile with every finding of the matching rules, and the choices the owner made about it. Use it to answer ' +
+          'profile with every finding of the matching rules, the choices the owner made about it and the applications to ' +
+          'other vacancies that may be the same position. Use it to answer ' +
           `"why is this vacancy no_fit" or "what does this position require". ${UNTRUSTED_TEXT_NOTE}`,
         inputSchema: INPUT,
         outputSchema: OUTPUT,
@@ -115,7 +139,7 @@ export class GetVacancyTool implements IJobsDBTool {
   }
 
   /**
-   * Read the vacancy, its verdicts and the choices about it
+   * Read the vacancy, its verdicts, the choices about it and the similar applications
    *
    * @param {number} vacancyId
    *
@@ -124,10 +148,11 @@ export class GetVacancyTool implements IJobsDBTool {
    * @returns {Promise<IToolAnswer>}
    */
   private async get(vacancyId: number): Promise<IToolAnswer> {
-    const [vacancy, matches, actions] = await Promise.all([
+    const [vacancy, matches, actions, similar] = await Promise.all([
       this.jobsDBRepository.findVacancy(vacancyId),
       this.jobsDBRepository.findVacancyMatches(vacancyId),
-      this.jobsDBRepository.findVacancyActions(vacancyId)
+      this.jobsDBRepository.findVacancyActions(vacancyId),
+      this.applicationService.findSimilar(vacancyId)
     ]);
 
     if (!vacancy) {
@@ -160,7 +185,8 @@ export class GetVacancyTool implements IJobsDBTool {
         findings: match.reasons.map(reason => ({ rule: reason.rule, effect: reason.effect, message: reason.message })),
         card_sent_at: isoOrNull(match.notifiedAt)
       })),
-      actions: actions.map(action => ({ kind: action.kind, at: action.at.toISOString() }))
+      actions: actions.map(action => ({ kind: action.kind, at: action.at.toISOString() })),
+      similar_applications: similar.map(toSimilarApplication)
     };
 
     return { data: output, summary: `Vacancy ${vacancyId}: ${vacancy.title} at ${vacancy.company}, ${vacancy.stage}` };

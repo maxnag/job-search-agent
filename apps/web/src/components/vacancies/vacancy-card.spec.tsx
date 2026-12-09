@@ -64,6 +64,7 @@ const CARD: VacancyCardType = {
     { kind: VacancyActionKindEnum.INTERESTED, at: '2026-11-21T10:00:00.000Z' }
   ],
   application: null,
+  similarApplications: [],
   apply: {
     url: 'https://boards.example.com/northwind/7',
     channel: ApplicationChannelEnum.FORM,
@@ -90,6 +91,36 @@ describe('VacancyCard', () => {
     expect(screen.getByRole('link', { name: /Open the original/ }).getAttribute('href')).toBe(CARD.url);
     expect(screen.getByRole('link', { name: /Text on the company board/ }).getAttribute('rel')).toBe('noopener noreferrer');
     expect(screen.getByText(/Found: Nov 20, 2026, 18:43/)).toBeDefined();
+  });
+
+  it('warns of no similar application when there is none', async () => {
+    renderWithProviders(await VacancyCard({ vacancy: CARD }));
+
+    expect(screen.queryByText('You already applied to a similar position')).toBeNull();
+  });
+
+  it('warns of the applications that may be the same position, linking the page of each', async () => {
+    renderWithProviders(
+      await VacancyCard({
+        vacancy: {
+          ...CARD,
+          similarApplications: [
+            {
+              applicationId: 3,
+              vacancyId: 5,
+              title: 'Backend Developer',
+              company: 'Northwind.io',
+              url: 'https://boards.example.com/northwind/5',
+              appliedAt: '2026-11-18T08:00:00.000Z',
+              status: ApplicationStatusEnum.RESPONDED
+            }
+          ]
+        }
+      })
+    );
+
+    expect(screen.getByText('You already applied to a similar position')).toBeDefined();
+    expect(screen.getByRole('link', { name: '#5 · Backend Developer' }).getAttribute('href')).toBe('/en/vacancies/5');
   });
 
   it('shows the extraction and only the findings that lowered the verdict', async () => {

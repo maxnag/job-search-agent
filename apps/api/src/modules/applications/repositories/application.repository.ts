@@ -36,6 +36,7 @@ import type {
 } from '../interfaces/application-filter.interface.js';
 import type { IApplicationCreate, IApplicationOpened } from '../interfaces/application-open.interface.js';
 import type { IApplicationResumeRow, IFittingResume } from '../interfaces/application-resume.interface.js';
+import type { IApplicationTarget, ISimilarApplicationRow } from '../interfaces/similar-application.interface.js';
 
 /**
  * Characters `LIKE` reads as wildcards or as its escape
@@ -202,6 +203,48 @@ export class ApplicationRepository {
     const [row] = await this.select().where(eq(applications.application_id, applicationId)).limit(1);
 
     return row;
+  }
+
+  /**
+   * The title, the company and the country of a vacancy
+   *
+   * @param {number} vacancyId
+   *
+   * @returns {Promise<IApplicationTarget | undefined>}
+   */
+  async findTarget(vacancyId: number): Promise<IApplicationTarget | undefined> {
+    const [row] = await this.databaseService.db
+      .select({ title: vacancies.vacancy_title, company: vacancies.vacancy_company, country: vacancies.vacancy_country })
+      .from(vacancies)
+      .where(eq(vacancies.vacancy_id, vacancyId))
+      .limit(1);
+
+    return row;
+  }
+
+  /**
+   * The applications to the vacancies of a country, but one vacancy, the latest sent first
+   *
+   * @param {string} country
+   * @param {number} exceptVacancyId
+   *
+   * @returns {Promise<ISimilarApplicationRow[]>}
+   */
+  async findInCountry(country: string, exceptVacancyId: number): Promise<ISimilarApplicationRow[]> {
+    return this.databaseService.db
+      .select({
+        applicationId: applications.application_id,
+        vacancyId: vacancies.vacancy_id,
+        title: vacancies.vacancy_title,
+        company: vacancies.vacancy_company,
+        url: vacancies.vacancy_url,
+        appliedAt: applications.application_applied_at,
+        status: applications.application_status
+      })
+      .from(applications)
+      .innerJoin(vacancies, eq(vacancies.vacancy_id, applications.vacancy_id))
+      .where(and(eq(vacancies.vacancy_country, country), ne(vacancies.vacancy_id, exceptVacancyId)))
+      .orderBy(desc(applications.application_applied_at), desc(applications.application_id));
   }
 
   /**

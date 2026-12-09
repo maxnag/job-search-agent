@@ -7,6 +7,7 @@ import { startTransition, useState } from 'react';
 import { type ApplicationChannelEnum, VacancyActionKindEnum } from '@job-agent/shared';
 
 import { ErrorReference } from '@/components/error-reference';
+import type { VacancyCardType } from '@/server/schemas/vacancy-card.schema';
 import { useVacancyAction } from '@/vacancies/use-vacancy-action';
 import { CHOSEN_BORDER, UNCHOSEN_BORDER, VACANCY_ACTION_BUTTONS } from '@/vacancies/vacancy-action-buttons.constants';
 
@@ -52,6 +53,13 @@ interface IVacancyActionsProps {
   readonly suggested: ApplicationChannelEnum;
 
   /**
+   * Applications to other vacancies that may be the same position
+   *
+   * @var {VacancyCardType['similarApplications']}
+   */
+  readonly similar: VacancyCardType['similarApplications'];
+
+  /**
    * The request came from a phone
    *
    * @var {boolean}
@@ -64,7 +72,7 @@ interface IVacancyActionsProps {
  * choice carries a red border, at once on a press (optimistic) while the Server Action stores it; if the API
  * fails, the border goes back and a note says the choice was not saved. A press on the choice already made stores
  * nothing new. *Applied* on a vacancy without an application first asks in a window how it was sent and with which
- * profile
+ * profile, and shows there the applications that may be the same position
  *
  * @param {IVacancyActionsProps} props
  *
@@ -76,6 +84,7 @@ export function VacancyActions({
   hasApplication,
   profiles,
   suggested,
+  similar,
   phone
 }: Readonly<IVacancyActionsProps>): React.JSX.Element {
   const t = useTranslations('vacancies.actions');
@@ -138,6 +147,7 @@ export function VacancyActions({
         opened={appliedOpened}
         profiles={profiles}
         suggested={suggested}
+        similar={similar}
         phone={phone}
         onClose={() => setAppliedOpened(false)}
         onSubmit={submitApplied}

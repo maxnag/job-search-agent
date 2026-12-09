@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApplicationChannelEnum, ApplicationEventSourceEnum, ApplicationStatusEnum, VacancyMatchVerdictEnum } from '@job-agent/shared';
 
 import type { IFittingResume } from '../interfaces/application-resume.interface.js';
+import type { ISimilarApplicationRow } from '../interfaces/similar-application.interface.js';
 import { ApplicationRepository } from '../repositories/application.repository.js';
 import { ApplicationService } from './application.service.js';
 
@@ -176,6 +177,62 @@ describe('ApplicationService (unit)', () => {
       await subjectUnderTest.recordVacanciesClosed([7]);
 
       expect(log).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('findSimilar', () => {
+    /**
+     * An application to another vacancy of the country
+     *
+     * @param {number} vacancyId
+     * @param {string} company
+     * @param {string} title
+     *
+     * @returns {ISimilarApplicationRow}
+     */
+    function applied(vacancyId: number, company: string, title: string): ISimilarApplicationRow {
+      return {
+        applicationId: vacancyId + 100,
+        vacancyId,
+        title,
+        company,
+        url: `https://boards.example.com/${vacancyId}`,
+        appliedAt: new Date('2026-11-18T08:00:00.000Z'),
+        status: ApplicationStatusEnum.APPLIED
+      };
+    }
+
+    beforeEach(() => {
+      repository.findTarget.mockResolvedValue({ title: 'Senior Full Stack Engineer', company: 'Port.io', country: 'IL' });
+    });
+
+    it('keeps the applications of the country whose company and title both match by words, in the order read', async () => {
+      repository.findInCountry.mockResolvedValue([
+        applied(5, 'Port', 'Full Stack Engineer'),
+        applied(6, 'Port', 'Data Engineer'),
+        applied(8, 'Portainer', 'Senior Full Stack Engineer'),
+        applied(9, 'Port Ltd', 'Senior Full Stack Engineer')
+      ]);
+
+      const similar = await subjectUnderTest.findSimilar(7);
+
+      expect(repository.findTarget).toHaveBeenCalledWith(7);
+      expect(repository.findInCountry).toHaveBeenCalledWith('IL', 7);
+      expect(similar.map(application => application.vacancyId)).toEqual([5, 9]);
+    });
+
+    it('finds none for a vacancy of no known country, reading no applications', async () => {
+      repository.findTarget.mockResolvedValue({ title: 'Senior Full Stack Engineer', company: 'Port.io', country: null });
+
+      await expect(subjectUnderTest.findSimilar(7)).resolves.toEqual([]);
+      expect(repository.findInCountry).not.toHaveBeenCalled();
+    });
+
+    it('finds none for a vacancy that does not exist', async () => {
+      repository.findTarget.mockResolvedValue(undefined);
+
+      await expect(subjectUnderTest.findSimilar(7)).resolves.toEqual([]);
+      expect(repository.findInCountry).not.toHaveBeenCalled();
     });
   });
 });

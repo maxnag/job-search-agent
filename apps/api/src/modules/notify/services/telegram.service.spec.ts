@@ -5,10 +5,11 @@ import { Test, type TestingModule } from '@nestjs/testing';
 import { Bot, GrammyError, InlineKeyboard } from 'grammy';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { SourceCandidateDecisionEnum, SourceCandidateStatusEnum, VacancyActionKindEnum } from '@job-agent/shared';
+import { ApplicationStatusEnum, SourceCandidateDecisionEnum, SourceCandidateStatusEnum, VacancyActionKindEnum } from '@job-agent/shared';
 
 import { createConfigMock } from '../../../../test/config-service.mock.js';
 import { createRequestContextMock } from '../../../../test/request-context.mock.js';
+import { ApplicationService } from '../../applications/services/application.service.js';
 import { SourceCandidateService } from '../../discovery/services/source-candidate.service.js';
 import { RequestContextService } from '../../logging/services/request-context.service.js';
 import { PipelineEventsService } from '../../vacancies/services/pipeline-events.service.js';
@@ -73,6 +74,7 @@ describe('TelegramService (unit)', () => {
   let moduleFixture: TestingModule;
   let subjectUnderTest: TelegramService;
   let actions: DeepMocked<VacancyActionService>;
+  let applications: DeepMocked<ApplicationService>;
   let candidates: DeepMocked<SourceCandidateService>;
   let events: DeepMocked<PipelineEventsService>;
 
@@ -89,6 +91,7 @@ describe('TelegramService (unit)', () => {
         { provide: RequestContextService, useValue: createRequestContextMock() },
         TelegramService,
         { provide: VacancyActionService, useValue: actions },
+        { provide: ApplicationService, useValue: applications },
         { provide: SourceCandidateService, useValue: candidates },
         { provide: PipelineEventsService, useValue: events },
         { provide: ConfigService, useValue: createConfigMock(env) }
@@ -109,6 +112,8 @@ describe('TelegramService (unit)', () => {
   beforeEach(async () => {
     vi.mocked(Bot).mockClear();
     actions = createMock<VacancyActionService>();
+    applications = createMock<ApplicationService>();
+    applications.findSimilar.mockResolvedValue([]);
     candidates = createMock<SourceCandidateService>();
     events = createMock<PipelineEventsService>();
     await compile({ TELEGRAM_BOT_TOKEN: '123456:fictional-token', TELEGRAM_CHAT_ID: CHAT_ID });
@@ -277,6 +282,8 @@ describe('TelegramService (unit)', () => {
       readonly answerCallbackQuery: ReturnType<typeof vi.fn>;
 
       readonly editMessageReplyMarkup: ReturnType<typeof vi.fn>;
+
+      readonly reply: ReturnType<typeof vi.fn>;
     }
 
     /**
@@ -298,6 +305,7 @@ describe('TelegramService (unit)', () => {
       const context = {
         callbackQuery: { data: press.data, message },
         answerCallbackQuery: vi.fn().mockResolvedValue(true),
+        reply: vi.fn().mockResolvedValue({ message_id: 556 }),
         editMessageReplyMarkup: press.editError ? vi.fn().mockRejectedValue(press.editError) : vi.fn().mockResolvedValue(true)
       };
       const index = press.data.startsWith('candidate:') ? 1 : 0;
@@ -357,6 +365,49 @@ describe('TelegramService (unit)', () => {
       await press(-1001234567890, 'action:7:applied');
 
       expect(events.vacancyActionRecorded).toHaveBeenCalledWith(7);
+    });
+
+    it('names an application that may be the same position on a new Applied, and replies to the card with its link', async () => {
+      actions.record.mockResolvedValue(true);
+      applications.findSimilar.mockResolvedValue([
+        {
+          applicationId: 3,
+          vacancyId: 5,
+          title: 'Backend Developer',
+          company: 'Northwind.io',
+          url: 'https://boards.example.com/northwind/5',
+          appliedAt: new Date('2026-11-18T08:00:00.000Z'),
+          status: ApplicationStatusEnum.APPLIED
+        }
+      ]);
+
+      const context = await press(-1001234567890, 'action:7:applied');
+
+      expect(applications.findSimilar).toHaveBeenCalledWith(7);
+      expect(context.answerCallbackQuery).toHaveBeenCalledWith({ text: 'Saved. A similar application exists: #5 of 2026-11-18' });
+      expect(context.reply).toHaveBeenCalledWith(expect.stringContaining('<a href="https://boards.example.com/northwind/5">#5</a>'), {
+        parse_mode: 'HTML',
+        link_preview_options: { is_disabled: true },
+        reply_parameters: { message_id: 555 }
+      });
+    });
+
+    it('replies nothing on a new Applied without similar applications', async () => {
+      actions.record.mockResolvedValue(true);
+
+      const context = await press(-1001234567890, 'action:7:applied');
+
+      expect(context.answerCallbackQuery).toHaveBeenCalledWith({ text: 'Saved' });
+      expect(context.reply).not.toHaveBeenCalled();
+    });
+
+    it('looks for similar applications neither on a repeat of Applied nor on another choice', async () => {
+      actions.record.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+
+      await press(-1001234567890, 'action:7:applied');
+      await press(-1001234567890, 'action:7:interested');
+
+      expect(applications.findSimilar).not.toHaveBeenCalled();
     });
 
     it('queues nothing for a repeat of the latest choice and says it was already saved', async () => {
