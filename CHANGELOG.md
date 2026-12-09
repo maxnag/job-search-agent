@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.37.1](https://github.com/maxnag/job-search-agent/compare/v0.37.0...v0.37.1) (2026-12-09)
+
+
+### Bug Fixes
+
+* **web:** load a page and its API reads only on a click ([#141](https://github.com/maxnag/job-search-agent/issues/141)) ([e1b40db](https://github.com/maxnag/job-search-agent/commit/e1b40db67b19c46447a9d6ae542423e6310aab1b))
+
 ## [0.37.0](https://github.com/maxnag/job-search-agent/compare/v0.36.0...v0.37.0) (2026-12-09)
 
 
