@@ -31,6 +31,7 @@ import { JobMailMessageRepository } from '../repositories/job-mail-message.repos
 import { JobMailProviderRegistry } from './job-mail-provider.registry.js';
 import { JobMailReadOrchestrator } from './job-mail-read.orchestrator.js';
 import { JobMailTriageService } from './job-mail-triage.service.js';
+import { MailReplyDecisionService } from './mail-reply-decision.service.js';
 import { MailReplyOrchestrator } from './mail-reply.orchestrator.js';
 
 /**
@@ -147,6 +148,7 @@ describe('JobMailReadOrchestrator (unit)', () => {
   let subjectUnderTest: JobMailReadOrchestrator;
   let triage: DeepMocked<JobMailTriageService>;
   let replies: DeepMocked<MailReplyOrchestrator>;
+  let decisions: DeepMocked<MailReplyDecisionService>;
   let listing: DeepMocked<ListingExtractionService>;
   let preferences: DeepMocked<ProfilePreferencesService>;
   let events: DeepMocked<PipelineEventsService>;
@@ -160,6 +162,8 @@ describe('JobMailReadOrchestrator (unit)', () => {
     vi.useFakeTimers({ now: NOW, toFake: ['Date'] });
     triage = createMock<JobMailTriageService>();
     replies = createMock<MailReplyOrchestrator>();
+    decisions = createMock<MailReplyDecisionService>();
+    decisions.retryUnmatched.mockResolvedValue(0);
     listing = createMock<ListingExtractionService>();
     preferences = createMock<ProfilePreferencesService>();
     events = createMock<PipelineEventsService>();
@@ -178,7 +182,8 @@ describe('JobMailReadOrchestrator (unit)', () => {
     jobMailbox.fetchMessage.mockImplementation(jobMail => Promise.resolve(withBody(jobMail)));
     jobMailbox.archive.mockResolvedValue(JobMailArchiveEnum.MOVED);
     jobMailMessages.findKnown.mockResolvedValue(new Map());
-    replies.read.mockResolvedValue({ processed: true, matched: true, status: ApplicationStatusEnum.RESPONDED });
+    jobMailMessages.findArchiveDue.mockResolvedValue([]);
+    replies.read.mockResolvedValue({ processed: true, matched: true, status: ApplicationStatusEnum.RESPONDED, archive: true });
     triage.classify.mockImplementation(jobMails => Promise.resolve(jobMails.map(() => JobMailKindEnum.JOB_ALERT)));
     sources.findByURL.mockResolvedValue(SOURCE);
     sources.findOne.mockResolvedValue(SOURCE);
@@ -200,6 +205,7 @@ describe('JobMailReadOrchestrator (unit)', () => {
         JobMailReadOrchestrator,
         { provide: JobMailTriageService, useValue: triage },
         { provide: MailReplyOrchestrator, useValue: replies },
+        { provide: MailReplyDecisionService, useValue: decisions },
         { provide: ListingExtractionService, useValue: listing },
         { provide: ProfilePreferencesService, useValue: preferences },
         { provide: PipelineEventsService, useValue: events },
@@ -307,6 +313,7 @@ describe('JobMailReadOrchestrator (unit)', () => {
         replies: 0,
         matched: 0,
         statuses: 0,
+        tied: 0,
         archived: 1
       });
       expect(events.mailReplayed).not.toHaveBeenCalled();
@@ -370,18 +377,64 @@ describe('JobMailReadOrchestrator (unit)', () => {
       expect(summary).toMatchObject({ alerts: 0, replies: 1, matched: 1, statuses: 1, failed: 0, archived: 1 });
     });
 
-    it('counts a reply without an application or a status, and leaves a failed one in the folder', async () => {
-      jobMailbox.listHeaders.mockResolvedValue([headers(1), headers(2)]);
-      triage.classify.mockResolvedValue([JobMailKindEnum.RECRUITER, JobMailKindEnum.RECRUITER]);
+    it('archives a reply set aside, and leaves in the folder one waiting for the owner and one that failed', async () => {
+      jobMailbox.listHeaders.mockResolvedValue([headers(1), headers(2), headers(3)]);
+      triage.classify.mockResolvedValue([JobMailKindEnum.RECRUITER, JobMailKindEnum.RECRUITER, JobMailKindEnum.RECRUITER]);
       replies.read
-        .mockResolvedValueOnce({ processed: true, matched: false, status: null })
-        .mockResolvedValueOnce({ processed: false, matched: false, status: null });
+        .mockResolvedValueOnce({ processed: true, matched: false, status: null, archive: true })
+        .mockResolvedValueOnce({ processed: true, matched: false, status: null, archive: false })
+        .mockResolvedValueOnce({ processed: false, matched: false, status: null, archive: false });
 
       const summary = await subjectUnderTest.read();
 
       expect(jobMailbox.archive).toHaveBeenCalledTimes(1);
       expect(jobMailbox.archive).toHaveBeenCalledWith(headers(1));
-      expect(summary).toMatchObject({ replies: 1, matched: 0, statuses: 0, failed: 1, archived: 1 });
+      expect(summary).toMatchObject({ replies: 2, matched: 0, statuses: 0, failed: 1, archived: 1 });
+    });
+
+    it('tries the replies left in the inbox again and counts the ones tied', async () => {
+      decisions.retryUnmatched.mockResolvedValue(2);
+
+      const summary = await subjectUnderTest.read();
+
+      expect(decisions.retryUnmatched).toHaveBeenCalledWith(false);
+      expect(summary).toMatchObject({ tied: 2 });
+    });
+
+    it('archives the replies decided since, found by their Message-ID, and clears the mark of one no longer there', async () => {
+      jobMailMessages.findArchiveDue.mockResolvedValue([
+        { jobMailMessageId: 5, messageKey: '<mail-5@example.com>', providerId: '7:5' },
+        { jobMailMessageId: 6, messageKey: '<mail-6@example.com>', providerId: '7:6' }
+      ]);
+      jobMailbox.findByKey.mockImplementation(key => Promise.resolve(key === '<mail-5@example.com>' ? headers(5) : undefined));
+
+      const summary = await subjectUnderTest.read();
+
+      expect(jobMailbox.archive).toHaveBeenCalledWith(headers(5));
+      expect(jobMailMessages.clearArchiveDue.mock.calls.map(([id]) => id)).toEqual([5, 6]);
+      expect(summary).toMatchObject({ archived: 2 });
+    });
+
+    it('keeps the mark of a decided reply the mailbox refused to archive, for the next reading', async () => {
+      vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+      jobMailbox.listHeaders.mockResolvedValue([]);
+      jobMailMessages.findArchiveDue.mockResolvedValue([{ jobMailMessageId: 5, messageKey: '<mail-5@example.com>', providerId: '7:5' }]);
+      jobMailbox.findByKey.mockResolvedValue(headers(5));
+      jobMailbox.archive.mockRejectedValue(new Error('JOB_MAIL_ARCHIVE_FAILED: no such folder'));
+
+      await subjectUnderTest.read();
+
+      expect(jobMailMessages.clearArchiveDue).not.toHaveBeenCalled();
+    });
+
+    it('never searches the mailbox for an e-mail without a Message-ID, and clears its mark', async () => {
+      jobMailbox.listHeaders.mockResolvedValue([]);
+      jobMailMessages.findArchiveDue.mockResolvedValue([{ jobMailMessageId: 5, messageKey: 'imap:7:5', providerId: '7:5' }]);
+
+      await subjectUnderTest.read();
+
+      expect(jobMailbox.findByKey).not.toHaveBeenCalled();
+      expect(jobMailMessages.clearArchiveDue).toHaveBeenCalledWith(5);
     });
 
     it('warns when the mailbox refuses to archive, and goes on', async () => {
@@ -601,13 +654,15 @@ describe('JobMailReadOrchestrator (unit)', () => {
   });
 
   describe('read — replay', () => {
-    it('reads the window from the day given, all of it, and again every e-mail not handled as an alert or a reply', async () => {
-      jobMailbox.listHeaders.mockResolvedValue([headers(1), headers(2), headers(3), headers(4)]);
+    it('reads the window from the day given, all of it, and again every e-mail not handled — never a reply the owner decides', async () => {
+      jobMailbox.listHeaders.mockResolvedValue([headers(1), headers(2), headers(3), headers(4), headers(5), headers(6)]);
       jobMailMessages.findKnown.mockResolvedValue(
         new Map([
           ['<mail-1@example.com>', { kind: JobMailKindEnum.JOB_ALERT, status: JobMailMessageStatusEnum.PROCESSED }],
           ['<mail-2@example.com>', { kind: JobMailKindEnum.RECRUITER, status: JobMailMessageStatusEnum.PROCESSED }],
-          ['<mail-3@example.com>', { kind: JobMailKindEnum.RECRUITER, status: JobMailMessageStatusEnum.IGNORED }]
+          ['<mail-3@example.com>', { kind: JobMailKindEnum.RECRUITER, status: JobMailMessageStatusEnum.IGNORED }],
+          ['<mail-5@example.com>', { kind: JobMailKindEnum.RECRUITER, status: JobMailMessageStatusEnum.UNMATCHED }],
+          ['<mail-6@example.com>', { kind: JobMailKindEnum.RECRUITER, status: JobMailMessageStatusEnum.DISMISSED }]
         ])
       );
       triage.classify.mockResolvedValue([JobMailKindEnum.RECRUITER, JobMailKindEnum.OTHER]);
@@ -621,15 +676,16 @@ describe('JobMailReadOrchestrator (unit)', () => {
       expect(replies.read).toHaveBeenCalledWith(expect.objectContaining({ headers: headers(3), replay: true }));
       expect(jobMailbox.archive.mock.calls.map(([jobMail]) => jobMail.providerId)).toEqual(['7:3', '7:1']);
       expect(events.mailReplayed).toHaveBeenCalledWith({ replies: 1, events: 1, unmatched: 0 });
-      expect(summary).toMatchObject({ mails: 4, fresh: 2, replies: 1, archived: 2 });
+      expect(decisions.retryUnmatched).toHaveBeenCalledWith(true);
+      expect(summary).toMatchObject({ mails: 6, fresh: 2, replies: 1, archived: 2 });
     });
 
     it('sums the replies without an application for the summary message', async () => {
       jobMailbox.listHeaders.mockResolvedValue([headers(1), headers(2)]);
       triage.classify.mockResolvedValue([JobMailKindEnum.RECRUITER, JobMailKindEnum.RECRUITER]);
       replies.read
-        .mockResolvedValueOnce({ processed: true, matched: false, status: null })
-        .mockResolvedValueOnce({ processed: true, matched: true, status: null });
+        .mockResolvedValueOnce({ processed: true, matched: false, status: null, archive: false })
+        .mockResolvedValueOnce({ processed: true, matched: true, status: null, archive: true });
 
       await subjectUnderTest.read({ since: new Date('2026-11-12T00:00:00Z'), replay: true });
 

@@ -31,6 +31,13 @@ const PROVIDER_ID_SEPARATOR = ':';
 const MOVE_CAPABILITY = 'MOVE';
 
 /**
+ * Header an e-mail is found by when it was read before
+ *
+ * @type {string}
+ */
+const MESSAGE_ID_HEADER = 'Message-ID';
+
+/**
  * Flag of an e-mail the owner has seen
  *
  * @type {string}
@@ -83,6 +90,26 @@ export class IMAPJobMailbox implements IJobMailbox {
       .filter(headers => headers.receivedAt >= since)
       .sort((left, right) => right.receivedAt.getTime() - left.receivedAt.getTime())
       .slice(0, limit);
+  }
+
+  /**
+   * Headers of the e-mail of the folder with this `Message-ID`; undefined when the folder has none — the server matches
+   * a part of the header, code keeps only the whole of it
+   *
+   * @param {string} messageKey
+   *
+   * @returns {Promise<IJobMailHeaders | undefined>}
+   */
+  async findByKey(messageKey: string): Promise<IJobMailHeaders | undefined> {
+    const uids = await this.client.search({ header: { [MESSAGE_ID_HEADER]: messageKey } }, { uid: true });
+
+    if (!uids || uids.length === 0) {
+      return undefined;
+    }
+
+    const messages = await this.client.fetchAll(uids.join(','), { uid: true, envelope: true, internalDate: true }, { uid: true });
+
+    return messages.map(message => this.toHeaders(message)).find(headers => headers.messageKey === messageKey);
   }
 
   /**

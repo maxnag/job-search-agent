@@ -24,6 +24,13 @@ interface IAppLayoutProps {
   readonly apiStatus: React.ReactNode;
 
   /**
+   * Mark of the section applications in the menu — the replies waiting for the owner, rendered on the server
+   *
+   * @var {React.ReactNode}
+   */
+  readonly applicationsBadge?: React.ReactNode;
+
+  /**
    * Content of the page
    *
    * @var {React.ReactNode}
@@ -98,7 +105,13 @@ function writeNavbarCollapsed(collapsed: boolean): void {
  *
  * @returns {React.JSX.Element}
  */
-export function AppLayout({ apiStatus, children, phone, navbarCollapsed = false }: Readonly<IAppLayoutProps>): React.JSX.Element {
+export function AppLayout({
+  apiStatus,
+  applicationsBadge,
+  children,
+  phone,
+  navbarCollapsed = false
+}: Readonly<IAppLayoutProps>): React.JSX.Element {
   const t = useTranslations();
   const [opened, { toggle, close }] = useDisclosure();
   const [collapsed, setCollapsed] = useState(navbarCollapsed);
@@ -171,7 +184,7 @@ export function AppLayout({ apiStatus, children, phone, navbarCollapsed = false 
         </Group>
       </AppShell.Header>
       <AppShell.Navbar p="xs" style={peek ? { width: NAVBAR_WIDTH_PX, boxShadow: 'var(--mantine-shadow-md)' } : undefined} {...hover}>
-        <NavLinks onNavigate={navigate} compact={strip} />
+        <NavLinks onNavigate={navigate} compact={strip} applicationsBadge={applicationsBadge} />
       </AppShell.Navbar>
       <AppShell.Main>{children}</AppShell.Main>
     </AppShell>

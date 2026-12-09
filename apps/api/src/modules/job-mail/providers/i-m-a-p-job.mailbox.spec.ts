@@ -153,6 +153,39 @@ describe('IMAPJobMailbox (unit)', () => {
     });
   });
 
+  describe('findByKey', () => {
+    it('searches the folder by the Message-ID header and keeps only the e-mail whose whole header is the key', async () => {
+      client.search.mockResolvedValue([5, 6]);
+      client.fetchAll.mockResolvedValue([
+        message(5, { envelope: { ...message(5).envelope, messageId: '<mail-5@example.com.other>' } }),
+        message(6, { envelope: { ...message(6).envelope, messageId: '<mail-5@example.com>' } })
+      ]);
+
+      const found = await subjectUnderTest.findByKey('<mail-5@example.com>');
+
+      expect(client.search).toHaveBeenCalledWith({ header: { 'Message-ID': '<mail-5@example.com>' } }, { uid: true });
+      expect(client.fetchAll).toHaveBeenCalledWith('5,6', { uid: true, envelope: true, internalDate: true }, { uid: true });
+      expect(found).toMatchObject({ providerId: '7:6', messageKey: '<mail-5@example.com>' });
+    });
+
+    it.each([
+      ['nothing', []],
+      ['a refused search', false]
+    ])('finds none when the server answers %s', async (_case, answer) => {
+      client.search.mockResolvedValue(answer as number[] | false);
+
+      await expect(subjectUnderTest.findByKey('<mail-5@example.com>')).resolves.toBeUndefined();
+      expect(client.fetchAll).not.toHaveBeenCalled();
+    });
+
+    it('finds none when no e-mail found holds the whole key', async () => {
+      client.search.mockResolvedValue([5]);
+      client.fetchAll.mockResolvedValue([message(5, { envelope: { ...message(5).envelope, messageId: '<mail-55@example.com>' } })]);
+
+      await expect(subjectUnderTest.findByKey('<mail-5@example.com>')).resolves.toBeUndefined();
+    });
+  });
+
   describe('fetchMessage', () => {
     it('fetches the whole message by its UID and parses the MIME parts', async () => {
       client.fetchOne.mockResolvedValue(message(12, { source: Buffer.from(ALERT_SOURCE) }));

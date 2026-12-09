@@ -53,6 +53,17 @@ const SHARED_DOMAINS: ReadonlySet<string> = new Set([
 ]);
 
 /**
+ * Whether a domain names no company: a job board, a tracking system or a mail service many companies send from
+ *
+ * @param {string} domain
+ *
+ * @returns {boolean}
+ */
+export function isSharedDomain(domain: string): boolean {
+  return !domain || SHARED_DOMAINS.has(registrableDomain(domain));
+}
+
+/**
  * The domain a company registered: `joinus.guesty.com` → `guesty.com`, `jobs.example.co.il` → `example.co.il`
  *
  * @param {string} host
@@ -110,6 +121,10 @@ function containsWords(haystack: readonly string[], needle: readonly string[]): 
  * @returns {boolean}
  */
 function companyMatches(candidate: IMailReplyCandidate, clues: IMailReplyClues): boolean {
+  if (clues.learnedCompanyKey !== null && clues.learnedCompanyKey === candidate.companyKey) {
+    return true;
+  }
+
   const company = words(normalizeCompany(candidate.company));
   const named = clues.company ? words(normalizeCompany(clues.company)) : [];
   const sender = clues.senderName ? words(clues.senderName) : [];
@@ -163,7 +178,7 @@ function comeetMatches(candidate: IMailReplyCandidate, clues: IMailReplyClues): 
 function domainMatches(candidate: IMailReplyCandidate, clues: IMailReplyClues): boolean {
   const sender = clues.senderDomain ? registrableDomain(clues.senderDomain) : '';
 
-  if (!sender || SHARED_DOMAINS.has(sender)) {
+  if (isSharedDomain(sender)) {
     return false;
   }
 
@@ -206,9 +221,23 @@ function positionMatches(candidate: IMailReplyCandidate, position: string): bool
 }
 
 /**
- * The application a reply is about. An application fits by the company the e-mail or its sender names, by the Comeet
- * notifications of its board, or by the domain of the company — never by the domain of a job board or a tracking
- * system. Several fitting ones are told apart by the position; when that leaves not exactly one, none is chosen
+ * The applications opened within the window of the e-mail — before it or after it
+ *
+ * @param {readonly IMailReplyCandidate[]} candidates
+ * @param {IMailReplyClues} clues
+ *
+ * @returns {IMailReplyCandidate[]}
+ */
+function recent(candidates: readonly IMailReplyCandidate[], clues: IMailReplyClues): IMailReplyCandidate[] {
+  return candidates.filter(candidate => Math.abs(clues.receivedAt.getTime() - candidate.appliedAt.getTime()) <= clues.windowMs);
+}
+
+/**
+ * The application a reply is about. An application fits by the company the e-mail or its sender names, by the company
+ * the owner tied a reply from this sender domain to before, by the Comeet notifications of its board, or by the domain
+ * of the company — never by the domain of a job board or a tracking system. Several fitting ones are told apart by the
+ * position, then by the applications opened within the window of the e-mail; when that leaves not exactly one, none is
+ * chosen
  *
  * @param {IMailReplyClues} clues
  * @param {readonly IMailReplyCandidate[]} candidates Applications opened before the e-mail came
@@ -226,6 +255,8 @@ export function matchMailReply(clues: IMailReplyClues, candidates: readonly IMai
 
   const position = clues.position;
   const byPosition = position ? fitting.filter(candidate => positionMatches(candidate, position)) : [];
+  const named = byPosition.length > 0 ? byPosition : fitting;
+  const narrowed = named.length > 1 ? recent(named, clues) : named;
 
-  return { application: byPosition.length === 1 ? (byPosition[0] ?? null) : null, fitting };
+  return { application: narrowed.length === 1 ? (narrowed[0] ?? null) : null, fitting };
 }

@@ -51,9 +51,14 @@ export const applicationCardSchema = z
           status: z.enum(ApplicationStatusEnum),
           at: z.string(),
           note: z.string().nullable(),
-          source: z.enum(ApplicationEventSourceEnum)
+          source: z.enum(ApplicationEventSourceEnum),
+          job_mail_message_id: z.number().int().nullable()
         })
-        .transform(({ application_event_id, ...event }) => ({ ...event, applicationEventId: application_event_id }))
+        .transform(({ application_event_id, job_mail_message_id, ...event }) => ({
+          ...event,
+          applicationEventId: application_event_id,
+          jobMailMessageId: job_mail_message_id
+        }))
     )
   })
   .transform(({ application_id, applied_at, status_at, is_viewed, ...card }) => ({

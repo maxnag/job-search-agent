@@ -4,7 +4,7 @@ import { Test, type TestingModule } from '@nestjs/testing';
 import type { Queue } from 'bullmq';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { ApplicationStatusEnum, JobNameEnum, MailReplyKindEnum, QueueNameEnum } from '@job-agent/shared';
+import { ApplicationStatusEnum, JobMailMessageStatusEnum, JobNameEnum, MailReplyKindEnum, QueueNameEnum } from '@job-agent/shared';
 
 import { createRequestContextMock } from '../../../../test/request-context.mock.js';
 import { ApplicationService } from '../../applications/services/application.service.js';
@@ -165,6 +165,7 @@ describe('PipelineEventsService (unit)', () => {
   it('tells what a reply said, once per e-mail', async () => {
     const reply = {
       job_mail_message_id: 90,
+      mail_status: JobMailMessageStatusEnum.PROCESSED,
       kind: MailReplyKindEnum.RECEIVED,
       status: ApplicationStatusEnum.RESPONDED,
       company: 'Northwind',

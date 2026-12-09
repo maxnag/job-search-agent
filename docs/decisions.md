@@ -982,9 +982,32 @@ its application in the same transaction, so the list of applications shows it am
 `received` does not — a confirmation that the application arrived tells the owner nothing new; nor does an event the
 owner writes in the web, nor a reply read again (`--replay`), whose event is not written twice.
 
+**Amended with the replies left for the owner (2026-12-09):** a reply code ties to no single application was archived
+with the others, and the company, the position and the sentence went only into one Telegram message — the owner could
+neither find it nor fix a wrong tie. Now:
+- A reply tied to no single application is `unmatched`: not archived, it stays unread in the inbox, and what the LLM
+  read (kind, company, position, sentence, day) is stored. The web lists it under *Applications → Unmatched mail* with
+  the applications that fit, a field for any vacancy ID, *Not about an application* and a link to it in Gmail; the
+  menu counts the ones waiting. A tie writes the event as code would; a vacancy without an application is refused
+  (`409 VACANCY_NOT_APPLIED`) — the owner presses *Applied* first. The next reading archives a decided reply, found by
+  its `Message-ID`; one without a `Message-ID` stays in the inbox
+- A reply about a new position (`other`), or one naming neither a company nor a position, is `dismissed` and archived
+  at once — there is nothing to tie
+- A tie by the owner teaches the company of the sender domain (the domain the company registered, never a shared
+  one) in `job_mail_sender_companies`; the next reply from it ties by itself
+- Several fitting applications are told apart by the position, then by the ones opened within
+  `MAIL_REPLY_MATCH_WINDOW_DAYS` of the reply — the position wins, a window never overrides a named one
+- Every reading tries the `unmatched` replies again by what is stored, without the LLM: an application may have been
+  opened since. A reply the owner tied, set aside or untied is never tied by code again
+- *Untie* on a status read from a reply deletes that event, the application takes the latest status left, the reply
+  waits again, and the sender domain forgets the company. A `--replay` never reads a reply the owner decides again
+
+Rejected: setting aside every reply code could not tie (the owner loses the ones about a real application); asking the
+LLM to pick the application (ADR-002 — the model reports, code decides).
+
 **Consequences:**
 - (+) The history of an application fills itself from the replies; the inbox keeps only what the owner has to read
-- (+) A reply the code cannot tie is still shown, with the applications it may be about
+- (+) A reply the code cannot tie waits in the inbox and in the web, with the applications it may be about
 - (−) The body of a reply reaches a cloud LLM when `LLM_PROVIDER` is `anthropic`
 - (−) The mailbox is written: an e-mail the triage misreads as a job alert or a reply is moved out of the inbox
 

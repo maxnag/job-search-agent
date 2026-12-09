@@ -10,6 +10,7 @@ import { JobMailMessageRepository } from './repositories/job-mail-message.reposi
 import { JobMailProviderRegistry } from './services/job-mail-provider.registry.js';
 import { JobMailReadOrchestrator } from './services/job-mail-read.orchestrator.js';
 import { JobMailTriageService } from './services/job-mail-triage.service.js';
+import { MailReplyDecisionService } from './services/mail-reply-decision.service.js';
 import { MailReplyOrchestrator } from './services/mail-reply.orchestrator.js';
 import { MailReplyService } from './services/mail-reply.service.js';
 
@@ -30,9 +31,10 @@ import { MailReplyService } from './services/mail-reply.service.js';
     JobMailMessageRepository,
     JobMailTriageService,
     MailReplyService,
+    MailReplyDecisionService,
     MailReplyOrchestrator,
     JobMailReadOrchestrator
   ],
-  exports: [JobMailReadOrchestrator]
+  exports: [JobMailReadOrchestrator, MailReplyDecisionService]
 })
 export class JobMailModule {}

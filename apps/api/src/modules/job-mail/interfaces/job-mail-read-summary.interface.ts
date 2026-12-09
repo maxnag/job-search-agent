@@ -80,6 +80,13 @@ export interface IJobMailReadSummary {
   readonly statuses: number;
 
   /**
+   * Replies left in the inbox before and tied to an application by this reading
+   *
+   * @var {number}
+   */
+  readonly tied: number;
+
+  /**
    * Handled e-mails marked as read, moved to the done folder when one is set
    *
    * @var {number}

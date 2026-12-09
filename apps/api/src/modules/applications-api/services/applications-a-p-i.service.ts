@@ -109,7 +109,8 @@ export class ApplicationsAPIService {
         status: event.status,
         at: event.at,
         note: event.note,
-        source: event.source
+        source: event.source,
+        job_mail_message_id: event.jobMailMessageId
       }))
     };
   }

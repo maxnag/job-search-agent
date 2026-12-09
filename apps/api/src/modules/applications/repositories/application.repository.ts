@@ -1,7 +1,16 @@
 import { Injectable } from '@nestjs/common';
 import { type SQL, and, asc, desc, eq, gte, ilike, inArray, isNull, ne, notExists, or, sql } from 'drizzle-orm';
 
-import { applicationEvents, applications, profiles, resumes, vacancies, vacancyMatches, viewedRecords } from '@job-agent/db';
+import {
+  type DatabaseExecutor,
+  applicationEvents,
+  applications,
+  profiles,
+  resumes,
+  vacancies,
+  vacancyMatches,
+  viewedRecords
+} from '@job-agent/db';
 import {
   type ApplicationChannelEnum,
   ApplicationEventSourceEnum,
@@ -232,7 +241,8 @@ export class ApplicationRepository {
         status: applicationEvents.application_event_status,
         at: applicationEvents.application_event_at,
         note: applicationEvents.application_event_note,
-        source: applicationEvents.application_event_source
+        source: applicationEvents.application_event_source,
+        jobMailMessageId: applicationEvents.job_mail_message_id
       })
       .from(applicationEvents)
       .where(eq(applicationEvents.application_id, applicationId))
@@ -354,26 +364,46 @@ export class ApplicationRepository {
         await tx.delete(viewedRecords).where(viewedJoin(ViewedKindEnum.APPLICATION, sql`${event.applicationId}`));
       }
 
-      const [latest] = await tx
-        .select({ status: applicationEvents.application_event_status, at: applicationEvents.application_event_at })
+      await this.refreshStatus(tx, event.applicationId);
+
+      return true;
+    });
+  }
+
+  /**
+   * Delete the event an e-mail wrote into the history of its application; the application takes the latest status of
+   * what is left. The application row is locked, as by a write
+   *
+   * @param {number} jobMailMessageId
+   *
+   * @returns {Promise<number | undefined>} The application of the event, undefined when the e-mail wrote none
+   */
+  async deleteMailEvent(jobMailMessageId: number): Promise<number | undefined> {
+    return this.databaseService.db.transaction(async tx => {
+      const [event] = await tx
+        .select({ applicationId: applicationEvents.application_id })
         .from(applicationEvents)
         .where(
           and(
-            eq(applicationEvents.application_id, event.applicationId),
-            ne(applicationEvents.application_event_source, ApplicationEventSourceEnum.VACANCY_CLOSED)
+            eq(applicationEvents.job_mail_message_id, jobMailMessageId),
+            eq(applicationEvents.application_event_source, ApplicationEventSourceEnum.MAIL)
           )
         )
-        .orderBy(desc(applicationEvents.application_event_at), desc(applicationEvents.application_event_id))
         .limit(1);
 
-      if (latest) {
-        await tx
-          .update(applications)
-          .set({ application_status: latest.status, application_status_at: latest.at })
-          .where(eq(applications.application_id, event.applicationId));
+      if (!event) {
+        return undefined;
       }
 
-      return true;
+      await tx
+        .select({ applicationId: applications.application_id })
+        .from(applications)
+        .where(eq(applications.application_id, event.applicationId))
+        .for('no key update');
+      await tx.delete(applicationEvents).where(eq(applicationEvents.job_mail_message_id, jobMailMessageId));
+      await this.refreshStatus(tx, event.applicationId);
+
+      return event.applicationId;
     });
   }
 
@@ -393,6 +423,36 @@ export class ApplicationRepository {
       .returning({ applicationId: applications.application_id });
 
     return rows.length > 0;
+  }
+
+  /**
+   * The application takes the latest status of its history — by day, then by the order of writing, the closing of its
+   * vacancy left out — as its current status
+   *
+   * @param {DatabaseExecutor} tx
+   * @param {number} applicationId
+   *
+   * @returns {Promise<void>}
+   */
+  private async refreshStatus(tx: DatabaseExecutor, applicationId: number): Promise<void> {
+    const [latest] = await tx
+      .select({ status: applicationEvents.application_event_status, at: applicationEvents.application_event_at })
+      .from(applicationEvents)
+      .where(
+        and(
+          eq(applicationEvents.application_id, applicationId),
+          ne(applicationEvents.application_event_source, ApplicationEventSourceEnum.VACANCY_CLOSED)
+        )
+      )
+      .orderBy(desc(applicationEvents.application_event_at), desc(applicationEvents.application_event_id))
+      .limit(1);
+
+    if (latest) {
+      await tx
+        .update(applications)
+        .set({ application_status: latest.status, application_status_at: latest.at })
+        .where(eq(applications.application_id, applicationId));
+    }
   }
 
   /**

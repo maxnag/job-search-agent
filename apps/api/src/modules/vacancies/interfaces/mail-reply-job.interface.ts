@@ -1,4 +1,4 @@
-import type { ApplicationStatusEnum, MailReplyKindEnum } from '@job-agent/shared';
+import type { ApplicationStatusEnum, JobMailMessageStatusEnum, MailReplyKindEnum } from '@job-agent/shared';
 
 import type { IJobTraceData } from '../../logging/interfaces/job-trace-data.interface.js';
 
@@ -19,6 +19,14 @@ export interface IMailReplyJob extends IJobTraceData {
    * @var {MailReplyKindEnum}
    */
   readonly kind: MailReplyKindEnum;
+
+  /**
+   * What became of the e-mail: `processed` — tied to its application, `unmatched` — waits for the owner in the web,
+   * `dismissed` — about no application
+   *
+   * @var {JobMailMessageStatusEnum}
+   */
+  readonly mail_status: JobMailMessageStatusEnum;
 
   /**
    * Status written into the application, null when none was written

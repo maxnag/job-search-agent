@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { ApplicationStatusEnum, MailReplyKindEnum, VacancyStageEnum } from '@job-agent/shared';
+import { ApplicationStatusEnum, JobMailMessageStatusEnum, MailReplyKindEnum, VacancyStageEnum } from '@job-agent/shared';
 
 import type { IMailReplyJob } from '../../vacancies/interfaces/mail-reply-job.interface.js';
 import type { IVacancyNotice } from '../interfaces/vacancy-notice.interface.js';
@@ -40,6 +40,7 @@ function vacancy(changes: Partial<IVacancyNotice> = {}): IVacancyNotice {
 function reply(changes: Partial<IMailReplyJob> = {}): IMailReplyJob {
   return {
     job_mail_message_id: 90,
+    mail_status: JobMailMessageStatusEnum.PROCESSED,
     kind: MailReplyKindEnum.INTERVIEW,
     status: ApplicationStatusEnum.INTERVIEW,
     company: 'Northwind & Co',
@@ -70,23 +71,48 @@ describe('formatMailReplyNotice', () => {
     );
   });
 
-  it('says no application was found, by the company the e-mail names', () => {
-    expect(formatMailReplyNotice(reply({ kind: MailReplyKindEnum.RECEIVED, status: null, event_date: null }), undefined, [])).toBe(
-      ['📨 Application received from <b>Northwind &amp; Co</b>', 'Invited to a &lt;call&gt;', 'No application found for it.'].join('\n')
+  it('says a reply tied to no application waits in the inbox and in the web, by the company the e-mail names', () => {
+    expect(
+      formatMailReplyNotice(
+        reply({ mail_status: JobMailMessageStatusEnum.UNMATCHED, kind: MailReplyKindEnum.RECEIVED, status: null, event_date: null }),
+        undefined,
+        []
+      )
+    ).toBe(
+      [
+        '📨 Application received from <b>Northwind &amp; Co</b>',
+        'Invited to a &lt;call&gt;',
+        '⚠️ Not tied to an application — it waits in the inbox and in the web: Applications → Unmatched mail.'
+      ].join('\n')
+    );
+  });
+
+  it('says a reply set aside is about no application and archived', () => {
+    expect(
+      formatMailReplyNotice(
+        reply({ mail_status: JobMailMessageStatusEnum.DISMISSED, kind: MailReplyKindEnum.OTHER, status: null }),
+        undefined,
+        []
+      )
+    ).toBe(
+      ['✉️ Reply from <b>Northwind &amp; Co</b>', 'Invited to a &lt;call&gt;', '📅 2026-12-08', 'About no application — archived.'].join(
+        '\n'
+      )
     );
   });
 
   it('lists the applications it may be about when the e-mail did not pick one', () => {
-    const text = formatMailReplyNotice(reply({ kind: MailReplyKindEnum.REJECTED, status: null, event_date: null }), undefined, [
-      vacancy(),
-      vacancy({ vacancyId: 8, title: 'Data Engineer' })
-    ]);
+    const text = formatMailReplyNotice(
+      reply({ mail_status: JobMailMessageStatusEnum.UNMATCHED, kind: MailReplyKindEnum.REJECTED, status: null, event_date: null }),
+      undefined,
+      [vacancy(), vacancy({ vacancyId: 8, title: 'Data Engineer' })]
+    );
 
     expect(text.split('\n')).toEqual([
       '🚫 Rejected from <b>Northwind &amp; Co</b>',
       'Invited to a &lt;call&gt;',
-      'No application found for it.',
-      'Applications it may be about — set the status in the web:',
+      '⚠️ Not tied to an application — it waits in the inbox and in the web: Applications → Unmatched mail.',
+      'Applications it may be about:',
       '• <b>7 Backend &lt;Developer&gt;</b> · Northwind &amp; Co',
       '• <b>8 Data Engineer</b> · Northwind &amp; Co'
     ]);

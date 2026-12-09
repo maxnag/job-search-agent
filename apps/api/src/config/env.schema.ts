@@ -205,6 +205,7 @@ export const envSchema = z
     JOB_MAIL_TRIAGE_BATCH_SIZE: positiveInt().default(50),
     JOB_MAIL_INTERVAL_MINUTES: positiveInt().default(30),
     JOB_MAIL_TIMEOUT_MS: positiveInt().default(30000),
+    MAIL_REPLY_MATCH_WINDOW_DAYS: positiveInt().default(14),
 
     MCP_MAX_ROWS: positiveInt().default(50)
   })

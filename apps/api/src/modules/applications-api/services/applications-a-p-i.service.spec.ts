@@ -56,14 +56,16 @@ describe('ApplicationsAPIService (unit)', () => {
         status: ApplicationStatusEnum.APPLIED,
         at: '2026-11-21',
         note: null,
-        source: ApplicationEventSourceEnum.WEB
+        source: ApplicationEventSourceEnum.WEB,
+        jobMailMessageId: null
       },
       {
         applicationEventId: 2,
         status: ApplicationStatusEnum.INTERVIEW,
         at: '2026-11-25',
         note: 'Invited to a call',
-        source: ApplicationEventSourceEnum.MAIL
+        source: ApplicationEventSourceEnum.MAIL,
+        jobMailMessageId: 90
       }
     ]);
     repository.findResume.mockResolvedValue({ resumeId: 5, profile: 'developer', fileName: 'cv.pdf' });
@@ -174,8 +176,22 @@ describe('ApplicationsAPIService (unit)', () => {
         },
         resume: { resume_id: 5, profile: 'developer', file_name: 'cv.pdf' },
         events: [
-          { application_event_id: 1, status: ApplicationStatusEnum.APPLIED, at: '2026-11-21', note: null, source: 'web' },
-          { application_event_id: 2, status: ApplicationStatusEnum.INTERVIEW, at: '2026-11-25', note: 'Invited to a call', source: 'mail' }
+          {
+            application_event_id: 1,
+            status: ApplicationStatusEnum.APPLIED,
+            at: '2026-11-21',
+            note: null,
+            source: 'web',
+            job_mail_message_id: null
+          },
+          {
+            application_event_id: 2,
+            status: ApplicationStatusEnum.INTERVIEW,
+            at: '2026-11-25',
+            note: 'Invited to a call',
+            source: 'mail',
+            job_mail_message_id: 90
+          }
         ]
       });
     });

@@ -16,12 +16,13 @@ const topic = (value: string): UIChangeTopicEnum => value as UIChangeTopicEnum;
 describe('pageShowsTopic', () => {
   it.each([
     ['/vacancies', ['vacancies', 'applications', 'viewed']],
-    ['/applications', ['applications', 'viewed']],
+    ['/applications', ['applications', 'viewed', 'job_mail']],
+    ['/applications/mail-replies', ['applications', 'viewed', 'job_mail']],
     ['/companies', ['vacancies', 'sources', 'viewed']],
     ['/sources', ['sources', 'candidates']],
     ['/resumes', ['resumes']]
   ])('refreshes %s for exactly the topics %j', (pathname, shown) => {
-    const all = ['vacancies', 'applications', 'sources', 'candidates', 'resumes', 'viewed'];
+    const all = ['vacancies', 'applications', 'sources', 'candidates', 'resumes', 'viewed', 'job_mail'];
 
     expect(all.filter(value => pageShowsTopic(pathname, topic(value)))).toEqual(shown);
   });

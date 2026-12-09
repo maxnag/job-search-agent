@@ -13,6 +13,7 @@ import type { IJobMailbox } from '../interfaces/job-mail-provider.interface.js';
 import type { IMailReplyCandidate } from '../interfaces/mail-reply-match.interface.js';
 import type { IMailReply } from '../interfaces/mail-reply.interface.js';
 import { JobMailMessageRepository } from '../repositories/job-mail-message.repository.js';
+import { MailReplyDecisionService } from './mail-reply-decision.service.js';
 import { MailReplyOrchestrator } from './mail-reply.orchestrator.js';
 import { MailReplyService } from './mail-reply.service.js';
 
@@ -54,11 +55,20 @@ const APPLICATION: IMailReplyCandidate = {
   applicationId: 4,
   vacancyId: 40,
   company: 'Northwind',
+  companyKey: 'northwind',
   title: 'Senior Backend Engineer',
   vacancyURL: 'https://careers.northwind.example/jobs/7',
   sourceURL: 'https://careers.northwind.example/jobs',
-  sourceFetchMode: SourceFetchModeEnum.HTML
+  sourceFetchMode: SourceFetchModeEnum.HTML,
+  appliedAt: new Date(2026, 11, 1, 12)
 };
+
+/**
+ * A second application of the company
+ *
+ * @type {IMailReplyCandidate}
+ */
+const OTHER_APPLICATION: IMailReplyCandidate = { ...APPLICATION, applicationId: 5, vacancyId: 50, title: 'Data Engineer' };
 
 /**
  * What the LLM read
@@ -82,6 +92,7 @@ describe('MailReplyOrchestrator (unit)', () => {
   let moduleFixture: TestingModule;
   let subjectUnderTest: MailReplyOrchestrator;
   let mailReplyService: DeepMocked<MailReplyService>;
+  let decisions: DeepMocked<MailReplyDecisionService>;
   let applicationService: DeepMocked<ApplicationService>;
   let events: DeepMocked<PipelineEventsService>;
   let jobMailMessages: DeepMocked<JobMailMessageRepository>;
@@ -89,19 +100,21 @@ describe('MailReplyOrchestrator (unit)', () => {
 
   beforeEach(async () => {
     mailReplyService = createMock<MailReplyService>();
+    decisions = createMock<MailReplyDecisionService>();
     applicationService = createMock<ApplicationService>();
     events = createMock<PipelineEventsService>();
     jobMailMessages = createMock<JobMailMessageRepository>();
     jobMailbox = createMock<IJobMailbox>();
     jobMailbox.fetchMessage.mockResolvedValue({ ...HEADERS, html: null, text: 'We would like to schedule a call' });
     mailReplyService.read.mockResolvedValue(reply());
-    jobMailMessages.findReplyCandidates.mockResolvedValue([APPLICATION]);
+    decisions.match.mockResolvedValue({ application: APPLICATION, fitting: [APPLICATION] });
     jobMailMessages.save.mockResolvedValue(90);
     applicationService.addEvent.mockResolvedValue(true);
     moduleFixture = await Test.createTestingModule({
       providers: [
         MailReplyOrchestrator,
         { provide: MailReplyService, useValue: mailReplyService },
+        { provide: MailReplyDecisionService, useValue: decisions },
         { provide: ApplicationService, useValue: applicationService },
         { provide: PipelineEventsService, useValue: events },
         { provide: JobMailMessageRepository, useValue: jobMailMessages }
@@ -130,6 +143,10 @@ describe('MailReplyOrchestrator (unit)', () => {
         job_mail_message_kind: 'recruiter',
         job_mail_message_status: 'processed',
         job_mail_message_reply_kind: 'interview',
+        job_mail_message_reply_company: 'Northwind',
+        job_mail_message_reply_position: null,
+        job_mail_message_reply_summary: 'Invited to a call',
+        job_mail_message_reply_event_date: '2026-12-08',
         application_id: 4
       });
       expect(applicationService.addEvent).toHaveBeenCalledWith({
@@ -143,6 +160,7 @@ describe('MailReplyOrchestrator (unit)', () => {
       });
       expect(events.mailReplied).toHaveBeenCalledWith({
         job_mail_message_id: 90,
+        mail_status: 'processed',
         kind: 'interview',
         status: 'interview',
         company: 'Northwind',
@@ -151,13 +169,19 @@ describe('MailReplyOrchestrator (unit)', () => {
         vacancy_id: 40,
         fitting_vacancy_ids: []
       });
-      expect(outcome).toEqual({ processed: true, matched: true, status: 'interview' });
+      expect(outcome).toEqual({ processed: true, matched: true, status: 'interview', archive: true });
     });
 
-    it('looks for the applications opened up to a day after the e-mail — the owner presses Applied after the confirmation', async () => {
+    it('looks for the application by what the e-mail and its sender name', async () => {
       await subjectUnderTest.read({ jobMailbox, headers: HEADERS, row: ROW, replay: false });
 
-      expect(jobMailMessages.findReplyCandidates).toHaveBeenCalledWith(new Date(2026, 11, 4, 12));
+      expect(decisions.match).toHaveBeenCalledWith({
+        company: 'Northwind',
+        position: null,
+        senderName: 'Northwind Talent',
+        senderDomain: 'careers.northwind.example',
+        receivedAt: HEADERS.receivedAt
+      });
     });
 
     it('writes the confirmation that the application arrived, leaving the application opened', async () => {
@@ -174,29 +198,49 @@ describe('MailReplyOrchestrator (unit)', () => {
       const outcome = await subjectUnderTest.read({ jobMailbox, headers: HEADERS, row: ROW, replay: false });
 
       expect(applicationService.addEvent).not.toHaveBeenCalled();
-      expect(events.mailReplied).toHaveBeenCalledWith(expect.objectContaining({ status: null, vacancy_id: 40 }));
-      expect(outcome).toEqual({ processed: true, matched: true, status: null });
+      expect(events.mailReplied).toHaveBeenCalledWith(expect.objectContaining({ status: null, vacancy_id: 40, mail_status: 'processed' }));
+      expect(outcome).toEqual({ processed: true, matched: true, status: null, archive: true });
     });
 
-    it('writes nothing into an application when the e-mail does not pick one, and names the ones that fitted', async () => {
-      jobMailMessages.findReplyCandidates.mockResolvedValue([
-        APPLICATION,
-        { ...APPLICATION, applicationId: 5, vacancyId: 50, title: 'Data Engineer' }
-      ]);
+    it('leaves a reply no single application fits in the inbox for the owner, naming the ones that fitted', async () => {
+      decisions.match.mockResolvedValue({ application: null, fitting: [APPLICATION, OTHER_APPLICATION] });
 
       const outcome = await subjectUnderTest.read({ jobMailbox, headers: HEADERS, row: ROW, replay: false });
 
-      expect(jobMailMessages.save).toHaveBeenCalledWith(expect.objectContaining({ application_id: null }));
+      expect(jobMailMessages.save).toHaveBeenCalledWith(
+        expect.objectContaining({ application_id: null, job_mail_message_status: 'unmatched', job_mail_message_reply_company: 'Northwind' })
+      );
       expect(applicationService.addEvent).not.toHaveBeenCalled();
       expect(events.mailReplied).toHaveBeenCalledWith(
-        expect.objectContaining({ status: null, vacancy_id: null, fitting_vacancy_ids: [40, 50] })
+        expect.objectContaining({ mail_status: 'unmatched', status: null, vacancy_id: null, fitting_vacancy_ids: [40, 50] })
       );
-      expect(outcome).toEqual({ processed: true, matched: false, status: null });
+      expect(outcome).toEqual({ processed: true, matched: false, status: null, archive: false });
+    });
+
+    it('sets aside a reply about a new position that fits no application, archives it and tells the owner', async () => {
+      decisions.match.mockResolvedValue({ application: null, fitting: [] });
+      mailReplyService.read.mockResolvedValue(reply({ kind: MailReplyKindEnum.OTHER }));
+
+      const outcome = await subjectUnderTest.read({ jobMailbox, headers: HEADERS, row: ROW, replay: false });
+
+      expect(jobMailMessages.save).toHaveBeenCalledWith(expect.objectContaining({ job_mail_message_status: 'dismissed' }));
+      expect(events.mailReplied).toHaveBeenCalledWith(expect.objectContaining({ mail_status: 'dismissed' }));
+      expect(outcome).toEqual({ processed: true, matched: false, status: null, archive: true });
+    });
+
+    it('sets aside a reply that names neither a company nor a position', async () => {
+      decisions.match.mockResolvedValue({ application: null, fitting: [] });
+      mailReplyService.read.mockResolvedValue(reply({ company: null, position: null }));
+
+      const outcome = await subjectUnderTest.read({ jobMailbox, headers: HEADERS, row: ROW, replay: false });
+
+      expect(jobMailMessages.save).toHaveBeenCalledWith(expect.objectContaining({ job_mail_message_status: 'dismissed' }));
+      expect(outcome).toMatchObject({ archive: true });
     });
 
     it('names the company by the sender name, then by the sender domain, when the e-mail names none', async () => {
       mailReplyService.read.mockResolvedValue(reply({ company: null }));
-      jobMailMessages.findReplyCandidates.mockResolvedValue([]);
+      decisions.match.mockResolvedValue({ application: null, fitting: [] });
 
       await subjectUnderTest.read({ jobMailbox, headers: HEADERS, row: ROW, replay: false });
       await subjectUnderTest.read({ jobMailbox, headers: { ...HEADERS, senderName: null }, row: ROW, replay: false });
@@ -210,7 +254,8 @@ describe('MailReplyOrchestrator (unit)', () => {
       await expect(subjectUnderTest.read({ jobMailbox, headers: HEADERS, row: ROW, replay: false })).resolves.toEqual({
         processed: true,
         matched: true,
-        status: null
+        status: null,
+        archive: true
       });
     });
 
@@ -236,7 +281,7 @@ describe('MailReplyOrchestrator (unit)', () => {
       expect(warn).toHaveBeenCalledWith({ message: 'Mail reply failed', providerId: '7:1', code: 'LLM_OUTPUT_SCHEMA_INVALID' });
       expect(applicationService.addEvent).not.toHaveBeenCalled();
       expect(events.mailReplied).not.toHaveBeenCalled();
-      expect(outcome).toEqual({ processed: false, matched: false, status: null });
+      expect(outcome).toEqual({ processed: false, matched: false, status: null, archive: false });
     });
 
     it('passes a transient failure on and records nothing', async () => {
@@ -262,7 +307,7 @@ describe('MailReplyOrchestrator (unit)', () => {
     });
 
     it('names no status without an application', async () => {
-      jobMailMessages.findReplyCandidates.mockResolvedValue([]);
+      decisions.match.mockResolvedValue({ application: null, fitting: [] });
 
       await expect(subjectUnderTest.preview(jobMailbox, HEADERS)).resolves.toMatchObject({ status: null });
     });

@@ -3,7 +3,14 @@ import { describe, expect, it } from 'vitest';
 import { SourceFetchModeEnum } from '@job-agent/shared';
 
 import type { IMailReplyCandidate, IMailReplyClues } from '../interfaces/mail-reply-match.interface.js';
-import { matchMailReply, registrableDomain } from './mail-reply-match.helper.js';
+import { isSharedDomain, matchMailReply, registrableDomain } from './mail-reply-match.helper.js';
+
+/**
+ * Milliseconds in a day
+ *
+ * @type {number}
+ */
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
  * An application of a fictional company
@@ -17,10 +24,12 @@ function candidate(changes: Partial<IMailReplyCandidate> = {}): IMailReplyCandid
     applicationId: 1,
     vacancyId: 11,
     company: 'Northwind Ltd',
+    companyKey: 'northwind',
     title: 'Senior Backend Engineer',
     vacancyURL: 'https://careers.northwind.example/jobs/7',
     sourceURL: 'https://careers.northwind.example/jobs',
     sourceFetchMode: SourceFetchModeEnum.HTML,
+    appliedAt: new Date('2026-11-20T10:00:00Z'),
     ...changes
   };
 }
@@ -33,7 +42,16 @@ function candidate(changes: Partial<IMailReplyCandidate> = {}): IMailReplyCandid
  * @returns {IMailReplyClues}
  */
 function clues(changes: Partial<IMailReplyClues> = {}): IMailReplyClues {
-  return { company: null, position: null, senderName: null, senderDomain: 'mailer.example.org', ...changes };
+  return {
+    company: null,
+    position: null,
+    senderName: null,
+    senderDomain: 'mailer.example.org',
+    learnedCompanyKey: null,
+    receivedAt: new Date('2026-11-25T10:00:00Z'),
+    windowMs: 14 * DAY_MS,
+    ...changes
+  };
 }
 
 /**
@@ -149,5 +167,64 @@ describe('matchMailReply', () => {
     expect(ids(clues({ company: 'Northwind' }), both)).toEqual([null, [1, 2]]);
     expect(ids(clues({ company: 'Northwind', position: 'Senior Backend Engineer' }), both)).toEqual([null, [1, 2]]);
     expect(ids(clues({ company: 'Northwind', position: 'Designer' }), both)).toEqual([null, [1, 2]]);
+  });
+
+  it('ties by the company the owner tied a reply from this sender domain to before', () => {
+    const other = candidate({ applicationId: 2, company: 'Contoso', companyKey: 'contoso', vacancyURL: 'https://contoso.example/7' });
+
+    expect(ids(clues({ learnedCompanyKey: 'contoso' }), [candidate(), other])).toEqual([2, [2]]);
+    expect(ids(clues({ learnedCompanyKey: 'fabrikam' }), [candidate(), other])).toEqual([null, []]);
+  });
+
+  it('tells two applications apart by the window of the e-mail when the position does not', () => {
+    const recent = candidate({ applicationId: 2, title: 'Data Engineer', appliedAt: new Date('2026-11-20T10:00:00Z') });
+    const old = candidate({ applicationId: 3, title: 'Data Engineer', appliedAt: new Date('2026-10-01T10:00:00Z') });
+
+    expect(ids(clues({ company: 'Northwind' }), [recent, old])).toEqual([2, [2, 3]]);
+    expect(ids(clues({ company: 'Northwind', position: 'Data Engineer' }), [recent, old])).toEqual([2, [2, 3]]);
+  });
+
+  it('counts the window from both sides of the e-mail, its edge inside', () => {
+    const receivedAt = new Date('2026-11-25T10:00:00Z');
+    const atEdge = candidate({ applicationId: 2, appliedAt: new Date(receivedAt.getTime() - 14 * DAY_MS) });
+    const pastEdge = candidate({ applicationId: 3, appliedAt: new Date(receivedAt.getTime() - 14 * DAY_MS - 1) });
+    const after = candidate({ applicationId: 4, appliedAt: new Date(receivedAt.getTime() + DAY_MS) });
+
+    expect(ids(clues({ company: 'Northwind', receivedAt }), [atEdge, pastEdge])).toEqual([2, [2, 3]]);
+    expect(ids(clues({ company: 'Northwind', receivedAt }), [pastEdge, after])).toEqual([4, [3, 4]]);
+
+    const farAfter = candidate({ applicationId: 5, appliedAt: new Date(receivedAt.getTime() + 14 * DAY_MS + 1) });
+
+    expect(ids(clues({ company: 'Northwind', receivedAt }), [atEdge, farAfter])).toEqual([2, [2, 5]]);
+  });
+
+  it('chooses none when the window holds both or neither', () => {
+    const both = [candidate(), candidate({ applicationId: 2, appliedAt: new Date('2026-11-24T10:00:00Z') })];
+    const neither = [
+      candidate({ appliedAt: new Date('2026-09-01T10:00:00Z') }),
+      candidate({ applicationId: 2, appliedAt: new Date('2026-08-01T10:00:00Z') })
+    ];
+
+    expect(ids(clues({ company: 'Northwind' }), both)).toEqual([null, [1, 2]]);
+    expect(ids(clues({ company: 'Northwind' }), neither)).toEqual([null, [1, 2]]);
+  });
+
+  it('prefers the position over the window', () => {
+    const named = candidate({ title: 'Full Stack Tech Lead', appliedAt: new Date('2026-09-01T10:00:00Z') });
+    const recent = candidate({ applicationId: 2, title: 'Senior Backend Engineer' });
+
+    expect(ids(clues({ company: 'Northwind', position: 'Full Stack Tech Lead' }), [named, recent])).toEqual([1, [1, 2]]);
+  });
+});
+
+describe('isSharedDomain', () => {
+  it.each([
+    ['a job board', 'mail.linkedin.com', true],
+    ['a mail service', 'gmail.com', true],
+    ['a tracking system', 'greenhouse-mail.io', true],
+    ['no domain', '', true],
+    ['a company', 'hr.northwind.example', false]
+  ])('tells %s', (_case, domain, shared) => {
+    expect(isSharedDomain(domain)).toBe(shared);
   });
 });

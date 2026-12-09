@@ -4,13 +4,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApplicationEventSourceEnum, ApplicationStatusEnum } from '@job-agent/shared';
 
-import { addEventAction } from '@/app/[locale]/applications/actions';
+import { addEventAction, decideMailReplyAction } from '@/app/[locale]/applications/actions';
 import { ApplicationEventErrorEnum } from '@/applications/application-event-error.enum';
+import { MailReplyErrorEnum } from '@/applications/mail-reply-error.enum';
 
 import { renderWithProviders } from '../../../test/render';
 import { ApplicationHistory } from './application-history';
 
-vi.mock('@/app/[locale]/applications/actions', () => ({ addEventAction: vi.fn() }));
+vi.mock('@/app/[locale]/applications/actions', () => ({ addEventAction: vi.fn(), decideMailReplyAction: vi.fn() }));
 
 const EVENTS = [
   {
@@ -18,9 +19,17 @@ const EVENTS = [
     status: ApplicationStatusEnum.INTERVIEW,
     at: '2026-11-25',
     note: 'call with the team lead',
-    source: ApplicationEventSourceEnum.WEB
+    source: ApplicationEventSourceEnum.WEB,
+    jobMailMessageId: null
   },
-  { applicationEventId: 1, status: ApplicationStatusEnum.APPLIED, at: '2026-11-20', note: null, source: ApplicationEventSourceEnum.WEB }
+  {
+    applicationEventId: 1,
+    status: ApplicationStatusEnum.APPLIED,
+    at: '2026-11-20',
+    note: null,
+    source: ApplicationEventSourceEnum.WEB,
+    jobMailMessageId: null
+  }
 ];
 
 /**
@@ -51,6 +60,7 @@ describe('ApplicationHistory', () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.mocked(addEventAction).mockReset();
+    vi.mocked(decideMailReplyAction).mockReset();
   });
 
   it('shows the statuses in the order of their days with their notes', () => {
@@ -73,7 +83,8 @@ describe('ApplicationHistory', () => {
             status: ApplicationStatusEnum.REJECTED,
             at: '2026-11-27',
             note: 'Rejected after review',
-            source: ApplicationEventSourceEnum.MAIL
+            source: ApplicationEventSourceEnum.MAIL,
+            jobMailMessageId: 7
           }
         ]}
       />
@@ -88,6 +99,65 @@ describe('ApplicationHistory', () => {
     ]);
   });
 
+  it('unties a status read from a reply, and offers it on no other status', async () => {
+    vi.mocked(decideMailReplyAction).mockResolvedValue({});
+    renderWithProviders(
+      <ApplicationHistory
+        applicationId={12}
+        events={[
+          ...EVENTS,
+          {
+            applicationEventId: 3,
+            status: ApplicationStatusEnum.REJECTED,
+            at: '2026-11-27',
+            note: null,
+            source: ApplicationEventSourceEnum.MAIL,
+            jobMailMessageId: 7
+          }
+        ]}
+      />
+    );
+
+    const untie = screen.getAllByRole('button', { name: 'Untie' });
+
+    expect(untie).toHaveLength(1);
+
+    await userEvent.click(untie[0] as HTMLElement);
+
+    await waitFor(() => {
+      expect(decideMailReplyAction).toHaveBeenCalledTimes(1);
+    });
+
+    const form = vi.mocked(decideMailReplyAction).mock.calls[0]?.[1];
+
+    expect(form?.get('job_mail_message_id')).toBe('7');
+    expect(form?.get('decision')).toBe('unbind');
+  });
+
+  it('says a status was not untied, with the request id', async () => {
+    vi.mocked(decideMailReplyAction).mockResolvedValue({ error: MailReplyErrorEnum.FAILED, requestId: 'req-1' });
+    renderWithProviders(
+      <ApplicationHistory
+        applicationId={12}
+        events={[
+          {
+            applicationEventId: 3,
+            status: ApplicationStatusEnum.REJECTED,
+            at: '2026-11-27',
+            note: null,
+            source: ApplicationEventSourceEnum.MAIL,
+            jobMailMessageId: 7
+          }
+        ]}
+      />
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'Untie' }));
+
+    expect(await screen.findByText('Not untied — try again')).toBeDefined();
+    expect(screen.getByText('req-1')).toBeDefined();
+  });
+
   it('shows the closing of the vacancy as itself, not as a status of the application', () => {
     renderWithProviders(
       <ApplicationHistory
@@ -99,7 +169,8 @@ describe('ApplicationHistory', () => {
             status: ApplicationStatusEnum.INTERVIEW,
             at: '2026-11-28',
             note: null,
-            source: ApplicationEventSourceEnum.VACANCY_CLOSED
+            source: ApplicationEventSourceEnum.VACANCY_CLOSED,
+            jobMailMessageId: null
           }
         ]}
       />

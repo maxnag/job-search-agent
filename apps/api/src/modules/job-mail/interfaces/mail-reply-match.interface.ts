@@ -26,6 +26,13 @@ export interface IMailReplyCandidate {
   readonly company: string;
 
   /**
+   * Key of the company — its normalized name, the part of the dedup key before the separator
+   *
+   * @var {string}
+   */
+  readonly companyKey: string;
+
+  /**
    * Title of the vacancy
    *
    * @var {string}
@@ -52,6 +59,13 @@ export interface IMailReplyCandidate {
    * @var {SourceFetchModeEnum}
    */
   readonly sourceFetchMode: SourceFetchModeEnum;
+
+  /**
+   * When the application was opened
+   *
+   * @var {Date}
+   */
+  readonly appliedAt: Date;
 }
 
 /**
@@ -85,6 +99,27 @@ export interface IMailReplyClues {
    * @var {string}
    */
   readonly senderDomain: string;
+
+  /**
+   * Key of the company the owner tied a reply from this sender domain to before, null when none
+   *
+   * @var {string | null}
+   */
+  readonly learnedCompanyKey: string | null;
+
+  /**
+   * When the mailbox received the e-mail
+   *
+   * @var {Date}
+   */
+  readonly receivedAt: Date;
+
+  /**
+   * How far from the e-mail an application counts as recent, in milliseconds
+   *
+   * @var {number}
+   */
+  readonly windowMs: number;
 }
 
 /**

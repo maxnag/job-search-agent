@@ -33,7 +33,14 @@ const CARD: ApplicationCardType = {
   },
   resume: { resumeId: 5, profile: 'developer', fileName: 'cv.pdf' },
   events: [
-    { applicationEventId: 1, status: ApplicationStatusEnum.APPLIED, at: '2026-11-20', note: null, source: ApplicationEventSourceEnum.WEB }
+    {
+      applicationEventId: 1,
+      status: ApplicationStatusEnum.APPLIED,
+      at: '2026-11-20',
+      note: null,
+      source: ApplicationEventSourceEnum.WEB,
+      jobMailMessageId: null
+    }
   ]
 };
 

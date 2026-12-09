@@ -56,4 +56,16 @@ describe('NavLinks', () => {
     await userEvent.hover(link);
     expect(await screen.findByText('Sources')).toBeDefined();
   });
+
+  it('shows the mark of the applications beside them, not in the strip of icons', () => {
+    const { unmount } = renderWithProviders(<NavLinks applicationsBadge={<span>3 waiting</span>} />);
+
+    expect(screen.getByRole('link', { name: /^Applications/ }).textContent).toContain('3 waiting');
+    expect(screen.getByRole('link', { name: 'Vacancies' }).textContent).not.toContain('3 waiting');
+
+    unmount();
+    renderWithProviders(<NavLinks compact applicationsBadge={<span>3 waiting</span>} />);
+
+    expect(screen.queryByText('3 waiting')).toBeNull();
+  });
 });

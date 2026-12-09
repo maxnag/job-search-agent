@@ -3,7 +3,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { type IUIState, UIColorSchemeEnum } from '@job-agent/shared';
 
 import { ApplicationList } from '@/components/applications/application-list';
+import { ApplicationTabs } from '@/components/applications/application-tabs';
 import { applicationsAPI } from '@/server/api/applications.a-p-i';
+import { mailRepliesAPI } from '@/server/api/mail-replies.a-p-i';
 import { uiStateAPI } from '@/server/api/ui-state.a-p-i';
 import { vacanciesAPI } from '@/server/api/vacancies.a-p-i';
 import { isPhone } from '@/server/device';
@@ -14,6 +16,7 @@ vi.mock('next-intl/server', () => import('../../../../../test/next-intl-server.m
 vi.mock('@/server/device', () => ({ isPhone: vi.fn() }));
 vi.mock('@/server/api/applications.a-p-i', () => ({ applicationsAPI: { list: vi.fn() } }));
 vi.mock('@/server/api/vacancies.a-p-i', () => ({ vacanciesAPI: { filterOptions: vi.fn() } }));
+vi.mock('@/server/api/mail-replies.a-p-i', () => ({ mailRepliesAPI: { count: vi.fn() } }));
 vi.mock('@/server/api/ui-state.a-p-i', () => ({ uiStateAPI: { find: vi.fn() } }));
 
 const LIST = { total: 3, page: 1, pageSize: 25, applications: [] };
@@ -31,6 +34,7 @@ const OPTIONS = { sources: [], countries: ['IL', 'DE'], cities: [] };
 async function renderPage(query: Record<string, string>, phone: boolean, state: Partial<IUIState> = {}): Promise<React.JSX.Element> {
   vi.mocked(applicationsAPI.list).mockResolvedValue(LIST);
   vi.mocked(vacanciesAPI.filterOptions).mockResolvedValue(OPTIONS);
+  vi.mocked(mailRepliesAPI.count).mockResolvedValue({ total: 2 });
   vi.mocked(isPhone).mockResolvedValue(phone);
   vi.mocked(uiStateAPI.find).mockResolvedValue({ color_scheme: UIColorSchemeEnum.AUTO, filters_open: {}, searches: {}, ...state });
 
@@ -53,6 +57,13 @@ function listProps(page: React.JSX.Element): Record<string, unknown> {
 describe('ApplicationsPage', () => {
   afterEach(() => {
     vi.mocked(applicationsAPI.list).mockReset();
+  });
+
+  it('shows the tabs with the applications shown and the number of the replies waiting', async () => {
+    const page = await renderPage({}, false);
+    const children = (page.props as { children: React.JSX.Element[] }).children;
+
+    expect(children.find(child => child.type === ApplicationTabs)?.props).toEqual({ active: 'applications', mailTotal: 2 });
   });
 
   it('names the tab after the section', async () => {

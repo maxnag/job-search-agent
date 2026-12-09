@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   ATSKindEnum,
   ApplicationStatusEnum,
+  JobMailMessageStatusEnum,
   MailReplyKindEnum,
   SourceCandidateStatusEnum,
   VacancyActionKindEnum,
@@ -271,6 +272,7 @@ describe('NotificationService (unit)', () => {
       await expect(
         subjectUnderTest.sendMailReply({
           job_mail_message_id: 90,
+          mail_status: JobMailMessageStatusEnum.PROCESSED,
           kind: MailReplyKindEnum.RECEIVED,
           status: ApplicationStatusEnum.RESPONDED,
           company: 'Northwind',
@@ -290,6 +292,7 @@ describe('NotificationService (unit)', () => {
 
       await subjectUnderTest.sendMailReply({
         job_mail_message_id: 90,
+        mail_status: JobMailMessageStatusEnum.UNMATCHED,
         kind: MailReplyKindEnum.REJECTED,
         status: null,
         company: 'Northwind',
@@ -300,7 +303,7 @@ describe('NotificationService (unit)', () => {
       });
 
       expect(notifications.findVacancyNotice.mock.calls).toEqual([[7], [8]]);
-      expect(telegram.send).toHaveBeenCalledWith(expect.stringContaining('No application found for it.\nApplications it may be about'));
+      expect(telegram.send).toHaveBeenCalledWith(expect.stringContaining('Unmatched mail.\nApplications it may be about'));
       expect(telegram.send).toHaveBeenCalledWith(expect.not.stringContaining('Status'));
     });
 
@@ -493,6 +496,7 @@ describe('NotificationService (unit)', () => {
       await expect(
         subjectUnderTest.sendMailReply({
           job_mail_message_id: 90,
+          mail_status: JobMailMessageStatusEnum.UNMATCHED,
           kind: MailReplyKindEnum.RECEIVED,
           status: null,
           company: 'Northwind',

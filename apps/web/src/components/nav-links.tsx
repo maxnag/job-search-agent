@@ -36,6 +36,13 @@ interface INavLinksProps {
    * @var {boolean}
    */
   readonly compact?: boolean;
+
+  /**
+   * Mark beside the section applications — the replies waiting for the owner; the strip of icons shows none
+   *
+   * @var {React.ReactNode}
+   */
+  readonly applicationsBadge?: React.ReactNode;
 }
 
 /**
@@ -47,7 +54,7 @@ interface INavLinksProps {
  *
  * @returns {React.JSX.Element}
  */
-export function NavLinks({ onNavigate, compact = false }: INavLinksProps): React.JSX.Element {
+export function NavLinks({ onNavigate, compact = false, applicationsBadge }: INavLinksProps): React.JSX.Element {
   const t = useTranslations('nav');
   const pathname = usePathname();
 
@@ -61,6 +68,7 @@ export function NavLinks({ onNavigate, compact = false }: INavLinksProps): React
             label={compact ? undefined : t(section.key)}
             aria-label={compact ? t(section.key) : undefined}
             leftSection={<section.icon size={18} stroke={1.5} />}
+            rightSection={!compact && section.key === 'applications' ? applicationsBadge : undefined}
             active={pathname.startsWith(section.href)}
             onClick={onNavigate}
           />

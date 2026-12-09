@@ -240,6 +240,7 @@ function readReport(summary: IJobMailReadSummary): string {
     `${summary.alerts} job alerts read${failed}`,
     `${summary.positions} positions, ${created}, ${summary.queued} queued for extraction`,
     `${summary.replies} replies read, ${summary.matched} tied to an application, ${summary.statuses} statuses written`,
+    `${summary.tied} replies left in the inbox before tied now`,
     `${summary.archived} e-mails archived`
   ];
 
