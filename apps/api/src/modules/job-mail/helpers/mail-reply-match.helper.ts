@@ -132,18 +132,18 @@ function comeetSlug(candidate: IMailReplyCandidate): string | undefined {
  * The sender is the Comeet notifications of the company of the vacancy
  *
  * @param {IMailReplyCandidate} candidate
- * @param {IMailReplyClues} clues
+ * @param {string} senderDomain
  *
  * @returns {boolean}
  */
-function comeetMatches(candidate: IMailReplyCandidate, clues: IMailReplyClues): boolean {
-  if (!clues.senderDomain.endsWith(COMEET_NOTIFICATIONS_SUFFIX)) {
+function comeetMatches(candidate: IMailReplyCandidate, senderDomain: string): boolean {
+  if (!senderDomain.endsWith(COMEET_NOTIFICATIONS_SUFFIX)) {
     return false;
   }
 
   const slug = comeetSlug(candidate);
 
-  return slug !== undefined && slug === compact(clues.senderDomain.slice(0, -COMEET_NOTIFICATIONS_SUFFIX.length));
+  return slug !== undefined && slug === compact(senderDomain.slice(0, -COMEET_NOTIFICATIONS_SUFFIX.length));
 }
 
 /**
@@ -151,12 +151,12 @@ function comeetMatches(candidate: IMailReplyCandidate, clues: IMailReplyClues): 
  * job alert sender a vacancy came from — a board, whatever its name —, ties nothing
  *
  * @param {IMailReplyCandidate} candidate
- * @param {IMailReplyClues} clues
+ * @param {string} senderDomain
  *
  * @returns {boolean}
  */
-function domainMatches(candidate: IMailReplyCandidate, clues: IMailReplyClues): boolean {
-  const sender = clues.senderDomain ? registrableDomain(clues.senderDomain) : '';
+function domainMatches(candidate: IMailReplyCandidate, senderDomain: string): boolean {
+  const sender = senderDomain ? registrableDomain(senderDomain) : '';
 
   if (isSharedDomain(sender)) {
     return false;
@@ -169,6 +169,19 @@ function domainMatches(candidate: IMailReplyCandidate, clues: IMailReplyClues): 
   }
 
   return hostMatches(candidate.vacancyURL, sender) || hostMatches(candidate.sourceURL, sender);
+}
+
+/**
+ * The sender writes for the company of the vacancy: from the domain of the vacancy or of its career page, or as the
+ * Comeet notifications of its board — never from a shared domain or the domain of the job alert sender it came from
+ *
+ * @param {IMailReplyCandidate} candidate
+ * @param {string} senderDomain
+ *
+ * @returns {boolean}
+ */
+export function isCompanySender(candidate: IMailReplyCandidate, senderDomain: string): boolean {
+  return comeetMatches(candidate, senderDomain) || domainMatches(candidate, senderDomain);
 }
 
 /**
@@ -222,9 +235,7 @@ function recent(candidates: readonly IMailReplyCandidate[], clues: IMailReplyClu
  * @returns {IMailReplyMatch}
  */
 export function matchMailReply(clues: IMailReplyClues, candidates: readonly IMailReplyCandidate[]): IMailReplyMatch {
-  const fitting = candidates.filter(
-    candidate => companyMatches(candidate, clues) || comeetMatches(candidate, clues) || domainMatches(candidate, clues)
-  );
+  const fitting = candidates.filter(candidate => companyMatches(candidate, clues) || isCompanySender(candidate, clues.senderDomain));
 
   if (fitting.length <= 1) {
     return { application: fitting[0] ?? null, fitting };

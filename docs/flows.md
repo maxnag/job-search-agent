@@ -143,7 +143,8 @@ flowchart TD
 
 ## 4. Job-alert e-mails and replies
 
-The LLM sees only the headers of an e-mail to tell its kind (ADR-022). A job alert has its body fetched and is read
+The LLM sees only the headers of an e-mail to tell its kind (ADR-022); code takes an `other` e-mail for a reply when
+its sender writes from the domain of the company of an application opened before it, or within a day after. A job alert has its body fetched and is read
 like a listing; a reply about an application has its body read for the status it names (ADR-031). A handled job alert
 or reply is marked as read and moved to the done folder; a reply tied to no single application stays unread in the
 inbox until the owner decides about it in the web; nothing else in the mailbox is changed.
@@ -154,7 +155,9 @@ flowchart TD
   window --> seen{"Message-ID in job_mail_messages?"}
   seen -->|yes| skip(["skipped"])
   seen -->|no| triage["LLM step mail: the kind, from the headers only<br/>(prompt job-mail-triage.md)"]
-  triage -->|other| record[("job_mail_messages: its kind; body never fetched;<br/>the e-mail left as it was")]
+  triage -->|other| company{"Code: sender domain of the company<br/>of an application opened before it (or a day after)?"}
+  company -->|no| record[("job_mail_messages: its kind; body never fetched;<br/>the e-mail left as it was")]
+  company -->|yes| reply
   triage -->|"job alert"| body["Fetch the body of that e-mail"]
   body --> cards{"Plain text in the LinkedIn card format?"}
   cards -->|yes| text["Code reads each card: title, company, place, link"]

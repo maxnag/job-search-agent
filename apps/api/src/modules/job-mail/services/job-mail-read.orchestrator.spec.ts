@@ -164,6 +164,7 @@ describe('JobMailReadOrchestrator (unit)', () => {
     replies = createMock<MailReplyOrchestrator>();
     decisions = createMock<MailReplyDecisionService>();
     decisions.retryUnmatched.mockResolvedValue(0);
+    decisions.companyApplications.mockImplementation(jobMails => Promise.resolve(jobMails.map(() => null)));
     listing = createMock<ListingExtractionService>();
     preferences = createMock<ProfilePreferencesService>();
     events = createMock<PipelineEventsService>();
@@ -352,6 +353,35 @@ describe('JobMailReadOrchestrator (unit)', () => {
       );
       expect(jobMailbox.archive).not.toHaveBeenCalled();
       expect(summary.archived).toBe(0);
+    });
+
+    it('reads an other e-mail as a reply when its sender writes for the company of an application', async () => {
+      jobMailbox.listHeaders.mockResolvedValue([headers(1, { senderAddress: 'no-reply@northwind.example' }), headers(2)]);
+      triage.classify.mockResolvedValue([JobMailKindEnum.OTHER, JobMailKindEnum.OTHER]);
+      decisions.companyApplications.mockResolvedValue([4, null]);
+
+      await subjectUnderTest.read();
+
+      expect(decisions.companyApplications).toHaveBeenCalledWith([headers(1, { senderAddress: 'no-reply@northwind.example' }), headers(2)]);
+      expect(replies.read).toHaveBeenCalledTimes(1);
+      expect(replies.read).toHaveBeenCalledWith(
+        expect.objectContaining({ headers: headers(1, { senderAddress: 'no-reply@northwind.example' }) })
+      );
+      expect(jobMailMessages.save).toHaveBeenCalledTimes(1);
+      expect(jobMailMessages.save).toHaveBeenCalledWith(
+        expect.objectContaining({ job_mail_message_key: '<mail-2@example.com>', job_mail_message_status: 'ignored' })
+      );
+    });
+
+    it('asks applications only for the other e-mails — a job alert of the same company stays a job alert', async () => {
+      jobMailbox.listHeaders.mockResolvedValue([headers(1), headers(2)]);
+      triage.classify.mockResolvedValue([JobMailKindEnum.JOB_ALERT, JobMailKindEnum.RECRUITER]);
+
+      await subjectUnderTest.read();
+
+      expect(decisions.companyApplications).toHaveBeenCalledWith([]);
+      expect(replies.read).toHaveBeenCalledTimes(1);
+      expect(vacancies.applyScan).toHaveBeenCalledTimes(1);
     });
 
     it('hands a reply to the reply step with its row and archives it once read', async () => {

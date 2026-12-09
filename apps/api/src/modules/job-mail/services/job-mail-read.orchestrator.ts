@@ -324,7 +324,7 @@ export class JobMailReadOrchestrator {
 
     try {
       const headers = await jobMailbox.listHeaders(since, options.replay ? Number.MAX_SAFE_INTEGER : this.maxMessages());
-      const kinds = await this.jobMailTriageService.classify(headers);
+      const kinds = await this.classify(headers);
       const messages: IJobMailPreviewMessage[] = [];
 
       for (const [index, jobMail] of headers.entries()) {
@@ -350,6 +350,35 @@ export class JobMailReadOrchestrator {
   }
 
   /**
+   * The kind of each e-mail: the LLM tells it by the headers, then code takes an `other` e-mail for a reply when its
+   * sender writes for the company of an application opened before it — or within a day after it
+   *
+   * @param {readonly IJobMailHeaders[]} jobMails
+   *
+   * @throws {Error} `LLM_OUTPUT_SCHEMA_INVALID` or a transient LLM error
+   *
+   * @returns {Promise<JobMailKindEnum[]>} Kinds, in the order of the e-mails
+   */
+  private async classify(jobMails: readonly IJobMailHeaders[]): Promise<JobMailKindEnum[]> {
+    const kinds = await this.jobMailTriageService.classify(jobMails);
+    const others = jobMails.filter((_, index) => kinds[index] === JobMailKindEnum.OTHER);
+    const applications = await this.mailReplyDecisionService.companyApplications(others);
+    const byMail = new Map(others.map((jobMail, index) => [jobMail, applications[index] ?? null]));
+
+    return jobMails.map((jobMail, index) => {
+      const applicationId = byMail.get(jobMail) ?? null;
+
+      if (applicationId === null) {
+        return kinds[index] ?? JobMailKindEnum.JOB_ALERT;
+      }
+
+      this.logger.debug({ message: 'Job mail kind corrected by an application', providerId: jobMail.providerId, applicationId });
+
+      return JobMailKindEnum.RECRUITER;
+    });
+  }
+
+  /**
    * Classify the e-mails and record every one that is neither a job alert nor a reply to read — any other kind, or the
    * alert of a source the owner switched off — so none is classified twice
    *
@@ -360,7 +389,7 @@ export class JobMailReadOrchestrator {
    * @returns {Promise<ITriaged>} The job alerts to read, with the source of each, and the replies to read
    */
   private async triage(fresh: readonly IJobMailHeaders[]): Promise<ITriaged> {
-    const kinds = await this.jobMailTriageService.classify(fresh);
+    const kinds = await this.classify(fresh);
     const ignored: JobMailMessageInsertType[] = [];
     const alerts: IJobAlert[] = [];
     const replies: IJobMailHeaders[] = [];

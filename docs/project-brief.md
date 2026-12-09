@@ -107,7 +107,10 @@ times a day. On failure a screenshot and a page snapshot are saved.
 ### Mail, extraction, matching, notifications
 
 **Mail** (ADR-022, ADR-031) is read over IMAP for the last `JOB_MAIL_LOOKBACK_HOURS`; each e-mail once. The `mail`
-step tells its kind from the headers only — sender name, domain, subject:
+step tells its kind from the headers only — sender name, domain, subject; code takes an `other` e-mail for a reply
+when its sender domain is the company of an application opened before it (or within a day after) — the domain of the
+vacancy or of its career page, or the Comeet notifications of its board; never a shared domain or the sender of the job
+alert the vacancy came from:
 
 | E-mail kind | Action |
 |---|---|

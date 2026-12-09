@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { SourceFetchModeEnum } from '@job-agent/shared';
 
 import type { IMailReplyCandidate, IMailReplyClues } from '../interfaces/mail-reply-match.interface.js';
-import { isSharedDomain, matchMailReply, registrableDomain } from './mail-reply-match.helper.js';
+import { isCompanySender, isSharedDomain, matchMailReply, registrableDomain } from './mail-reply-match.helper.js';
 
 /**
  * Milliseconds in a day
@@ -214,6 +214,50 @@ describe('matchMailReply', () => {
     const recent = candidate({ applicationId: 2, title: 'Senior Backend Engineer' });
 
     expect(ids(clues({ company: 'Northwind', position: 'Full Stack Tech Lead' }), [named, recent])).toEqual([1, [1, 2]]);
+  });
+});
+
+describe('isCompanySender', () => {
+  it('takes the domain of the vacancy for the company', () => {
+    expect(isCompanySender(candidate({ sourceURL: 'https://jobs.lever.co/northwind' }), 'talent.northwind.example')).toBe(true);
+  });
+
+  it('takes the domain of the career page for the company', () => {
+    expect(isCompanySender(candidate({ vacancyURL: 'https://jobs.lever.co/northwind/7' }), 'northwind.example')).toBe(true);
+  });
+
+  it('takes the Comeet notifications of the board for the company', () => {
+    const board = candidate({
+      vacancyURL: 'https://www.comeet.com/jobs/northwind/7A.00A/backend/0F.001',
+      sourceURL: 'https://www.comeet.com/jobs/northwind/7A.00A'
+    });
+
+    expect(isCompanySender(board, 'northwind.comeet-notifications.com')).toBe(true);
+  });
+
+  it('never takes a shared domain for the company', () => {
+    const onGreenhouse = candidate({
+      vacancyURL: 'https://job-boards.greenhouse.io/northwind/jobs/7',
+      sourceURL: 'https://job-boards.greenhouse.io/northwind'
+    });
+
+    expect(isCompanySender(onGreenhouse, 'us.greenhouse-mail.io')).toBe(false);
+    expect(isCompanySender(candidate({ vacancyURL: 'https://mail.google.com/7' }), 'gmail.com')).toBe(false);
+  });
+
+  it('never takes the sender of the job alert a vacancy came from for the company', () => {
+    const fromAlert = candidate({
+      vacancyURL: 'https://alerts.example.org/job/7',
+      sourceURL: 'mailto:@alerts.example.org',
+      sourceFetchMode: SourceFetchModeEnum.JOB_MAIL
+    });
+
+    expect(isCompanySender(fromAlert, 'alerts.example.org')).toBe(false);
+  });
+
+  it('takes nothing for the company of another domain or of no address', () => {
+    expect(isCompanySender(candidate(), 'contoso.example')).toBe(false);
+    expect(isCompanySender(candidate(), '')).toBe(false);
   });
 });
 
