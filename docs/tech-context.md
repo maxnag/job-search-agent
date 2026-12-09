@@ -155,6 +155,7 @@ Secrets live in `.env` (gitignored); every key is listed in `.env.example`. The 
 | `JOB_MAIL_INTERVAL_MINUTES` | how often the mailbox is read — a divisor of 60 |
 | `JOB_MAIL_TRIAGE_BATCH_SIZE` | most e-mail headers in one LLM request |
 | `JOB_MAIL_TIMEOUT_MS` | connection, greeting and socket timeout of IMAP |
+| `MAIL_REPLY_MATCH_WINDOW_DAYS` | when several applications of the company fit a reply and its position does not pick one, the one opened within this many days of the reply is taken (`14`) |
 | `WEB_HOST`, `WEB_PORT` | address and port of the web UI (`127.0.0.1`, `3001`) |
 | `WEB_API_URL` | the API as the web server sees it — `http://<APP_HOST>:<APP_PORT>`; never sent to the browser |
 | `WEB_API_TIMEOUT_MS` | limit of one request of the web server to the API |

@@ -41,6 +41,13 @@ export interface IApplicationEvent {
    * @var {ApplicationEventSourceEnum}
    */
   readonly source: ApplicationEventSourceEnum;
+
+  /**
+   * The e-mail a status read from a reply came from — it can be untied; null for any other
+   *
+   * @var {number | null}
+   */
+  readonly job_mail_message_id: number | null;
 }
 
 /**

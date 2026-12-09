@@ -2,7 +2,7 @@ import { Test, type TestingModule } from '@nestjs/testing';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
-import { applications, jobMailMessages, sources, truncateTables } from '@job-agent/db';
+import { applications, jobMailMessages, jobMailSenderCompanies, sources, truncateTables } from '@job-agent/db';
 import {
   ApplicationStatusEnum,
   JobMailKindEnum,
@@ -50,7 +50,7 @@ describe('JobMailMessageRepository (e2e)', () => {
   });
 
   beforeEach(async () => {
-    await truncateTables(database.db, [jobMailMessages, sources]);
+    await truncateTables(database.db, [jobMailMessages, jobMailSenderCompanies, sources]);
   });
 
   afterAll(async () => {
@@ -110,6 +110,17 @@ describe('JobMailMessageRepository (e2e)', () => {
     );
 
     expect(second).toBe(first);
+
+    await repository.save(row('<b@example.com>', { job_mail_message_reply_company: 'Northwind', job_mail_message_reply_summary: 'Hi' }));
+    await repository.save(row('<b@example.com>'));
+
+    await expect(
+      database.db
+        .select({ company: jobMailMessages.job_mail_message_reply_company, summary: jobMailMessages.job_mail_message_reply_summary })
+        .from(jobMailMessages)
+        .where(eq(jobMailMessages.job_mail_message_key, '<b@example.com>'))
+    ).resolves.toEqual([{ company: null, summary: null }]);
+    await database.db.delete(jobMailMessages).where(eq(jobMailMessages.job_mail_message_key, '<b@example.com>'));
 
     const rows = await database.db.select().from(jobMailMessages);
 
@@ -173,10 +184,107 @@ describe('JobMailMessageRepository (e2e)', () => {
           title: 'Backend Developer',
           vacancyURL: expect.any(String) as unknown,
           sourceURL: 'https://www.comeet.com/jobs/northwind/7A.00A',
-          sourceFetchMode: source.source_fetch_mode
+          sourceFetchMode: source.source_fetch_mode,
+          companyKey: 'northwind',
+          appliedAt: new Date('2026-12-03T09:00:00Z')
         }
       ]);
       await expect(repository.findReplyCandidates(new Date('2026-12-04T09:00:01Z'))).resolves.toHaveLength(2);
+    });
+  });
+
+  describe('replies waiting for the owner', () => {
+    /**
+     * Store a reply as the reading does
+     *
+     * @param {string} key
+     * @param {Partial<JobMailMessageInsertType>} [changes]
+     *
+     * @returns {Promise<number>}
+     */
+    async function reply(key: string, changes: Partial<JobMailMessageInsertType> = {}): Promise<number> {
+      return repository.save(
+        row(key, {
+          job_mail_message_kind: JobMailKindEnum.RECRUITER,
+          job_mail_message_status: JobMailMessageStatusEnum.UNMATCHED,
+          job_mail_message_reply_kind: MailReplyKindEnum.REJECTED,
+          job_mail_message_reply_company: 'Northwind',
+          job_mail_message_reply_position: 'Data Engineer',
+          job_mail_message_reply_summary: 'They went on with others',
+          job_mail_message_reply_event_date: '2026-12-01',
+          ...changes
+        })
+      );
+    }
+
+    it('lists and counts the replies tied to no application, the latest first, never another e-mail', async () => {
+      const older = await reply('<r1@example.com>', { job_mail_message_received_at: new Date('2026-11-20T08:00:00Z') });
+      const newer = await reply('<r2@example.com>', { job_mail_message_received_at: new Date('2026-11-24T08:00:00Z') });
+
+      await reply('<r3@example.com>', { job_mail_message_status: JobMailMessageStatusEnum.DISMISSED });
+      await repository.save(row('<other@example.com>', { job_mail_message_status: JobMailMessageStatusEnum.UNMATCHED }));
+
+      const unmatched = await repository.findUnmatched();
+
+      expect(unmatched.total).toBe(2);
+      expect(unmatched.replies.map(found => found.jobMailMessageId)).toEqual([newer, older]);
+      expect(unmatched.replies[0]).toEqual({
+        jobMailMessageId: newer,
+        messageKey: '<r2@example.com>',
+        status: 'unmatched',
+        kind: 'rejected',
+        company: 'Northwind',
+        position: 'Data Engineer',
+        summary: 'They went on with others',
+        eventDate: '2026-12-01',
+        senderDomain: 'jobs.example.com',
+        receivedAt: new Date('2026-11-24T08:00:00Z'),
+        applicationId: null,
+        byOwner: false
+      });
+      await expect(repository.countUnmatched()).resolves.toBe(2);
+    });
+
+    it('finds a reply by its id, never another e-mail', async () => {
+      const id = await reply('<r1@example.com>');
+      const other = await repository.save(row('<other@example.com>'));
+
+      await expect(repository.findReply(id)).resolves.toMatchObject({ jobMailMessageId: id, kind: 'rejected' });
+      await expect(repository.findReply(other)).resolves.toBeUndefined();
+      await expect(repository.findReply(999_999)).resolves.toBeUndefined();
+    });
+
+    it('writes a decision and lists the decided replies due to be archived until the mark is cleared', async () => {
+      const id = await reply('<r1@example.com>');
+
+      await repository.decide(id, { status: JobMailMessageStatusEnum.DISMISSED, applicationId: null, byOwner: true, archiveDue: true });
+
+      await expect(repository.findReply(id)).resolves.toMatchObject({ status: 'dismissed', byOwner: true });
+      await expect(repository.findArchiveDue()).resolves.toEqual([
+        { jobMailMessageId: id, messageKey: '<r1@example.com>', providerId: '7:16' }
+      ]);
+      await expect(repository.countUnmatched()).resolves.toBe(0);
+
+      await repository.clearArchiveDue(id);
+
+      await expect(repository.findArchiveDue()).resolves.toEqual([]);
+    });
+
+    it('learns the company of a sender domain, takes a new one for it, and forgets it only for that company', async () => {
+      await expect(repository.findLearnedCompany('northwind.example')).resolves.toBeNull();
+
+      await repository.learnCompany('northwind.example', 'northwind');
+      await repository.learnCompany('northwind.example', 'northwind labs');
+
+      await expect(repository.findLearnedCompany('northwind.example')).resolves.toBe('northwind labs');
+
+      await repository.forgetCompany('northwind.example', 'northwind');
+
+      await expect(repository.findLearnedCompany('northwind.example')).resolves.toBe('northwind labs');
+
+      await repository.forgetCompany('northwind.example', 'northwind labs');
+
+      await expect(repository.findLearnedCompany('northwind.example')).resolves.toBeNull();
     });
   });
 });

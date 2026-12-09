@@ -34,6 +34,7 @@ const SUMMARY: IJobMailReadSummary = {
   replies: 1,
   matched: 1,
   statuses: 1,
+  tied: 0,
   archived: 2
 };
 

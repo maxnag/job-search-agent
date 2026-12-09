@@ -33,6 +33,7 @@ import type { IMailReplyOutcome } from '../interfaces/mail-reply-outcome.interfa
 import { JobMailMessageRepository } from '../repositories/job-mail-message.repository.js';
 import { JobMailProviderRegistry } from './job-mail-provider.registry.js';
 import { JobMailTriageService } from './job-mail-triage.service.js';
+import { MailReplyDecisionService } from './mail-reply-decision.service.js';
 import { MailReplyOrchestrator } from './mail-reply.orchestrator.js';
 
 /**
@@ -140,7 +141,8 @@ interface ITriaged {
 }
 
 /**
- * Whether an e-mail needs no reading: read before at all — or, by a replay, handled as a job alert or a reply
+ * Whether an e-mail needs no reading: read before at all — or, by a replay, handled as a job alert or a reply, or a
+ * reply left for the owner or set aside: a replay never changes what the owner decides
  *
  * @param {IJobMailKnown | undefined} known
  * @param {boolean} replay
@@ -154,6 +156,8 @@ function isHandled(known: IJobMailKnown | undefined, replay: boolean): boolean {
 
   return (
     !replay ||
+    known.status === JobMailMessageStatusEnum.UNMATCHED ||
+    known.status === JobMailMessageStatusEnum.DISMISSED ||
     (known.status === JobMailMessageStatusEnum.PROCESSED &&
       (known.kind === JobMailKindEnum.JOB_ALERT || known.kind === JobMailKindEnum.RECRUITER))
   );
@@ -164,7 +168,9 @@ function isHandled(known: IJobMailKnown | undefined, replay: boolean): boolean {
  * the headers; only a job alert and a reply about an application have their body fetched. The links of a job alert are
  * read like a listing — the LLM picks the vacancies by number, code screens them by the profiles —, and the new
  * vacancies go to the extraction; a job alert closes nothing, it is never the whole list. A reply goes to
- * `MailReplyOrchestrator`. A handled job alert or reply is marked as read and moved to the done folder
+ * `MailReplyOrchestrator`. A handled job alert or reply is marked as read and moved to the done folder; a reply tied
+ * to no single application stays in the inbox, unread. Every reading tries those replies again, and archives the ones
+ * decided since
  */
 @Injectable()
 export class JobMailReadOrchestrator {
@@ -178,6 +184,7 @@ export class JobMailReadOrchestrator {
   /**
    * @param {JobMailTriageService} jobMailTriageService
    * @param {MailReplyOrchestrator} mailReplyOrchestrator
+   * @param {MailReplyDecisionService} mailReplyDecisionService
    * @param {ListingExtractionService} listingExtractionService
    * @param {ProfilePreferencesService} profilePreferencesService
    * @param {PipelineEventsService} pipelineEventsService
@@ -190,6 +197,7 @@ export class JobMailReadOrchestrator {
   constructor(
     private readonly jobMailTriageService: JobMailTriageService,
     private readonly mailReplyOrchestrator: MailReplyOrchestrator,
+    private readonly mailReplyDecisionService: MailReplyDecisionService,
     private readonly listingExtractionService: ListingExtractionService,
     private readonly profilePreferencesService: ProfilePreferencesService,
     private readonly pipelineEventsService: PipelineEventsService,
@@ -253,8 +261,12 @@ export class JobMailReadOrchestrator {
         });
 
         outcomes.push(outcome);
-        archived += outcome.processed ? await this.archive(jobMailbox, reply) : 0;
+        archived += outcome.archive ? await this.archive(jobMailbox, reply) : 0;
       }
+
+      const tied = await this.mailReplyDecisionService.retryUnmatched(replay);
+
+      archived += await this.archiveDecidedReplies(jobMailbox);
 
       if (replay) {
         archived += await this.archiveHandledAlerts(jobMailbox, headers, known);
@@ -274,6 +286,7 @@ export class JobMailReadOrchestrator {
         replies: outcomes.filter(outcome => outcome.processed).length,
         matched: outcomes.filter(outcome => outcome.matched).length,
         statuses: outcomes.filter(outcome => outcome.status !== null).length,
+        tied,
         archived
       };
 
@@ -405,6 +418,32 @@ export class JobMailReadOrchestrator {
 
       return 0;
     }
+  }
+
+  /**
+   * Archive the replies decided after they were left in the inbox — found by their `Message-ID`, wherever they are in
+   * time. One no longer in the folder, or without a `Message-ID` to find it by, is left as it is
+   *
+   * @param {IJobMailbox} jobMailbox
+   *
+   * @returns {Promise<number>}
+   */
+  private async archiveDecidedReplies(jobMailbox: IJobMailbox): Promise<number> {
+    const fallbackPrefix = `${this.configService.get('JOB_MAIL_PROVIDER', { infer: true })}:`;
+    let archived = 0;
+
+    for (const due of await this.jobMailMessageRepository.findArchiveDue()) {
+      const headers = due.messageKey.startsWith(fallbackPrefix) ? undefined : await jobMailbox.findByKey(due.messageKey);
+      const done = headers ? await this.archive(jobMailbox, headers) : 0;
+
+      if (!headers || done > 0) {
+        await this.jobMailMessageRepository.clearArchiveDue(due.jobMailMessageId);
+      }
+
+      archived += done;
+    }
+
+    return archived;
   }
 
   /**

@@ -179,4 +179,14 @@ describe('AppLayout', () => {
       expect(screen.getByLabelText('Згорнути меню')).toBeDefined();
     });
   });
+
+  it('hands the mark of the applications to the menu', () => {
+    renderWithProviders(
+      <AppLayout apiStatus={null} applicationsBadge={<span>3 waiting</span>} phone={false}>
+        <p>content of the page</p>
+      </AppLayout>
+    );
+
+    expect(screen.getByText('3 waiting').closest('a')?.getAttribute('href')).toBe('/en/applications');
+  });
 });

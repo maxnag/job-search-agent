@@ -38,4 +38,11 @@ export interface IApplicationEventRow {
    * @var {ApplicationEventSourceEnum}
    */
   readonly source: ApplicationEventSourceEnum;
+
+  /**
+   * The e-mail a status read from a reply came from, null for any other
+   *
+   * @var {number | null}
+   */
+  readonly jobMailMessageId: number | null;
 }

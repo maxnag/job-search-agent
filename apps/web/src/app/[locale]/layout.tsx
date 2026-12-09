@@ -17,6 +17,7 @@ import { LiveUpdates } from '@/components/live-updates';
 import { NAVBAR_COLLAPSED_COOKIE, parseNavbarCollapsed } from '@/components/navbar.cookie';
 import { RequestIdProvider } from '@/components/request-id-context';
 import { ThemeProvider } from '@/components/theme-provider';
+import { UnmatchedMailBadge } from '@/components/unmatched-mail-badge';
 import { routing } from '@/i18n/routing';
 import { uiStateAPI } from '@/server/api/ui-state.a-p-i';
 import { isPhone } from '@/server/device';
@@ -79,6 +80,11 @@ export default async function LocaleLayout({ children, params }: LayoutProps<'/[
               <AppLayout
                 phone={phone}
                 navbarCollapsed={navbarCollapsed}
+                applicationsBadge={
+                  <Suspense fallback={null}>
+                    <UnmatchedMailBadge />
+                  </Suspense>
+                }
                 apiStatus={
                   <Suspense fallback={<APIStatusFallback compact={phone} />}>
                     <APIStatus compact={phone} />

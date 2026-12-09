@@ -11,7 +11,8 @@
     "menu": "Toggle the menu",
     "collapse": "Collapse the menu",
     "expand": "Expand the menu",
-    "resumes": "Resumes"
+    "resumes": "Resumes",
+    "unmatchedMail": "{total, plural, one {# reply waits} other {# replies wait}} for you"
   },
   "pages": {
     "vacancies": {
@@ -38,6 +39,10 @@
     },
     "application": {
       "title": "Application"
+    },
+    "mailReplies": {
+      "title": "Unmatched mail",
+      "total": "{total, plural, =0 {No replies wait} one {# reply waits for you} other {# replies wait for you}}"
     }
   },
   "locale": {
@@ -166,6 +171,14 @@
       "linkedin": "LinkedIn",
       "platform": "Job platform",
       "email": "E-mail"
+    },
+    "mailReplyKind": {
+      "received": "Received",
+      "rejected": "Rejected",
+      "interview": "Interview",
+      "assignment": "Assignment",
+      "offer": "Offer",
+      "other": "Other"
     }
   },
   "vacancies": {
@@ -510,6 +523,33 @@
         "dayInFuture": "The day cannot be after today",
         "noteTooLong": "At most {max} characters",
         "failed": "The status was not saved — try again"
+      },
+      "unbind": "Untie",
+      "unbindHint": "Not about this application — the reply goes back to the unmatched mail",
+      "unbindFailed": "Not untied — try again"
+    },
+    "tabs": {
+      "applications": "Applications",
+      "mailReplies": "Unmatched mail"
+    },
+    "mailReplies": {
+      "hint": "Replies the agent could not tie to one application. They stay unread in the inbox until you decide; the next reading of the mailbox archives a decided one.",
+      "empty": "Every reply is tied to its application",
+      "unknownCompany": "Company not named",
+      "noPosition": "Position not named",
+      "eventDate": "Date set: {day}",
+      "received": "Received {date} from {domain}",
+      "fitting": "Applications it may be about",
+      "noFitting": "No application of this company — tie it by the vacancy ID",
+      "vacancyId": "Vacancy ID",
+      "bind": "Tie",
+      "dismiss": "Not about an application",
+      "openMail": "Open in Gmail",
+      "errors": {
+        "vacancyIdInvalid": "Enter the ID of a vacancy",
+        "notApplied": "This vacancy has no application — press Applied on it first",
+        "decided": "The reply is decided already",
+        "failed": "Not saved — try again"
       }
     }
   }

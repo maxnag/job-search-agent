@@ -7,7 +7,7 @@ import { UIChangeTopicEnum } from '@job-agent/shared';
  */
 const SECTION_TOPICS: Readonly<Record<string, readonly UIChangeTopicEnum[]>> = {
   vacancies: [UIChangeTopicEnum.VACANCIES, UIChangeTopicEnum.APPLICATIONS, UIChangeTopicEnum.VIEWED],
-  applications: [UIChangeTopicEnum.APPLICATIONS, UIChangeTopicEnum.VIEWED],
+  applications: [UIChangeTopicEnum.APPLICATIONS, UIChangeTopicEnum.VIEWED, UIChangeTopicEnum.JOB_MAIL],
   companies: [UIChangeTopicEnum.VACANCIES, UIChangeTopicEnum.SOURCES, UIChangeTopicEnum.VIEWED],
   sources: [UIChangeTopicEnum.SOURCES, UIChangeTopicEnum.CANDIDATES],
   resumes: [UIChangeTopicEnum.RESUMES]

@@ -63,6 +63,13 @@ export interface IMailReplyOutcome {
    * @var {ApplicationStatusEnum | null}
    */
   readonly status: ApplicationStatusEnum | null;
+
+  /**
+   * True when the e-mail is archived now; false for one that failed or waits for the owner in the inbox
+   *
+   * @var {boolean}
+   */
+  readonly archive: boolean;
 }
 
 /**

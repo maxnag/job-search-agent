@@ -7,12 +7,14 @@ import { ApplicationEventErrorEnum } from '@/applications/application-event-erro
 import { APIClientError } from '@/server/a-p-i-client.error';
 import { APIErrorCodeEnum } from '@/server/a-p-i-error-code.enum';
 import { applicationsAPI } from '@/server/api/applications.a-p-i';
+import { mailRepliesAPI } from '@/server/api/mail-replies.a-p-i';
 
 import { TEST_REQUEST_ID } from '../../../../test/server-logger.mock';
-import { addEventAction, setChannelAction } from './actions';
+import { addEventAction, decideMailReplyAction, setChannelAction } from './actions';
 
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('@/server/api/applications.a-p-i', () => ({ applicationsAPI: { addEvent: vi.fn(), setChannel: vi.fn() } }));
+vi.mock('@/server/api/mail-replies.a-p-i', () => ({ mailRepliesAPI: { bind: vi.fn(), dismiss: vi.fn(), unbind: vi.fn() } }));
 
 /**
  * A form with the given fields
@@ -45,6 +47,9 @@ describe('applications actions', () => {
     vi.mocked(applicationsAPI.addEvent).mockReset();
     vi.mocked(applicationsAPI.setChannel).mockReset();
     vi.mocked(revalidatePath).mockReset();
+    vi.mocked(mailRepliesAPI.bind).mockReset();
+    vi.mocked(mailRepliesAPI.dismiss).mockReset();
+    vi.mocked(mailRepliesAPI.unbind).mockReset();
   });
 
   describe('addEventAction', () => {
@@ -124,6 +129,44 @@ describe('applications actions', () => {
       vi.mocked(applicationsAPI.setChannel).mockRejectedValue(new RangeError('bug'));
 
       await expect(setChannelAction({ failed: false }, form({ application_id: '12', channel: 'email' }))).rejects.toThrow(RangeError);
+    });
+  });
+
+  describe('decideMailReplyAction', () => {
+    it('ties a reply to the vacancy and renders the applications and the vacancies anew', async () => {
+      await expect(decideMailReplyAction({}, form({ job_mail_message_id: '9', decision: 'bind', vacancy_id: '40' }))).resolves.toEqual({});
+      expect(mailRepliesAPI.bind).toHaveBeenCalledWith(9, { vacancy_id: 40 });
+      expect(revalidatePath).toHaveBeenCalledWith('/[locale]/applications', 'layout');
+      expect(revalidatePath).toHaveBeenCalledWith('/[locale]/vacancies', 'layout');
+    });
+
+    it('sets a reply aside and unties one', async () => {
+      await decideMailReplyAction({}, form({ job_mail_message_id: '9', decision: 'dismiss' }));
+      await decideMailReplyAction({}, form({ job_mail_message_id: '8', decision: 'unbind' }));
+
+      expect(mailRepliesAPI.dismiss).toHaveBeenCalledWith(9);
+      expect(mailRepliesAPI.unbind).toHaveBeenCalledWith(8);
+    });
+
+    it('sends nothing for a tie without a vacancy ID', async () => {
+      await expect(decideMailReplyAction({}, form({ job_mail_message_id: '9', decision: 'bind' }))).resolves.toEqual({
+        error: 'vacancyIdInvalid'
+      });
+      expect(mailRepliesAPI.bind).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['VACANCY_NOT_APPLIED', 'notApplied'],
+      ['MAIL_REPLY_DECIDED', 'decided'],
+      [undefined, 'failed']
+    ])('turns the refusal %s into %s, with the request id', async (apiCode, error) => {
+      vi.mocked(mailRepliesAPI.bind).mockRejectedValue(new APIClientError(APIErrorCodeEnum.API_ERROR, 'refused', undefined, apiCode));
+
+      await expect(decideMailReplyAction({}, form({ job_mail_message_id: '9', decision: 'bind', vacancy_id: '41' }))).resolves.toEqual({
+        error,
+        requestId: TEST_REQUEST_ID
+      });
+      expect(revalidatePath).not.toHaveBeenCalled();
     });
   });
 });

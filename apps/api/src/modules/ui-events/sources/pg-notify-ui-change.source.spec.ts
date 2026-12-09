@@ -174,7 +174,15 @@ describe('PgNotifyUIChangeSource (unit)', () => {
 
     await vi.advanceTimersByTimeAsync(1);
     expect(listeners).toHaveLength(2);
-    expect(changes.map(change => change.topic)).toEqual(['vacancies', 'applications', 'sources', 'candidates', 'resumes', 'viewed']);
+    expect(changes.map(change => change.topic)).toEqual([
+      'vacancies',
+      'applications',
+      'sources',
+      'candidates',
+      'resumes',
+      'viewed',
+      'job_mail'
+    ]);
     expect(changes.every(change => change.scope === 'owner')).toBe(true);
   });
 

@@ -17,6 +17,7 @@ import { ErrorReference } from '@/components/error-reference';
 import type { ApplicationCardType } from '@/server/schemas/application-card.schema';
 
 import { APPLICATION_STATUS_COLORS, ApplicationStatusBadge } from './application-status-badge';
+import { MailReplyUnbindButton } from './mail-reply-unbind-button';
 
 /**
  * Colour of the event of a closed vacancy — not a status of the application
@@ -61,7 +62,8 @@ function byDay(events: readonly HistoryEventType[]): HistoryEventType[] {
 }
 
 /**
- * The history of an application as a timeline — a status read from a reply in the mailbox is marked so —, and the form
+ * The history of an application as a timeline — a status read from a reply in the mailbox is marked so and can be
+ * untied —, and the form
  * of a new status: a status, its day — today by default,
  * never after today — and a note. A new status shows in the timeline at once (optimistic) while the Server Action
  * stores it, and goes away with a note under the form if the API fails
@@ -93,6 +95,7 @@ export function ApplicationHistory({ applicationId, events }: Readonly<IApplicat
         at: typeof day === 'string' ? day : '',
         note: typeof text === 'string' && text ? text : null,
         source: ApplicationEventSourceEnum.WEB,
+        jobMailMessageId: null,
         pending: true
       });
 
@@ -174,6 +177,9 @@ export function ApplicationHistory({ applicationId, events }: Readonly<IApplicat
                       <IconMail size={14} />
                       <Text size="xs">{t('fromMail')}</Text>
                     </Group>
+                  ) : null}
+                  {item.source === ApplicationEventSourceEnum.MAIL && item.jobMailMessageId !== null && !item.pending ? (
+                    <MailReplyUnbindButton jobMailMessageId={item.jobMailMessageId} />
                   ) : null}
                   {item.pending ? (
                     <Text size="xs" c="dimmed" fs="italic">

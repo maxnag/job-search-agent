@@ -135,6 +135,27 @@ describe('ApplicationService (unit)', () => {
     });
   });
 
+  describe('removeMailEvent', () => {
+    it('takes the status of an e-mail out through the repository and logs it', async () => {
+      const log = vi.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
+
+      repository.deleteMailEvent.mockResolvedValue(12);
+
+      await expect(subjectUnderTest.removeMailEvent(90)).resolves.toBe(12);
+      expect(repository.deleteMailEvent).toHaveBeenCalledWith(90);
+      expect(log).toHaveBeenCalledWith({ message: 'Application status from mail taken out', applicationId: 12, jobMailMessageId: 90 });
+    });
+
+    it('logs nothing when the e-mail wrote no status', async () => {
+      const log = vi.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
+
+      repository.deleteMailEvent.mockResolvedValue(undefined);
+
+      await expect(subjectUnderTest.removeMailEvent(90)).resolves.toBeUndefined();
+      expect(log).not.toHaveBeenCalled();
+    });
+  });
+
   describe('recordVacanciesClosed', () => {
     it('marks the closed vacancies in their applications on the local day and logs the ones marked', async () => {
       const log = vi.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);

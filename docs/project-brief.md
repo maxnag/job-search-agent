@@ -111,12 +111,15 @@ step tells its kind from the headers only — sender name, domain, subject:
 | E-mail kind | Action |
 |---|---|
 | Job alert (LinkedIn, Glassdoor, AllJobs, a company's own mailing …) | body fetched, links read like a listing → screen → `extract`; the cards of a LinkedIn alert are read from its plain text by code — title, company and place as the alert writes them; a LinkedIn / Glassdoor vacancy is never opened and gets a card without a description; then archived |
-| Reply about an application (`recruiter`) | body read by the `mail_reply` step: kind, company, position, day, one sentence; code ties it to an application opened before it (or within a day after) and writes the status it names into the history (`application_events`, source `mail`) — any reply but `received` takes the mark *opened* off the application, so the list shows it again; a Telegram notice without buttons; then archived |
+| Reply about an application (`recruiter`) | body read by the `mail_reply` step: kind, company, position, day, one sentence; code ties it to an application opened before it (or within a day after) — by the company, the Comeet board, the company domain or a sender domain the owner tied before; several are told apart by the position, then by the ones opened within `MAIL_REPLY_MATCH_WINDOW_DAYS` — and writes the status it names into the history (`application_events`, source `mail`); any reply but `received` takes the mark *opened* off the application, so the list shows it again; a Telegram notice without buttons; then archived. A reply tied to no single application stays unread in the inbox and waits in the web (*Applications → Unmatched mail*) for the owner to tie it or set it aside; one about a new position, or naming neither a company nor a position, is set aside and archived at once |
 | Anything else | recorded, body not read, left as it was |
 
-Archived: marked as read and moved to `JOB_MAIL_IMAP_DONE_MAILBOX`; nothing else in the mailbox is ever changed.
-`job_mail_messages` keeps per e-mail its kind, status, the counters of a job alert, and for a reply its kind and
-application — never a subject, a body or an address.
+Archived: marked as read and moved to `JOB_MAIL_IMAP_DONE_MAILBOX`; nothing else in the mailbox is ever changed. Every
+reading tries the replies waiting in the inbox again (an application may have been opened since) and archives the ones
+decided since, found by their `Message-ID`. `job_mail_messages` keeps per e-mail its kind, status (`processed`,
+`ignored`, `failed`, and for a reply `unmatched` or `dismissed`), the counters of a job alert, and for a reply what the
+LLM read — kind, company, position, one sentence, day — and its application — never a subject, a body or an address.
+`job_mail_sender_companies` keeps the company a sender domain writes for, learned when the owner tied a reply by hand.
 
 **Extraction** (the `extract` step of the configured provider — Qwen 27B through Ollama's `format`, or Claude Haiku;
 JSON by schema): open or closed, title, company, level, country, city, work mode, programming languages required or

@@ -1,0 +1,347 @@
+import { Injectable, Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+
+import { type ApplicationStatusEnum, JobMailMessageStatusEnum } from '@job-agent/shared';
+
+import type { IEnv } from '../../../config/env.schema.js';
+import { ApplicationRepository } from '../../applications/repositories/application.repository.js';
+import { ApplicationService } from '../../applications/services/application.service.js';
+import { PipelineEventsService } from '../../vacancies/services/pipeline-events.service.js';
+import { APPLICATION_RECORD_GRACE_MS, DAY_MS } from '../constants/mail-reply.constants.js';
+import { MailReplyDecisionResultEnum } from '../enums/mail-reply-decision-result.enum.js';
+import { isSharedDomain, matchMailReply, registrableDomain } from '../helpers/mail-reply-match.helper.js';
+import { mailReplyEvent } from '../helpers/mail-reply-status.helper.js';
+import type { IMailReplyMatchInput, IUnmatchedMailReplies, IUnmatchedMailReply } from '../interfaces/mail-reply-decision.interface.js';
+import type { IMailReplyCandidate, IMailReplyMatch } from '../interfaces/mail-reply-match.interface.js';
+import type { IMailReplyRow } from '../interfaces/mail-reply-row.interface.js';
+import { JobMailMessageRepository } from '../repositories/job-mail-message.repository.js';
+
+/**
+ * Ties a reply about an application to its application: by code — when the reply is read, and again on every reading
+ * of the mailbox for the replies left in the inbox — or by the owner in the web, who may also set a reply aside or untie
+ * one. A tie by the owner teaches the company of the sender domain; a reply decided after it was left in the inbox is
+ * archived by the next reading of the mailbox
+ */
+@Injectable()
+export class MailReplyDecisionService {
+  /**
+   * Logger
+   *
+   * @var {Logger}
+   */
+  private readonly logger = new Logger(MailReplyDecisionService.name);
+
+  /**
+   * @param {ApplicationService} applicationService
+   * @param {PipelineEventsService} pipelineEventsService
+   * @param {ApplicationRepository} applicationRepository
+   * @param {JobMailMessageRepository} jobMailMessageRepository
+   * @param {ConfigService<IEnv, true>} configService
+   */
+  constructor(
+    private readonly applicationService: ApplicationService,
+    private readonly pipelineEventsService: PipelineEventsService,
+    private readonly applicationRepository: ApplicationRepository,
+    private readonly jobMailMessageRepository: JobMailMessageRepository,
+    private readonly configService: ConfigService<IEnv, true>
+  ) {}
+
+  /**
+   * The application a reply is about, among those opened before the e-mail or within a day after it
+   *
+   * @param {IMailReplyMatchInput} input
+   *
+   * @returns {Promise<IMailReplyMatch>}
+   */
+  async match(input: IMailReplyMatchInput): Promise<IMailReplyMatch> {
+    return this.matchAmong(input, await this.jobMailMessageRepository.findReplyCandidates(this.openedBy(input.receivedAt)));
+  }
+
+  /**
+   * Number of the replies tied to no single application
+   *
+   * @returns {Promise<number>}
+   */
+  async countUnmatched(): Promise<number> {
+    return this.jobMailMessageRepository.countUnmatched();
+  }
+
+  /**
+   * The replies tied to no single application, the latest first, each with the applications that fit it
+   *
+   * @returns {Promise<IUnmatchedMailReplies>}
+   */
+  async findUnmatched(): Promise<IUnmatchedMailReplies> {
+    const { total, replies } = await this.jobMailMessageRepository.findUnmatched();
+    const candidates = await this.storedCandidates(replies);
+    const matched: IUnmatchedMailReply[] = await Promise.all(
+      replies.map(async reply => ({ reply, fitting: (await this.matchStored(reply, candidates)).fitting }))
+    );
+
+    return { total, replies: matched };
+  }
+
+  /**
+   * Tie a reply to the application of a vacancy, as the owner chose: the status it names goes into the history, the
+   * sender domain learns the company, the next reading of the mailbox archives the e-mail
+   *
+   * @param {number} jobMailMessageId
+   * @param {number} vacancyId
+   *
+   * @returns {Promise<MailReplyDecisionResultEnum>}
+   */
+  async bind(jobMailMessageId: number, vacancyId: number): Promise<MailReplyDecisionResultEnum> {
+    const reply = await this.jobMailMessageRepository.findReply(jobMailMessageId);
+
+    if (!reply) {
+      return MailReplyDecisionResultEnum.NOT_FOUND;
+    }
+
+    if (reply.status !== JobMailMessageStatusEnum.UNMATCHED) {
+      return MailReplyDecisionResultEnum.DECIDED;
+    }
+
+    const application = await this.applicationRepository.findByVacancy(vacancyId);
+
+    if (!application) {
+      return MailReplyDecisionResultEnum.NOT_APPLIED;
+    }
+
+    await this.tie(reply, application.applicationId, true);
+
+    const domain = registrableDomain(reply.senderDomain);
+
+    if (!isSharedDomain(domain)) {
+      await this.jobMailMessageRepository.learnCompany(domain, application.companyKey);
+    }
+
+    this.logger.log({ message: 'Mail reply tied by the owner', jobMailMessageId, applicationId: application.applicationId });
+
+    return MailReplyDecisionResultEnum.DONE;
+  }
+
+  /**
+   * Set a reply aside as about no application; the next reading of the mailbox archives the e-mail
+   *
+   * @param {number} jobMailMessageId
+   *
+   * @returns {Promise<MailReplyDecisionResultEnum>}
+   */
+  async dismiss(jobMailMessageId: number): Promise<MailReplyDecisionResultEnum> {
+    const reply = await this.jobMailMessageRepository.findReply(jobMailMessageId);
+
+    if (!reply) {
+      return MailReplyDecisionResultEnum.NOT_FOUND;
+    }
+
+    if (reply.status !== JobMailMessageStatusEnum.UNMATCHED) {
+      return MailReplyDecisionResultEnum.DECIDED;
+    }
+
+    await this.jobMailMessageRepository.decide(jobMailMessageId, {
+      status: JobMailMessageStatusEnum.DISMISSED,
+      applicationId: null,
+      byOwner: true,
+      archiveDue: true
+    });
+    this.logger.log({ message: 'Mail reply set aside by the owner', jobMailMessageId });
+
+    return MailReplyDecisionResultEnum.DONE;
+  }
+
+  /**
+   * Untie a reply from its application: its status leaves the history, the application takes the latest status of what
+   * is left, the sender domain forgets the company, and the reply waits for the owner again — code no longer ties it
+   *
+   * @param {number} jobMailMessageId
+   *
+   * @returns {Promise<MailReplyDecisionResultEnum>}
+   */
+  async unbind(jobMailMessageId: number): Promise<MailReplyDecisionResultEnum> {
+    const reply = await this.jobMailMessageRepository.findReply(jobMailMessageId);
+
+    if (!reply) {
+      return MailReplyDecisionResultEnum.NOT_FOUND;
+    }
+
+    if (reply.status !== JobMailMessageStatusEnum.PROCESSED || reply.applicationId === null) {
+      return MailReplyDecisionResultEnum.DECIDED;
+    }
+
+    const application = await this.applicationRepository.findOne(reply.applicationId);
+
+    await this.applicationService.removeMailEvent(jobMailMessageId);
+    await this.jobMailMessageRepository.decide(jobMailMessageId, {
+      status: JobMailMessageStatusEnum.UNMATCHED,
+      applicationId: null,
+      byOwner: true,
+      archiveDue: false
+    });
+
+    if (application) {
+      await this.jobMailMessageRepository.forgetCompany(registrableDomain(reply.senderDomain), application.companyKey);
+    }
+
+    this.logger.log({ message: 'Mail reply untied by the owner', jobMailMessageId, applicationId: reply.applicationId });
+
+    return MailReplyDecisionResultEnum.DONE;
+  }
+
+  /**
+   * Try again the replies left in the inbox that the owner has not decided: an application may have been opened since,
+   * or the sender domain learned. A reply tied now tells the owner, unless the mailbox is read again
+   *
+   * @param {boolean} replay
+   *
+   * @returns {Promise<number>} The replies tied
+   */
+  async retryUnmatched(replay: boolean): Promise<number> {
+    const replies = (await this.jobMailMessageRepository.findUnmatched()).replies.filter(row => !row.byOwner);
+    const candidates = await this.storedCandidates(replies);
+    let tied = 0;
+
+    for (const reply of replies) {
+      const application = (await this.matchStored(reply, candidates)).application;
+
+      if (!application) {
+        continue;
+      }
+
+      const status = await this.tie(reply, application.applicationId, false);
+
+      tied++;
+      this.logger.log({ message: 'Mail reply tied on a later reading', jobMailMessageId: reply.jobMailMessageId, status });
+
+      if (!replay) {
+        await this.pipelineEventsService.mailReplied({
+          job_mail_message_id: reply.jobMailMessageId,
+          mail_status: JobMailMessageStatusEnum.PROCESSED,
+          kind: reply.kind,
+          status,
+          company: reply.company ?? reply.senderDomain,
+          summary: reply.summary ?? '',
+          event_date: reply.eventDate,
+          vacancy_id: application.vacancyId,
+          fitting_vacancy_ids: []
+        });
+      }
+    }
+
+    return tied;
+  }
+
+  /**
+   * Write the status of a reply into its application and mark the e-mail tied; the next reading of the mailbox
+   * archives it
+   *
+   * @param {IMailReplyRow} reply
+   * @param {number} applicationId
+   * @param {boolean} byOwner
+   *
+   * @returns {Promise<ApplicationStatusEnum | null>} The status written, null when none
+   */
+  private async tie(reply: IMailReplyRow, applicationId: number, byOwner: boolean): Promise<ApplicationStatusEnum | null> {
+    const event = mailReplyEvent({
+      applicationId,
+      jobMailMessageId: reply.jobMailMessageId,
+      kind: reply.kind,
+      summary: reply.summary ?? '',
+      eventDate: reply.eventDate,
+      receivedAt: reply.receivedAt
+    });
+    const written = event ? await this.applicationService.addEvent(event) : false;
+
+    await this.jobMailMessageRepository.decide(reply.jobMailMessageId, {
+      status: JobMailMessageStatusEnum.PROCESSED,
+      applicationId,
+      byOwner,
+      archiveDue: true
+    });
+
+    return written && event ? event.status : null;
+  }
+
+  /**
+   * The match of a stored reply among the applications given, those opened after it left out — the sender name is
+   * never stored
+   *
+   * @param {IMailReplyRow} reply
+   * @param {readonly IMailReplyCandidate[]} candidates
+   *
+   * @returns {Promise<IMailReplyMatch>}
+   */
+  private async matchStored(reply: IMailReplyRow, candidates: readonly IMailReplyCandidate[]): Promise<IMailReplyMatch> {
+    const openedBy = this.openedBy(reply.receivedAt);
+
+    return this.matchAmong(
+      {
+        company: reply.company,
+        position: reply.position,
+        senderName: null,
+        senderDomain: reply.senderDomain,
+        receivedAt: reply.receivedAt
+      },
+      candidates.filter(candidate => candidate.appliedAt <= openedBy)
+    );
+  }
+
+  /**
+   * The applications any of the stored replies may be about, in one query
+   *
+   * @param {readonly IMailReplyRow[]} replies
+   *
+   * @returns {Promise<IMailReplyCandidate[]>}
+   */
+  private async storedCandidates(replies: readonly IMailReplyRow[]): Promise<IMailReplyCandidate[]> {
+    const latest = Math.max(0, ...replies.map(reply => reply.receivedAt.getTime()));
+
+    return replies.length > 0 ? this.jobMailMessageRepository.findReplyCandidates(this.openedBy(new Date(latest))) : [];
+  }
+
+  /**
+   * The match of a reply among the applications given
+   *
+   * @param {IMailReplyMatchInput} input
+   * @param {readonly IMailReplyCandidate[]} candidates
+   *
+   * @returns {Promise<IMailReplyMatch>}
+   */
+  private async matchAmong(input: IMailReplyMatchInput, candidates: readonly IMailReplyCandidate[]): Promise<IMailReplyMatch> {
+    const learnedCompanyKey = await this.learnedCompany(input.senderDomain);
+
+    return matchMailReply({ ...input, learnedCompanyKey, windowMs: this.windowMs() }, candidates);
+  }
+
+  /**
+   * The latest moment an application of a reply may be opened: a day after the e-mail
+   *
+   * @param {Date} receivedAt
+   *
+   * @returns {Date}
+   */
+  private openedBy(receivedAt: Date): Date {
+    return new Date(receivedAt.getTime() + APPLICATION_RECORD_GRACE_MS);
+  }
+
+  /**
+   * The company the owner tied a reply from this sender domain to before
+   *
+   * @param {string} senderDomain
+   *
+   * @returns {Promise<string | null>}
+   */
+  private async learnedCompany(senderDomain: string): Promise<string | null> {
+    const domain = registrableDomain(senderDomain);
+
+    return isSharedDomain(domain) ? null : this.jobMailMessageRepository.findLearnedCompany(domain);
+  }
+
+  /**
+   * How far from a reply an application counts as recent, `MAIL_REPLY_MATCH_WINDOW_DAYS`
+   *
+   * @returns {number}
+   */
+  private windowMs(): number {
+    return this.configService.get('MAIL_REPLY_MATCH_WINDOW_DAYS', { infer: true }) * DAY_MS;
+  }
+}

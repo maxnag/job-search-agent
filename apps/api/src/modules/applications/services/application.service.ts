@@ -83,6 +83,24 @@ export class ApplicationService {
   }
 
   /**
+   * Take out of the history of its application the status an e-mail wrote; the application takes the latest status of
+   * what is left
+   *
+   * @param {number} jobMailMessageId
+   *
+   * @returns {Promise<number | undefined>} The application of the event, undefined when the e-mail wrote none
+   */
+  async removeMailEvent(jobMailMessageId: number): Promise<number | undefined> {
+    const applicationId = await this.applicationRepository.deleteMailEvent(jobMailMessageId);
+
+    if (applicationId !== undefined) {
+      this.logger.log({ message: 'Application status from mail taken out', applicationId, jobMailMessageId });
+    }
+
+    return applicationId;
+  }
+
+  /**
    * The resume version an application goes with: the current one of the profile named, or of the best fitting profile
    *
    * @param {number} vacancyId

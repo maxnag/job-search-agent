@@ -39,7 +39,7 @@ describe('applicationsAPI', () => {
       applyURL: 'https://careers.example.com/jobs/7'
     },
     resume: null,
-    events: [{ applicationEventId: 1, status: 'applied', at: '2026-11-20', note: null, source: 'web' }]
+    events: [{ applicationEventId: 1, status: 'applied', at: '2026-11-20', note: null, source: 'web', jobMailMessageId: null }]
   };
   const CARD_BODY = {
     application_id: 12,
@@ -59,7 +59,7 @@ describe('applicationsAPI', () => {
       apply_url: 'https://careers.example.com/jobs/7'
     },
     resume: null,
-    events: [{ application_event_id: 1, status: 'applied', at: '2026-11-20', note: null, source: 'web' }]
+    events: [{ application_event_id: 1, status: 'applied', at: '2026-11-20', note: null, source: 'web', job_mail_message_id: null }]
   };
   const PAGE = { total: 0, page: 1, page_size: 25, applications: [] };
 

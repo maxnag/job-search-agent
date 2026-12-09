@@ -127,6 +127,20 @@
       "when": 1796644907678,
       "tag": "0017_application-vacancy-closed-events",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796798685457,
+      "tag": "0018_unmatched-mail-replies",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796801660691,
+      "tag": "0019_unmatched-mail-replies-triggers",
+      "breakpoints": true
     }
   ]
 }

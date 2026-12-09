@@ -1,4 +1,4 @@
-import { MailReplyKindEnum } from '@job-agent/shared';
+import { JobMailMessageStatusEnum, MailReplyKindEnum } from '@job-agent/shared';
 
 import { VACANCY_FIELD_LIMITS, clipText } from '../../vacancies/helpers/vacancy-fields.helper.js';
 import type { IMailReplaySummaryJob } from '../../vacancies/interfaces/mail-replay-summary-job.interface.js';
@@ -33,7 +33,8 @@ function vacancyLine(vacancy: IVacancyNotice): string {
 
 /**
  * Message about a reply to an application, no buttons: what they answered, the application and the status written —
- * or that no application was found, and the ones that fitted when the e-mail did not pick one
+ * or that it is not tied, waits in the web and in the inbox, with the applications that fitted; or that it is about no
+ * application
  *
  * @param {IMailReplyJob} reply
  * @param {IVacancyNotice | undefined} vacancy The vacancy of the application found
@@ -56,12 +57,22 @@ export function formatMailReplyNotice(
     return [KIND_HEADERS[reply.kind], vacancyLine(vacancy), summary, ...day, status].join('\n');
   }
 
-  const candidates =
-    fitting.length > 0
-      ? ['Applications it may be about — set the status in the web:', ...fitting.map(candidate => `• ${vacancyLine(candidate)}`)]
-      : [];
+  const header = `${KIND_HEADERS[reply.kind]} from <b>${company}</b>`;
 
-  return [`${KIND_HEADERS[reply.kind]} from <b>${company}</b>`, summary, ...day, 'No application found for it.', ...candidates].join('\n');
+  if (reply.mail_status === JobMailMessageStatusEnum.DISMISSED) {
+    return [header, summary, ...day, 'About no application — archived.'].join('\n');
+  }
+
+  const candidates =
+    fitting.length > 0 ? ['Applications it may be about:', ...fitting.map(candidate => `• ${vacancyLine(candidate)}`)] : [];
+
+  return [
+    header,
+    summary,
+    ...day,
+    '⚠️ Not tied to an application — it waits in the inbox and in the web: Applications → Unmatched mail.',
+    ...candidates
+  ].join('\n');
 }
 
 /**

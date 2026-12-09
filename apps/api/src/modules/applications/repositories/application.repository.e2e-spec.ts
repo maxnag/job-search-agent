@@ -370,6 +370,62 @@ describe('ApplicationRepository (e2e)', () => {
     });
   });
 
+  describe('deleteMailEvent', () => {
+    /**
+     * A reply e-mail row
+     *
+     * @param {string} key
+     *
+     * @returns {Promise<number>}
+     */
+    async function mailRow(key: string): Promise<number> {
+      const [mail] = await database.db
+        .insert(jobMailMessages)
+        .values({
+          job_mail_message_key: key,
+          job_mail_message_provider: JobMailProviderEnum.IMAP,
+          job_mail_message_provider_id: '7:3',
+          job_mail_message_sender_domain: 'careers.example.com',
+          job_mail_message_received_at: new Date('2026-11-22T09:00:00Z'),
+          job_mail_message_kind: JobMailKindEnum.RECRUITER,
+          job_mail_message_status: JobMailMessageStatusEnum.PROCESSED
+        })
+        .returning();
+
+      return mail?.job_mail_message_id ?? 0;
+    }
+
+    it('deletes the status of the e-mail and gives the application the latest status left', async () => {
+      const { applicationId } = await applied();
+      const mail = await mailRow('<reply-3@example.com>');
+
+      await repository.createEvent({ applicationId, status: ApplicationStatusEnum.RESPONDED, at: '2026-11-21', note: null });
+      await repository.createEvent({
+        applicationId,
+        status: ApplicationStatusEnum.REJECTED,
+        at: '2026-11-22',
+        note: 'They went on with others',
+        source: ApplicationEventSourceEnum.MAIL,
+        jobMailMessageId: mail
+      });
+
+      await expect(repository.deleteMailEvent(mail)).resolves.toBe(applicationId);
+      await expect(repository.findOne(applicationId)).resolves.toMatchObject({ status: 'responded', statusAt: '2026-11-21' });
+      await expect(repository.findEvents(applicationId)).resolves.toEqual([
+        expect.objectContaining({ status: 'applied', jobMailMessageId: null }),
+        expect.objectContaining({ status: 'responded', jobMailMessageId: null })
+      ]);
+    });
+
+    it('answers nothing and changes nothing for an e-mail that wrote no status', async () => {
+      const { applicationId } = await applied();
+      const mail = await mailRow('<reply-4@example.com>');
+
+      await expect(repository.deleteMailEvent(mail)).resolves.toBeUndefined();
+      await expect(repository.findEvents(applicationId)).resolves.toHaveLength(1);
+    });
+  });
+
   describe('updateChannel', () => {
     it('changes the channel; nothing for an application that does not exist', async () => {
       const { applicationId } = await applied();

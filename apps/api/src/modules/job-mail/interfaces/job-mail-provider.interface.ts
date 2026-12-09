@@ -19,6 +19,15 @@ export interface IJobMailbox {
   listHeaders(since: Date, limit: number): Promise<IJobMailHeaders[]>;
 
   /**
+   * Headers of the e-mail of the folder with this key, undefined when the folder has none
+   *
+   * @param {string} messageKey The `Message-ID` of the e-mail
+   *
+   * @returns {Promise<IJobMailHeaders | undefined>}
+   */
+  findByKey(messageKey: string): Promise<IJobMailHeaders | undefined>;
+
+  /**
    * One e-mail with its body
    *
    * @param {IJobMailHeaders} headers Headers this mailbox listed

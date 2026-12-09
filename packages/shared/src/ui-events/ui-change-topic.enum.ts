@@ -7,5 +7,6 @@ export enum UIChangeTopicEnum {
   SOURCES = 'sources',
   CANDIDATES = 'candidates',
   RESUMES = 'resumes',
-  VIEWED = 'viewed'
+  VIEWED = 'viewed',
+  JOB_MAIL = 'job_mail'
 }
