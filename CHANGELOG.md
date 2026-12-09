@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.38.1](https://github.com/maxnag/job-search-agent/compare/v0.38.0...v0.38.1) (2026-12-09)
+
+
+### Bug Fixes
+
+* **job-mail:** take a company reply for a reply, not other mail ([#145](https://github.com/maxnag/job-search-agent/issues/145)) ([d5dbe1a](https://github.com/maxnag/job-search-agent/commit/d5dbe1af05d630eb538d7c1b86e6baf72db53a2d))
+
 ## [0.38.0](https://github.com/maxnag/job-search-agent/compare/v0.37.1...v0.38.0) (2026-12-09)
 
 
