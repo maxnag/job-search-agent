@@ -1,4 +1,5 @@
 import { connection } from 'next/server';
+import { cache } from 'react';
 import 'server-only';
 
 import { type CompanyListType, companyListSchema } from '../schemas/company-list.schema';
@@ -27,7 +28,8 @@ export const companiesAPI = {
   },
 
   /**
-   * One company by its key; undefined when no vacancy has it
+   * One company by its key, read once per request of a page — its title and the page share it; undefined when no
+   * vacancy has it
    *
    * @param {string} companyKey
    *
@@ -35,9 +37,9 @@ export const companiesAPI = {
    *
    * @returns {Promise<CompanyType | undefined>}
    */
-  get: async (companyKey: string): Promise<CompanyType | undefined> => {
+  get: cache(async (companyKey: string): Promise<CompanyType | undefined> => {
     await connection();
 
     return requestOptional(`/api/companies/${encodeURIComponent(companyKey)}`, companySchema);
-  }
+  })
 };

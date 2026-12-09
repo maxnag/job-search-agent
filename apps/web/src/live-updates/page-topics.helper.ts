@@ -26,3 +26,30 @@ export function pageShowsTopic(pathname: string, topic: UIChangeTopicEnum): bool
 
   return SECTION_TOPICS[section]?.includes(topic) ?? false;
 }
+
+/**
+ * Sections whose address with a second segment is the page of one record
+ *
+ * @type {readonly string[]}
+ */
+const RECORD_SECTIONS: readonly string[] = ['vacancies', 'applications', 'companies'];
+
+/**
+ * Pages of a section that are lists though their address has a second segment
+ *
+ * @type {readonly string[]}
+ */
+const SECTION_LISTS: readonly string[] = ['mail-replies'];
+
+/**
+ * The page at this address is the page of one record — a vacancy, an application, a company
+ *
+ * @param {string} pathname  The address without the language: `/vacancies/12`
+ *
+ * @returns {boolean}
+ */
+export function isRecordPage(pathname: string): boolean {
+  const [, section = '', record = ''] = pathname.split('/');
+
+  return RECORD_SECTIONS.includes(section) && record !== '' && !SECTION_LISTS.includes(record);
+}

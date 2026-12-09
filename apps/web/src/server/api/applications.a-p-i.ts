@@ -1,4 +1,5 @@
 import { connection } from 'next/server';
+import { cache } from 'react';
 import 'server-only';
 
 import type { ApplicationChannelEnum, IApplicationEventRequest } from '@job-agent/shared';
@@ -29,7 +30,8 @@ export const applicationsAPI = {
   },
 
   /**
-   * An application with its history; undefined when the API has no such application
+   * An application with its history, read once per request of a page — its title and the page share it; undefined
+   * when the API has no such application
    *
    * @param {number} applicationId
    *
@@ -37,11 +39,11 @@ export const applicationsAPI = {
    *
    * @returns {Promise<ApplicationCardType | undefined>}
    */
-  get: async (applicationId: number): Promise<ApplicationCardType | undefined> => {
+  get: cache(async (applicationId: number): Promise<ApplicationCardType | undefined> => {
     await connection();
 
     return requestOptional(`/api/applications/${applicationId}`, applicationCardSchema);
-  },
+  }),
 
   /**
    * Add a status to the history of an application

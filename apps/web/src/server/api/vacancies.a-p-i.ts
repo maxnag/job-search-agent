@@ -1,4 +1,5 @@
 import { connection } from 'next/server';
+import { cache } from 'react';
 import 'server-only';
 
 import type { IApplyFormRequest, IVacancyActionRequest } from '@job-agent/shared';
@@ -48,7 +49,8 @@ export const vacanciesAPI = {
   },
 
   /**
-   * A vacancy with everything known about it; undefined when the API has no such vacancy
+   * A vacancy with everything known about it, read once per request of a page — its title and the page share it;
+   * undefined when the API has no such vacancy
    *
    * @param {number} vacancyId
    *
@@ -56,11 +58,11 @@ export const vacanciesAPI = {
    *
    * @returns {Promise<VacancyCardType | undefined>}
    */
-  get: async (vacancyId: number): Promise<VacancyCardType | undefined> => {
+  get: cache(async (vacancyId: number): Promise<VacancyCardType | undefined> => {
     await connection();
 
     return requestOptional(`/api/vacancies/${vacancyId}`, vacancyCardSchema);
-  },
+  }),
 
   /**
    * Send the owner's choice about a vacancy to the API; `applied` may carry the channel and the profile of the
