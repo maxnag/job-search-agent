@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.38.0](https://github.com/maxnag/job-search-agent/compare/v0.37.1...v0.38.0) (2026-12-09)
+
+
+### Features
+
+* **applications:** warn of an application to a similar position ([#143](https://github.com/maxnag/job-search-agent/issues/143)) ([7b05f48](https://github.com/maxnag/job-search-agent/commit/7b05f48030d9acedb040b3649df8172c71f0a130))
+
 ## [0.37.1](https://github.com/maxnag/job-search-agent/compare/v0.37.0...v0.37.1) (2026-12-09)
 
 
