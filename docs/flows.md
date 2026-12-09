@@ -267,6 +267,9 @@ flowchart TD
 - A vacancy seen before and changed sends a card with its new verdict; one closed sends a card only if the owner saw it.
   A vacancy whose latest choice is *Skip* gets no card of any kind — matched, without a description, changed or closed;
   a reply about its application still comes
+- A card of a new vacancy names each application to another vacancy of its country whose company and title match by
+  words, linked to its original page; a new *Applied* with such an application answers with the latest one and replies to
+  the card with the links
 - Every message about a vacancy carries what the owner already did: the latest choice ticked under its buttons; a closed
   notice, which has none, writes out the choice and the application. A closed vacancy with an application gets the
   event *Vacancy closed* in the history of the application, its status kept
@@ -298,6 +301,8 @@ sequenceDiagram
   Owner->>Web: Later — status: responded · interview · offer · rejected · withdrawn
 ```
 
+- The card and the window of *Applied* warn of an application to another vacancy of the same country whose company and
+  title match by words, with the page of that vacancy and its original page; *Save* still opens the application
 - `APPLY_BROWSER_ENABLED` is on only on the machine with a screen; LinkedIn and job sites with an account are never
   filled — their link opens in the owner's browser (ADR-003, ADR-028)
 

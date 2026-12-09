@@ -44,6 +44,17 @@ describe('vacanciesAPI', () => {
     matches: [],
     actions: [],
     application: null,
+    similar_applications: [
+      {
+        application_id: 3,
+        vacancy_id: 5,
+        title: 'Backend Developer',
+        company: 'Northwind.io',
+        url: 'https://boards.example.com/northwind/5',
+        applied_at: '2026-11-18T08:00:00.000Z',
+        status: 'responded'
+      }
+    ],
     apply: { url: 'https://careers.example.com/jobs/7', channel: 'form', profiles: [], autofill: { ats: 'greenhouse' } }
   };
 
@@ -120,6 +131,17 @@ describe('vacanciesAPI', () => {
       matches: [],
       actions: [],
       application: null,
+      similarApplications: [
+        {
+          applicationId: 3,
+          vacancyId: 5,
+          title: 'Backend Developer',
+          company: 'Northwind.io',
+          url: 'https://boards.example.com/northwind/5',
+          appliedAt: '2026-11-18T08:00:00.000Z',
+          status: 'responded'
+        }
+      ],
       apply: { url: 'https://careers.example.com/jobs/7', channel: 'form', profiles: [], autofill: { ats: 'greenhouse' } }
     });
     expect(fetchMock.mock.calls[0]?.[0]).toEqual(new URL('http://127.0.0.1:3000/api/vacancies/7'));

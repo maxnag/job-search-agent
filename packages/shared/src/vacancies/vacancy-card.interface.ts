@@ -1,3 +1,4 @@
+import type { ISimilarApplication } from '../applications/similar-application.interface.js';
 import type { HebrewRequirementEnum } from './hebrew-requirement.enum.js';
 import type { SeniorityLevelEnum } from './seniority-level.enum.js';
 import type { VacancyActionKindEnum } from './vacancy-action-kind.enum.js';
@@ -286,6 +287,13 @@ export interface IVacancyCard {
    * @var {IVacancyCardApplication | null}
    */
   readonly application: IVacancyCardApplication | null;
+
+  /**
+   * Applications to other vacancies that may be the same position, the latest sent first
+   *
+   * @var {readonly ISimilarApplication[]}
+   */
+  readonly similar_applications: readonly ISimilarApplication[];
 
   /**
    * What the owner needs to apply

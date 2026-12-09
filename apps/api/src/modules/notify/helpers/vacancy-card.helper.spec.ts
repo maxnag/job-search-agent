@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { ApplicationStatusEnum, VacancyActionKindEnum, VacancyMatchVerdictEnum, VacancyStageEnum, WorkModeEnum } from '@job-agent/shared';
 
+import type { ISimilarApplicationRow } from '../../applications/interfaces/similar-application.interface.js';
 import { MatchRuleEnum } from '../../matching/enums/match-rule.enum.js';
 import type { IVacancyNotice } from '../interfaces/vacancy-notice.interface.js';
 import {
@@ -12,7 +13,8 @@ import {
   formatJobMailDisabledNotice,
   formatMatchCard,
   formatSourceBlockedNotice,
-  formatUnreadCard
+  formatUnreadCard,
+  similarApplicationLines
 } from './vacancy-card.helper.js';
 
 const NOTICE: IVacancyNotice = {
@@ -38,7 +40,46 @@ const NOTICE: IVacancyNotice = {
 
 const LINK = '<a href="https://careers.example.com/jobs/7?ref=a&amp;b=c">Open the vacancy</a>';
 
+const SIMILAR: ISimilarApplicationRow = {
+  applicationId: 3,
+  vacancyId: 5,
+  title: 'Backend Developer',
+  company: 'Northwind <Labs>',
+  url: 'https://boards.example.com/northwind/5?a=1&b=2',
+  appliedAt: new Date('2026-11-18T08:00:00.000Z'),
+  status: ApplicationStatusEnum.RESPONDED
+};
+
+const SIMILAR_LINE =
+  '⚠️ Already applied to a similar one: <a href="https://boards.example.com/northwind/5?a=1&amp;b=2">#5</a> · ' +
+  'Northwind &lt;Labs&gt; · 2026-11-18 · responded';
+
+describe('similarApplicationLines', () => {
+  it('writes a line per application: its id linked to the page of its position, the company escaped, the day and the status', () => {
+    expect(similarApplicationLines([SIMILAR, { ...SIMILAR, vacancyId: 6, url: 'https://example.com/6' }])).toEqual([
+      SIMILAR_LINE,
+      '⚠️ Already applied to a similar one: <a href="https://example.com/6">#6</a> · Northwind &lt;Labs&gt; · 2026-11-18 · responded'
+    ]);
+  });
+
+  it('clips a long company name', () => {
+    const [line] = similarApplicationLines([{ ...SIMILAR, company: 'N'.repeat(200) }]);
+
+    expect(line).not.toContain('N'.repeat(121));
+  });
+
+  it('writes nothing without similar applications', () => {
+    expect(similarApplicationLines([])).toEqual([]);
+  });
+});
+
 describe('formatMatchCard', () => {
+  it('puts the similar applications between the marks and the link', () => {
+    expect(formatMatchCard(NOTICE, [SIMILAR])).toBe(
+      ['✅ Fits', '<b>7 Senior Backend Developer</b>', 'Northwind', '📍 Haifa, IL · hybrid', '💻 TypeScript', SIMILAR_LINE, LINK].join('\n')
+    );
+  });
+
   it('shows the verdict, title, company, place, matched languages and the link', () => {
     expect(formatMatchCard(NOTICE)).toBe(
       ['✅ Fits', '<b>7 Senior Backend Developer</b>', 'Northwind', '📍 Haifa, IL · hybrid', '💻 TypeScript', LINK].join('\n')
@@ -122,6 +163,12 @@ describe('formatMatchCard', () => {
 });
 
 describe('formatUnreadCard', () => {
+  it('puts the similar applications above the link', () => {
+    const card = formatUnreadCard(NOTICE, [SIMILAR]).split('\n');
+
+    expect(card.slice(-2)).toEqual([SIMILAR_LINE, LINK]);
+  });
+
   it('says there is no description, with the vacancy as its listing named it and no marks', () => {
     expect(formatUnreadCard({ ...NOTICE, stage: VacancyStageEnum.LISTED, verdict: null, reasons: [] })).toBe(
       ['🔍 No description — check it yourself', '<b>7 Senior Backend Developer</b>', 'Northwind', '📍 Haifa, IL · hybrid', LINK].join('\n')

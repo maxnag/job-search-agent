@@ -2,8 +2,10 @@ import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
 
 import type { McpServer } from '@job-agent/mcp';
-import { VacancyActionKindEnum } from '@job-agent/shared';
+import { ApplicationStatusEnum, VacancyActionKindEnum } from '@job-agent/shared';
 
+import { toSimilarApplication } from '../../applications/helpers/similar-application.helper.js';
+import { ApplicationService } from '../../applications/services/application.service.js';
 import { VacancyActionService } from '../../notify/services/vacancy-action.service.js';
 import { JobsDBErrorCodeEnum } from '../enums/jobs-db-error-code.enum.js';
 import { JobsDBToolError } from '../errors/jobs-db-tool.error.js';
@@ -38,7 +40,24 @@ const OUTPUT = {
   title: z.string(),
   company: z.string(),
   kind: z.enum(VacancyActionKindEnum),
-  recorded: z.boolean().describe('false when the latest choice about the vacancy was already this one — nothing new is stored')
+  recorded: z.boolean().describe('false when the latest choice about the vacancy was already this one — nothing new is stored'),
+  similar_applications: z
+    .array(
+      z.object({
+        application_id: z.number().int(),
+        vacancy_id: z.number().int().describe('Open it with get_vacancy to compare the two'),
+        title: z.string(),
+        company: z.string(),
+        url: z.string().describe('Page of that position'),
+        applied_at: z.string(),
+        status: z.enum(ApplicationStatusEnum)
+      })
+    )
+    .optional()
+    .describe(
+      'Only for applied, only when there are some: applications to other vacancies of the same country whose company ' +
+        'and title match by words. Tell the owner — it may be a second application to the same position'
+    )
 };
 
 /**
@@ -48,10 +67,12 @@ const OUTPUT = {
 export class RecordActionTool implements IJobsDBTool {
   /**
    * @param {VacancyActionService} vacancyActionService
+   * @param {ApplicationService} applicationService
    * @param {JobsDBRepository} jobsDBRepository
    */
   constructor(
     private readonly vacancyActionService: VacancyActionService,
+    private readonly applicationService: ApplicationService,
     private readonly jobsDBRepository: JobsDBRepository
   ) {}
 
@@ -71,7 +92,8 @@ export class RecordActionTool implements IJobsDBTool {
         description:
           "Store the owner's choice about a vacancy — applied, interested or skipped — exactly as the buttons under its " +
           'Telegram card do. Call it only when the owner says so in this conversation; never infer a choice. A repeat of ' +
-          'the latest choice about the vacancy is not stored again (recorded: false); it changes nothing else.',
+          'the latest choice about the vacancy is not stored again (recorded: false); it changes nothing else. For applied ' +
+          'the answer lists the applications to other vacancies that may be the same position — tell the owner.',
         inputSchema: INPUT,
         outputSchema: OUTPUT,
         annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false }
@@ -81,7 +103,7 @@ export class RecordActionTool implements IJobsDBTool {
   }
 
   /**
-   * Store the choice about an existing vacancy
+   * Store the choice about an existing vacancy; for `applied`, with the applications that may be the same position
    *
    * @param {number} vacancyId
    * @param {VacancyActionKindEnum} kind
@@ -98,10 +120,19 @@ export class RecordActionTool implements IJobsDBTool {
     }
 
     const recorded = await this.vacancyActionService.record(vacancyId, kind);
+    const similar = kind === VacancyActionKindEnum.APPLIED ? await this.applicationService.findSimilar(vacancyId) : [];
+    const warning = similar.length > 0 ? `; similar applications: ${similar.map(application => application.vacancyId).join(', ')}` : '';
 
     return {
-      data: { vacancy_id: vacancyId, title: vacancy.title, company: vacancy.company, kind, recorded },
-      summary: `Vacancy ${vacancyId} (${vacancy.title} at ${vacancy.company}) ${recorded ? 'marked' : 'was already marked'} ${kind}`
+      data: {
+        vacancy_id: vacancyId,
+        title: vacancy.title,
+        company: vacancy.company,
+        kind,
+        recorded,
+        ...(similar.length > 0 ? { similar_applications: similar.map(toSimilarApplication) } : {})
+      },
+      summary: `Vacancy ${vacancyId} (${vacancy.title} at ${vacancy.company}) ${recorded ? 'marked' : 'was already marked'} ${kind}${warning}`
     };
   }
 }

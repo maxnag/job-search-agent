@@ -6,6 +6,10 @@ import { useState } from 'react';
 
 import { ApplicationChannelEnum } from '@job-agent/shared';
 
+import type { VacancyCardType } from '@/server/schemas/vacancy-card.schema';
+
+import { SimilarApplications } from './similar-applications';
+
 /**
  * The value of the choice «do not remember»
  *
@@ -84,6 +88,13 @@ interface IAppliedModalProps {
   readonly suggested: ApplicationChannelEnum;
 
   /**
+   * Applications to other vacancies that may be the same position — shown above the choice, *Save* stays as it is
+   *
+   * @var {VacancyCardType['similarApplications']}
+   */
+  readonly similar: VacancyCardType['similarApplications'];
+
+  /**
    * The request came from a phone: the window takes the whole screen
    *
    * @var {boolean}
@@ -108,13 +119,22 @@ interface IAppliedModalProps {
 /**
  * The window *Applied* opens when the vacancy has no application yet: how the application was sent — every channel
  * shown at once with a hint, the one the code expects for the vacancy already chosen, «do not remember» leaves it
- * untold — and, when several profiles fit, which one went with it. Closing it stores nothing
+ * untold — and, when several profiles fit, which one went with it. Applications to other vacancies that may be the same
+ * position are listed on top with their links. Closing it stores nothing
  *
  * @param {IAppliedModalProps} props
  *
  * @returns {React.JSX.Element}
  */
-export function AppliedModal({ opened, profiles, suggested, phone, onClose, onSubmit }: Readonly<IAppliedModalProps>): React.JSX.Element {
+export function AppliedModal({
+  opened,
+  profiles,
+  suggested,
+  similar,
+  phone,
+  onClose,
+  onSubmit
+}: Readonly<IAppliedModalProps>): React.JSX.Element {
   const t = useTranslations('applications.applied');
   const tChannel = useTranslations('enums.channel');
   const [channel, setChannel] = useState<string>(suggested);
@@ -123,6 +143,7 @@ export function AppliedModal({ opened, profiles, suggested, phone, onClose, onSu
   return (
     <Modal opened={opened} onClose={onClose} title={t('title')} fullScreen={phone} centered>
       <Stack gap="md">
+        <SimilarApplications applications={similar} />
         <Text size="sm" c="dimmed">
           {t('hint')}
         </Text>

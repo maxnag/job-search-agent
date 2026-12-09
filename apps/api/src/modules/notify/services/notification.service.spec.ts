@@ -13,6 +13,8 @@ import {
   VacancyStageEnum
 } from '@job-agent/shared';
 
+import type { ISimilarApplicationRow } from '../../applications/interfaces/similar-application.interface.js';
+import { ApplicationService } from '../../applications/services/application.service.js';
 import type { SourceCandidateRowType } from '../../discovery/interfaces/source-candidate-row.interface.js';
 import { SourceCandidateRepository } from '../../discovery/repositories/source-candidate.repository.js';
 import { PipelineEventsService } from '../../vacancies/services/pipeline-events.service.js';
@@ -37,6 +39,16 @@ const NOTICE: IVacancyNotice = {
 
 const CARD: IMatchCard = { ...NOTICE, vacancyMatchId: 31, notifiedAt: null, isCurrentResume: true };
 
+const SIMILAR: ISimilarApplicationRow = {
+  applicationId: 3,
+  vacancyId: 5,
+  title: 'Backend Developer',
+  company: 'Northwind.io',
+  url: 'https://boards.example.com/northwind/5',
+  appliedAt: new Date('2026-11-18T08:00:00.000Z'),
+  status: ApplicationStatusEnum.RESPONDED
+};
+
 const CANDIDATE = {
   source_candidate_id: 5,
   source_candidate_ats_kind: ATSKindEnum.GREENHOUSE,
@@ -54,12 +66,15 @@ describe('NotificationService (unit)', () => {
   let subjectUnderTest: NotificationService;
   let telegram: DeepMocked<TelegramService>;
   let events: DeepMocked<PipelineEventsService>;
+  let applications: DeepMocked<ApplicationService>;
   let notifications: DeepMocked<NotificationRepository>;
   let candidates: DeepMocked<SourceCandidateRepository>;
 
   beforeEach(async () => {
     telegram = createMock<TelegramService>({ isConfigured: true });
     events = createMock<PipelineEventsService>();
+    applications = createMock<ApplicationService>();
+    applications.findSimilar.mockResolvedValue([]);
     notifications = createMock<NotificationRepository>();
     candidates = createMock<SourceCandidateRepository>();
     telegram.send.mockResolvedValue(555);
@@ -73,6 +88,7 @@ describe('NotificationService (unit)', () => {
         NotificationService,
         { provide: TelegramService, useValue: telegram },
         { provide: PipelineEventsService, useValue: events },
+        { provide: ApplicationService, useValue: applications },
         { provide: NotificationRepository, useValue: notifications },
         { provide: SourceCandidateRepository, useValue: candidates }
       ]
@@ -97,6 +113,7 @@ describe('NotificationService (unit)', () => {
         NotificationService,
         { provide: TelegramService, useValue: createMock<TelegramService>({ isConfigured: false }) },
         { provide: PipelineEventsService, useValue: events },
+        { provide: ApplicationService, useValue: applications },
         { provide: NotificationRepository, useValue: notifications },
         { provide: SourceCandidateRepository, useValue: candidates }
       ]
@@ -119,6 +136,18 @@ describe('NotificationService (unit)', () => {
       expect(html).toContain('<b>7 Backend Developer</b>');
       expect(keyboard?.inline_keyboard.flat()).toHaveLength(3);
       expect(notifications.markNotified).toHaveBeenCalledWith(31);
+    });
+
+    it('warns on the card of the applications that may be the same position, with a link to each', async () => {
+      notifications.findMatchCard.mockResolvedValue(CARD);
+      applications.findSimilar.mockResolvedValue([SIMILAR]);
+
+      await subjectUnderTest.sendMatch(31);
+
+      const [html] = telegram.send.mock.calls[0] ?? [];
+
+      expect(applications.findSimilar).toHaveBeenCalledWith(7);
+      expect(html).toContain('⚠️ Already applied to a similar one: <a href="https://boards.example.com/northwind/5">#5</a>');
     });
 
     it('remembers the message of the card as one that carries the buttons of the vacancy', async () => {
@@ -344,6 +373,18 @@ describe('NotificationService (unit)', () => {
       expect(keyboard?.inline_keyboard.flat()).toHaveLength(3);
       expect(notifications.createMessage).toHaveBeenCalledWith(7, 555);
       expect(notifications.markNotified).not.toHaveBeenCalled();
+    });
+
+    it('warns on the card without a description of the applications that may be the same position', async () => {
+      notifications.findUnreadCard.mockResolvedValue(UNREAD);
+      applications.findSimilar.mockResolvedValue([SIMILAR]);
+
+      await subjectUnderTest.sendUnread(7);
+
+      const [html] = telegram.send.mock.calls[0] ?? [];
+
+      expect(applications.findSimilar).toHaveBeenCalledWith(7);
+      expect(html).toContain('<a href="https://boards.example.com/northwind/5">#5</a>');
     });
 
     it('sends nothing for a vacancy that is not due — told already, described or no longer listed', async () => {

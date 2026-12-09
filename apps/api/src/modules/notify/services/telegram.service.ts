@@ -2,14 +2,17 @@ import { Injectable, Logger, OnApplicationBootstrap, OnApplicationShutdown } fro
 import { ConfigService } from '@nestjs/config';
 import { Bot, type CallbackQueryContext, type Context, GrammyError, type InlineKeyboard } from 'grammy';
 
-import { type SourceCandidateDecisionEnum, SourceCandidateStatusEnum, type VacancyActionKindEnum } from '@job-agent/shared';
+import { type SourceCandidateDecisionEnum, SourceCandidateStatusEnum, VacancyActionKindEnum } from '@job-agent/shared';
 
 import type { IEnv } from '../../../config/env.schema.js';
+import { localDay } from '../../applications/helpers/local-day.helper.js';
+import type { ISimilarApplicationRow } from '../../applications/interfaces/similar-application.interface.js';
+import { ApplicationService } from '../../applications/services/application.service.js';
 import { SourceCandidateService } from '../../discovery/services/source-candidate.service.js';
 import { RequestContextService } from '../../logging/services/request-context.service.js';
 import { PipelineEventsService } from '../../vacancies/services/pipeline-events.service.js';
 import { CANDIDATE_DATA, candidateKeyboard } from '../helpers/source-candidate-card.helper.js';
-import { ACTION_DATA, actionKeyboard } from '../helpers/vacancy-card.helper.js';
+import { ACTION_DATA, actionKeyboard, similarApplicationLines } from '../helpers/vacancy-card.helper.js';
 import { VacancyActionService } from './vacancy-action.service.js';
 
 /**
@@ -48,6 +51,23 @@ function keyboardKey(rows: InlineKeyboard['inline_keyboard']): string {
 }
 
 /**
+ * Answer of the bot to a press of an action button: a new *Applied* names the latest application that may be the same
+ * position
+ *
+ * @param {boolean} recorded
+ * @param {ISimilarApplicationRow} [similar]
+ *
+ * @returns {string}
+ */
+function actionAnswer(recorded: boolean, similar?: ISimilarApplicationRow): string {
+  if (similar) {
+    return `Saved. A similar application exists: #${similar.vacancyId} of ${localDay(similar.appliedAt)}`;
+  }
+
+  return recorded ? 'Saved' : 'Already saved';
+}
+
+/**
  * The owner's Telegram bot: sends the messages to `TELEGRAM_CHAT_ID` and takes the button presses over long polling —
  * no webhook, no public address. Without a token the application runs and sends nothing
  */
@@ -76,6 +96,7 @@ export class TelegramService implements OnApplicationBootstrap, OnApplicationShu
 
   /**
    * @param {VacancyActionService} vacancyActionService
+   * @param {ApplicationService} applicationService
    * @param {SourceCandidateService} sourceCandidateService
    * @param {PipelineEventsService} pipelineEventsService
    * @param {ConfigService<IEnv, true>} configService
@@ -83,6 +104,7 @@ export class TelegramService implements OnApplicationBootstrap, OnApplicationShu
    */
   constructor(
     private readonly vacancyActionService: VacancyActionService,
+    private readonly applicationService: ApplicationService,
     private readonly sourceCandidateService: SourceCandidateService,
     private readonly pipelineEventsService: PipelineEventsService,
     private readonly configService: ConfigService<IEnv, true>,
@@ -217,7 +239,8 @@ export class TelegramService implements OnApplicationBootstrap, OnApplicationShu
 
   /**
    * A button under a card was pressed: store it, tick it, confirm it, and queue the tick under the other messages of
-   * the vacancy. A press from another chat is ignored
+   * the vacancy. A new *Applied* with applications to other vacancies that may be the same position says so in the
+   * answer and in a reply to the card, whose links the answer cannot carry. A press from another chat is ignored
    *
    * @param {CallbackQueryContext<Context>} context
    *
@@ -232,16 +255,27 @@ export class TelegramService implements OnApplicationBootstrap, OnApplicationShu
       return;
     }
 
-    const [, vacancyId, kind] = ACTION_DATA.exec(context.callbackQuery.data) ?? [];
+    const [, id, kind] = ACTION_DATA.exec(context.callbackQuery.data) ?? [];
+    const vacancyId = +(id ?? 0);
     const action = kind as VacancyActionKindEnum;
 
-    const recorded = await this.vacancyActionService.record(+(vacancyId ?? 0), action, { messageId: message.message_id });
+    const recorded = await this.vacancyActionService.record(vacancyId, action, { messageId: message.message_id });
+    const similar = recorded && action === VacancyActionKindEnum.APPLIED ? await this.applicationService.findSimilar(vacancyId) : [];
+    const [latest] = similar;
 
-    await this.tick(context, actionKeyboard(+(vacancyId ?? 0), action));
-    await context.answerCallbackQuery({ text: recorded ? 'Saved' : 'Already saved' });
+    await this.tick(context, actionKeyboard(vacancyId, action));
+    await context.answerCallbackQuery({ text: actionAnswer(recorded, latest) });
+
+    if (similar.length > 0) {
+      await context.reply(similarApplicationLines(similar).join('\n'), {
+        parse_mode: 'HTML',
+        link_preview_options: { is_disabled: true },
+        reply_parameters: { message_id: message.message_id }
+      });
+    }
 
     if (recorded) {
-      await this.pipelineEventsService.vacancyActionRecorded(+(vacancyId ?? 0));
+      await this.pipelineEventsService.vacancyActionRecorded(vacancyId);
     }
   }
 

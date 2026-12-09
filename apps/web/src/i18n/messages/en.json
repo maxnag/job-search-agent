@@ -294,6 +294,12 @@
           "failed": "Something went wrong — try again."
         }
       }
+    },
+    "similar": {
+      "title": "You already applied to a similar position",
+      "hint": "Same country, the company and the title match by words. Open both and check whether it is the same vacancy.",
+      "line": "{company} — applied {date}, {status}",
+      "original": "Original"
     }
   },
   "companies": {

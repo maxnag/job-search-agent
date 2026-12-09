@@ -9,6 +9,7 @@ import type { VacancyCardType } from '@/server/schemas/vacancy-card.schema';
 
 import { AnchorLink } from '../anchor-link';
 import { ApplyPanel } from './apply-panel';
+import { SimilarApplications } from './similar-applications';
 import { VacancyActions } from './vacancy-actions';
 import { VERDICT_COLORS } from './verdict-badges';
 
@@ -25,8 +26,9 @@ interface IVacancyCardProps {
 }
 
 /**
- * Everything known about a vacancy: where and what, the buttons, the panel to apply with, the extraction, the verdicts
- * with the findings of the rules and the owner's choices. The text of the page comes from an LLM and the web — it is shown as text only
+ * Everything known about a vacancy: where and what, the applications that may be the same position, the buttons, the
+ * panel to apply with, the extraction, the verdicts with the findings of the rules and the owner's choices. The text of
+ * the page comes from an LLM and the web — it is shown as text only
  *
  * @param {IVacancyCardProps} props
  *
@@ -79,12 +81,15 @@ export async function VacancyCard({ vacancy }: Readonly<IVacancyCardProps>): Pro
         </Text>
       </Stack>
 
+      <SimilarApplications applications={vacancy.similarApplications} />
+
       <VacancyActions
         vacancyId={vacancy.vacancyId}
         current={lastAction}
         hasApplication={vacancy.application !== null}
         profiles={vacancy.apply.profiles.map(({ profileId, profile }) => ({ profileId, profile }))}
         suggested={vacancy.apply.channel}
+        similar={vacancy.similarApplications}
         phone={phone}
       />
 

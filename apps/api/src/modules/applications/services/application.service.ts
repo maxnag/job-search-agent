@@ -1,8 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
 
+import { sameCompany, samePosition } from '../../vacancies/helpers/vacancy-similarity.helper.js';
 import { localDay } from '../helpers/local-day.helper.js';
 import type { IApplicationEventCreate } from '../interfaces/application-event-create.interface.js';
 import type { IApplicationOpenOptions, IApplicationOpened } from '../interfaces/application-open.interface.js';
+import type { ISimilarApplicationRow } from '../interfaces/similar-application.interface.js';
 import { ApplicationRepository } from '../repositories/application.repository.js';
 
 /**
@@ -47,6 +49,29 @@ export class ApplicationService {
     }
 
     return opened;
+  }
+
+  /**
+   * The applications to other vacancies of the country of this one that may be the same position: the company and the
+   * title of each match by words. Only a warning — the owner decides whether it is the same position; none for a vacancy
+   * of no known country. The latest sent first
+   *
+   * @param {number} vacancyId
+   *
+   * @returns {Promise<ISimilarApplicationRow[]>}
+   */
+  async findSimilar(vacancyId: number): Promise<ISimilarApplicationRow[]> {
+    const target = await this.applicationRepository.findTarget(vacancyId);
+
+    if (!target?.country) {
+      return [];
+    }
+
+    const applications = await this.applicationRepository.findInCountry(target.country, vacancyId);
+
+    return applications.filter(
+      application => sameCompany(application.company, target.company) && samePosition(application.title, target.title)
+    );
   }
 
   /**

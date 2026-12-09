@@ -31,6 +31,7 @@ function actions(props: Partial<React.ComponentProps<typeof VacancyActions>> = {
       hasApplication
       profiles={PROFILES.slice(0, 1)}
       suggested={ApplicationChannelEnum.LINKEDIN}
+      similar={[]}
       phone={false}
       {...props}
     />

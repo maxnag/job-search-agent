@@ -18,6 +18,7 @@ import {
 
 import type { IApplicationRow } from '../../applications/interfaces/application-filter.interface.js';
 import { ApplicationRepository } from '../../applications/repositories/application.repository.js';
+import { ApplicationService } from '../../applications/services/application.service.js';
 import { ApplyFormService } from '../../apply-form/services/apply-form.service.js';
 import type { IJobsDBVacancy } from '../../jobs-db/interfaces/jobs-db-vacancy.interface.js';
 import { JobsDBRepository } from '../../jobs-db/repositories/jobs-db.repository.js';
@@ -90,12 +91,15 @@ describe('VacanciesAPIService (unit)', () => {
   let jobsDB: DeepMocked<JobsDBRepository>;
   let options: DeepMocked<VacancyFilterOptionsRepository>;
   let applications: DeepMocked<ApplicationRepository>;
+  let applicationService: DeepMocked<ApplicationService>;
   let applyForm: DeepMocked<ApplyFormService>;
 
   beforeEach(async () => {
     applications = createMock<ApplicationRepository>();
     applications.findByVacancy.mockResolvedValue(undefined);
     applications.findFittingResumes.mockResolvedValue([]);
+    applicationService = createMock<ApplicationService>();
+    applicationService.findSimilar.mockResolvedValue([]);
     actions = createMock<VacancyActionService>();
     events = createMock<PipelineEventsService>();
     report = createMock<VacancyReportRepository>();
@@ -107,6 +111,7 @@ describe('VacanciesAPIService (unit)', () => {
       providers: [
         VacanciesAPIService,
         { provide: ApplyFormService, useValue: applyForm },
+        { provide: ApplicationService, useValue: applicationService },
         { provide: VacancyActionService, useValue: actions },
         { provide: PipelineEventsService, useValue: events },
         { provide: VacancyReportRepository, useValue: report },
@@ -300,6 +305,7 @@ describe('VacanciesAPIService (unit)', () => {
         is_viewed: false
       });
       expect(card.application).toBeNull();
+      expect(card.similar_applications).toEqual([]);
       expect(card.apply).toEqual({
         url: 'https://careers.example.com/jobs/7',
         channel: ApplicationChannelEnum.FORM,
@@ -316,6 +322,38 @@ describe('VacanciesAPIService (unit)', () => {
 
       await expect(subjectUnderTest.findOne(7)).resolves.toMatchObject({ apply: { autofill: { ats: ATSKindEnum.LEVER } } });
       expect(applyForm.findAutofill).toHaveBeenCalledWith(7);
+    });
+
+    it('lists the applications to other vacancies that may be the same position, with the page of each', async () => {
+      jobsDB.findVacancy.mockResolvedValue(VACANCY);
+      jobsDB.findVacancyMatches.mockResolvedValue([]);
+      jobsDB.findVacancyActions.mockResolvedValue([]);
+      applicationService.findSimilar.mockResolvedValue([
+        {
+          applicationId: 3,
+          vacancyId: 5,
+          title: 'Backend Developer',
+          company: 'Northwind.io',
+          url: 'https://boards.example.com/northwind/5',
+          appliedAt: new Date('2026-11-18T08:00:00.000Z'),
+          status: ApplicationStatusEnum.RESPONDED
+        }
+      ]);
+
+      const card = await subjectUnderTest.findOne(7);
+
+      expect(applicationService.findSimilar).toHaveBeenCalledWith(7);
+      expect(card.similar_applications).toEqual([
+        {
+          application_id: 3,
+          vacancy_id: 5,
+          title: 'Backend Developer',
+          company: 'Northwind.io',
+          url: 'https://boards.example.com/northwind/5',
+          applied_at: '2026-11-18T08:00:00.000Z',
+          status: 'responded'
+        }
+      ]);
     });
 
     it('shows the application of the vacancy in short', async () => {

@@ -186,6 +186,43 @@ describe('ApplicationRepository (e2e)', () => {
     });
   });
 
+  describe('findTarget', () => {
+    it('reads the title, the company and the country of a vacancy; none for a vacancy that does not exist', async () => {
+      const vacancyId = (await insertVacancy(database, sourceId, { vacancy_country: 'IL' })).vacancy_id;
+
+      await expect(repository.findTarget(vacancyId)).resolves.toEqual({
+        title: 'Backend Developer',
+        company: 'Northwind',
+        country: 'IL'
+      });
+      await expect(repository.findTarget(vacancyId + 1000)).resolves.toBeUndefined();
+    });
+  });
+
+  describe('findInCountry', () => {
+    it('reads the applications of the country but the vacancy asked about, the latest sent first, with their pages', async () => {
+      const own = await applied({ vacancy_country: 'IL' });
+      const older = await applied({ vacancy_country: 'IL', vacancy_company: 'Northwind.io' });
+      const newer = await applied({ vacancy_country: 'IL', vacancy_title: 'Frontend Developer' });
+
+      await applied({ vacancy_country: 'UA' });
+      await applied({ vacancy_country: null });
+      await insertVacancy(database, sourceId, { vacancy_country: 'IL' });
+
+      const rows = await repository.findInCountry('IL', own.vacancyId);
+
+      expect(rows.map(row => row.vacancyId)).toEqual([newer.vacancyId, older.vacancyId]);
+      expect(rows[1]).toMatchObject({
+        applicationId: older.applicationId,
+        title: 'Backend Developer',
+        company: 'Northwind.io',
+        url: expect.stringMatching(/^https:\/\/careers\.example\.com\/jobs\//) as unknown,
+        status: 'applied'
+      });
+      expect(rows[1]?.appliedAt).toBeInstanceOf(Date);
+    });
+  });
+
   describe('createEvent', () => {
     it('writes a status of the owner as from the web, unless told otherwise', async () => {
       const { applicationId } = await applied();
