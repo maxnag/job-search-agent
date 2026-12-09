@@ -9,8 +9,10 @@ import { ApplicationService } from '../../applications/services/application.serv
 import { PipelineEventsService } from '../../vacancies/services/pipeline-events.service.js';
 import { APPLICATION_RECORD_GRACE_MS, DAY_MS } from '../constants/mail-reply.constants.js';
 import { MailReplyDecisionResultEnum } from '../enums/mail-reply-decision-result.enum.js';
-import { isSharedDomain, matchMailReply, registrableDomain } from '../helpers/mail-reply-match.helper.js';
+import { senderDomain } from '../helpers/job-mail-address.helper.js';
+import { isCompanySender, isSharedDomain, matchMailReply, registrableDomain } from '../helpers/mail-reply-match.helper.js';
 import { mailReplyEvent } from '../helpers/mail-reply-status.helper.js';
+import type { IJobMailHeaders } from '../interfaces/job-mail-message.interface.js';
 import type { IMailReplyMatchInput, IUnmatchedMailReplies, IUnmatchedMailReply } from '../interfaces/mail-reply-decision.interface.js';
 import type { IMailReplyCandidate, IMailReplyMatch } from '../interfaces/mail-reply-match.interface.js';
 import type { IMailReplyRow } from '../interfaces/mail-reply-row.interface.js';
@@ -296,6 +298,31 @@ export class MailReplyDecisionService {
     const latest = Math.max(0, ...replies.map(reply => reply.receivedAt.getTime()));
 
     return replies.length > 0 ? this.jobMailMessageRepository.findReplyCandidates(this.openedBy(new Date(latest))) : [];
+  }
+
+  /**
+   * For each e-mail, the application whose company writes from its sender domain, opened before the e-mail or within a
+   * day after it; null when there is none. Applications are read once, only when there are e-mails
+   *
+   * @param {readonly IJobMailHeaders[]} jobMails
+   *
+   * @returns {Promise<Array<number | null>>} Application ids, in the order of the e-mails
+   */
+  async companyApplications(jobMails: readonly IJobMailHeaders[]): Promise<(number | null)[]> {
+    if (jobMails.length === 0) {
+      return [];
+    }
+
+    const latest = Math.max(...jobMails.map(jobMail => jobMail.receivedAt.getTime()));
+    const candidates = await this.jobMailMessageRepository.findReplyCandidates(this.openedBy(new Date(latest)));
+
+    return jobMails.map(jobMail => {
+      const openedBy = this.openedBy(jobMail.receivedAt).getTime();
+      const domain = senderDomain(jobMail.senderAddress);
+      const application = candidates.find(candidate => candidate.appliedAt.getTime() <= openedBy && isCompanySender(candidate, domain));
+
+      return application?.applicationId ?? null;
+    });
   }
 
   /**

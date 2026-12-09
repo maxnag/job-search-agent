@@ -10,6 +10,7 @@ import type { IApplicationRow } from '../../applications/interfaces/application-
 import { ApplicationRepository } from '../../applications/repositories/application.repository.js';
 import { ApplicationService } from '../../applications/services/application.service.js';
 import { PipelineEventsService } from '../../vacancies/services/pipeline-events.service.js';
+import type { IJobMailHeaders } from '../interfaces/job-mail-message.interface.js';
 import type { IMailReplyCandidate } from '../interfaces/mail-reply-match.interface.js';
 import type { IMailReplyRow } from '../interfaces/mail-reply-row.interface.js';
 import { JobMailMessageRepository } from '../repositories/job-mail-message.repository.js';
@@ -65,6 +66,25 @@ function stored(changes: Partial<IMailReplyRow> = {}): IMailReplyRow {
     receivedAt: RECEIVED_AT,
     applicationId: null,
     byOwner: false,
+    ...changes
+  };
+}
+
+/**
+ * Headers of a fictional e-mail
+ *
+ * @param {Partial<IJobMailHeaders>} changes
+ *
+ * @returns {IJobMailHeaders}
+ */
+function headers(changes: Partial<IJobMailHeaders> = {}): IJobMailHeaders {
+  return {
+    providerId: '7',
+    messageKey: '<mail-7@example.com>',
+    senderName: 'Northwind',
+    senderAddress: 'no-reply@northwind.example',
+    subject: 'Thank you from Northwind',
+    receivedAt: RECEIVED_AT,
     ...changes
   };
 }
@@ -157,6 +177,47 @@ describe('MailReplyDecisionService (unit)', () => {
       await expect(subjectUnderTest.match({ ...input, company: 'Northwind' })).resolves.toMatchObject({
         application: { applicationId: 4 }
       });
+    });
+  });
+
+  describe('companyApplications', () => {
+    const fromCompany = candidate({ vacancyURL: 'https://careers.northwind.example/jobs/7' });
+
+    it('gives an e-mail the application of the company of its sender domain, from one query up to a day after the latest', async () => {
+      jobMailMessages.findReplyCandidates.mockResolvedValue([fromCompany]);
+
+      const found = await subjectUnderTest.companyApplications([
+        headers(),
+        headers({ providerId: '8', senderAddress: 'news@contoso.example', receivedAt: new Date('2026-11-27T12:00:00Z') })
+      ]);
+
+      expect(found).toEqual([4, null]);
+      expect(jobMailMessages.findReplyCandidates).toHaveBeenCalledTimes(1);
+      expect(jobMailMessages.findReplyCandidates).toHaveBeenCalledWith(new Date('2026-11-28T12:00:00Z'));
+    });
+
+    it('takes an application opened within a day after the e-mail, never later', async () => {
+      jobMailMessages.findReplyCandidates.mockResolvedValue([
+        { ...fromCompany, appliedAt: new Date('2026-11-26T12:00:00Z') },
+        { ...fromCompany, applicationId: 5, appliedAt: new Date('2026-11-26T12:00:01Z') }
+      ]);
+
+      await expect(subjectUnderTest.companyApplications([headers()])).resolves.toEqual([4]);
+
+      jobMailMessages.findReplyCandidates.mockResolvedValue([{ ...fromCompany, appliedAt: new Date('2026-11-26T12:00:01Z') }]);
+
+      await expect(subjectUnderTest.companyApplications([headers()])).resolves.toEqual([null]);
+    });
+
+    it('never takes a shared sender domain for a company', async () => {
+      jobMailMessages.findReplyCandidates.mockResolvedValue([fromCompany]);
+
+      await expect(subjectUnderTest.companyApplications([headers({ senderAddress: 'someone@gmail.com' })])).resolves.toEqual([null]);
+    });
+
+    it('asks no applications without e-mails', async () => {
+      await expect(subjectUnderTest.companyApplications([])).resolves.toEqual([]);
+      expect(jobMailMessages.findReplyCandidates).not.toHaveBeenCalled();
     });
   });
 

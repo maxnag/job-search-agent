@@ -13,8 +13,10 @@ and `kind`:
   "recommended jobs", a list of positions. The sender is a service, not a person.
 - `recruiter` — a person or a hiring team writing about a job to this owner: a reply to an application, an
   invitation to an interview or a call, a test assignment, an offer, a rejection, an application status, a recruiter
-  reaching out about one position.
+  reaching out about one position. A thanks for applying is a reply too: "Thank you for applying",
+  "Thank you from <company>", "We received your application", "Your application to …".
 - `other` — anything else: shopping, banks, bills, deliveries, security codes, social notifications, news, courses,
   personal mail, ads of a course or a service about careers.
 
 When an e-mail may be a list of job openings but you are not sure, answer `job_alert`.
+When a company writes about the owner's application and lists no openings, answer `recruiter`, never `other`.
