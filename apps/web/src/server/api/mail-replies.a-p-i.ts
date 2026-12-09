@@ -1,4 +1,5 @@
 import { connection } from 'next/server';
+import { cache } from 'react';
 import 'server-only';
 
 import type { IMailReplyBindRequest } from '@job-agent/shared';
@@ -25,17 +26,18 @@ export const mailRepliesAPI = {
   },
 
   /**
-   * Number of the replies tied to no single application
+   * Number of the replies tied to no single application, read once per request of a page — the menu badge and the
+   * page share it
    *
    * @throws {APIClientError} If the API fails or answers in an unknown shape
    *
    * @returns {Promise<MailReplyCountType>}
    */
-  count: async (): Promise<MailReplyCountType> => {
+  count: cache(async (): Promise<MailReplyCountType> => {
     await connection();
 
     return requestJSON('/api/mail-replies/count', mailReplyCountSchema);
-  },
+  }),
 
   /**
    * Tie a reply to the application of a vacancy

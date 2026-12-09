@@ -327,6 +327,8 @@ sequenceDiagram
   Next->>API: GET /api/vacancies … (filters from the address)
 ```
 
+- The page of a record does not refresh for `viewed`: its own mark would render it twice. The tab remembers it, and
+  a list brought back with *Back* or *Forward* refreshes once
 - `heartbeat` every `UI_EVENTS_HEARTBEAT_SECONDS` keeps a quiet stream open
 - The API down: Next answers 502, every tab shows the API *not reachable*, the tab with the lock opens the stream
   again every 5 s; when it opens, every tab refreshes once

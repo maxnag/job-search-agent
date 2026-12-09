@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { UIChangeTopicEnum } from '@job-agent/shared';
 
-import { pageShowsTopic } from './page-topics.helper';
+import { isRecordPage, pageShowsTopic } from './page-topics.helper';
 
 /**
  * A topic by its value on the wire
@@ -35,4 +35,17 @@ describe('pageShowsTopic', () => {
   it.each(['/', '', '/settings', '/unknown/vacancies'])('refreshes %j for no topic', pathname => {
     expect(pageShowsTopic(pathname, topic('vacancies'))).toBe(false);
   });
+});
+
+describe('isRecordPage', () => {
+  it.each(['/vacancies/12', '/applications/7', '/companies/northwind'])('takes %s for the page of a record', pathname => {
+    expect(isRecordPage(pathname)).toBe(true);
+  });
+
+  it.each(['/vacancies', '/applications', '/applications/mail-replies', '/companies', '/sources/3', '/resumes', '/', ''])(
+    'takes %j for no record',
+    pathname => {
+      expect(isRecordPage(pathname)).toBe(false);
+    }
+  );
 });

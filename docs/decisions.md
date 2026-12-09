@@ -1100,6 +1100,14 @@ in the code of every writer — a command, MCP or raw SQL that forgets it leaves
 
 ---
 
+**Amended with the page of a record (2026-12-09):**
+- The page of a record (`/vacancies/<id>`, `/applications/<id>`, `/companies/<key>`) does not refresh for `viewed`:
+  it shows no mark of its own, and the mark it sends would render it a second time. The tab remembers that the marks
+  changed; a list the browser brings back from its cache with *Back* or *Forward* refreshes once. A link renders a list
+  anew anyway
+- The Server Action of the mark renders nothing itself — the refresh of every open page is the stream's
+- (−) The page of a company shows a vacancy opened in another tab as unopened until the page is opened again
+
 ## ADR-034: A log line names its process and its class; one request id follows a chain
 
 **Status:** Accepted
@@ -1159,3 +1167,27 @@ Rejected: a check of the hour inside each scheduled job — the jobs would still
 run of the morning would wait for the next tick of the interval; holding the cards until the morning — the owner
 prefers them at once.
 
+## ADR-036: No link prefetches — a page and its requests come only with a click
+
+**Status:** Accepted
+
+**Context:** `next/link` prefetches the page of every link that shows on screen. A card has no loading boundary (it
+answers a real 404), so its prefetch is the whole page with its requests to the API: a list of 25 rows asked the API
+for about twenty cards it would never open. A page also asked the API twice for one record — once for the title of
+the tab, once for the page.
+
+**Decision:**
+- **`Link` of `src/i18n/navigation.tsx` is the only link** — the link of next-intl with `prefetch={false}`, which a
+  caller cannot change. A click asks Next for the page once; the frame of the layout stays
+- **A pending navigation shows** a thin strip at the top of the window (`LinkPendingHint`, `useLinkStatus`) after
+  100 ms, in a portal — the interface is built for a slow network and an old device
+- **ESLint forbids** `Link` of `next/link` and anything of `next-intl/navigation` outside `navigation.tsx`
+- **A read a page and its `generateMetadata` share** is wrapped in React `cache()` — one call to the API per render
+
+**Consequences:**
+- (+) No request to the API before a click, and one set of requests per click
+- (−) A card shows after the answer of the server, with no skeleton before it
+
+Rejected: prefetch on hover or focus — the pointer passing over a list asks for pages nobody opens; a plain `<a>` —
+a full reload renders the layout again (state of the web, count of the replies, state of the API) and reopens the
+stream of live pages.

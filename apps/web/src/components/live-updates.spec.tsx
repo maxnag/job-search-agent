@@ -136,6 +136,48 @@ describe('LiveUpdates', () => {
     expect(refresh).toHaveBeenCalledTimes(1);
   });
 
+  it('leaves the page of a record as it is when the opened marks change, and refreshes the list the browser brings back', () => {
+    pathname.current = '/vacancies/12';
+    const { rerender } = render(<LiveUpdates />);
+
+    act(() => FakeChannel.opened[0]?.receive({ topic: UIChangeTopicEnum.VIEWED }));
+    expect(refresh).not.toHaveBeenCalled();
+
+    act(() => {
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
+    pathname.current = '/vacancies';
+    rerender(<LiveUpdates />);
+    expect(refresh).toHaveBeenCalledTimes(1);
+
+    act(() => {
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
+    pathname.current = '/companies';
+    rerender(<LiveUpdates />);
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('refreshes nothing on a link to a list after the marks changed — the list is rendered anew', () => {
+    pathname.current = '/companies/northwind';
+    const { rerender } = render(<LiveUpdates />);
+
+    act(() => FakeChannel.opened[0]?.receive({ topic: UIChangeTopicEnum.VIEWED }));
+    pathname.current = '/companies';
+    rerender(<LiveUpdates />);
+
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it('refreshes the page of a record for a topic other than the opened marks', () => {
+    pathname.current = '/vacancies/12';
+    render(<LiveUpdates />);
+
+    act(() => FakeChannel.opened[0]?.receive({ topic: UIChangeTopicEnum.VACANCIES }));
+
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
   it('marks the stream lost without refreshing, and refreshes everything when it returns', () => {
     render(<LiveUpdates />);
 

@@ -1,6 +1,5 @@
 'use server';
 
-import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 
 import { ViewedKindEnum } from '@job-agent/shared';
@@ -14,8 +13,9 @@ import { viewedAPI } from '@/server/api/viewed.a-p-i';
 const recordSchema = z.object({ kind: z.enum(ViewedKindEnum), key: z.string().min(1) });
 
 /**
- * Server Action of an opened record: the mark goes to the API, and the lists the browser keeps are read anew. A failure
- * only leaves the record unmarked
+ * Server Action of an opened record: the mark goes to the API. The page renders nothing anew here — the change of the
+ * marks reaches every open page through the live updates, which refresh it once. A failure only leaves the record
+ * unmarked
  *
  * @param {ViewedKindEnum} kind
  * @param {string} key
@@ -34,9 +34,6 @@ export async function markViewedAction(kind: ViewedKindEnum, key: string): Promi
   await onAPIError(
     { message: 'Record not marked as opened', kind: record.data.kind },
     () => undefined,
-    async () => {
-      await viewedAPI.mark(record.data);
-      revalidatePath('/[locale]', 'layout');
-    }
+    async () => viewedAPI.mark(record.data)
   );
 }

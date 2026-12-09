@@ -21,11 +21,14 @@ installed version live in `node_modules/next/dist/docs` — read them before wri
 - [ ] The API speaks snake_case: a schema of `src/server/schemas/` takes the names of the API and gives the web
       camelCase through `.transform()`; a body is written in snake_case by the client of its section. Names in the
       address of a page and fields of a form sent to a Server Action are snake_case too
+- [ ] A read that a page and its `generateMetadata` (or the layout and a page) both call is wrapped in React
+      `cache()` — one call to the API per render
 - [ ] A function that reads the API starts with `await connection()` — a catch around the request would otherwise
       swallow the signal that the page is dynamic, and the build would prerender it
 - [ ] A page refreshes itself by the topics of its section (ADR-033): a new section names them in `SECTION_TOPICS`
       (`src/live-updates/page-topics.helper.ts`); a new table a page shows gets the statement trigger
-      `notify_ui_change('<topic>')` in its migration, the topic in `UIChangeTopicEnum`
+      `notify_ui_change('<topic>')` in its migration, the topic in `UIChangeTopicEnum`. The page of a record
+      (`isRecordPage`) ignores `viewed`; the mark of an opened record leaves every refresh to the stream
 - [ ] Every request of a page or a Server Action gets a new `x-request-id` in `proxy.ts`; the server reads it with
       `currentRequestId()` and `requestRaw` sends it on to the API — a browser never chooses it. The error page shows
       it (`RequestIdProvider` in the layout)
@@ -49,8 +52,10 @@ installed version live in `node_modules/next/dist/docs` — read them before wri
 ## Language and addresses
 
 - [ ] The language is the first segment of every address (`/en/…`, `/uk/…`, next-intl, `localePrefix: 'always'`);
-      a link goes through `Link` / `getPathname` of `src/i18n/navigation.ts`, never a bare `next/link` with a
+      a link goes through `Link` / `getPathname` of `src/i18n/navigation.tsx`, never a bare `next/link` with a
       hand-written prefix
+- [ ] No link prefetches (ADR-036): `Link` of `navigation.tsx` sets `prefetch={false}` and shows `LinkPendingHint`
+      while its page is on its way; ESLint forbids `next/link` and `next-intl/navigation` elsewhere
 - [ ] Every visible text is a key in both `src/i18n/messages/en.json` and `src/i18n/messages/uk.json` — never a
       literal in a component; the keys are typed through `AppConfig` (`src/global.ts`)
 - [ ] Filters and the page state that a link should keep live in the query string, never only in component state
