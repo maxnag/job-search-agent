@@ -67,7 +67,7 @@ export class MailReplyOrchestrator {
 
       const code = (error as Error).message.split(':')[0] ?? 'UNKNOWN';
 
-      this.logger.warn({ message: 'Mail reply failed', providerId: request.headers.providerId, code });
+      this.logger.warn({ message: 'Mail reply failed', provider_id: request.headers.providerId, code });
       await this.jobMailMessageRepository.save({
         ...request.row,
         job_mail_message_kind: JobMailKindEnum.RECRUITER,
@@ -154,10 +154,10 @@ export class MailReplyOrchestrator {
 
     this.logger.log({
       message: 'Mail reply read',
-      providerId: headers.providerId,
+      provider_id: headers.providerId,
       kind: reply.kind,
-      mailStatus,
-      applicationId: application?.applicationId ?? null,
+      mail_status: mailStatus,
+      application_id: application?.applicationId ?? null,
       fitting: match.fitting.length,
       status
     });

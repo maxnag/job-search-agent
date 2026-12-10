@@ -116,8 +116,8 @@ export class ResumeImportOrchestrator {
 
     this.logger.log({
       message: 'Resume imported',
-      profileId: result.profileId,
-      resumeId: result.resumeId,
+      profile_id: result.profileId,
+      resume_id: result.resumeId,
       skills: extracted.skills.length,
       languages: extracted.languages.length
     });
@@ -146,7 +146,7 @@ export class ResumeImportOrchestrator {
       await this.resumeRepository.setFilePath(known.resume_id, filePath);
     }
 
-    this.logger.log({ message: 'Resume file restored', resumeId: known.resume_id });
+    this.logger.log({ message: 'Resume file restored', resume_id: known.resume_id });
   }
 
   /**
@@ -167,11 +167,11 @@ export class ResumeImportOrchestrator {
       const { contacts } = await this.resumeExtractionService.extract(known.resume_text);
 
       await this.resumeRepository.setContacts(known.resume_id, contacts);
-      this.logger.log({ message: 'Resume contacts restored', resumeId: known.resume_id });
+      this.logger.log({ message: 'Resume contacts restored', resume_id: known.resume_id });
     } catch (error) {
       this.logger.warn({
         message: 'Resume contacts not restored',
-        resumeId: known.resume_id,
+        resume_id: known.resume_id,
         error: error instanceof Error ? error.message : String(error)
       });
     }
@@ -194,7 +194,7 @@ export class ResumeImportOrchestrator {
 
     const { hiddenSkillKeys } = await this.resumeRepository.setCurrent(profileId, resumeId);
 
-    this.logger.log({ message: 'Resume version made current again', profileId, resumeId });
+    this.logger.log({ message: 'Resume version made current again', profile_id: profileId, resume_id: resumeId });
 
     return { status: ResumeImportStatusEnum.RESTORED, profileName, profileId, resumeId, hiddenSkillKeys };
   }

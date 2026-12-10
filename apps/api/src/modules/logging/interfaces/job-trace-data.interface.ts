@@ -1,9 +1,9 @@
 /**
- * What the data of every queue job carries besides its own fields: the request id of the chain that queued it
+ * What the data of a queued job carries for its log lines
  */
 export interface IJobTraceData {
   /**
-   * Request id of the chain that queued the job — none for a job a schedule queued
+   * Request id of the chain that queued the job; a retry goes on with it
    *
    * @var {string}
    */

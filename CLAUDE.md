@@ -97,7 +97,7 @@ packages/db/         Drizzle schema, SQL migrations, seeds, client
 packages/mcp/        MCP wiring: the stdio server factory, server names, tool answer helpers
 eslint/              shared ESLint rules, copied unchanged; the project's own rules go to eslint.config.mjs
 prettier/            shared Prettier options; the project's import groups go to prettier.config.mjs
-docker/              Postgres init, Loki config, Grafana provisioning and dashboard
+docker/              Postgres init, Loki config, Grafana provisioning and the shared log dashboards
 docker-compose.yml   postgres, redis, loki, grafana
 .github/             CI, release-please, dependabot
 pnpm-workspace.yaml  workspaces + minimumReleaseAge

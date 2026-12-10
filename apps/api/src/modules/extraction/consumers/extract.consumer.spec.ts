@@ -117,18 +117,13 @@ describe('ExtractConsumer (unit)', () => {
   it('onFailed logs an error after the last attempt', () => {
     const error = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
 
-    subjectUnderTest.onFailed(job(), new Error('timeout'));
+    const failure = new Error('timeout');
 
-    expect(error).toHaveBeenCalledWith('Job extract-vacancy 1 failed: timeout', expect.any(String));
+    subjectUnderTest.onFailed(job(), failure);
+
+    expect(error).toHaveBeenCalledWith({ message: 'Job failed: timeout', err: failure });
   });
 
-  it('onCompleted logs the job at debug level, its fields come from the context of the job', () => {
-    const debug = vi.spyOn(Logger.prototype, 'debug').mockImplementation(() => undefined);
-
-    subjectUnderTest.onCompleted(job());
-
-    expect(debug).toHaveBeenCalledWith('Extract job completed');
-  });
   describe('the error a failed job keeps', () => {
     it('is one line — name and message — for an error with a code in production', async () => {
       env.NODE_ENV = 'production';

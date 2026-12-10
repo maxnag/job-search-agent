@@ -25,12 +25,7 @@ describe('logJobFailure', () => {
 
     logJobFailure(logger, job(1, 3), new Error('timeout'));
 
-    expect(warn).toHaveBeenCalledWith({
-      message: 'Job will be retried',
-      attempt: 1,
-      attempts: 3,
-      reason: 'timeout'
-    });
+    expect(warn).toHaveBeenCalledWith({ message: 'Job will be retried: timeout', attempts: 3 });
     expect(error).not.toHaveBeenCalled();
   });
 
@@ -41,7 +36,7 @@ describe('logJobFailure', () => {
 
     logJobFailure(logger, job(3, 3), failure);
 
-    expect(error).toHaveBeenCalledWith('Job extract-vacancy 42 failed: timeout', failure.stack);
+    expect(error).toHaveBeenCalledWith({ message: 'Job failed: timeout', err: failure });
   });
 
   it('logs an error at once for a failure that is not retried', () => {
@@ -66,8 +61,10 @@ describe('logJobFailure', () => {
     const logger = new Logger('test');
     const error = vi.spyOn(logger, 'error').mockImplementation(() => undefined);
 
-    logJobFailure(logger, undefined, new Error('lost'));
+    const failure = new Error('lost');
 
-    expect(error).toHaveBeenCalledWith('Job unknown  failed: lost', expect.any(String));
+    logJobFailure(logger, undefined, failure);
+
+    expect(error).toHaveBeenCalledWith({ message: 'Job failed: lost', err: failure });
   });
 });

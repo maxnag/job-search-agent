@@ -68,8 +68,8 @@ export class HealthService {
         message: 'Health check failed',
         check: 'llm',
         provider: llm.provider,
-        missingModels: llm.missingModels,
-        missingSettings: llm.missingSettings,
+        missing_models: llm.missingModels,
+        missing_settings: llm.missingSettings,
         reason: llm.reason
       });
     }

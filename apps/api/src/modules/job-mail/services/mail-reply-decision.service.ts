@@ -117,7 +117,11 @@ export class MailReplyDecisionService {
       await this.jobMailMessageRepository.learnCompany(domain, application.companyKey);
     }
 
-    this.logger.log({ message: 'Mail reply tied by the owner', jobMailMessageId, applicationId: application.applicationId });
+    this.logger.log({
+      message: 'Mail reply tied by the owner',
+      job_mail_message_id: jobMailMessageId,
+      application_id: application.applicationId
+    });
 
     return MailReplyDecisionResultEnum.DONE;
   }
@@ -146,7 +150,7 @@ export class MailReplyDecisionService {
       byOwner: true,
       archiveDue: true
     });
-    this.logger.log({ message: 'Mail reply set aside by the owner', jobMailMessageId });
+    this.logger.log({ message: 'Mail reply set aside by the owner', job_mail_message_id: jobMailMessageId });
 
     return MailReplyDecisionResultEnum.DONE;
   }
@@ -184,7 +188,11 @@ export class MailReplyDecisionService {
       await this.jobMailMessageRepository.forgetCompany(registrableDomain(reply.senderDomain), application.companyKey);
     }
 
-    this.logger.log({ message: 'Mail reply untied by the owner', jobMailMessageId, applicationId: reply.applicationId });
+    this.logger.log({
+      message: 'Mail reply untied by the owner',
+      job_mail_message_id: jobMailMessageId,
+      application_id: reply.applicationId
+    });
 
     return MailReplyDecisionResultEnum.DONE;
   }
@@ -212,7 +220,7 @@ export class MailReplyDecisionService {
       const status = await this.tie(reply, application.applicationId, false);
 
       tied++;
-      this.logger.log({ message: 'Mail reply tied on a later reading', jobMailMessageId: reply.jobMailMessageId, status });
+      this.logger.log({ message: 'Mail reply tied on a later reading', job_mail_message_id: reply.jobMailMessageId, status });
 
       if (!replay) {
         await this.pipelineEventsService.mailReplied({

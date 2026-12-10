@@ -85,16 +85,4 @@ export class ExtractConsumer extends QueueWorkerHost implements OnApplicationBoo
   onFailed(job: Job | undefined, error: Error): void {
     this.inJobContext(job, () => logJobFailure(this.logger, job, error));
   }
-
-  /**
-   * A finished job
-   *
-   * @param {Job} job
-   *
-   * @returns {void}
-   */
-  @OnWorkerEvent('completed')
-  onCompleted(job: Job): void {
-    this.inJobContext(job, () => this.logger.debug('Extract job completed'));
-  }
 }

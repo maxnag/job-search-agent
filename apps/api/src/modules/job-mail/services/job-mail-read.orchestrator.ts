@@ -338,7 +338,7 @@ export class JobMailReadOrchestrator {
 
       this.logger.log({
         message: 'Job mailbox previewed',
-        jobMails: messages.length,
+        job_mails: messages.length,
         alerts: messages.filter(message => message.kind === JobMailKindEnum.JOB_ALERT).length,
         replies: messages.filter(message => message.kind === JobMailKindEnum.RECRUITER).length
       });
@@ -372,7 +372,11 @@ export class JobMailReadOrchestrator {
         return kinds[index] ?? JobMailKindEnum.JOB_ALERT;
       }
 
-      this.logger.debug({ message: 'Job mail kind corrected by an application', providerId: jobMail.providerId, applicationId });
+      this.logger.debug({
+        message: 'Job mail kind corrected by an application',
+        provider_id: jobMail.providerId,
+        application_id: applicationId
+      });
 
       return JobMailKindEnum.RECRUITER;
     });
@@ -438,12 +442,12 @@ export class JobMailReadOrchestrator {
       const archived = await jobMailbox.archive(headers);
 
       if (archived === JobMailArchiveEnum.SEEN_NO_MOVE) {
-        this.logger.warn({ message: 'Job mail not moved: the server has no MOVE', providerId: headers.providerId });
+        this.logger.warn({ message: 'Job mail not moved: the server has no MOVE', provider_id: headers.providerId });
       }
 
       return 1;
     } catch (error) {
-      this.logger.warn({ message: 'Job mail not archived', providerId: headers.providerId, code: (error as Error).message.split(':')[0] });
+      this.logger.warn({ message: 'Job mail not archived', provider_id: headers.providerId, code: (error as Error).message.split(':')[0] });
 
       return 0;
     }
@@ -585,7 +589,7 @@ export class JobMailReadOrchestrator {
 
       const code = (error as Error).message.split(':')[0] ?? 'UNKNOWN';
 
-      this.logger.warn({ message: 'Job alert failed', providerId: alert.headers.providerId, code });
+      this.logger.warn({ message: 'Job alert failed', provider_id: alert.headers.providerId, code });
 
       return {
         row: {
@@ -636,8 +640,8 @@ export class JobMailReadOrchestrator {
     await this.pipelineEventsService.queueExtraction(queued, { sourceId: alert.source.source_id });
     this.logger.debug({
       message: 'Job alert read',
-      providerId: alert.headers.providerId,
-      sourceId: alert.source.source_id,
+      provider_id: alert.headers.providerId,
+      source_id: alert.source.source_id,
       links: candidates.length,
       positions: positions.length,
       created: result.created.length
@@ -681,7 +685,7 @@ export class JobMailReadOrchestrator {
       throw new Error(`JOB_MAIL_SOURCE_NOT_CREATED: ${url}`);
     }
 
-    this.logger.log({ message: 'Job mail source created', sourceId: created.source_id, domain });
+    this.logger.log({ message: 'Job mail source created', source_id: created.source_id, domain });
 
     return created;
   }
@@ -741,7 +745,7 @@ export class JobMailReadOrchestrator {
     if (malformed > 0) {
       this.logger.warn({
         message: 'Job alert text not in the card format, the HTML body is read',
-        providerId,
+        provider_id: providerId,
         cards: cards.length,
         malformed
       });

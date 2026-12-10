@@ -45,7 +45,12 @@ export class ApplicationService {
     });
 
     if (opened.created) {
-      this.logger.log({ message: 'Application opened', applicationId: opened.applicationId, vacancyId, channel: options.channel ?? null });
+      this.logger.log({
+        message: 'Application opened',
+        application_id: opened.applicationId,
+        vacancy_id: vacancyId,
+        channel: options.channel ?? null
+      });
     }
 
     return opened;
@@ -86,7 +91,7 @@ export class ApplicationService {
     const applicationIds = await this.applicationRepository.createVacancyClosedEvents(vacancyIds, localDay());
 
     if (applicationIds.length > 0) {
-      this.logger.log({ message: 'Closed vacancies marked in applications', applicationIds });
+      this.logger.log({ message: 'Closed vacancies marked in applications', application_ids: applicationIds });
     }
   }
 
@@ -101,7 +106,7 @@ export class ApplicationService {
     const added = await this.applicationRepository.createEvent(event);
 
     if (added) {
-      this.logger.log({ message: 'Application status', applicationId: event.applicationId, status: event.status, source: event.source });
+      this.logger.log({ message: 'Application status', application_id: event.applicationId, status: event.status, source: event.source });
     }
 
     return added;
@@ -119,7 +124,11 @@ export class ApplicationService {
     const applicationId = await this.applicationRepository.deleteMailEvent(jobMailMessageId);
 
     if (applicationId !== undefined) {
-      this.logger.log({ message: 'Application status from mail taken out', applicationId, jobMailMessageId });
+      this.logger.log({
+        message: 'Application status from mail taken out',
+        application_id: applicationId,
+        job_mail_message_id: jobMailMessageId
+      });
     }
 
     return applicationId;

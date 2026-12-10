@@ -55,12 +55,12 @@ export class VacancyActionService {
     }
 
     if (!recorded) {
-      this.logger.debug({ message: 'Vacancy action repeated', vacancyId, kind });
+      this.logger.debug({ message: 'Vacancy action repeated', vacancy_id: vacancyId, kind });
 
       return false;
     }
 
-    this.logger.log({ message: 'Vacancy action', vacancyId, kind });
+    this.logger.log({ message: 'Vacancy action', vacancy_id: vacancyId, kind });
 
     return true;
   }

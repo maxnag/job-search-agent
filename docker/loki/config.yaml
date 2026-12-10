@@ -1,3 +1,4 @@
+# Local Loki: one process, files in the volume, logs kept for 7 days.
 auth_enabled: false
 
 server:
@@ -30,6 +31,16 @@ limits_config:
   allow_structured_metadata: true
   volume_enabled: true
   retention_period: 168h
+  # Labels are the project, the process and the environment; every other attribute is structured metadata.
+  otlp_config:
+    resource_attributes:
+      ignore_defaults: true
+      attributes_config:
+        - action: index_label
+          attributes:
+            - service.namespace
+            - service.name
+            - deployment.environment.name
 
 compactor:
   working_directory: /loki/compactor

@@ -182,13 +182,13 @@ export class SourceScanOrchestrator {
     }
 
     if (source.source_fetch_mode === SourceFetchModeEnum.JOB_MAIL) {
-      this.logger.debug({ message: 'Job mail source not scanned', sourceId: source.source_id });
+      this.logger.debug({ message: 'Job mail source not scanned', source_id: source.source_id });
 
       return this.summary(source.source_id, SourceScanOutcomeEnum.SKIPPED);
     }
 
     if (!request.force && (!source.source_is_active || source.source_status !== SourceStatusEnum.OK)) {
-      this.logger.debug({ message: 'Source not scanned', sourceId: source.source_id, status: source.source_status });
+      this.logger.debug({ message: 'Source not scanned', source_id: source.source_id, status: source.source_status });
 
       return this.summary(source.source_id, SourceScanOutcomeEnum.SKIPPED);
     }
@@ -275,7 +275,7 @@ export class SourceScanOrchestrator {
       const read = await this.readLinks(source, await this.listingPagesService.read(source.source_url, SourceFetchModeEnum.RENDERED));
 
       if (read.positions.length === 0) {
-        this.logger.debug({ message: 'Rendered page has no positions either', sourceId: source.source_id });
+        this.logger.debug({ message: 'Rendered page has no positions either', source_id: source.source_id });
 
         return undefined;
       }
@@ -283,7 +283,7 @@ export class SourceScanOrchestrator {
       await this.sourceRepository.setFetchMode(source.source_id, SourceFetchModeEnum.RENDERED);
       this.logger.log({
         message: 'Source fetch mode switched',
-        sourceId: source.source_id,
+        source_id: source.source_id,
         from: SourceFetchModeEnum.HTML,
         to: SourceFetchModeEnum.RENDERED,
         positions: read.positions.length
@@ -291,7 +291,7 @@ export class SourceScanOrchestrator {
 
       return read;
     } catch (error) {
-      this.logger.warn({ message: 'Rendered page not read', sourceId: source.source_id, reason: (error as Error).message });
+      this.logger.warn({ message: 'Rendered page not read', source_id: source.source_id, reason: (error as Error).message });
 
       return undefined;
     }
@@ -360,7 +360,7 @@ export class SourceScanOrchestrator {
         listing.gaps.length === 0 && listing.links > 0
       );
     } catch (error) {
-      this.logger.warn({ message: 'Links that are not postings not stored', sourceId, reason: (error as Error).message });
+      this.logger.warn({ message: 'Links that are not postings not stored', source_id: sourceId, reason: (error as Error).message });
     }
   }
 
@@ -399,7 +399,7 @@ export class SourceScanOrchestrator {
         throw error;
       }
 
-      this.logger.warn({ message: 'Source stopped', sourceId: source.source_id, status, reason: error.message });
+      this.logger.warn({ message: 'Source stopped', source_id: source.source_id, status, reason: error.message });
       await this.pipelineEventsService.sourceBlocked(source.source_id);
 
       return undefined;
@@ -424,7 +424,7 @@ export class SourceScanOrchestrator {
     extract: (profiles: readonly IProfilePreferencesEntry[]) => Promise<IListingExtraction>
   ): Promise<ISourceScanSummary> {
     if (await this.isSwitchedOff(request)) {
-      this.logger.debug({ message: 'Source switched off during its scan', sourceId: source.source_id });
+      this.logger.debug({ message: 'Source switched off during its scan', source_id: source.source_id });
 
       return this.summary(source.source_id, SourceScanOutcomeEnum.SKIPPED);
     }
@@ -480,14 +480,14 @@ export class SourceScanOrchestrator {
     if (positions.length === 0 && open.length > 0) {
       this.logger.warn({
         message: 'Listing has no positions, nothing closed',
-        sourceId: source.source_id,
+        source_id: source.source_id,
         links: listing.links,
         open: open.length
       });
     } else if (listing.gaps.length > 0) {
       this.logger.warn({
         message: 'Listing is incomplete, nothing closed',
-        sourceId: source.source_id,
+        source_id: source.source_id,
         gaps: listing.gaps,
         open: open.length,
         rechecked: plan.recheckIds.length
@@ -508,7 +508,9 @@ export class SourceScanOrchestrator {
       gaps: listing.gaps
     };
 
-    this.logger.log({ message: 'Source scanned', ...summary });
+    const { sourceId, ...counts } = summary;
+
+    this.logger.log({ message: 'Source scanned', source_id: sourceId, ...counts });
 
     return summary;
   }

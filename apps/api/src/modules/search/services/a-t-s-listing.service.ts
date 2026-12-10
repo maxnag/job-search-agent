@@ -192,14 +192,18 @@ export class ATSListingService {
     const unclassified = unread.length - byURL.size;
 
     if (unread.length > 0 && byURL.size === 0) {
-      this.logger.warn({ message: 'Board answer named no posting, positions kept unclassified', sourceId: source.source_id, unclassified });
+      this.logger.warn({
+        message: 'Board answer named no posting, positions kept unclassified',
+        source_id: source.source_id,
+        unclassified
+      });
     }
 
     this.logger.debug({
       message: 'Board classified',
-      sourceId: source.source_id,
+      source_id: source.source_id,
       positions: listed.length,
-      droppedBeforeLLM: dropped.length,
+      dropped_before_llm: dropped.length,
       reused: reused.length,
       classified: byURL.size,
       unclassified

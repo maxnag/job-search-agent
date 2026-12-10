@@ -56,7 +56,7 @@ export class SourceCandidateService {
 
     if (decision === SourceCandidateDecisionEnum.IGNORE) {
       await this.sourceCandidateRepository.markDecided(sourceCandidateId, SourceCandidateStatusEnum.IGNORED, null);
-      this.logger.log({ message: 'Source candidate ignored', sourceCandidateId });
+      this.logger.log({ message: 'Source candidate ignored', source_candidate_id: sourceCandidateId });
 
       return SourceCandidateStatusEnum.IGNORED;
     }
@@ -65,7 +65,7 @@ export class SourceCandidateService {
 
     await this.sourceCandidateRepository.markDecided(sourceCandidateId, SourceCandidateStatusEnum.ADDED, sourceId);
     await this.sourceScanOrchestrator.queueScan(sourceId);
-    this.logger.log({ message: 'Source candidate added', sourceCandidateId, sourceId });
+    this.logger.log({ message: 'Source candidate added', source_candidate_id: sourceCandidateId, source_id: sourceId });
 
     return SourceCandidateStatusEnum.ADDED;
   }

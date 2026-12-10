@@ -163,7 +163,7 @@ export class DiscoveryOrchestrator {
 
     this.logger.log({
       message: 'Discovery finished',
-      dryRun,
+      dry_run: dryRun,
       queries: summary.queries,
       boards: summary.boards,
       known: summary.known,
@@ -368,7 +368,7 @@ export class DiscoveryOrchestrator {
         .map(position => [position.title, position.location].filter(value => !!value).join(' — '))
     });
 
-    this.logger.debug({ message: 'Board checked', candidateId: row.source_candidate_id, kind: board.kind, status, matching });
+    this.logger.debug({ message: 'Board checked', candidate_id: row.source_candidate_id, kind: board.kind, status, matching });
 
     return { ...discovered, candidateId: row.source_candidate_id };
   }

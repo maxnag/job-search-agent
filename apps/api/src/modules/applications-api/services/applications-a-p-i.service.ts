@@ -158,7 +158,7 @@ export class ApplicationsAPIService {
       throw this.notFound(applicationId);
     }
 
-    this.logger.log({ message: 'Application channel', applicationId, channel });
+    this.logger.log({ message: 'Application channel', application_id: applicationId, channel });
 
     return this.findOne(applicationId);
   }

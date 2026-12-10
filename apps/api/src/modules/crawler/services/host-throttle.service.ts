@@ -81,7 +81,7 @@ export class HostThrottleService {
     const waitMs = this.waitMs(host, pace);
 
     if (waitMs > 0) {
-      this.logger.debug({ message: 'Crawl pause', host, waitMs });
+      this.logger.debug({ message: 'Crawl pause', host, wait_ms: waitMs });
 
       await delay(waitMs);
     }

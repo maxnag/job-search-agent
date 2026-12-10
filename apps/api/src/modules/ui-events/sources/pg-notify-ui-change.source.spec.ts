@@ -166,7 +166,7 @@ describe('PgNotifyUIChangeSource (unit)', () => {
     expect(Logger.prototype.warn).toHaveBeenCalledWith({
       message: 'Listening to data changes lost, retrying',
       error: 'connection refused',
-      retryInMs: 5000
+      retry_in_ms: 5000
     });
 
     await vi.advanceTimersByTimeAsync(4999);

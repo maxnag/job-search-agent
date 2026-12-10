@@ -474,7 +474,7 @@ describe('JobMailReadOrchestrator (unit)', () => {
 
       const summary = await subjectUnderTest.read();
 
-      expect(warn).toHaveBeenCalledWith({ message: 'Job mail not archived', providerId: '7:1', code: 'JOB_MAIL_ARCHIVE_FAILED' });
+      expect(warn).toHaveBeenCalledWith({ message: 'Job mail not archived', provider_id: '7:1', code: 'JOB_MAIL_ARCHIVE_FAILED' });
       expect(summary).toMatchObject({ alerts: 1, archived: 0 });
     });
 
@@ -484,7 +484,7 @@ describe('JobMailReadOrchestrator (unit)', () => {
       jobMailbox.archive.mockResolvedValue(JobMailArchiveEnum.SEEN_NO_MOVE);
 
       await expect(subjectUnderTest.read()).resolves.toMatchObject({ archived: 1 });
-      expect(warn).toHaveBeenCalledWith({ message: 'Job mail not moved: the server has no MOVE', providerId: '7:1' });
+      expect(warn).toHaveBeenCalledWith({ message: 'Job mail not moved: the server has no MOVE', provider_id: '7:1' });
     });
 
     it('records the alert of a source the owner switched off as ignored, with its source, without fetching it', async () => {
@@ -516,7 +516,7 @@ describe('JobMailReadOrchestrator (unit)', () => {
         source_url: 'mailto:@jobs.example.com',
         source_fetch_mode: SourceFetchModeEnum.JOB_MAIL
       });
-      expect(log).toHaveBeenCalledWith({ message: 'Job mail source created', sourceId: 25, domain: 'jobs.example.com' });
+      expect(log).toHaveBeenCalledWith({ message: 'Job mail source created', source_id: 25, domain: 'jobs.example.com' });
     });
 
     it('finds the source a parallel run created first', async () => {
@@ -604,7 +604,7 @@ describe('JobMailReadOrchestrator (unit)', () => {
       );
       expect(warn).toHaveBeenCalledWith({
         message: 'Job alert text not in the card format, the HTML body is read',
-        providerId: '7:1',
+        provider_id: '7:1',
         cards: 2,
         malformed: 1
       });
@@ -660,7 +660,7 @@ describe('JobMailReadOrchestrator (unit)', () => {
       );
       expect(jobMailbox.archive).toHaveBeenCalledTimes(1);
       expect(jobMailbox.archive).toHaveBeenCalledWith(headers(2));
-      expect(warn).toHaveBeenCalledWith({ message: 'Job alert failed', providerId: '7:1', code: 'JOB_MAIL_MESSAGE_GONE' });
+      expect(warn).toHaveBeenCalledWith({ message: 'Job alert failed', provider_id: '7:1', code: 'JOB_MAIL_MESSAGE_GONE' });
       expect(summary).toMatchObject({ alerts: 1, failed: 1 });
     });
 

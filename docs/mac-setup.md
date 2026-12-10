@@ -61,8 +61,8 @@ pnpm mac:status    # running or not, PID, the last exit code, the address and th
 - The plist files are written on every start to `~/Library/Application Support/job-search-agent/`, not to
   `~/Library/LaunchAgents`, which macOS loads at login. They run the Node.js of the shell that ran `mac:start` by its
   absolute path, so a new Node.js version is picked up by the next start
-- Logs: `~/Library/Logs/job-search-agent/{api,web}.log`; each start keeps the previous one as `*.log.1`. The API's
-  lines are in Grafana too
+- Logs: `~/Library/Logs/job-search-agent/{api,web}.log`; each start keeps the previous one as `*.log.1`. The lines
+  of the API and the web are in Grafana too
 
 ### `.env` stays the one of development
 

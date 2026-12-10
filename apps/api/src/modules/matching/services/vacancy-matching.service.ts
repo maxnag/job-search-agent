@@ -72,7 +72,7 @@ export class VacancyMatchingService {
 
     this.logger.log({
       message: 'Profile matched',
-      profileId,
+      profile_id: profileId,
       vacancies: vacancies.length,
       ...run.verdicts,
       notifiable: run.notifiableMatchIds.length
@@ -113,8 +113,8 @@ export class VacancyMatchingService {
 
         this.logger.debug({
           message: 'Vacancy matched',
-          vacancyId: vacancy.vacancy_id,
-          resumeId: profile.resumeId,
+          vacancy_id: vacancy.vacancy_id,
+          resume_id: profile.resumeId,
           verdict: stored.verdict
         });
 

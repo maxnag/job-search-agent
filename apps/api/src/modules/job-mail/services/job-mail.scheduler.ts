@@ -74,7 +74,7 @@ export class JobMailScheduler implements OnApplicationBootstrap {
         { name: JobNameEnum.READ_JOB_MAIL }
       );
 
-      this.logger.log({ message: 'Job mail scheduled', everyMinutes: minutes });
+      this.logger.log({ message: 'Job mail scheduled', every_minutes: minutes });
     } catch (error) {
       this.logger.error(`Job mail not scheduled: ${(error as Error).message}`, (error as Error).stack);
     }

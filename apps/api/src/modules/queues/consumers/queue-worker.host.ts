@@ -1,8 +1,8 @@
-import { randomUUID } from 'node:crypto';
-
 import { WorkerHost } from '@nestjs/bullmq';
 import { Inject, Logger, type OnModuleDestroy } from '@nestjs/common';
 import type { Job } from 'bullmq';
+
+import { isRequestId } from '@job-agent/shared';
 
 import type { IJobTraceData } from '../../logging/interfaces/job-trace-data.interface.js';
 import { RequestContextService } from '../../logging/services/request-context.service.js';
@@ -18,26 +18,28 @@ import { RedisService } from '../../redis/services/redis.service.js';
 function requestIdOf(job: Job): string | undefined {
   const requestId: unknown = (job.data as IJobTraceData | undefined)?.request_id;
 
-  return typeof requestId === 'string' ? requestId : undefined;
+  return isRequestId(requestId) ? requestId : undefined;
 }
 
 /**
  * Fields of a job every line inside it carries
  *
  * @param {Job} job
+ * @param {number} attempt Number of the attempt, from 1
  *
  * @returns {Record<string, unknown>}
  */
-function jobBindings(job: Job): Record<string, unknown> {
-  return { queue: job.queueName, job_name: job.name, job_id: job.id };
+function jobBindings(job: Job, attempt: number): Record<string, unknown> {
+  return { queue: job.queueName, job_name: job.name, job_id: job.id, job_attempt: attempt };
 }
 
 /**
- * A queue consumer who's every log line carries its job — `queue`, `job_name`, `job_id` — and the request id of the
- * chain that queued it, whichever class writes it, and that lets the API stop when Redis is gone. BullMQ closes a
- * worker by waiting for its jobs, and without Redis that wait never ends — the process outlives SIGTERM. The consumers
- * close before BullMQ does: with Redis gone the worker is closed at once, its running job is left to the stalled check
- * of the next start
+ * A queue consumer whose every line carries its job — `queue`, `job_name`, `job_id`, `job_attempt` — and the request
+ * id of the chain that queued it, whichever class writes the line. A job that succeeds ends with one line of its
+ * duration. A consumer extends it and implements `handle`. It also lets the API stop when Redis is gone: BullMQ
+ * closes a worker by waiting for its jobs, and without Redis that wait never ends — the process outlives SIGTERM. The
+ * consumers close before BullMQ does: with Redis gone the worker is closed at once, its running job is left to the
+ * stalled check of the next start
  */
 export abstract class QueueWorkerHost extends WorkerHost implements OnModuleDestroy {
   /**
@@ -46,6 +48,13 @@ export abstract class QueueWorkerHost extends WorkerHost implements OnModuleDest
    * @var {Logger}
    */
   private readonly hostLogger = new Logger(QueueWorkerHost.name);
+
+  /**
+   * Logger of the consumer: the line that ends a job carries the class of the consumer as its `context`
+   *
+   * @var {Logger}
+   */
+  private readonly jobLogger = new Logger(this.constructor.name);
 
   /**
    * Opens the logging context of a job
@@ -63,8 +72,8 @@ export abstract class QueueWorkerHost extends WorkerHost implements OnModuleDest
   }
 
   /**
-   * Run a job inside its logging context, under the request id of the chain that queued it; a job a schedule queued
-   * starts a chain of its own, kept in its data so a retry goes on with it
+   * Run a job inside its logging context, under the request id of the chain that queued it. A job queued without one,
+   * by a schedule, starts a chain of its own and keeps it in its data, so a retry goes on with it
    *
    * @param {Job} job
    *
@@ -72,10 +81,10 @@ export abstract class QueueWorkerHost extends WorkerHost implements OnModuleDest
    */
   async process(job: Job): Promise<unknown> {
     if (requestIdOf(job) === undefined) {
-      await job.updateData({ ...(job.data as object), request_id: randomUUID() });
+      await job.updateData({ ...(job.data as object), request_id: crypto.randomUUID() });
     }
 
-    return this.inJobContext(job, async () => this.handle(job));
+    return this.runInJob(job, job.attemptsMade + 1, async () => this.handleTimed(job));
   }
 
   /**
@@ -88,7 +97,8 @@ export abstract class QueueWorkerHost extends WorkerHost implements OnModuleDest
   abstract handle(job: Job): Promise<unknown>;
 
   /**
-   * Run code whose log lines carry the job: the job itself, or an event of the worker about it
+   * Run the handler of a worker event about an attempt that has ended (`failed`, `completed`): its lines carry the job
+   * and that attempt. BullMQ has counted the attempt by then
    *
    * @param {Job | undefined} job
    * @param {() => T} run
@@ -100,7 +110,36 @@ export abstract class QueueWorkerHost extends WorkerHost implements OnModuleDest
       return run();
     }
 
-    return this.requestContext.run(run, { requestId: requestIdOf(job), bindings: jobBindings(job) });
+    return this.runInJob(job, Math.max(job.attemptsMade, 1), run);
+  }
+
+  /**
+   * Run a job and end it with one line of its duration, `info`: a failed attempt is logged by `logJobFailure`
+   *
+   * @param {Job} job
+   *
+   * @returns {Promise<unknown>}
+   */
+  private async handleTimed(job: Job): Promise<unknown> {
+    const started = performance.now();
+    const result = await this.handle(job);
+
+    this.jobLogger.log({ message: 'Job completed', duration_ms: Math.round(performance.now() - started) });
+
+    return result;
+  }
+
+  /**
+   * Run code whose lines carry the job, the given attempt and the request id of its chain
+   *
+   * @param {Job} job
+   * @param {number} attempt
+   * @param {() => T} run
+   *
+   * @returns {T}
+   */
+  private runInJob<T>(job: Job, attempt: number, run: () => T): T {
+    return this.requestContext.run(run, { requestId: requestIdOf(job), bindings: jobBindings(job, attempt) });
   }
 
   /**

@@ -58,7 +58,7 @@ services:
       GF_AUTH_ANONYMOUS_ENABLED: 'true'
       GF_AUTH_ANONYMOUS_ORG_ROLE: Admin
       GF_AUTH_DISABLE_LOGIN_FORM: 'true'
-      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/job-agent-logs.json
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/logs-overview.json
       GF_ANALYTICS_REPORTING_ENABLED: 'false'
       GF_DATE_FORMATS_DEFAULT_TIMEZONE: ${TZ:-Asia/Jerusalem}
       TZ: ${TZ:-Asia/Jerusalem}

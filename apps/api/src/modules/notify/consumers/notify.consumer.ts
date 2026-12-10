@@ -93,18 +93,6 @@ export class NotifyConsumer extends QueueWorkerHost {
   }
 
   /**
-   * A finished job
-   *
-   * @param {Job} job
-   *
-   * @returns {void}
-   */
-  @OnWorkerEvent('completed')
-  onCompleted(job: Job): void {
-    this.inJobContext(job, () => this.logger.debug('Notify job completed'));
-  }
-
-  /**
    * Run a job by its name
    *
    * @param {Job<NotifyJobDataType, unknown, JobNameEnum>} job

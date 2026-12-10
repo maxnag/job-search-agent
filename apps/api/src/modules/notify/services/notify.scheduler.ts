@@ -53,7 +53,7 @@ export class NotifyScheduler implements OnApplicationBootstrap {
         { name: JobNameEnum.NOTIFY_PENDING }
       );
 
-      this.logger.log({ message: 'Pending cards sweep scheduled', everyMinutes: minutes });
+      this.logger.log({ message: 'Pending cards sweep scheduled', every_minutes: minutes });
     } catch (error) {
       this.logger.error(`Pending cards sweep not scheduled: ${(error as Error).message}`, (error as Error).stack);
     }

@@ -171,16 +171,9 @@ describe('SearchConsumer (unit)', () => {
 
     subjectUnderTest.onFailed(job(JobNameEnum.SCAN_SOURCE), new Error('timeout'));
 
-    expect(warn).toHaveBeenCalledWith(expect.objectContaining({ message: 'Job will be retried' }));
+    expect(warn).toHaveBeenCalledWith(expect.objectContaining({ message: 'Job will be retried: timeout' }));
   });
 
-  it('onCompleted logs the job at debug level, its fields come from the context of the job', () => {
-    const debug = vi.spyOn(Logger.prototype, 'debug').mockImplementation(() => undefined);
-
-    subjectUnderTest.onCompleted(job(JobNameEnum.SCAN_SOURCE));
-
-    expect(debug).toHaveBeenCalledWith('Search job completed');
-  });
   describe('the error a failed job keeps', () => {
     it('is one line — name and message — for an error with a code in production', async () => {
       env.NODE_ENV = 'production';
