@@ -144,7 +144,7 @@ export class VacancyExtractionOrchestrator {
     }
 
     if (!EXTRACTABLE_STAGES.has(vacancy.vacancy_stage)) {
-      this.logger.debug({ message: 'Vacancy not extracted', vacancyId, stage: vacancy.vacancy_stage });
+      this.logger.debug({ message: 'Vacancy not extracted', vacancy_id: vacancyId, stage: vacancy.vacancy_stage });
 
       return { vacancyId, outcome: VacancyExtractionOutcomeEnum.SKIPPED };
     }
@@ -188,7 +188,7 @@ export class VacancyExtractionOrchestrator {
       return false;
     }
 
-    this.logger.debug({ message: 'Vacancy of a switched-off source not extracted', vacancyId: vacancy.vacancy_id, sourceId });
+    this.logger.debug({ message: 'Vacancy of a switched-off source not extracted', vacancy_id: vacancy.vacancy_id, source_id: sourceId });
 
     return true;
   }
@@ -335,7 +335,7 @@ export class VacancyExtractionOrchestrator {
 
     const rendered = await this.crawlerService.fetchPage(url, SourceFetchModeEnum.RENDERED);
 
-    this.logger.debug({ message: 'Vacancy page read again in a browser', vacancyId: vacancy.vacancy_id, characters });
+    this.logger.debug({ message: 'Vacancy page read again in a browser', vacancy_id: vacancy.vacancy_id, characters });
 
     return jobPostingHTML(rendered.html) ?? rendered.html;
   }
@@ -382,7 +382,7 @@ export class VacancyExtractionOrchestrator {
 
     this.logger.warn({
       message: 'Description link is not a known board, read as a page',
-      vacancyId: vacancy.vacancy_id,
+      vacancy_id: vacancy.vacancy_id,
       host: URL.parse(textURL)?.hostname ?? null
     });
 
@@ -406,7 +406,7 @@ export class VacancyExtractionOrchestrator {
 
     if (wasExtracted && hash === vacancy.vacancy_text_hash) {
       await this.vacancyRepository.update(vacancyId, { vacancy_checked_at: new Date(), vacancy_extract_failures: 0 });
-      this.logger.debug({ message: 'Vacancy unchanged', vacancyId });
+      this.logger.debug({ message: 'Vacancy unchanged', vacancy_id: vacancyId });
 
       return { vacancyId, outcome: VacancyExtractionOutcomeEnum.UNCHANGED };
     }
@@ -469,7 +469,7 @@ export class VacancyExtractionOrchestrator {
 
     this.logger.log({
       message: 'Vacancy extracted',
-      vacancyId,
+      vacancy_id: vacancyId,
       outcome,
       model,
       required: extracted.requiredLanguages.length,
@@ -508,7 +508,7 @@ export class VacancyExtractionOrchestrator {
       vacancy_skip_reason: `no usable posting after ${failures} tries: ${reason}`,
       vacancy_extract_failures: failures
     });
-    this.logger.log({ message: 'Vacancy skipped: no usable posting', vacancyId, failures, reason });
+    this.logger.log({ message: 'Vacancy skipped: no usable posting', vacancy_id: vacancyId, failures, reason });
 
     return { vacancyId, outcome: VacancyExtractionOutcomeEnum.SKIPPED };
   }
@@ -524,6 +524,6 @@ export class VacancyExtractionOrchestrator {
   private async close(vacancyId: number, reason: string): Promise<void> {
     await this.vacancyRepository.close(vacancyId);
     await this.pipelineEventsService.vacanciesClosed([vacancyId]);
-    this.logger.log({ message: 'Vacancy closed', vacancyId, reason });
+    this.logger.log({ message: 'Vacancy closed', vacancy_id: vacancyId, reason });
   }
 }

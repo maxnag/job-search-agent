@@ -68,7 +68,7 @@ export class SearchScheduler implements OnApplicationBootstrap {
         { name: JobNameEnum.SCAN_SOURCES }
       );
 
-      this.logger.log({ message: 'Source scans scheduled', everyHours: hours, cron: pattern });
+      this.logger.log({ message: 'Source scans scheduled', every_hours: hours, cron: pattern });
     } catch (error) {
       this.logger.error(`Source scans not scheduled: ${(error as Error).message}`, (error as Error).stack);
     }

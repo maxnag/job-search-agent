@@ -1,0 +1,631 @@
+{
+  "uid": "logs-http",
+  "title": "Logs: HTTP requests",
+  "tags": ["logs"],
+  "editable": true,
+  "graphTooltip": 1,
+  "refresh": "30s",
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "schemaVersion": 41,
+  "templating": {
+    "list": [
+      {
+        "name": "datasource",
+        "label": "Logs",
+        "type": "datasource",
+        "query": "loki",
+        "refresh": 1
+      },
+      {
+        "name": "namespace",
+        "label": "Project",
+        "type": "query",
+        "datasource": {
+          "type": "loki",
+          "uid": "${datasource}"
+        },
+        "query": {
+          "qryType": 1,
+          "label": "service_namespace",
+          "refId": "namespace-values"
+        },
+        "definition": "label_values(service_namespace)",
+        "refresh": 2,
+        "sort": 1
+      },
+      {
+        "name": "environment",
+        "label": "Environment",
+        "type": "query",
+        "datasource": {
+          "type": "loki",
+          "uid": "${datasource}"
+        },
+        "query": {
+          "qryType": 1,
+          "label": "deployment_environment_name",
+          "refId": "environment-values",
+          "stream": "{service_namespace=\"$namespace\"}"
+        },
+        "definition": "label_values(deployment_environment_name)",
+        "refresh": 2,
+        "sort": 1,
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".+",
+        "current": {
+          "text": ["All"],
+          "value": ["$__all"]
+        }
+      },
+      {
+        "name": "service",
+        "label": "Process",
+        "type": "query",
+        "datasource": {
+          "type": "loki",
+          "uid": "${datasource}"
+        },
+        "query": {
+          "qryType": 1,
+          "label": "service_name",
+          "refId": "service-values",
+          "stream": "{service_namespace=\"$namespace\"}"
+        },
+        "definition": "label_values(service_name)",
+        "refresh": 2,
+        "sort": 1,
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".+",
+        "current": {
+          "text": ["All"],
+          "value": ["$__all"]
+        }
+      },
+      {
+        "name": "level",
+        "label": "Level",
+        "type": "custom",
+        "query": "trace,debug,info,warn,error,fatal",
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".+",
+        "current": {
+          "text": ["All"],
+          "value": ["$__all"]
+        }
+      },
+      {
+        "name": "context",
+        "label": "Class",
+        "description": "Part of a class name",
+        "type": "textbox",
+        "query": "",
+        "current": {
+          "text": "",
+          "value": ""
+        }
+      },
+      {
+        "name": "request_id",
+        "label": "Request id",
+        "description": "A request id from an error or a line: the whole chain",
+        "type": "textbox",
+        "query": "",
+        "current": {
+          "text": "",
+          "value": ""
+        }
+      },
+      {
+        "name": "search",
+        "label": "Text",
+        "description": "Part of the text of a line, a regular expression, case aside",
+        "type": "textbox",
+        "query": "",
+        "current": {
+          "text": "",
+          "value": ""
+        }
+      },
+      {
+        "name": "route",
+        "label": "Route",
+        "description": "Part of a route template, such as /orders",
+        "type": "textbox",
+        "query": "",
+        "current": {
+          "text": "",
+          "value": ""
+        }
+      }
+    ]
+  },
+  "links": [
+    {
+      "title": "Logs",
+      "type": "dashboards",
+      "tags": ["logs"],
+      "asDropdown": true,
+      "includeVars": true,
+      "keepTime": true
+    },
+    {
+      "title": "Logs Drilldown",
+      "type": "link",
+      "url": "/a/grafana-lokiexplore-app/explore",
+      "icon": "external link",
+      "tooltip": "Free search of the logs without LogQL",
+      "keepTime": true
+    }
+  ],
+  "panels": [
+    {
+      "type": "stat",
+      "title": "Requests",
+      "targets": [
+        {
+          "expr": "sum(count_over_time({service_namespace=\"$namespace\", deployment_environment_name=~\"$environment\", service_name=~\"$service\"} | detected_level=~\"$level\" | context=\"HTTP\" | http_route=~\".*$route.*\" | context=~\".*$context.*\" | request_id=~\".*$request_id.*\" |~ \"(?i)$search\" [$__auto]))",
+          "queryType": "range",
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${datasource}"
+          }
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": ["sum"],
+          "fields": "",
+          "values": false
+        },
+        "graphMode": "area",
+        "colorMode": "value",
+        "textMode": "value",
+        "justifyMode": "center",
+        "wideLayout": true
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "noValue": "0",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "id": 1,
+      "datasource": {
+        "type": "loki",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Server errors (5xx)",
+      "targets": [
+        {
+          "expr": "sum(count_over_time({service_namespace=\"$namespace\", deployment_environment_name=~\"$environment\", service_name=~\"$service\"} | detected_level=~\"$level\" | context=\"HTTP\" | http_route=~\".*$route.*\" | http_response_status_code=~\"5..\" | context=~\".*$context.*\" | request_id=~\".*$request_id.*\" |~ \"(?i)$search\" [$__auto]))",
+          "queryType": "range",
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${datasource}"
+          }
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": ["sum"],
+          "fields": "",
+          "values": false
+        },
+        "graphMode": "area",
+        "colorMode": "value",
+        "textMode": "value",
+        "justifyMode": "center",
+        "wideLayout": true
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "noValue": "0",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          },
+          "links": [
+            {
+              "title": "Show only server errors",
+              "url": "/d/logs-http?${__url_time_range}&${namespace:queryparam}&${environment:queryparam}&${service:queryparam}&${context:queryparam}&${request_id:queryparam}&${search:queryparam}&${route:queryparam}&var-level=error"
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "id": 2,
+      "datasource": {
+        "type": "loki",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 6,
+        "y": 0
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Refusals (4xx)",
+      "targets": [
+        {
+          "expr": "sum(count_over_time({service_namespace=\"$namespace\", deployment_environment_name=~\"$environment\", service_name=~\"$service\"} | detected_level=~\"$level\" | context=\"HTTP\" | http_route=~\".*$route.*\" | http_response_status_code=~\"4..\" | context=~\".*$context.*\" | request_id=~\".*$request_id.*\" |~ \"(?i)$search\" [$__auto]))",
+          "queryType": "range",
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${datasource}"
+          }
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": ["sum"],
+          "fields": "",
+          "values": false
+        },
+        "graphMode": "area",
+        "colorMode": "value",
+        "textMode": "value",
+        "justifyMode": "center",
+        "wideLayout": true
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "noValue": "0",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "id": 3,
+      "datasource": {
+        "type": "loki",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 12,
+        "y": 0
+      }
+    },
+    {
+      "type": "stat",
+      "title": "p95 duration",
+      "targets": [
+        {
+          "expr": "quantile_over_time(0.95, {service_namespace=\"$namespace\", deployment_environment_name=~\"$environment\", service_name=~\"$service\"} | detected_level=~\"$level\" | context=\"HTTP\" | http_route=~\".*$route.*\" | context=~\".*$context.*\" | request_id=~\".*$request_id.*\" |~ \"(?i)$search\" | unwrap duration_ms | __error__=\"\" [$__range]) by ()",
+          "queryType": "instant",
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${datasource}"
+          }
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "graphMode": "none",
+        "colorMode": "value",
+        "textMode": "value",
+        "justifyMode": "center",
+        "wideLayout": true
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "decimals": 0,
+          "noValue": "–",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          }
+        },
+        "overrides": []
+      },
+      "id": 4,
+      "datasource": {
+        "type": "loki",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 18,
+        "y": 0
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Requests by status",
+      "targets": [
+        {
+          "expr": "sum by (http_response_status_code) (count_over_time({service_namespace=\"$namespace\", deployment_environment_name=~\"$environment\", service_name=~\"$service\"} | detected_level=~\"$level\" | context=\"HTTP\" | http_route=~\".*$route.*\" | context=~\".*$context.*\" | request_id=~\".*$request_id.*\" |~ \"(?i)$search\" [$__auto]))",
+          "legendFormat": "{{http_response_status_code}}",
+          "queryType": "range",
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${datasource}"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 2,
+            "fillOpacity": 60,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "normal"
+            },
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 5,
+      "datasource": {
+        "type": "loki",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 4
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "p95 duration by route",
+      "targets": [
+        {
+          "expr": "quantile_over_time(0.95, {service_namespace=\"$namespace\", deployment_environment_name=~\"$environment\", service_name=~\"$service\"} | detected_level=~\"$level\" | context=\"HTTP\" | http_route=~\".*$route.*\" | context=~\".*$context.*\" | request_id=~\".*$request_id.*\" |~ \"(?i)$search\" | unwrap duration_ms | __error__=\"\" [$__auto]) by (http_route)",
+          "legendFormat": "{{http_route}}",
+          "queryType": "range",
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${datasource}"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "none"
+            },
+            "spanNulls": true
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 6,
+      "datasource": {
+        "type": "loki",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 4
+      }
+    },
+    {
+      "type": "table",
+      "title": "Routes: requests, p95 and p99",
+      "targets": [
+        {
+          "expr": "sum by (http_request_method, http_route) (count_over_time({service_namespace=\"$namespace\", deployment_environment_name=~\"$environment\", service_name=~\"$service\"} | detected_level=~\"$level\" | context=\"HTTP\" | http_route=~\".*$route.*\" | context=~\".*$context.*\" | request_id=~\".*$request_id.*\" |~ \"(?i)$search\" [$__range]))",
+          "queryType": "instant",
+          "format": "table",
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${datasource}"
+          }
+        },
+        {
+          "expr": "quantile_over_time(0.95, {service_namespace=\"$namespace\", deployment_environment_name=~\"$environment\", service_name=~\"$service\"} | detected_level=~\"$level\" | context=\"HTTP\" | http_route=~\".*$route.*\" | context=~\".*$context.*\" | request_id=~\".*$request_id.*\" |~ \"(?i)$search\" | unwrap duration_ms | __error__=\"\" [$__range]) by (http_request_method, http_route)",
+          "queryType": "instant",
+          "format": "table",
+          "refId": "B",
+          "datasource": {
+            "type": "loki",
+            "uid": "${datasource}"
+          }
+        },
+        {
+          "expr": "quantile_over_time(0.99, {service_namespace=\"$namespace\", deployment_environment_name=~\"$environment\", service_name=~\"$service\"} | detected_level=~\"$level\" | context=\"HTTP\" | http_route=~\".*$route.*\" | context=~\".*$context.*\" | request_id=~\".*$request_id.*\" |~ \"(?i)$search\" | unwrap duration_ms | __error__=\"\" [$__range]) by (http_request_method, http_route)",
+          "queryType": "instant",
+          "format": "table",
+          "refId": "C",
+          "datasource": {
+            "type": "loki",
+            "uid": "${datasource}"
+          }
+        }
+      ],
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "http_request_method": "Method",
+              "http_route": "Route",
+              "Value #A": "Requests",
+              "Value #B": "p95, ms",
+              "Value #C": "p99, ms"
+            }
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "sortBy": [
+          {
+            "displayName": "p95, ms",
+            "desc": true
+          }
+        ]
+      },
+      "id": 7,
+      "datasource": {
+        "type": "loki",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 12
+      }
+    },
+    {
+      "type": "logs",
+      "title": "Server errors",
+      "targets": [
+        {
+          "expr": "{service_namespace=\"$namespace\", deployment_environment_name=~\"$environment\", service_name=~\"$service\"} | detected_level=~\"$level\" | context=\"HTTP\" | http_route=~\".*$route.*\" | http_response_status_code=~\"5..\" | context=~\".*$context.*\" | request_id=~\".*$request_id.*\" |~ \"(?i)$search\" | drop scope_name | line_format \"{{.service_name}} · {{.context}} · {{__line__}}\"",
+          "queryType": "range",
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${datasource}"
+          }
+        }
+      ],
+      "options": {
+        "showTime": true,
+        "wrapLogMessage": false,
+        "prettifyLogMessage": false,
+        "sortOrder": "Descending",
+        "enableLogDetails": true,
+        "dedupStrategy": "none",
+        "showLabels": false,
+        "showCommonLabels": false,
+        "enableInfiniteScrolling": true
+      },
+      "id": 8,
+      "datasource": {
+        "type": "loki",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 10,
+        "w": 24,
+        "x": 0,
+        "y": 20
+      }
+    }
+  ]
+}

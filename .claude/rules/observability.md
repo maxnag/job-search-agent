@@ -2,10 +2,14 @@
 
 ## Levels here
 
-- `error`: Ollama down, a recipe broken and the agent could not repair it
-- `warn`: a site timeout, an LLM answer repaired by validation
-- `log`: a search run finished (N links), an e-mail classified, a card sent
-- `debug`: each browser step, each extracted field, queue ticks
+- `error`: a job failed after its last attempt, a schedule not set up (`… not scheduled`), an MCP tool failed,
+  Telegram polling stopped, the browser of the apply forms did not start, an uploaded resume not imported
+- `warn`: a job will be retried, a site refused the crawler or `robots.txt` disallowed a path, a page not read, a
+  source stopped, Redis or IMAP lost its connection, an LLM answer named links the page does not have, Telegram is
+  not configured
+- `log`: one event per operation — a source scanned, a card sent, job mail read, an application opened, a source
+  added, a schedule set up, a job completed
+- `debug`: a step inside an operation — a card not due, each link and field of a reading
 
 ## Where the lines go
 
@@ -20,34 +24,59 @@
       stderr (stdout is its result), and Loki gets `LOG_LEVEL`
 - [ ] Development: one readable line per event (`pino-pretty`); elsewhere JSON on stdout. With
       `OTEL_EXPORTER_OTLP_ENDPOINT` set, lines also go to Loki over OTLP — view them in Grafana (`GRAFANA_PORT`)
-- [ ] A new field of a line that people search by becomes a filter or a column of the dashboard
-      (`docker/grafana/dashboards/job-agent-logs.json`); a field that is not a label is a text filter, never a
-      `label_values` list
-- [ ] Loki labels are only the resource attributes (`service_name`, `service_namespace`, environment). A vacancy id,
-      a mail `providerId`, a request id or a site are **fields**, never labels — a label per value explodes the index
+- [ ] The logger code of `@job-agent/shared` (`logging/`), of `modules/logging`, of `QueueWorkerHost` and
+      `logJobFailure`, and of `apps/web/src/server` follows the shared `logging-setup` templates (ADR-037): a change to
+      how a line is built goes there first, then is copied here
+- [ ] The code names the process only (`service.name`); the project and the environment come from
+      `OTEL_RESOURCE_ATTRIBUTES`, and `OTEL_NODE_RESOURCE_DETECTORS=env` keeps the host and the process off every line
+- [ ] The dashboards in `docker/grafana/dashboards/` (`logs-overview`, `logs-http`, `logs-jobs`) are copies of the
+      shared templates and are never edited; a panel only this project needs goes into a dashboard of its own,
+      `job-agent-logs.json`, next to them. A field that is not a label is a text filter, never a `label_values` list
+- [ ] Loki labels are only the resource attributes (`service_name`, `service_namespace`, `deployment_environment_name`).
+      A vacancy id, a mail `provider_id`, a request id or a site are **fields**, never labels — a label per value
+      explodes the index
+
+## Fields of a line
+
+- [ ] Every field of a line is snake_case at the top of the object: `this.logger.warn({ message, vacancy_id: vacancyId })`,
+      never `vacancyId`. A summary spread into a line (`...summary`) has snake_case keys, or its camelCase ones are
+      renamed in the line
+- [ ] The text of an error is said once: it is the message of the line. The error is passed as `err`, and the logger
+      puts `exception_type`, `exception_stacktrace` (the frames only) and `error_code` at the top of the line
+- [ ] A request line carries `context=HTTP`, `http_request_method`, `http_route` (the route template, `unmatched` for
+      a path no route answers), `http_response_status_code` and `duration_ms` only — never the path, headers or
+      bodies; `/health`, the event stream and everything under `BULL_BOARD_PATH` are not logged
+- [ ] Secret-shaped keys are redacted by `LOG_REDACT_PATHS`, built from `LOG_SECRET_FIELDS` (`@job-agent/shared`, a
+      copy of the template) — a new secret field goes into the template first
+
+## Chains and jobs
+
 - [ ] A consumer extends `QueueWorkerHost` and implements `handle(job)`: every line inside a job, in any class,
-      carries `queue`, `job_name` and `job_id` — never write them by hand; an event of the worker
-      (`@OnWorkerEvent`) logs inside `inJobContext(job, …)`
+      carries `queue`, `job_name`, `job_id` and `job_attempt` — never write them by hand
+- [ ] A job that succeeds ends with one `info` line, `Job completed` with `duration_ms`, written by `QueueWorkerHost`
+      under the class of the consumer; a consumer writes no line of its own on `completed`
+- [ ] A failed attempt is logged by `onFailed` → `inJobContext(job, () => logJobFailure(…))`: `warn` while retries
+      remain, `error` with the error as `err` once the job is given up
 - [ ] A job is queued with `requestContext.jobData(data)`, never bare data: the job goes on with the `request_id` of
       the chain; the data interface of a job extends `IJobTraceData`
 - [ ] A new start of a chain outside HTTP and the queues (a bot handler, an MCP tool, a command) runs inside
       `requestContext.run(…)` — one `request_id` per press, call or run
-- [ ] The text of an error is said once: it is the message of the line, `err` keeps the type, the code and the stack
-      frames
-- [ ] A request line carries `context=HTTP`, method, url, status and duration only — never headers or bodies;
-      `/health`, the event stream and everything under `BULL_BOARD_PATH` are not logged
-- [ ] Secret-shaped keys are redacted by `LOG_REDACT_PATHS` (`@job-agent/shared`) — a new secret field goes there
+- [ ] A stopping process sends its last lines first: `LogFlushService` of `LoggingModule` ends the transport on
+      shutdown
 
 ## Personal data
 
-- [ ] A mail is identified by its `providerId`, a vacancy by its id
-- [ ] On a browser failure, save the screenshot and page snapshot to the local error folder (gitignored), and log only its path
+- [ ] A mail is identified by its `provider_id`, a vacancy, a source or an application by its id — never an e-mail
+      address, a name or the text of a mail
+- [ ] The browser agent, when it comes: on a failure it saves the screenshot and the page snapshot to the local error
+      folder (gitignored) and logs only its path
 
 ## Job errors
 
-- [ ] Every job error is either retried (transient: timeout, 429, Ollama busy) or failed with a clear reason
-      (permanent: schema mismatch after repair, recipe broken) — never silently dropped
-- [ ] A job throws through `toJobError(error, jobErrorOptions(configService))`, never `UnrecoverableError` directly — a
-      permanent code goes into `PERMANENT_CODES`; in production an error whose message starts with its code keeps one
-      line in Bull Board, any other error its stack
-- [ ] Codes in use: `RECIPE_BROKEN`, `EXTRACTION_SCHEMA_INVALID`, `LLM_OUTPUT_TRUNCATED`, `LLM_OUTPUT_SCHEMA_INVALID`
+- [ ] Every job error is either retried (transient: a timeout, `429`, a crawl error marked retryable) or failed with
+      a clear reason (permanent) — never silently dropped
+- [ ] A job throws through `toJobError(error, jobErrorOptions(configService))`, never `UnrecoverableError` directly.
+      An error is permanent when its message starts with a code of `PERMANENT_CODES`
+      (`modules/queues/helpers/job-error.helper.ts`) — a new permanent code goes there — or when it is a `CrawlError`
+      that is not retryable; in production an error whose message starts with its code keeps one line in Bull Board,
+      any other error its stack

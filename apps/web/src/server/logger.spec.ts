@@ -14,7 +14,7 @@ interface IPinoCall {
   readonly options: {
     readonly level: string;
     readonly transport: { readonly targets: readonly { readonly target: string; readonly options: Record<string, unknown> }[] };
-    readonly serializers: { readonly err: (error: Error) => Record<string, unknown> };
+    readonly formatters: { readonly log: (line: Record<string, unknown>) => Record<string, unknown> };
   };
 
   /**
@@ -84,11 +84,13 @@ describe('server logger', () => {
     expect(development.options.transport.targets.map(target => target.target)).toEqual(['pino-pretty']);
   });
 
-  it('ships to Loki as web when an OTLP endpoint is set', async () => {
+  it('ships to Loki as web when an OTLP endpoint is set, leaving the project and the environment to the environment', async () => {
     const { options } = await loadLogger({ NODE_ENV: 'production', OTEL_EXPORTER_OTLP_ENDPOINT: 'http://localhost:3100/otlp' });
     const loki = options.transport.targets.find(target => target.target === 'pino-opentelemetry-transport');
 
-    expect(loki?.options.resourceAttributes).toMatchObject({ 'service.name': 'web', 'service.namespace': 'job-agent' });
+    expect(loki?.options.resourceAttributes).toMatchObject({ 'service.name': 'web' });
+    expect(loki?.options.resourceAttributes).not.toHaveProperty('service.namespace');
+    expect(loki?.options.resourceAttributes).not.toHaveProperty('deployment.environment.name');
   });
 
   it('types an error by its name and says its text once', async () => {
@@ -97,10 +99,11 @@ describe('server logger', () => {
 
     error.name = 'APIClientError';
 
-    const serialized = options.serializers.err(error);
+    const line = options.formatters.log({ err: error });
 
-    expect(serialized.type).toBe('APIClientError');
-    expect(serialized).not.toHaveProperty('message');
-    expect(serialized.stack).toMatch(/^\s+at /);
+    expect(line.exception_type).toBe('APIClientError');
+    expect(line).not.toHaveProperty('err');
+    expect(line).not.toHaveProperty('message');
+    expect(line.exception_stacktrace).toMatch(/^\s+at /);
   });
 });

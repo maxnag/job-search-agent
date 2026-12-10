@@ -84,7 +84,7 @@ export class NotificationService {
       !(await this.notificationRepository.isSkipped(card.vacancyId));
 
     if (!due) {
-      this.logger.debug({ message: 'Card not due', vacancyMatchId });
+      this.logger.debug({ message: 'Card not due', vacancy_match_id: vacancyMatchId });
 
       return false;
     }
@@ -94,7 +94,7 @@ export class NotificationService {
 
     await this.notificationRepository.createMessage(card.vacancyId, messageId);
     await this.notificationRepository.markNotified(vacancyMatchId);
-    this.logger.log({ message: 'Card sent', vacancyId: card.vacancyId, vacancyMatchId, verdict: card.verdict });
+    this.logger.log({ message: 'Card sent', vacancy_id: card.vacancyId, vacancy_match_id: vacancyMatchId, verdict: card.verdict });
 
     return true;
   }
@@ -117,7 +117,7 @@ export class NotificationService {
     const card = await this.notificationRepository.findUnreadCard(vacancyId);
 
     if (!card) {
-      this.logger.debug({ message: 'Unread card not due', vacancyId });
+      this.logger.debug({ message: 'Unread card not due', vacancy_id: vacancyId });
 
       return false;
     }
@@ -126,7 +126,7 @@ export class NotificationService {
     const messageId = await this.telegramService.send(formatUnreadCard(card, similar), await this.keyboardOf(vacancyId));
 
     await this.notificationRepository.createMessage(vacancyId, messageId);
-    this.logger.log({ message: 'Unread card sent', vacancyId });
+    this.logger.log({ message: 'Unread card sent', vacancy_id: vacancyId });
 
     return true;
   }
@@ -152,13 +152,13 @@ export class NotificationService {
     ]);
 
     if (!vacancy || skipped) {
-      this.logger.debug({ message: 'Closed notice not due', vacancyId });
+      this.logger.debug({ message: 'Closed notice not due', vacancy_id: vacancyId });
 
       return false;
     }
 
     await this.telegramService.send(formatClosedNotice(vacancy, previous));
-    this.logger.log({ message: 'Closed notice sent', vacancyId });
+    this.logger.log({ message: 'Closed notice sent', vacancy_id: vacancyId });
 
     return true;
   }
@@ -183,7 +183,7 @@ export class NotificationService {
     ]);
 
     if (!vacancy || skipped) {
-      this.logger.debug({ message: 'Changed notice not due', vacancyId });
+      this.logger.debug({ message: 'Changed notice not due', vacancy_id: vacancyId });
 
       return false;
     }
@@ -191,7 +191,7 @@ export class NotificationService {
     const messageId = await this.telegramService.send(formatChangedNotice(vacancy), await this.keyboardOf(vacancyId));
 
     await this.notificationRepository.createMessage(vacancyId, messageId);
-    this.logger.log({ message: 'Changed notice sent', vacancyId });
+    this.logger.log({ message: 'Changed notice sent', vacancy_id: vacancyId });
 
     return true;
   }
@@ -217,7 +217,7 @@ export class NotificationService {
     }
 
     await this.telegramService.send(formatSourceBlockedNotice(source));
-    this.logger.log({ message: 'Source stopped notice sent', sourceId });
+    this.logger.log({ message: 'Source stopped notice sent', source_id: sourceId });
 
     return true;
   }
@@ -267,7 +267,7 @@ export class NotificationService {
         fitting.filter(notice => notice !== undefined)
       )
     );
-    this.logger.log({ message: 'Mail reply notice sent', jobMailMessageId: reply.job_mail_message_id, kind: reply.kind });
+    this.logger.log({ message: 'Mail reply notice sent', job_mail_message_id: reply.job_mail_message_id, kind: reply.kind });
 
     return true;
   }
@@ -313,7 +313,7 @@ export class NotificationService {
     }
 
     await this.telegramService.send(formatSourceCandidateCard(candidate), candidateKeyboard(candidate.source_candidate_id));
-    this.logger.log({ message: 'Source candidate card sent', sourceCandidateId: candidate.source_candidate_id });
+    this.logger.log({ message: 'Source candidate card sent', source_candidate_id: candidate.source_candidate_id });
 
     return true;
   }
@@ -373,12 +373,12 @@ export class NotificationService {
 
         if (!shown) {
           await this.notificationRepository.deleteMessage(action.vacancyId, messageId);
-          this.logger.debug({ message: 'Vacancy message gone', vacancyId: action.vacancyId, messageId });
+          this.logger.debug({ message: 'Vacancy message gone', vacancy_id: action.vacancyId, message_id: messageId });
         }
       }
 
       await this.notificationRepository.markActionsSynced(action.vacancyId, action.vacancyActionId);
-      this.logger.debug({ message: 'Vacancy action synced', vacancyId: action.vacancyId, kind: action.kind, messages: messageIds.length });
+      this.logger.debug({ message: 'Vacancy action synced', vacancy_id: action.vacancyId, kind: action.kind, messages: messageIds.length });
     }
 
     if (actions.length > 0) {

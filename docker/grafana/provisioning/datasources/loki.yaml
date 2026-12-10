@@ -8,9 +8,10 @@ datasources:
     url: http://loki:3100
     isDefault: true
     jsonData:
+      maxLines: 5000
       derivedFields:
         - name: request_id
           matcherType: label
           matcherRegex: request_id
-          url: '/d/job-agent-logs?var-request_id=$${__value.raw}&from=now-24h&to=now'
+          url: '/d/logs-overview?var-request_id=$${__value.raw}&from=now-24h&to=now'
           urlDisplayLabel: Follow this chain

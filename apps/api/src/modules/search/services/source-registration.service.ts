@@ -232,7 +232,7 @@ export class SourceRegistrationService {
     const created = await this.sourceRepository.create({ source_url: values.url, source_name: values.name, source_fetch_mode: mode });
 
     if (created) {
-      this.logger.log({ message: 'Source added', sourceId: created.source_id, mode });
+      this.logger.log({ message: 'Source added', source_id: created.source_id, mode });
 
       const similar = similarSources(created, await this.sourceRepository.findAll());
 

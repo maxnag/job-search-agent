@@ -1191,3 +1191,39 @@ the tab, once for the page.
 Rejected: prefetch on hover or focus — the pointer passing over a list asks for pages nobody opens; a plain `<a>` —
 a full reload renders the layout again (state of the web, count of the replies, state of the API) and reopens the
 stream of live pages.
+
+---
+
+## ADR-037: Logs follow the shared logging standard
+
+**Status:** Accepted
+
+**Context:** the logging of the project grew before the shared `logging-setup` standard existed and differed from it.
+A request line kept the path and nested `req` / `res` objects, fields were camelCase, an error lay under `err`, a job line had no attempt,
+the code set the project and the environment itself, Loki could index any resource attribute, and the one dashboard of
+the project had the project written into its queries. A dashboard of the standard read none of these lines.
+
+**Decision:**
+- **The lines are the standard's**: flat snake_case fields; a request line has the route template
+  (`http_route`), the method, the status and the duration; an error has `exception_type`, `exception_stacktrace`
+  and `error_code`; a job line has `job_attempt`, and a job that succeeds ends with `Job completed` and its
+  `duration_ms`; a request id is a UUID or is replaced. The code is copied from the
+  templates into `@job-agent/shared` (`logging/`), `modules/logging` and `apps/web/src/server`; a process flushes its
+  last lines on shutdown
+- **The delivery is the standard's**: the code names the process only; the project and the environment come from
+  `OTEL_RESOURCE_ATTRIBUTES` (`job-agent`, `local` — development and the mini-production are one machine with one
+  `.env`), and `OTEL_NODE_RESOURCE_DETECTORS=env`
+- **The store and the dashboards are the standard's**: the Loki and Grafana configuration and the dashboards
+  `logs-overview`, `logs-http` and `logs-jobs` are copied unchanged; a panel only this project needs goes into a
+  dashboard of its own
+- **No Sentry, no audit, no Grafana Cloud**: one user on one machine, no accounts or purchases, no staging or
+  production apart from the Mac (ADR-024)
+
+**Consequences:**
+- (+) The shared dashboards read every line: requests by route, failed jobs and retries, errors by type
+- (+) A change of the standard reaches the project by copying files, never by rewriting them
+- (−) Lines written before the change keep the old fields and the environment `production`; they age out of Loki
+- (−) The project departs from the standard in one point: the web sends no browser errors to Sentry
+
+Rejected: keeping the project's own logging and dashboard — every shared improvement would be rewritten by hand;
+Sentry for the web — a cloud service for one person on one machine, where the errors of the server are in Loki.

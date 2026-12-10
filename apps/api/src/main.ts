@@ -24,6 +24,6 @@ logger.log({
   host,
   port,
   version: configService.get('APP_VERSION', { infer: true }),
-  llmProvider: configService.get('LLM_PROVIDER', { infer: true }),
-  bullBoard: configService.get('BULL_BOARD_PATH', { infer: true })
+  llm_provider: configService.get('LLM_PROVIDER', { infer: true }),
+  bull_board: configService.get('BULL_BOARD_PATH', { infer: true })
 });

@@ -509,7 +509,7 @@ describe('VacancyExtractionOrchestrator (unit)', () => {
       await expect(subjectUnderTest.extract(7)).resolves.toMatchObject({ outcome: VacancyExtractionOutcomeEnum.EXTRACTED });
       expect(crawler.fetchPage).toHaveBeenCalledWith('https://careers.northwind.example/jobs/42', SourceFetchModeEnum.HTML);
       expect(atsClient.fetchPosting).not.toHaveBeenCalled();
-      expect(warnSpy).toHaveBeenCalledWith(expect.objectContaining({ vacancyId: 7, host: 'careers.northwind.example' }));
+      expect(warnSpy).toHaveBeenCalledWith(expect.objectContaining({ vacancy_id: 7, host: 'careers.northwind.example' }));
     });
 
     it('reads a found board link without a position id as a page', async () => {

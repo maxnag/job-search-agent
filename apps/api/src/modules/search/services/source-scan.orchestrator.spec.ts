@@ -470,7 +470,7 @@ describe('SourceScanOrchestrator (unit)', () => {
       expect(events.queueExtraction).toHaveBeenCalledWith([10, 8], { sourceId: 1, force: undefined });
       expect(warn).toHaveBeenCalledWith({
         message: 'Listing is incomplete, nothing closed',
-        sourceId: 1,
+        source_id: 1,
         gaps: [ListingGapEnum.PAGINATION],
         open: 1,
         rechecked: 1
@@ -518,7 +518,7 @@ describe('SourceScanOrchestrator (unit)', () => {
       expect(sources.setFetchMode).toHaveBeenCalledWith(1, SourceFetchModeEnum.RENDERED);
       expect(logSpy).toHaveBeenCalledWith({
         message: 'Source fetch mode switched',
-        sourceId: 1,
+        source_id: 1,
         from: SourceFetchModeEnum.HTML,
         to: SourceFetchModeEnum.RENDERED,
         positions: 1
@@ -547,7 +547,7 @@ describe('SourceScanOrchestrator (unit)', () => {
       expect(sources.markFailed).not.toHaveBeenCalled();
       expect(warnSpy).toHaveBeenCalledWith({
         message: 'Rendered page not read',
-        sourceId: 1,
+        source_id: 1,
         reason: 'browserType.launch: Executable does not exist'
       });
     });
@@ -629,7 +629,7 @@ describe('SourceScanOrchestrator (unit)', () => {
       listingLinks.replaceForSource.mockRejectedValue(new Error('connection lost'));
 
       await expect(subjectUnderTest.scan({ sourceId: 1 })).resolves.toMatchObject({ outcome: SourceScanOutcomeEnum.SCANNED });
-      expect(warn).toHaveBeenCalledWith({ message: 'Links that are not postings not stored', sourceId: 1, reason: 'connection lost' });
+      expect(warn).toHaveBeenCalledWith({ message: 'Links that are not postings not stored', source_id: 1, reason: 'connection lost' });
       expect(events.queueExtraction).toHaveBeenCalled();
       expect(sources.markScanned).toHaveBeenCalledWith(1);
     });

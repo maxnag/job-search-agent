@@ -188,7 +188,7 @@ export class PgNotifyUIChangeSource extends UIChangeSource implements OnApplicat
     this.logger.warn({
       message: 'Listening to data changes lost, retrying',
       error: error instanceof Error ? error.message : String(error),
-      retryInMs: RECONNECT_DELAY_MS
+      retry_in_ms: RECONNECT_DELAY_MS
     });
 
     this.reconnectTimer = setTimeout(() => void this.listen(), RECONNECT_DELAY_MS);

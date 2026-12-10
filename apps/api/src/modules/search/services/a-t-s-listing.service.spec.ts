@@ -453,7 +453,7 @@ describe('ATSListingService (unit)', () => {
       expect(result.positions.every(item => item.roleFamily === null && item.listingReadAt instanceof Date)).toBe(true);
       expect(warn).toHaveBeenCalledWith({
         message: 'Board answer named no posting, positions kept unclassified',
-        sourceId: 3,
+        source_id: 3,
         unclassified: 2
       });
       warn.mockRestore();

@@ -77,9 +77,9 @@ export class AnthropicLLMClient extends LLMClient {
       message: 'Anthropic answer',
       step: request.step,
       model: settings.model,
-      inputTokens: message.usage.input_tokens,
-      outputTokens: message.usage.output_tokens,
-      maxTokens: settings.params.max_tokens
+      input_tokens: message.usage.input_tokens,
+      output_tokens: message.usage.output_tokens,
+      max_tokens: settings.params.max_tokens
     });
 
     if (message.stop_reason === STOP_REASON_MAX_TOKENS) {
@@ -110,7 +110,7 @@ export class AnthropicLLMClient extends LLMClient {
     if (failure) {
       const reason = failure.reason instanceof Error ? failure.reason.message : 'unknown error';
 
-      this.logger.debug({ message: 'Anthropic health check failed', missingModels, reason });
+      this.logger.debug({ message: 'Anthropic health check failed', missing_models: missingModels, reason });
 
       return { ...health, up: false, reason };
     }

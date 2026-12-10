@@ -1,6 +1,13 @@
 import type { Instrumentation } from 'next';
 
-import { REQUEST_ID_HEADER } from '@job-agent/shared';
+import { REQUEST_ID_HEADER, requestIdFrom } from '@job-agent/shared';
+
+/**
+ * `context` of an error Next reports
+ *
+ * @type {string}
+ */
+const NEXT_ERROR_CONTEXT = 'NextRequest';
 
 /**
  * Nothing to set up at start: the logger of the server starts with its first line
@@ -12,8 +19,8 @@ export function register(): void {
 }
 
 /**
- * An error Next caught while rendering a page or running a Server Action or a route handler: one line, under the
- * request id of that request; the error keeps its digest
+ * An error Next caught while rendering a page or running a Server Action or a route handler: one line under the
+ * request id of that request, with the route template, never the path
  *
  * @param {unknown} error
  * @param {Parameters<Instrumentation.onRequestError>[1]} request
@@ -23,14 +30,13 @@ export function register(): void {
  */
 export const onRequestError: Instrumentation.onRequestError = async (error, request, context) => {
   const { requestLogger } = await import('./server/logger');
-  const sent = request.headers[REQUEST_ID_HEADER];
   const failure = error instanceof Error ? error : new Error(String(error));
 
-  requestLogger('NextRequest', typeof sent === 'string' ? sent : crypto.randomUUID()).error({
+  requestLogger(NEXT_ERROR_CONTEXT, requestIdFrom(request.headers[REQUEST_ID_HEADER])).error({
+    message: failure.message,
     err: failure,
-    method: request.method,
-    path: request.path,
-    route: context.routePath,
-    route_type: context.routeType
+    http_request_method: request.method,
+    http_route: context.routePath,
+    next_route_type: context.routeType
   });
 };

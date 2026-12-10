@@ -278,7 +278,7 @@ describe('MailReplyOrchestrator (unit)', () => {
         job_mail_message_status: 'failed',
         job_mail_message_error: 'LLM_OUTPUT_SCHEMA_INVALID'
       });
-      expect(warn).toHaveBeenCalledWith({ message: 'Mail reply failed', providerId: '7:1', code: 'LLM_OUTPUT_SCHEMA_INVALID' });
+      expect(warn).toHaveBeenCalledWith({ message: 'Mail reply failed', provider_id: '7:1', code: 'LLM_OUTPUT_SCHEMA_INVALID' });
       expect(applicationService.addEvent).not.toHaveBeenCalled();
       expect(events.mailReplied).not.toHaveBeenCalled();
       expect(outcome).toEqual({ processed: false, matched: false, status: null, archive: false });

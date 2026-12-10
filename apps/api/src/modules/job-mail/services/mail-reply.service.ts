@@ -77,7 +77,7 @@ export class MailReplyService {
       schema: mailReplySchema
     });
 
-    this.logger.debug({ message: 'Mail reply read', model, providerId: message.providerId, kind: data.kind });
+    this.logger.debug({ message: 'Mail reply read', model, provider_id: message.providerId, kind: data.kind });
 
     return {
       company: this.clipped(data.company, LIMITS.company),

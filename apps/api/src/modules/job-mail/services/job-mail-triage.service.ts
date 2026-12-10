@@ -113,7 +113,7 @@ export class JobMailTriageService {
       this.logger.warn({ message: 'Job mail answer left e-mails out, read as job alerts', model, unanswered });
     }
 
-    this.logger.debug({ message: 'Job mails classified', model, jobMails: jobMails.length });
+    this.logger.debug({ message: 'Job mails classified', model, job_mails: jobMails.length });
 
     return jobMails.map((_, index) => kinds.get(index) ?? UNANSWERED_KIND);
   }

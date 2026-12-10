@@ -1,16 +1,16 @@
 /**
- * How a logging context of a chain is opened
+ * How a chain of its own is opened
  */
 export interface IRequestContextOptions {
   /**
-   * Request id of the chain — a new one when not given
+   * Request id of the chain: the one a job carries; a new one when absent
    *
    * @var {string}
    */
   readonly requestId?: string;
 
   /**
-   * Further fields every line of the context carries
+   * Fields every line inside the chain carries, snake_case: `queue`, `job_id`
    *
    * @var {Readonly<Record<string, unknown>>}
    */

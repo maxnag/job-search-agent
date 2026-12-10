@@ -28,7 +28,7 @@ ranges, the lockfile holds the versions below. Peer compatibility was checked by
 | Web dates | `@mantine/dates` + `dayjs` (date picker) | 9.8.2, 1.11.23 | host |
 | Web table | `mantine-datatable` (pagination, sorting) | 9.8.4 | host |
 | Web languages | `next-intl` (language in the address) | 4.15.3 | host |
-| Logs | `nestjs-pino`, `pino`, `pino-opentelemetry-transport` (the web: `pino` and the transport) | 5.3.2, 10.4.0, 4.0.2 | host |
+| Logs | `nestjs-pino`, `pino-http`, `pino`, `pino-opentelemetry-transport`, `pino-pretty` (the web: `pino`, the transport and `pino-pretty`) | 5.3.2, 11.0.0, 10.4.0, 5.0.0, 13.2.0 | host |
 | Tests | Vitest + `unplugin-swc` (`@swc/core`) | 5.1.1, 2.0.0 (1.16.22) | host |
 | Web tests | Testing Library (`react`, `dom`, `user-event`) + `jsdom`, the Vitest project `web` | 16.3.3, 10.4.2, 14.6.13 + 31.0.1 | host |
 | Lint / format | ESLint, `typescript-eslint`, Prettier | 10.15.0, 8.73.0, 3.10.1 | host |
@@ -82,12 +82,20 @@ ranges, the lockfile holds the versions below. Peer compatibility was checked by
 Ollama runs on the host because Docker on macOS has no access to Metal; NestJS reaches it at `OLLAMA_URL`.
 Every container port is bound to `127.0.0.1` only; Loki and Grafana run without authentication for that reason.
 
-The Grafana dashboard *Job Search Agent: logs* (`docker/grafana/dashboards/`, the home page) goes from counts to one
-chain: errors, warnings and lines per process on top; lines per process over time and the warnings and errors per
-class beside it; then every line, then the warnings and errors. Process, level, class, request id and text filter the
-whole dashboard; a click on a count, a process or a class sets its filter. The `request_id` of a line opens with
-*Follow this chain* — a derived field of the Loki data source (`docker/grafana/provisioning/datasources/loki.yaml`,
-read when Grafana starts) — and shows the chain from the web through the API to its last job.
+The Grafana dashboards of the folder *Logs* (`docker/grafana/dashboards/`) are copies of the shared `logging-setup`
+templates (ADR-037), never edited here:
+
+- *Logs: overview* (the home page): errors, warnings and lines, lines per process, warnings and errors per class, then
+  the lines themselves
+- *Logs: HTTP requests*: requests, `5xx` and `4xx`, p95 of the duration, and a table per route template
+- *Logs: queued jobs*: jobs completed, failed after their last attempt and retried, per job over time; a table per
+  job with its lines, completions and p95 of the duration; every line of the jobs, then the failures and retries
+
+Project, environment, process, level, class, request id and text filter every dashboard; a click on a count filters
+the dashboard by it. The `request_id` of a line opens with *Follow this chain* — a derived field of the Loki data source
+(`docker/grafana/provisioning/datasources/loki.yaml`, read when Grafana starts) — and shows the chain from the web
+through the API to its last job. Loki makes labels of `service_namespace`, `service_name` and
+`deployment_environment_name` only (`docker/loki/config.yaml`).
 Nothing of the project runs in an image of its own (ADR-024). Postgres creates the `job_agent_test` database on the first start of an empty volume
 (`docker/postgres/init`); an existing volume needs `CREATE DATABASE job_agent_test` by hand.
 
@@ -103,8 +111,10 @@ Secrets live in `.env` (gitignored); every key is listed in `.env.example`. The 
 | `APP_PORT` | HTTP port of the API |
 | `APP_VERSION` | version reported by `/health`, in the logs and in the tooltip of the API badge of the web; the version of `apps/api/package.json` when not set |
 | `TZ` | time zone of the app process and of every container (`Asia/Jerusalem` / `Europe/Kyiv`); Postgres also gets it as `timezone`, so dates in the database show in local time, and Grafana as its default time zone |
-| `LOG_LEVEL` | `trace` … `fatal`, default `info` — the API and the web |
+| `LOG_LEVEL` | `trace` … `fatal`, default `info` — the API, the MCP servers, the commands (what reaches Loki) and the web |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | OTLP endpoint of Loki (`http://localhost:3100/otlp`; its port follows `LOKI_PORT`) — the API, the MCP servers, the commands and the web ship there, each under its own `service_name`; empty — the terminal only |
+| `OTEL_RESOURCE_ATTRIBUTES` | the project and the environment of every line: `service.namespace=job-agent,deployment.environment.name=local` — one machine, one environment |
+| `OTEL_NODE_RESOURCE_DETECTORS` | `env` — only the attributes above; without it every line carries the host, the OS and the process |
 | `LOKI_PORT`, `GRAFANA_PORT` | host ports of Loki and Grafana |
 | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `POSTGRES_PORT` | Postgres container |
 | `DATABASE_URL`, `DATABASE_URL_TEST` | dev and test databases |

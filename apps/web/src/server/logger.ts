@@ -1,13 +1,16 @@
-import pino, { type Logger, type TransportTargetOptions } from 'pino';
+import pino, { type Logger } from 'pino';
 import 'server-only';
 
 import {
+  type ILogOutput,
+  type ILogSettings,
   LOG_MESSAGE_KEY,
   LOG_REDACT_PATHS,
   LOG_REQUEST_ID_KEY,
-  LOG_SERVICE_NAMESPACE,
   LogServiceNameEnum,
-  logErrorFields
+  STDOUT_FD,
+  logTargets,
+  withErrorFields
 } from '@job-agent/shared';
 
 import { webEnv } from './env';
@@ -15,66 +18,40 @@ import { currentRequestId } from './request-id';
 import { WEB_VERSION } from './web-version';
 
 /**
- * File descriptor of stdout — where the web server writes its lines
+ * The web server as a process: `web` on stdout
  *
- * @type {number}
+ * @type {ILogOutput}
  */
-const STDOUT_FD = 1;
+const WEB_OUTPUT: ILogOutput = { serviceName: LogServiceNameEnum.WEB, destination: STDOUT_FD };
 
 /**
- * Where the lines go: one readable line each in development, JSON otherwise; with an OTLP endpoint also to Loki,
- * under `web` — the same shape as the lines of the API
+ * Settings of the logger, from the validated environment of the server
  *
- * @returns {TransportTargetOptions[]}
+ * @type {ILogSettings}
  */
-function logTargets(): TransportTargetOptions[] {
-  const level = webEnv.LOG_LEVEL;
-  const targets: TransportTargetOptions[] = [
-    webEnv.NODE_ENV === 'development'
-      ? {
-          target: 'pino-pretty',
-          level,
-          options: { messageKey: LOG_MESSAGE_KEY, singleLine: true, ignore: 'pid,hostname', destination: STDOUT_FD }
-        }
-      : { target: 'pino/file', level, options: { destination: STDOUT_FD } }
-  ];
-
-  if (webEnv.OTEL_EXPORTER_OTLP_ENDPOINT !== undefined) {
-    targets.push({
-      target: 'pino-opentelemetry-transport',
-      level,
-      options: {
-        messageKey: LOG_MESSAGE_KEY,
-        resourceAttributes: {
-          'service.name': LogServiceNameEnum.WEB,
-          'service.namespace': LOG_SERVICE_NAMESPACE,
-          'service.version': WEB_VERSION,
-          'deployment.environment.name': webEnv.NODE_ENV
-        }
-      }
-    });
-  }
-
-  return targets;
-}
+const settings: ILogSettings = {
+  level: webEnv.LOG_LEVEL,
+  readable: webEnv.NODE_ENV === 'development',
+  sendOTLP: webEnv.OTEL_EXPORTER_OTLP_ENDPOINT !== undefined,
+  version: WEB_VERSION
+};
 
 /**
- * The one logger of the web server. An error is typed by its `name`: the build shortens the names of classes, so the
- * name of the constructor says nothing
+ * The one logger of the web server: the same lines and targets as every other process of the project
  *
  * @type {Logger}
  */
 const rootLogger: Logger = pino({
-  level: webEnv.LOG_LEVEL,
+  level: settings.level,
   messageKey: LOG_MESSAGE_KEY,
   redact: [...LOG_REDACT_PATHS],
-  serializers: { err: (error: Error) => logErrorFields({ ...pino.stdSerializers.err(error), type: error.name }) },
-  transport: { targets: logTargets() }
+  formatters: { log: withErrorFields },
+  transport: { targets: logTargets(settings, WEB_OUTPUT) }
 });
 
 /**
- * Logger of a class or a module of the web server: every line carries its `context` and the `request_id` of the
- * request it serves
+ * Logger of a module of the web server: every line carries its `context` and the `request_id` of the request it
+ * serves
  *
  * @param {string} context
  *

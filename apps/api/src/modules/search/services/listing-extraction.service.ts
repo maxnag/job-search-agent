@@ -198,10 +198,16 @@ export class ListingExtractionService {
     }
 
     if (unknownLinks > 0) {
-      this.logger.warn({ message: 'Listing answer named links the page does not have', model, unknownLinks });
+      this.logger.warn({ message: 'Listing answer named links the page does not have', model, unknown_links: unknownLinks });
     }
 
-    this.logger.debug({ message: 'Listing classified', model, links: candidates.length, positions: byURL.size, withoutCompany });
+    this.logger.debug({
+      message: 'Listing classified',
+      model,
+      links: candidates.length,
+      positions: byURL.size,
+      without_company: withoutCompany
+    });
 
     return [...byURL.values()];
   }

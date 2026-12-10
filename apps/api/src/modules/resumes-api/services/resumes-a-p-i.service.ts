@@ -134,7 +134,7 @@ export class ResumesAPIService {
       : undefined;
 
     if (!stored || !path || size === undefined) {
-      this.logger.warn({ message: 'Resume file not found', resumeId });
+      this.logger.warn({ message: 'Resume file not found', resume_id: resumeId });
 
       throw new NotFoundException({
         code: ResumesAPIErrorCodeEnum.RESUME_FILE_NOT_FOUND,

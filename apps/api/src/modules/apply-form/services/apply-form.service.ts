@@ -132,7 +132,7 @@ export class ApplyFormService {
 
         return { ats: kind, report: await this.formFillerRegistry.findOne(kind).fill(page, input, formFillLimits(timeoutMs)) };
       } catch (error) {
-        this.logger.warn({ message: 'Apply form not found', vacancyId, ats: target.kind, reason: (error as Error).message });
+        this.logger.warn({ message: 'Apply form not found', vacancy_id: vacancyId, ats: target.kind, reason: (error as Error).message });
 
         throw new BadGatewayException({
           code: ApplyFormErrorCodeEnum.APPLY_FORM_NOT_FOUND,
@@ -143,7 +143,7 @@ export class ApplyFormService {
 
     this.logger.log({
       message: 'Apply form filled',
-      vacancyId,
+      vacancy_id: vacancyId,
       ats,
       embedded: target.kind === null,
       filled: report.filled,
@@ -151,7 +151,7 @@ export class ApplyFormService {
     });
 
     if (report.missing.length > 0) {
-      this.logger.warn({ message: 'Apply form fields not found', vacancyId, ats, missing: report.missing });
+      this.logger.warn({ message: 'Apply form fields not found', vacancy_id: vacancyId, ats, missing: report.missing });
     }
 
     return { ats, filled: report.filled, missing: report.missing };

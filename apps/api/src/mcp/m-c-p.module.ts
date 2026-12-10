@@ -6,9 +6,10 @@ import { MCPServerNameEnum } from '@job-agent/mcp';
 
 import { createConfigModule } from '../config/config-module.factory.js';
 import type { IEnv } from '../config/env.schema.js';
-import { mcpLoggerParams } from '../config/logger-params.helper.js';
 import { DatabaseModule } from '../modules/database/database.module.js';
 import { JobsDBModule } from '../modules/jobs-db/jobs-db.module.js';
+import { logSettings } from '../modules/logging/helpers/log-settings.helper.js';
+import { mcpLoggerParams } from '../modules/logging/helpers/logger-params.helper.js';
 import { LoggingModule } from '../modules/logging/logging.module.js';
 
 /**
@@ -20,7 +21,7 @@ import { LoggingModule } from '../modules/logging/logging.module.js';
     createConfigModule(),
     LoggerModule.forRootAsync({
       inject: [ConfigService],
-      useFactory: (configService: ConfigService<IEnv, true>) => mcpLoggerParams(configService, MCPServerNameEnum.JOBS_DB)
+      useFactory: (configService: ConfigService<IEnv, true>) => mcpLoggerParams(logSettings(configService), MCPServerNameEnum.JOBS_DB)
     }),
     LoggingModule,
     DatabaseModule,

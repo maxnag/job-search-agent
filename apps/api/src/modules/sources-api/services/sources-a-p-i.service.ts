@@ -210,7 +210,7 @@ export class SourcesAPIService {
       await this.pipelineEventsService.queueExtraction(await this.vacancyRepository.findListedIds(sourceId));
     }
 
-    this.logger.log({ message: 'Source switched', sourceId, isActive: source.source_is_active });
+    this.logger.log({ message: 'Source switched', source_id: sourceId, is_active: source.source_is_active });
 
     return { source_id: source.source_id, is_active: source.source_is_active };
   }

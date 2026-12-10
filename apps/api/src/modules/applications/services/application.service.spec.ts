@@ -121,7 +121,7 @@ describe('ApplicationService (unit)', () => {
 
       await expect(subjectUnderTest.addEvent(event)).resolves.toBe(true);
       expect(repository.createEvent).toHaveBeenCalledWith(event);
-      expect(log).toHaveBeenCalledWith({ message: 'Application status', applicationId: 12, status: 'interview', source: 'mail' });
+      expect(log).toHaveBeenCalledWith({ message: 'Application status', application_id: 12, status: 'interview', source: 'mail' });
     });
 
     it('answers false and logs nothing for an application that does not exist', async () => {
@@ -144,7 +144,7 @@ describe('ApplicationService (unit)', () => {
 
       await expect(subjectUnderTest.removeMailEvent(90)).resolves.toBe(12);
       expect(repository.deleteMailEvent).toHaveBeenCalledWith(90);
-      expect(log).toHaveBeenCalledWith({ message: 'Application status from mail taken out', applicationId: 12, jobMailMessageId: 90 });
+      expect(log).toHaveBeenCalledWith({ message: 'Application status from mail taken out', application_id: 12, job_mail_message_id: 90 });
     });
 
     it('logs nothing when the e-mail wrote no status', async () => {
@@ -166,7 +166,7 @@ describe('ApplicationService (unit)', () => {
       await subjectUnderTest.recordVacanciesClosed([7, 8]);
 
       expect(repository.createVacancyClosedEvents).toHaveBeenCalledWith([7, 8], '2026-11-29');
-      expect(log).toHaveBeenCalledWith({ message: 'Closed vacancies marked in applications', applicationIds: [12] });
+      expect(log).toHaveBeenCalledWith({ message: 'Closed vacancies marked in applications', application_ids: [12] });
     });
 
     it('logs nothing when no application was marked', async () => {
