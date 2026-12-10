@@ -77,6 +77,15 @@ describe('jobPostingHTML', () => {
     expect(textOf(pageWith(posting))).toContain('Haifa, IL; Kyiv\nFULL_TIME, CONTRACTOR');
   });
 
+  it('lists every city of a place that names several', () => {
+    const posting = JSON.stringify({
+      ...POSTING,
+      jobLocation: { address: { addressLocality: ['Kyiv', 'Lviv'], addressCountry: 'Ukraine' } }
+    });
+
+    expect(textOf(pageWith(posting))).toContain('Kyiv, Lviv, Ukraine');
+  });
+
   it('unescapes a description escaped once more', () => {
     const posting = JSON.stringify({ ...POSTING, description: '&lt;p&gt;TypeScript required&lt;/p&gt;&lt;p&gt;Hybrid&lt;/p&gt;' });
 

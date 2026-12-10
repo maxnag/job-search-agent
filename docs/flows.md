@@ -20,7 +20,7 @@ carry the work; schedules are Job Schedulers in Redis.
 ```mermaid
 flowchart LR
   subgraph In["Where vacancies come from"]
-    pages["Career pages and ATS boards<br/>(sources: html · rendered · ats)"]
+    pages["Career pages, ATS boards and feeds<br/>(sources: html · rendered · ats · feed)"]
     mail["Job-alert e-mails and replies<br/>(IMAP)"]
     brave["Brave web search<br/>(discovery)"]
   end
@@ -93,7 +93,9 @@ flowchart TD
 
 One `scan-source` job per source. The crawler is polite (ADR-017): `robots.txt`, one request at a time per host, a
 random pause after each, and it stops a source on 403 / 429 / a captcha. No request reaches a private address
-(ADR-020): the address is checked before a request and resolved once for the connection itself.
+(ADR-020): the address is checked before a request and resolved once for the connection itself. The reader of the
+source's mode fetches and reads its listing (`search/readers/`, `ListingReaderRegistry`); the scan around it — the
+switch asked again, the screening, the writing, the queue — is one for every mode (ADR-038).
 
 ```mermaid
 flowchart TD
@@ -104,6 +106,14 @@ flowchart TD
   codeATS --> memATS{"Known position,<br/>same title?"}
   memATS -->|yes| reuse["role and level from the database"]
   memATS -->|no| llmTitles["LLM step listing: role and level of the titles"]
+
+  mode -->|feed| feed["Fetch the feed: RSS 2.0 or Atom<br/>entries on the host of the feed"]
+  feed --> memFeed{"Entry known?<br/>vacancy / page without a posting"}
+  memFeed -->|known| reuseFeed["position from the database,<br/>or left out"]
+  memFeed -->|new| feedPage["Open its page, one at a time<br/>at most FEED_PAGE_READS_PER_SCAN, the rest next scan"]
+  feedPage --> jsonLD["Code: company, country, first city<br/>from the JSON-LD JobPosting"]
+  jsonLD -->|"no posting / no company"| remember["remembered in listing_links"]
+  jsonLD --> llmFeed["LLM step listing: role and level of the titles"]
 
   mode -->|html| html["Fetch the page<br/>(undici, guarded lookup, HTTP_TIMEOUT_MS)"]
   mode -->|rendered| rendered["Headless Chromium<br/>scroll up to RENDER_MAX_SCROLLS"]
@@ -125,11 +135,13 @@ flowchart TD
   stay --> screen
   reuse --> screen
   llmTitles --> screen
+  reuseFeed --> screen
+  llmFeed --> screen
   screen["Code screens each position by the profiles<br/>place · work mode · role · level · excluded company<br/>(listing-filter.helper.ts)"]
   screen --> dedup["Dedup by URL and by company + title within a country"]
   dedup --> write[("vacancies: new → listed, screened out → skipped")]
   write --> close{"Listing complete?<br/>(no pagination / link / scroll gap)"}
-  close -->|yes| closeGone["Open vacancies gone from it → closed"]
+  close -->|"yes, and not a feed"| closeGone["Open vacancies gone from it → closed"]
   close -->|no| keep["Nothing closed; unseen ones rechecked<br/>after VACANCY_RECHECK_HOURS"]
   write --> queue[["extract: extract-vacancy for the listed ones"]]
 ```
@@ -137,7 +149,10 @@ flowchart TD
 - A refusal (`robots.txt`, 403, 429, a captcha) marks the source `blocked` / `blocked_by_robots` and sends a card;
   any other failure keeps its status for the next scan
 - A source is added from the web, `sources:add` or the MCP tool `add_source` by one registration: a board link becomes
-  `ats`, any other page `html` if it answers 200 (ADR-029)
+  `ats`, a link that answers an RSS or Atom feed with entries `feed`, any other page `html` if it answers 200
+  (ADR-029, ADR-038)
+- A feed is a window of the latest entries: its scan closes nothing; the entries beyond the page limit, or whose page
+  did not answer, are named in the output of `sources:scan` as left for the next scan
 - The owner's switch is asked before each scan and extraction job and again before the LLM; off — the job is skipped,
   unless `sources:scan --force` started it (ADR-029)
 

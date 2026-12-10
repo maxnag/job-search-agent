@@ -129,6 +129,7 @@ function SourceForm({ onBusyChange }: Readonly<ISourceFormProps>): React.JSX.Ele
               {answer.positions === null ? null : (
                 <Text size="sm">{t('board', { positions: answer.positions, passing: answer.passing ?? 0 })}</Text>
               )}
+              {answer.entries === null ? null : <Text size="sm">{t('feed', { entries: answer.entries })}</Text>}
               {answer.scanQueued ? <Text size="sm">{t('scanQueued')}</Text> : null}
               {answer.similar.length === 0 ? null : (
                 <Text size="sm" c="orange">

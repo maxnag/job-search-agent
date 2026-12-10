@@ -6,14 +6,15 @@ import { z } from 'zod';
 const TEXTS = z.union([z.string(), z.array(z.string())]);
 
 /**
- * A place of schema.org: its address is a text or a postal address whose country is a text or a named thing
+ * A place of schema.org: its address is a text or a postal address — its locality a text or a list of them (boards
+ * list several cities in one), its country a text or a named thing
  */
 const PLACE = z.object({
   address: z
     .union([
       z.string(),
       z.object({
-        addressLocality: z.string().optional().catch(undefined),
+        addressLocality: TEXTS.optional().catch(undefined),
         addressRegion: z.string().optional().catch(undefined),
         addressCountry: z
           .union([z.string(), z.object({ name: z.string() })])

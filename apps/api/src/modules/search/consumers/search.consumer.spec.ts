@@ -31,6 +31,7 @@ const SUMMARY = {
   skipped: 1,
   closed: 0,
   queued: 1,
+  unread: 0,
   gaps: []
 };
 
@@ -109,6 +110,7 @@ describe('SearchConsumer (unit)', () => {
         skipped: 1,
         closed: 0,
         queued: 1,
+        unread: 0,
         gaps: []
       });
       expect(orchestrator.scan).toHaveBeenCalledWith({ sourceId: 1, force: true });

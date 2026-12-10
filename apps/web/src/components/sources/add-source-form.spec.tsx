@@ -54,6 +54,7 @@ describe('AddSourceForm', () => {
         source: { sourceId: 29, name: 'Example', url: 'https://careers.example.com/jobs', fetchMode: SourceFetchModeEnum.HTML },
         board: null,
         positions: null,
+        entries: null,
         passing: null,
         located: null,
         similar: [{ sourceId: 3, name: 'Acme', url: 'https://jobs.lever.co/acme' }],
@@ -70,6 +71,30 @@ describe('AddSourceForm', () => {
     expect(screen.getByText('Looks like the same company as: #3 Acme')).toBeDefined();
     expect(screen.getByText('The address looks like one vacancy, not a list.')).toBeDefined();
     expect(screen.getByLabelText<HTMLInputElement>(/Link to the career page/).value).toBe('https://careers.example.com/jobs');
+  });
+
+  it('shows the entries of a new feed', async () => {
+    vi.mocked(addSourceAction).mockResolvedValue({
+      answer: {
+        created: true,
+        scanQueued: true,
+        source: { sourceId: 30, name: 'Jobs', url: 'https://jobs.example.com/rss/', fetchMode: SourceFetchModeEnum.FEED },
+        board: null,
+        positions: null,
+        entries: 69,
+        passing: null,
+        located: null,
+        similar: [],
+        looksLikePosting: false
+      },
+      error: null
+    });
+    await open();
+    await userEvent.type(screen.getByLabelText(/Link to the career page/), 'https://jobs.example.com/rss/');
+    await userEvent.click(screen.getByRole('button', { name: 'Add' }));
+
+    expect(await screen.findByText('Added: Jobs (RSS / Atom feed)')).toBeDefined();
+    expect(screen.getByText('69 entries; the scan opens the page of each new one for the company and the place')).toBeDefined();
   });
 
   it.each([
@@ -116,6 +141,7 @@ describe('AddSourceForm', () => {
         source: { sourceId: 3, name: 'Acme', url: 'https://jobs.lever.co/acme', fetchMode: SourceFetchModeEnum.ATS },
         board: { kind: ATSKindEnum.LEVER, board: 'acme' },
         positions: 20,
+        entries: null,
         passing: 4,
         located: 18,
         similar: [],

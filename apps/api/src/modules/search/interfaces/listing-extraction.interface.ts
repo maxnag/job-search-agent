@@ -57,4 +57,11 @@ export interface IListingExtraction {
    * @var {readonly ListingGapEnum[]}
    */
   readonly gaps: readonly ListingGapEnum[];
+
+  /**
+   * New entries of a feed not read this scan — beyond the page limit, or their page failed; absent for other listings
+   *
+   * @var {number | undefined}
+   */
+  readonly unread?: number;
 }

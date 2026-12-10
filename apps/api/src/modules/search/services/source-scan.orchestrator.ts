@@ -18,18 +18,14 @@ import { SourceScanOutcomeEnum } from '../enums/source-scan-outcome.enum.js';
 import { listingSkipReason } from '../helpers/listing-filter.helper.js';
 import { planListingScan } from '../helpers/listing-scan.helper.js';
 import type { IListingExtraction } from '../interfaces/listing-extraction.interface.js';
-import type { IListingLinks } from '../interfaces/listing-links.interface.js';
-import type { IListingMemory } from '../interfaces/listing-memory.interface.js';
-import type { IProfilePreferencesEntry } from '../interfaces/profile-preferences-entry.interface.js';
+import type { IListingReader } from '../interfaces/listing-reader.interface.js';
 import type { IScanSourceJob } from '../interfaces/scan-source-job.interface.js';
 import type { IScanSourceRequest } from '../interfaces/scan-source-request.interface.js';
 import type { SourceRowType } from '../interfaces/source-row.interface.js';
 import type { ISourceScanSummary } from '../interfaces/source-scan-summary.interface.js';
 import { ListingLinkRepository } from '../repositories/listing-link.repository.js';
 import { SourceRepository } from '../repositories/source.repository.js';
-import { ATSListingService } from './a-t-s-listing.service.js';
-import { ListingExtractionService } from './listing-extraction.service.js';
-import { ListingPagesService } from './listing-pages.service.js';
+import { ListingReaderRegistry } from './listing-reader.registry.js';
 import { ProfilePreferencesService } from './profile-preferences.service.js';
 
 /**
@@ -47,7 +43,7 @@ const STOPPING_ERRORS: ReadonlyMap<CrawlErrorCodeEnum, SourceStatusEnum> = new M
  *
  * @type {readonly string[]}
  */
-const SOURCE_FAILURE_CODES: readonly string[] = ['ATS_RESPONSE_INVALID', 'SOURCE_URL_NOT_ATS'];
+const SOURCE_FAILURE_CODES: readonly string[] = ['ATS_RESPONSE_INVALID', 'FEED_INVALID', 'SOURCE_URL_NOT_ATS'];
 
 /**
  * True for an error whose message starts with the code of a source failure
@@ -75,16 +71,10 @@ const MINUTE_MS = 60_000;
 const HOUR_MS = 3_600_000;
 
 /**
- * Milliseconds in a day
- *
- * @type {number}
- */
-const DAY_MS = 86_400_000;
-
-/**
- * Scans the career pages: fetch the listing politely — its pages, or the positions of an applicant tracking system
- * board — let the LLM pick and classify the positions, drop the ones no profile searches for by code, write the
- * vacancies, queue the new ones for extraction, tell the owner about the vacancies they heard of that are gone
+ * Scans the sources: the reader of the source fetches its listing politely — a refusal of the site stops the source —
+ * and reads it with the LLM; then the positions no profile searches for are dropped by code, the vacancies written, the
+ * new ones queued for extraction and the owner told about the vacancies they heard of that are gone. How a listing is
+ * fetched and read is the reader's (`ListingReaderRegistry`): a career page, a board, a feed
  */
 @Injectable()
 export class SourceScanOrchestrator {
@@ -96,9 +86,7 @@ export class SourceScanOrchestrator {
   private readonly logger = new Logger(SourceScanOrchestrator.name);
 
   /**
-   * @param {ListingPagesService} listingPagesService
-   * @param {ListingExtractionService} listingExtractionService
-   * @param {ATSListingService} atsListingService
+   * @param {ListingReaderRegistry} listingReaderRegistry
    * @param {ProfilePreferencesService} profilePreferencesService
    * @param {PipelineEventsService} pipelineEventsService
    * @param {SourceRepository} sourceRepository
@@ -109,9 +97,7 @@ export class SourceScanOrchestrator {
    * @param {RequestContextService} requestContext
    */
   constructor(
-    private readonly listingPagesService: ListingPagesService,
-    private readonly listingExtractionService: ListingExtractionService,
-    private readonly atsListingService: ATSListingService,
+    private readonly listingReaderRegistry: ListingReaderRegistry,
     private readonly profilePreferencesService: ProfilePreferencesService,
     private readonly pipelineEventsService: PipelineEventsService,
     private readonly sourceRepository: SourceRepository,
@@ -193,33 +179,14 @@ export class SourceScanOrchestrator {
       return this.summary(source.source_id, SourceScanOutcomeEnum.SKIPPED);
     }
 
-    if (source.source_fetch_mode === SourceFetchModeEnum.ATS) {
-      const board = await this.fetchListing(source, async () => this.atsListingService.fetch(source));
+    const reader = this.listingReaderRegistry.findOne(source.source_fetch_mode);
+    const fetched = await this.fetchListing(source, async () => reader.fetch(source));
 
-      if (!board) {
-        return this.summary(source.source_id, SourceScanOutcomeEnum.BLOCKED);
-      }
-
-      return this.processListing(source, request, async profiles =>
-        this.atsListingService.classify(
-          source,
-          board,
-          profiles,
-          await this.listingMemory(
-            source.source_id,
-            board.positions.map(position => position.url)
-          )
-        )
-      );
-    }
-
-    const listing = await this.fetchListing(source, async () => this.listingPagesService.read(source.source_url, source.source_fetch_mode));
-
-    if (!listing) {
+    if (fetched === undefined) {
       return this.summary(source.source_id, SourceScanOutcomeEnum.BLOCKED);
     }
 
-    return this.processListing(source, request, async () => this.readCareerPage(source, listing, request));
+    return this.processListing(source, request, reader, fetched);
   }
 
   /**
@@ -237,108 +204,6 @@ export class SourceScanOrchestrator {
     const source = await this.sourceRepository.findOne(request.sourceId);
 
     return source !== undefined && !source.source_is_active;
-  }
-
-  /**
-   * Read the links of a career page. A plain HTML page in which no posting was found is opened once in the browser:
-   * the list of a page drawn by its scripts is there only — when postings show up, the source is fetched so from now
-   * on. A page with no posting in the browser either stays plain HTML and is tried again at its next empty scan
-   *
-   * @param {SourceRowType} source
-   * @param {IListingLinks} listing
-   * @param {IScanSourceRequest} request
-   *
-   * @throws {Error} `LLM_OUTPUT_SCHEMA_INVALID` or a transient LLM / database error of the plain HTML reading
-   *
-   * @returns {Promise<IListingExtraction>}
-   */
-  private async readCareerPage(source: SourceRowType, listing: IListingLinks, request: IScanSourceRequest): Promise<IListingExtraction> {
-    const read = await this.readLinks(source, listing);
-
-    if (source.source_fetch_mode !== SourceFetchModeEnum.HTML || read.positions.length > 0 || (await this.isSwitchedOff(request))) {
-      return read;
-    }
-
-    return (await this.readRendered(source)) ?? read;
-  }
-
-  /**
-   * Read the page of a plain HTML source in the browser; positions found there switch the source to `rendered`. Any
-   * failure keeps the source as it is — the plain HTML reading stands
-   *
-   * @param {SourceRowType} source
-   *
-   * @returns {Promise<IListingExtraction | undefined>}
-   */
-  private async readRendered(source: SourceRowType): Promise<IListingExtraction | undefined> {
-    try {
-      const read = await this.readLinks(source, await this.listingPagesService.read(source.source_url, SourceFetchModeEnum.RENDERED));
-
-      if (read.positions.length === 0) {
-        this.logger.debug({ message: 'Rendered page has no positions either', source_id: source.source_id });
-
-        return undefined;
-      }
-
-      await this.sourceRepository.setFetchMode(source.source_id, SourceFetchModeEnum.RENDERED);
-      this.logger.log({
-        message: 'Source fetch mode switched',
-        source_id: source.source_id,
-        from: SourceFetchModeEnum.HTML,
-        to: SourceFetchModeEnum.RENDERED,
-        positions: read.positions.length
-      });
-
-      return read;
-    } catch (error) {
-      this.logger.warn({ message: 'Rendered page not read', source_id: source.source_id, reason: (error as Error).message });
-
-      return undefined;
-    }
-  }
-
-  /**
-   * Let the LLM pick the postings among the links of a listing, with what earlier scans read of them
-   *
-   * @param {SourceRowType} source
-   * @param {IListingLinks} listing
-   *
-   * @returns {Promise<IListingExtraction>}
-   */
-  private async readLinks(source: SourceRowType, listing: IListingLinks): Promise<IListingExtraction> {
-    return this.listingExtractionService.extract(
-      listing,
-      source.source_name,
-      await this.listingMemory(
-        source.source_id,
-        listing.candidates.map(candidate => candidate.url)
-      )
-    );
-  }
-
-  /**
-   * What earlier scans of a source read of the links of its listing: its vacancies the LLM has read and its links the
-   * LLM did not take for postings — within the last `LISTING_LINK_FORGET_DAYS`, and longer ago
-   *
-   * @param {number} sourceId
-   * @param {readonly string[]} urls Links of the listing
-   *
-   * @returns {Promise<IListingMemory>}
-   */
-  private async listingMemory(sourceId: number, urls: readonly string[]): Promise<IListingMemory> {
-    const [vacancies, links] = await Promise.all([
-      this.vacancyRepository.findListedBySource(sourceId, urls),
-      this.listingLinkRepository.findBySource(sourceId)
-    ]);
-    const readAfter = Date.now() - this.configService.get('LISTING_LINK_FORGET_DAYS', { infer: true }) * DAY_MS;
-    const hashes = (isFresh: boolean): Map<string, string> =>
-      new Map(links.filter(link => link.readAt.getTime() > readAfter === isFresh).map(link => [link.url, link.hash]));
-
-    return {
-      vacancies: new Map(vacancies.map(vacancy => [vacancy.url, vacancy])),
-      notPostings: hashes(true),
-      staleNotPostings: hashes(false)
-    };
   }
 
   /**
@@ -365,8 +230,8 @@ export class SourceScanOrchestrator {
   }
 
   /**
-   * Fetch the listing — its pages, or the positions of a board; a refusal that stops the source marks it, tells the
-   * owner and yields nothing
+   * Fetch the listing through the reader of the source; a refusal that stops the source marks it, tells the owner and
+   * yields nothing
    *
    * @param {SourceRowType} source
    * @param {() => Promise<TListing>} fetch
@@ -374,7 +239,7 @@ export class SourceScanOrchestrator {
    * @template TListing
    *
    * @throws {CrawlError} If the listing was not fetched for another reason — the source keeps its status
-   * @throws {Error} `SOURCE_URL_NOT_ATS` or `ATS_RESPONSE_INVALID` — the source is marked failed; any other error is
+   * @throws {Error} `SOURCE_URL_NOT_ATS`, `ATS_RESPONSE_INVALID` or `FEED_INVALID` — the source is marked failed; any other error is
    *   passed on without marking the source — a bug is not the source's failure
    *
    * @returns {Promise<TListing | undefined>}
@@ -407,21 +272,25 @@ export class SourceScanOrchestrator {
   }
 
   /**
-   * Classify, screen and write the positions of a fetched listing, queue what follows; a failure marks the source. A source
+   * Read, screen and write the positions of a fetched listing, queue what follows; a failure marks the source. A source
    * switched off meanwhile is left as it is
    *
    * @param {SourceRowType} source
    * @param {IScanSourceRequest} request
-   * @param {(profiles: readonly IProfilePreferencesEntry[]) => Promise<IListingExtraction>} extract
+   * @param {IListingReader<TFetched>} reader
+   * @param {TFetched} fetched
+   *
+   * @template TFetched
    *
    * @throws {Error} `LLM_OUTPUT_SCHEMA_INVALID`, `PROFILE_PREFERENCES_INVALID` or a transient LLM / database error
    *
    * @returns {Promise<ISourceScanSummary>}
    */
-  private async processListing(
+  private async processListing<TFetched>(
     source: SourceRowType,
     request: IScanSourceRequest,
-    extract: (profiles: readonly IProfilePreferencesEntry[]) => Promise<IListingExtraction>
+    reader: IListingReader<TFetched>,
+    fetched: TFetched
   ): Promise<ISourceScanSummary> {
     if (await this.isSwitchedOff(request)) {
       this.logger.debug({ message: 'Source switched off during its scan', source_id: source.source_id });
@@ -430,7 +299,7 @@ export class SourceScanOrchestrator {
     }
 
     try {
-      return await this.writeListing(source, request, extract);
+      return await this.writeListing(source, request, reader, fetched);
     } catch (error) {
       await this.sourceRepository.markFailed(source.source_id, (error as Error).message);
 
@@ -439,28 +308,33 @@ export class SourceScanOrchestrator {
   }
 
   /**
-   * Screen and write the positions of a listing, queue what follows
+   * Read the listing with the profiles, screen and write its positions, queue what follows; the open vacancies of the
+   * source it no longer shows are closed only when its reader says the listing is whole
    *
    * @param {SourceRowType} source
    * @param {IScanSourceRequest} request
-   * @param {(profiles: readonly IProfilePreferencesEntry[]) => Promise<IListingExtraction>} extract
+   * @param {IListingReader<TFetched>} reader
+   * @param {TFetched} fetched
+   *
+   * @template TFetched
    *
    * @returns {Promise<ISourceScanSummary>}
    */
-  private async writeListing(
+  private async writeListing<TFetched>(
     source: SourceRowType,
     request: IScanSourceRequest,
-    extract: (profiles: readonly IProfilePreferencesEntry[]) => Promise<IListingExtraction>
+    reader: IListingReader<TFetched>,
+    fetched: TFetched
   ): Promise<ISourceScanSummary> {
     const profiles = await this.profilePreferencesService.findAll();
-    const listing = await extract(profiles);
+    const listing = await reader.read({ source, request, profiles, isSwitchedOff: async () => this.isSwitchedOff(request) }, fetched);
     const positions = listing.positions.map(position => ({ ...position, skipReason: listingSkipReason(position, profiles) }));
     const [known, open] = await Promise.all([
       this.vacancyRepository.findKnown(
         positions.map(position => position.url),
         positions.map(position => vacancyDedupKey(position.company, position.title))
       ),
-      this.vacancyRepository.findOpenBySource(source.source_id)
+      reader.closesUnseen ? this.vacancyRepository.findOpenBySource(source.source_id) : []
     ]);
     const now = new Date();
     const recheckBefore = new Date(now.getTime() - this.configService.get('VACANCY_RECHECK_HOURS', { infer: true }) * HOUR_MS);
@@ -505,6 +379,7 @@ export class SourceScanOrchestrator {
       skipped: written.filter(vacancy => vacancy.stage === VacancyStageEnum.SKIPPED).length,
       closed: result.closedIds.length,
       queued: extractIds.length + plan.recheckIds.length,
+      unread: listing.unread ?? 0,
       gaps: listing.gaps
     };
 
@@ -536,6 +411,7 @@ export class SourceScanOrchestrator {
       skipped: 0,
       closed: 0,
       queued: 0,
+      unread: 0,
       gaps: []
     };
   }

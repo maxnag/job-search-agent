@@ -38,11 +38,18 @@ import { VacancyExtractionService } from './vacancy-extraction.service.js';
 const EXTRACTABLE_STAGES: ReadonlySet<VacancyStageEnum> = new Set([VacancyStageEnum.LISTED, VacancyStageEnum.EXTRACTED]);
 
 /**
- * Fetch mode of a vacancy whose source row is gone
+ * Fetch mode of a vacancy page whose source is not a page — its row is gone, or it is a job mail or a feed
  *
  * @type {SourceFetchModeEnum}
  */
 const SOURCE_FALLBACK_MODE = SourceFetchModeEnum.HTML;
+
+/**
+ * Fetch modes of a source whose vacancy pages are read in the same mode as its listing
+ *
+ * @type {ReadonlySet<SourceFetchModeEnum>}
+ */
+const PAGE_MODES: ReadonlySet<SourceFetchModeEnum> = new Set([SourceFetchModeEnum.HTML, SourceFetchModeEnum.RENDERED]);
 
 /**
  * Skip reason of a vacancy page the site's robots.txt forbids
@@ -302,7 +309,7 @@ export class VacancyExtractionOrchestrator {
       return this.atsClientRegistry.findOne(board.kind).fetchPosting({ board, externalId, url: vacancy.vacancy_url });
     }
 
-    const mode = !source || source.source_fetch_mode === SourceFetchModeEnum.JOB_MAIL ? SOURCE_FALLBACK_MODE : source.source_fetch_mode;
+    const mode = source && PAGE_MODES.has(source.source_fetch_mode) ? source.source_fetch_mode : SOURCE_FALLBACK_MODE;
 
     return this.loadPage(vacancy, mode);
   }

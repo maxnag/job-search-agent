@@ -123,6 +123,7 @@
     "fetchMode": {
       "html": "HTML page",
       "rendered": "JavaScript page",
+      "feed": "RSS / Atom feed",
       "ats": "ATS board",
       "job_mail": "Job alerts"
     },
@@ -395,6 +396,7 @@
       "added": "Added: {name} ({mode})",
       "exists": "Already a source: {name}",
       "board": "{positions} positions, {passing} pass the company and place screening",
+      "feed": "{entries} entries; the scan opens the page of each new one for the company and the place",
       "scanQueued": "Its first scan is queued.",
       "similar": "Looks like the same company as: {sources}",
       "looksLikePosting": "The address looks like one vacancy, not a list.",

@@ -14,6 +14,7 @@ export const sourceAddAnswerSchema = z
       .transform(({ source_id, fetch_mode, ...source }) => ({ ...source, sourceId: source_id, fetchMode: fetch_mode })),
     board: z.object({ kind: z.enum(ATSKindEnum), board: z.string() }).nullable(),
     positions: z.number().int().nullable(),
+    entries: z.number().int().nullable(),
     passing: z.number().int().nullable(),
     located: z.number().int().nullable(),
     similar: z.array(

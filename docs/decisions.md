@@ -1227,3 +1227,44 @@ the project had the project written into its queries. A dashboard of the standar
 
 Rejected: keeping the project's own logging and dashboard — every shared improvement would be rewritten by hand;
 Sentry for the web — a cloud service for one person on one machine, where the errors of the server are in Loki.
+
+---
+
+## ADR-038: RSS and Atom feeds as sources; one listing reader per fetch mode
+
+**Status:** Accepted
+
+**Context:** job boards publish their searches as feeds — Djinni gives an RSS of a saved search, its filters in the
+URL. Added as a page, a feed yields nothing: its links are the text of `<link>`, not anchors. Its entries name no
+company, which the dedup key needs, but the page of each vacancy carries a JSON-LD `JobPosting` with the company and
+the place. A feed shows only its latest entries. The terms of use and the privacy policy of Djinni forbid neither
+reading the feed nor the vacancy pages, and its `robots.txt` closes neither (ADR-003). Every new kind of source also
+grew the scan: one branch per mode in `scan()`, the reading of career pages and of the listing memory inside the
+orchestrator.
+
+**Decision:**
+- **A source of mode `feed`**: the registration takes a link that answers an RSS 2.0 or Atom document with entries as
+  a feed; code reads each entry's link, title and date and keeps the links on the host of the feed
+- **The company and the place come from the page, by code**: the scan opens the page of each new entry and takes the
+  company, the country and the first city from its JSON-LD `JobPosting`; the LLM reads only the titles (role family,
+  level), as for a board. The work mode is left to the extraction — boards mark a hybrid position `TELECOMMUTE` too
+- **Politely and in portions**: one page at a time with the crawl pause, at most `FEED_PAGE_READS_PER_SCAN` a scan;
+  known entries come from the database; a page with no posting or no company (an anonymous vacancy) is remembered in
+  `listing_links` like a link that is not a posting; a refusal of the site on any page stops the source
+- **A feed closes nothing**: a vacancy gone from the window is not gone from the board
+- **One reader per fetch mode** (`IListingReader` in `search/readers/`, picked by `ListingReaderRegistry`): `fetch`
+  asks the site — a refusal stops the source —, `read` lets the LLM read, `closesUnseen` says whether the listing is
+  whole. The orchestrator keeps only the order of the steps; the listing memory is `ListingMemoryService`
+
+**Consequences:**
+- (+) Any board with a feed of searches is a source without code of its own; the owner's filters stay in its URL
+- (+) A new kind of source is a new reader, the scan does not change
+- (−) The page of a new vacancy is read twice — for the company at the scan, for the text at the extraction
+- (−) An anonymous vacancy never becomes a vacancy; two entries that match by company and title, or one that matches a
+  vacancy of another source, keep their page read at every scan
+- (−) A vacancy of a feed is closed only when its own page answers an error at a recheck
+
+Rejected: the text of the entry instead of the page — no company, and the owner asked for the vacancy pages to be
+read; the LLM for the company — code reads it from the JSON-LD; the source name as the company — the dedup would merge
+different companies' vacancies of one title; the Djinni MCP connector — it belongs to the owner's Claude account, the
+API cannot call it; a branch per mode in the orchestrator — it grew with every source.

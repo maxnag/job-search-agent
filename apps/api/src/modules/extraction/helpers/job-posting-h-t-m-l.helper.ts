@@ -1,21 +1,8 @@
 import { load } from 'cheerio';
 
 import { postingHTML } from '../../ats/helpers/posting-h-t-m-l.helper.js';
-import { type JobPostingJSONLDType, jobPostingJSONLDSchema } from '../schemas/job-posting-json-ld.schema.js';
-
-/**
- * Scripts that carry the structured data of a page
- *
- * @type {string}
- */
-const JSON_LD_SCRIPTS = 'script[type="application/ld+json"]';
-
-/**
- * Type of schema.org a vacancy has
- *
- * @type {string}
- */
-const JOB_POSTING_TYPE = 'JobPosting';
+import type { JobPostingJSONLDType } from '../schemas/job-posting-json-ld.schema.js';
+import { jobPostingJSONLD } from './job-posting-json-ld.helper.js';
 
 /**
  * A description whose markup is escaped once more — `&lt;p&gt;` instead of `<p>`
@@ -35,14 +22,7 @@ const ESCAPED_MARKUP = /&lt;\/?[a-z]/i;
  * @returns {string | undefined}
  */
 export function jobPostingHTML(html: string): string | undefined {
-  const $ = load(html);
-
-  const posting = $(JSON_LD_SCRIPTS)
-    .toArray()
-    .flatMap(script => jsonLDNodes(parseJSON($(script).text())))
-    .filter(node => isJobPosting(node))
-    .map(node => jobPostingJSONLDSchema.safeParse(node))
-    .find(result => result.success)?.data;
+  const posting = jobPostingJSONLD(html);
 
   if (!posting) {
     return undefined;
@@ -52,55 +32,6 @@ export function jobPostingHTML(html: string): string | undefined {
     [posting.title, posting.hiringOrganization?.name, places(posting).join('; '), texts(posting.employmentType).join(', ')],
     [descriptionHTML(posting.description)]
   );
-}
-
-/**
- * JSON of a script, `undefined` if it is broken
- *
- * @param {string} text
- *
- * @returns {unknown}
- */
-function parseJSON(text: string): unknown {
-  try {
-    return JSON.parse(text) as unknown;
-  } catch {
-    return undefined;
-  }
-}
-
-/**
- * The nodes of a JSON-LD value: the value itself, the items of a list and of `@graph`
- *
- * @param {unknown} value
- *
- * @returns {unknown[]}
- */
-function jsonLDNodes(value: unknown): unknown[] {
-  if (Array.isArray(value)) {
-    return value.flatMap(item => jsonLDNodes(item));
-  }
-
-  if (typeof value !== 'object' || value === null) {
-    return [];
-  }
-
-  const graph = (value as Record<string, unknown>)['@graph'];
-
-  return [value, ...(graph === undefined ? [] : jsonLDNodes(graph))];
-}
-
-/**
- * Whether a node is a `JobPosting` — its `@type` is the name or a list holding it
- *
- * @param {unknown} node
- *
- * @returns {boolean}
- */
-function isJobPosting(node: unknown): boolean {
-  const type = (node as Record<string, unknown>)['@type'];
-
-  return type === JOB_POSTING_TYPE || (Array.isArray(type) && type.includes(JOB_POSTING_TYPE));
 }
 
 /**
@@ -133,7 +64,7 @@ function places(posting: JobPostingJSONLDType): string[] {
 
       const country = typeof address.addressCountry === 'object' ? address.addressCountry.name : address.addressCountry;
 
-      return [...new Set(texts([address.addressLocality ?? '', address.addressRegion ?? '', country ?? '']))].join(', ');
+      return [...new Set([...texts(address.addressLocality), ...texts([address.addressRegion ?? '', country ?? ''])])].join(', ');
     })
     .filter((place): place is string => !!place?.trim());
 }

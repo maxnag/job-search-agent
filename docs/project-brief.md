@@ -17,9 +17,10 @@ How each part works, step by step: [flows.md](flows.md).
 
 1. **The resume** — `pnpm cv:import <file> --profile <name>`. The LLM extracts skills (with a kind and years),
    experience and spoken languages; the latest version of a profile's resume is the source of truth for matching
-2. **Vacancies** — from career pages and ATS boards (rows of `sources`: added with `pnpm sources:add`, in the web or
-   through MCP (ADR-029), or proposed by the discovery and added by the owner's press; filters may sit in the URL) and
-   from job-alert e-mails, extracted into the same fields and compared with the profile by code
+2. **Vacancies** — from career pages, ATS boards and RSS / Atom feeds of job boards (rows of `sources`: added with
+   `pnpm sources:add`, in the web or through MCP (ADR-029), or proposed by the discovery and added by the owner's press;
+   filters may sit in the URL) and from job-alert e-mails, extracted into the same fields and compared with the profile
+   by code
 3. **Replies to applications** — e-mails of companies about an application, read for the status they name
 
 ## Architecture
@@ -44,6 +45,10 @@ arrive only through Job Alert e-mails; their links are never opened, so such a v
 to the owner as a card with what the alert says (ADR-022, ADR-032).
 
 ### Career pages
+
+Every source is scanned in the same order — fetch politely, let the LLM read what was fetched, screen by code, write,
+queue the extraction; how a listing is fetched and read belongs to the reader of its fetch mode (a career page, an ATS
+board, a feed), so a new kind of source is a new reader, not a branch of the scan (ADR-038).
 
 A source is fetched by code in the mode the owner set: `html` (one request a page) or `rendered` (headless Playwright,
 scrolled while new links appear). The crawler is polite (ADR-017): `robots.txt` first, one request at a time per site
@@ -84,6 +89,19 @@ through their APIs and stores what the systems answered in `source_candidates`. 
 proposed; the owner decides — *Add* or *Ignore* — on the tab *Candidates* of the web, or under the Telegram card that
 a run sends for the boards it found. Search results are never stored.
 `pnpm sources:discover [--dry-run]` runs it by hand; it also runs weekly on `DISCOVER_CRON`.
+
+### RSS and Atom feeds
+
+A feed of a job board (Djinni, a saved search with its filters in the URL) is a source of mode `feed` (ADR-038):
+`sources:add` takes a link that answers an RSS 2.0 or Atom document as a feed and names how many entries it has. Code
+reads each entry's link, title and date; a link to another host is left out. A feed names no company, so the scan
+opens the page of each new entry — one at a time with the crawl pause, at most `FEED_PAGE_READS_PER_SCAN` a scan, the
+rest on the next one — and takes the company, the country and the first city from its JSON-LD `JobPosting`; the
+`listing` step reads only the titles for role family and level, then the usual screening follows. An entry known
+from an earlier scan comes from the database; a page with no posting or no company (an anonymous vacancy) is
+remembered like a link that is not a posting and not opened again for `LISTING_LINK_FORGET_DAYS`. A refusal of the
+site on any page stops the source. A feed shows only its latest entries, so a scan of it closes nothing; the page of
+a vacancy is read for the extraction as plain HTML.
 
 ### Browser agent for search forms
 
