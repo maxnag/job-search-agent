@@ -4,7 +4,16 @@ services:
   postgres:
     image: pgvector/pgvector:0.8.7-pg18
     restart: unless-stopped
-    command: ['postgres', '-c', 'timezone=${TZ:-Asia/Jerusalem}', '-c', 'log_timezone=${TZ:-Asia/Jerusalem}']
+    command:
+      [
+        'postgres',
+        '-c',
+        'timezone=${TZ:-Asia/Jerusalem}',
+        '-c',
+        'log_timezone=${TZ:-Asia/Jerusalem}',
+        '-c',
+        'shared_preload_libraries=pg_stat_statements'
+      ]
     environment:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
