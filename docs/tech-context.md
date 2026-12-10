@@ -145,7 +145,8 @@ Secrets live in `.env` (gitignored); every key is listed in `.env.example`. The 
 | `SEARCH_INTERVAL_HOURS`, `SEARCH_JITTER_MINUTES` | how often sources are scanned — a divisor of 24 — and the random shift of each |
 | `LISTING_MAX_PAGES` | most pages of a paginated listing read per scan, each after the crawl pause; a list left unread past it is incomplete |
 | `LISTING_MAX_LINKS` | most links of a listing — all its pages together — sent to the LLM; once the links fill it no next page is loaded, and the listing is incomplete |
-| `LISTING_LINK_FORGET_DAYS` | a link of a career page the LLM did not take for a posting is left out of the LLM while its text stays the same, for at most this long |
+| `LISTING_LINK_FORGET_DAYS` | a link of a career page the LLM did not take for a posting is left out of the LLM while its text stays the same, for at most this long; so is the page of a feed entry that described no posting with a company |
+| `FEED_PAGE_READS_PER_SCAN` | most vacancy pages of new feed entries a scan opens for the company and the place, one at a time with the crawl pause; the rest wait for the next scan (ADR-038) |
 | `VACANCY_RECHECK_HOURS` | an extracted vacancy still listed, or not seen on an incomplete listing, is read again at most this often |
 | `VACANCY_TEXT_MAX_CHARS` | most characters of a vacancy page sent to the LLM |
 | `VACANCY_MIN_TEXT_CHARS` | a vacancy page read as plain HTML that gives less text and has no JSON-LD posting is read again in a browser |

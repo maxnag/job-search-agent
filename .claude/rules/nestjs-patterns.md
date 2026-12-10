@@ -9,9 +9,15 @@ paths:
 ## Modules
 
 - [ ] Modules live under `apps/api/src/modules/`
-- [ ] Besides the shared folders, a module may have `agents/` (its LLM agents) and `prompts/` (static prompt `.md`
-      files)
+- [ ] Besides the shared folders, a module may have `agents/` (its LLM agents), `prompts/` (static prompt `.md`
+      files) and `readers/` (the listing readers of `search`)
 - [ ] Types shared by the app and the MCP servers live in `packages/shared`, never imported across apps
+
+## Scanning sources (`modules/search`)
+
+- [ ] A new fetch mode of a source is a new `IListingReader` in `search/readers/`, registered in
+      `ListingReaderRegistry` — never a branch on `source_fetch_mode` in `SourceScanOrchestrator`; `fetch` asks the site
+      (its refusals stop the source), `read` lets the LLM read, `closesUnseen` says whether the listing is whole
 
 ## HTTP API (`*-api` modules)
 
