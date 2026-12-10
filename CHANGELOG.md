@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.40.1](https://github.com/maxnag/job-search-agent/compare/v0.40.0...v0.40.1) (2026-12-10)
+
+
+### Bug Fixes
+
+* **job-mail:** drop the greeting above the first card of a LinkedIn alert ([#151](https://github.com/maxnag/job-search-agent/issues/151)) ([997d362](https://github.com/maxnag/job-search-agent/commit/997d3629c48728bd98050ec013fcc10f1245f59b))
+
 ## [0.40.0](https://github.com/maxnag/job-search-agent/compare/v0.39.0...v0.40.0) (2026-12-10)
 
 
