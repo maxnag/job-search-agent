@@ -1026,7 +1026,8 @@ together, and kept the company in the title now and then, or took the sender for
 
 **Decision:**
 - **The cards of a LinkedIn alert are read by code** from its plain text: blocks between lines of dashes, the title,
-  the company and the place on the first lines, `View job: <url>` below. The LLM still gives the country, city, work
+  the company and the place on the first lines, `View job: <url>` below; a greeting above the first card and the
+  sentences after it are dropped. The LLM still gives the country, city, work
   mode, role family and level from them, but the title and the company stay as the alert writes them. A block off the
   format sends the whole e-mail the way of its HTML body, with a warning; the sender is never the company of a position
 - **A vacancy whose page is never read gets a card, once:** `listed` with its reason, it is handed to the `notify`

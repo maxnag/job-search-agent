@@ -19,6 +19,20 @@ const CARD_SEPARATOR = /^-{10,}$/;
 const VIEW_JOB_LINE = /^View job:\s*(\S+)\s*$/i;
 
 /**
+ * Line that opens the introduction of an alert above its first card: `Hi <name>,`
+ *
+ * @type {RegExp}
+ */
+const GREETING_LINE = /^(hi|hello|dear)\b.*,$/i;
+
+/**
+ * Line of the introduction after the greeting: a sentence ends with a full stop, a title, a company or a place does not
+ *
+ * @type {RegExp}
+ */
+const SENTENCE_LINE = /\.$/;
+
+/**
  * The blocks of the plain text between the separator lines, each as its trimmed lines without the empty ones
  *
  * @param {string} text
@@ -37,6 +51,28 @@ function cardBlocks(text: string): string[][] {
   }
 
   return blocks;
+}
+
+/**
+ * The lines of a block without the introduction some alerts put above their first card: the greeting and the sentences
+ * after it. A block that does not open with a greeting is returned as it is
+ *
+ * @param {readonly string[]} lines
+ *
+ * @returns {readonly string[]}
+ */
+function withoutIntroduction(lines: readonly string[]): readonly string[] {
+  if (!GREETING_LINE.test(lines[0] ?? '')) {
+    return lines;
+  }
+
+  let start = 1;
+
+  while (start < lines.length && SENTENCE_LINE.test(lines[start] ?? '')) {
+    start++;
+  }
+
+  return lines.slice(start);
 }
 
 /**
@@ -68,7 +104,8 @@ function readCard(lines: readonly string[]): IJobAlertCard | null | undefined {
 
 /**
  * The vacancy cards of the plain text of a LinkedIn job alert: blocks between lines of dashes, each with the title,
- * the company and the place on its first lines and `View job: <url>` below. A block without a LinkedIn vacancy link
+ * the company and the place on its first lines and `View job: <url>` below, the first one sometimes under a greeting
+ * and a sentence of introduction, which are dropped. A block without a LinkedIn vacancy link
  * is not a card; one with a link but too few lines is counted as malformed
  *
  * @param {string} text
@@ -80,7 +117,7 @@ export function jobAlertCards(text: string): IJobAlertCards {
   let malformed = 0;
 
   for (const block of cardBlocks(text)) {
-    const card = readCard(block);
+    const card = readCard(withoutIntroduction(block));
 
     if (card === null) {
       malformed++;
