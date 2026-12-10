@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.39.0](https://github.com/maxnag/job-search-agent/compare/v0.38.1...v0.39.0) (2026-12-10)
+
+
+### Features
+
+* **logging:** move logs to the shared logging standard ([#147](https://github.com/maxnag/job-search-agent/issues/147)) ([510b95c](https://github.com/maxnag/job-search-agent/commit/510b95c92ad8791ee9bc9dbc8735f3d45b8646d5))
+
 ## [0.38.1](https://github.com/maxnag/job-search-agent/compare/v0.38.0...v0.38.1) (2026-12-09)
 
 
