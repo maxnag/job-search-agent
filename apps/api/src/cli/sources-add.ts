@@ -20,12 +20,13 @@ import type { ICLISpec } from './helpers/interfaces/c-l-i-spec.interface.js';
 const SPEC: ICLISpec = {
   command: 'sources:add',
   summary:
-    'Add a career page or an ATS board (Comeet, Greenhouse, Lever) as a source. A board is read once to show how many positions pass the screening.',
-  arguments: [{ name: 'url', description: 'Career page, or any link to a board or one of its positions', required: true }],
+    'Add a career page, an ATS board (Comeet, Greenhouse, Lever) or an RSS / Atom feed of vacancies as a source. A board is read once to show how many positions pass the screening.',
+  arguments: [{ name: 'url', description: 'Career page, feed, or any link to a board or one of its positions', required: true }],
   options: [{ name: 'name', value: 'company', description: 'Company name — by default the board names it, or the host of the page' }],
   examples: [
     { args: 'https://careers.example.com/jobs', description: 'Add a career page' },
-    { args: 'https://boards.greenhouse.io/northwind --name Northwind', description: 'Add a Greenhouse board under a name' }
+    { args: 'https://boards.greenhouse.io/northwind --name Northwind', description: 'Add a Greenhouse board under a name' },
+    { args: 'https://jobs.example.com/rss/?keyword=node --name Jobs', description: 'Add an RSS feed of a job board' }
   ],
   notes: ['A URL that is already a source is not added twice — the command names the source.']
 };
@@ -61,6 +62,10 @@ function resultLines(result: ISourceRegistrationResult): string {
         : ' — role and level are read at the scan';
 
     lines.push(`   ${result.positions} positions, ${passing}` + paint('dim', note));
+  }
+
+  if (result.entries !== undefined) {
+    lines.push(`   ${result.entries} entries` + paint('dim', ' — the scan opens the page of each new one for the company and the place'));
   }
 
   if (result.similar?.length) {

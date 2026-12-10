@@ -25,6 +25,7 @@ const ANSWER: ISourceAddAnswer = {
   source: { source_id: 29, name: 'Example', url: 'https://careers.example.com/jobs', fetch_mode: SourceFetchModeEnum.HTML },
   board: null,
   positions: null,
+  entries: null,
   passing: null,
   located: null,
   similar: [],

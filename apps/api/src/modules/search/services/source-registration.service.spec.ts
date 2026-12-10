@@ -168,6 +168,71 @@ describe('SourceRegistrationService (unit)', () => {
     });
   });
 
+  describe('add — an RSS or Atom feed', () => {
+    const FEED_URL = 'https://jobs.example.com/rss/?keyword=node';
+    const ITEMS =
+      '<item><title>Backend Developer</title><link>https://jobs.example.com/jobs/1/</link></item>' +
+      '<item><title>QA Engineer</title><link>https://jobs.example.com/jobs/2/</link></item>';
+
+    it('adds a link that answers an RSS feed as a feed with the number of its entries', async () => {
+      crawler.fetchPage.mockResolvedValue({
+        url: FEED_URL,
+        status: 200,
+        headers: {},
+        html: `<rss version="2.0"><channel>${ITEMS}</channel></rss>`
+      });
+
+      const result = await subjectUnderTest.add({ url: FEED_URL, name: 'Jobs' });
+
+      expect(sources.create).toHaveBeenCalledWith({ source_url: FEED_URL, source_name: 'Jobs', source_fetch_mode: 'feed' });
+      expect(result).toMatchObject({ created: true, entries: 2 });
+      expect(result.looksLikePosting).toBeUndefined();
+    });
+
+    it('adds an Atom feed the same way', async () => {
+      crawler.fetchPage.mockResolvedValue({
+        url: FEED_URL,
+        status: 200,
+        headers: {},
+        html: '<feed xmlns="http://www.w3.org/2005/Atom"><entry><title>Backend Developer</title><link href="/jobs/1/"/></entry></feed>'
+      });
+
+      await expect(subjectUnderTest.add({ url: FEED_URL })).resolves.toMatchObject({ created: true, entries: 1 });
+      expect(sources.create).toHaveBeenCalledWith(expect.objectContaining({ source_name: 'jobs.example.com', source_fetch_mode: 'feed' }));
+    });
+
+    it('throws SOURCE_PAGE_UNREADABLE for a feed without entries, adding nothing', async () => {
+      crawler.fetchPage.mockResolvedValue({
+        url: FEED_URL,
+        status: 200,
+        headers: {},
+        html: '<rss version="2.0"><channel></channel></rss>'
+      });
+
+      await expect(subjectUnderTest.add({ url: FEED_URL })).rejects.toMatchObject({
+        code: SourceRegistrationErrorCodeEnum.SOURCE_PAGE_UNREADABLE,
+        detail: 'the feed has no entries'
+      });
+      expect(sources.create).not.toHaveBeenCalled();
+    });
+
+    it('gives no entries for a feed that was already a source', async () => {
+      crawler.fetchPage.mockResolvedValue({
+        url: FEED_URL,
+        status: 200,
+        headers: {},
+        html: `<rss version="2.0"><channel>${ITEMS}</channel></rss>`
+      });
+      sources.create.mockResolvedValue(undefined);
+      sources.findByURL.mockResolvedValueOnce(undefined).mockResolvedValueOnce(source({ source_url: FEED_URL }));
+
+      const result = await subjectUnderTest.add({ url: FEED_URL });
+
+      expect(result.created).toBe(false);
+      expect(result.entries).toBeUndefined();
+    });
+  });
+
   describe('add — a career page', () => {
     it('adds a career page as html, named after its host without www', async () => {
       const result = await subjectUnderTest.add({ url: 'https://www.northwind.example/careers' });

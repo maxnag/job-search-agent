@@ -165,6 +165,7 @@ export const envSchema = z
     LISTING_MAX_LINKS: positiveInt().default(500),
     LISTING_BATCH_SIZE: positiveInt().default(100),
     LISTING_LINK_FORGET_DAYS: positiveInt().default(7),
+    FEED_PAGE_READS_PER_SCAN: positiveInt().default(30),
     VACANCY_RECHECK_HOURS: positiveInt().default(24),
     VACANCY_TEXT_MAX_CHARS: positiveInt().default(30000),
     VACANCY_MIN_TEXT_CHARS: positiveInt().default(200),

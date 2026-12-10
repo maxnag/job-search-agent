@@ -119,6 +119,13 @@ export interface ISourceAddAnswer {
   readonly positions: number | null;
 
   /**
+   * Entries of a new RSS or Atom feed
+   *
+   * @var {number | null}
+   */
+  readonly entries: number | null;
+
+  /**
    * Positions of a new board that pass the company and place screening
    *
    * @var {number | null}

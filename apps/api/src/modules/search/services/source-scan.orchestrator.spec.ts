@@ -27,12 +27,14 @@ import { VacancyRepository } from '../../vacancies/repositories/vacancy.reposito
 import { PipelineEventsService } from '../../vacancies/services/pipeline-events.service.js';
 import { ListingGapEnum } from '../enums/listing-gap.enum.js';
 import { SourceScanOutcomeEnum } from '../enums/source-scan-outcome.enum.js';
+import type { IFeedListing } from '../interfaces/feed-listing.interface.js';
 import type { IListedPosition } from '../interfaces/listed-position.interface.js';
 import type { IListingLinks } from '../interfaces/listing-links.interface.js';
 import type { SourceRowType } from '../interfaces/source-row.interface.js';
 import { ListingLinkRepository } from '../repositories/listing-link.repository.js';
 import { SourceRepository } from '../repositories/source.repository.js';
 import { ATSListingService } from './a-t-s-listing.service.js';
+import { FeedListingService } from './feed-listing.service.js';
 import { ListingExtractionService } from './listing-extraction.service.js';
 import { ListingPagesService } from './listing-pages.service.js';
 import { ProfilePreferencesService } from './profile-preferences.service.js';
@@ -79,6 +81,7 @@ describe('SourceScanOrchestrator (unit)', () => {
   let listingLinks: DeepMocked<ListingLinkRepository>;
   let queue: DeepMocked<Queue>;
   let atsListing: DeepMocked<ATSListingService>;
+  let feedListing: DeepMocked<FeedListingService>;
 
   beforeEach(async () => {
     pages = createMock<ListingPagesService>();
@@ -90,6 +93,7 @@ describe('SourceScanOrchestrator (unit)', () => {
     listingLinks = createMock<ListingLinkRepository>();
     queue = createMock<Queue>();
     atsListing = createMock<ATSListingService>();
+    feedListing = createMock<FeedListingService>();
     sources.findOne.mockResolvedValue(SOURCE);
     pages.read.mockResolvedValue(LISTING);
     listing.extract.mockResolvedValue({
@@ -123,6 +127,7 @@ describe('SourceScanOrchestrator (unit)', () => {
         { provide: ListingPagesService, useValue: pages },
         { provide: ListingExtractionService, useValue: listing },
         { provide: ATSListingService, useValue: atsListing },
+        { provide: FeedListingService, useValue: feedListing },
         { provide: ProfilePreferencesService, useValue: preferences },
         { provide: PipelineEventsService, useValue: events },
         { provide: SourceRepository, useValue: sources },
@@ -260,6 +265,75 @@ describe('SourceScanOrchestrator (unit)', () => {
     );
   });
 
+  describe('scan — an RSS or Atom feed', () => {
+    const FEED_SOURCE = { ...SOURCE, source_url: 'https://jobs.example.com/rss/', source_fetch_mode: SourceFetchModeEnum.FEED };
+    const ENTRIES = [{ url: BACKEND.url, title: 'Backend Developer', publishedAt: null }];
+    const FEED: IFeedListing = { entries: 1, pagesRead: 1, known: [], read: [BACKEND], unread: 3, notPostings: [], ignoredURLs: [] };
+
+    beforeEach(() => {
+      sources.findOne.mockResolvedValue(FEED_SOURCE);
+      feedListing.fetchEntries.mockResolvedValue(ENTRIES);
+      feedListing.readPages.mockResolvedValue(FEED);
+      feedListing.classify.mockResolvedValue({
+        pages: 2,
+        links: 1,
+        positions: [BACKEND, QA],
+        reused: 0,
+        ignoredURLs: [],
+        notPostings: [],
+        gaps: [],
+        unread: 3
+      });
+    });
+
+    it('reads the entries with their memory, then the pages, classifies them and reports the entries left', async () => {
+      vacancies.findListedBySource.mockResolvedValue([]);
+
+      await expect(subjectUnderTest.scan({ sourceId: 1 })).resolves.toMatchObject({
+        outcome: 'scanned',
+        pages: 2,
+        links: 1,
+        positions: 2,
+        unread: 3
+      });
+
+      expect(vacancies.findListedBySource).toHaveBeenCalledWith(1, [BACKEND.url]);
+      expect(feedListing.readPages).toHaveBeenCalledWith(FEED_SOURCE, ENTRIES, {
+        vacancies: new Map(),
+        notPostings: new Map(),
+        staleNotPostings: new Map()
+      });
+      expect(feedListing.classify).toHaveBeenCalledWith(FEED_SOURCE, FEED);
+      expect(pages.read).not.toHaveBeenCalled();
+      expect(listing.extract).not.toHaveBeenCalled();
+    });
+
+    it('closes nothing: a feed shows only its latest entries', async () => {
+      await subjectUnderTest.scan({ sourceId: 1 });
+
+      const [plan] = vacancies.applyScan.mock.calls[0] ?? [];
+
+      expect(vacancies.findOpenBySource).not.toHaveBeenCalled();
+      expect(plan?.closeIds).toEqual([]);
+    });
+
+    it('stops the source when the site refuses the crawler on a page, and tells the owner', async () => {
+      feedListing.readPages.mockRejectedValue(new CrawlError(CrawlErrorCodeEnum.SOURCE_BLOCKED, 'jobs.example.com: 429'));
+
+      await expect(subjectUnderTest.scan({ sourceId: 1 })).resolves.toMatchObject({ outcome: 'blocked' });
+      expect(sources.markFailed).toHaveBeenCalledWith(1, 'SOURCE_BLOCKED: jobs.example.com: 429', 'blocked');
+      expect(events.sourceBlocked).toHaveBeenCalledWith(1);
+      expect(feedListing.classify).not.toHaveBeenCalled();
+    });
+
+    it('records FEED_INVALID as the failure of the source and passes it on', async () => {
+      feedListing.fetchEntries.mockRejectedValue(new Error('FEED_INVALID: source 1 answered no RSS or Atom feed'));
+
+      await expect(subjectUnderTest.scan({ sourceId: 1 })).rejects.toThrow('FEED_INVALID');
+      expect(sources.markFailed).toHaveBeenCalledWith(1, 'FEED_INVALID: source 1 answered no RSS or Atom feed');
+    });
+  });
+
   describe('scan', () => {
     it('fetches the listing, screens the positions by the profiles, writes the plan and queues the listed ones', async () => {
       const summary = await subjectUnderTest.scan({ sourceId: 1 });
@@ -293,6 +367,7 @@ describe('SourceScanOrchestrator (unit)', () => {
         skipped: 1,
         closed: 0,
         queued: 1,
+        unread: 0,
         gaps: []
       });
     });

@@ -219,10 +219,25 @@ describe('SourcesAPIService (unit)', () => {
         source: { source_id: 29, name: 'Example', url: SOURCE.source_url, fetch_mode: 'html' },
         board: null,
         positions: null,
+        entries: null,
         passing: null,
         located: null,
         similar: [],
         looks_like_posting: false
+      });
+    });
+
+    it('answers the entries of a new feed', async () => {
+      registration.add.mockResolvedValue({
+        source: { ...SOURCE, source_fetch_mode: SourceFetchModeEnum.FEED },
+        created: true,
+        entries: 69
+      });
+
+      await expect(subjectUnderTest.create({ url: SOURCE.source_url })).resolves.toMatchObject({
+        source: { fetch_mode: 'feed' },
+        entries: 69,
+        positions: null
       });
     });
 

@@ -34,6 +34,7 @@ describe('toSourceScanJobResult', () => {
         skipped: 2,
         closed: 1,
         queued: 6,
+        unread: 0,
         gaps: [ListingGapEnum.PAGINATION]
       })
     ).toEqual({
@@ -48,6 +49,7 @@ describe('toSourceScanJobResult', () => {
       skipped: 2,
       closed: 1,
       queued: 6,
+      unread: 0,
       gaps: ['pagination']
     });
   });

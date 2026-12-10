@@ -80,4 +80,11 @@ export interface ISourceRegistrationResult {
    * @var {boolean | undefined}
    */
   readonly looksLikePosting?: boolean;
+
+  /**
+   * Entries of a new feed
+   *
+   * @var {number | undefined}
+   */
+  readonly entries?: number;
 }

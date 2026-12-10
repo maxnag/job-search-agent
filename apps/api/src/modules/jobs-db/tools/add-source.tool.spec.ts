@@ -67,6 +67,7 @@ describe('AddSourceTool (unit)', () => {
       is_active: true,
       created: true,
       positions: null,
+      entries: null,
       passing: null,
       similar: [],
       looks_like_posting: false
@@ -100,6 +101,15 @@ describe('AddSourceTool (unit)', () => {
       similar: [],
       looks_like_posting: false
     });
+  });
+
+  it('answers the entries of a feed and says the scan opens their pages', async () => {
+    registration.add.mockResolvedValue({ source: { ...SOURCE, source_fetch_mode: SourceFetchModeEnum.FEED }, created: true, entries: 69 });
+
+    const answer = await tool.call({ source_url: URL });
+
+    expect(answer.data).toMatchObject({ fetch_mode: 'feed', entries: 69, positions: null });
+    expect(answer.summary).toContain('a feed of 69 entries — the scan opens the page of each new one');
   });
 
   it('names the source that already has the link and says it is switched off', async () => {

@@ -181,6 +181,7 @@ export class SourcesAPIService {
       },
       board: result.board ?? null,
       positions: result.positions ?? null,
+      entries: result.entries ?? null,
       passing: result.passing ?? null,
       located: result.located ?? null,
       similar: (result.similar ?? []).map(other => ({ source_id: other.source_id, name: other.source_name, url: other.source_url })),

@@ -46,6 +46,7 @@ const OUTPUT = {
   is_active: z.boolean().describe('false when the owner switched the source off — it is not scanned'),
   created: z.boolean().describe('false when the link already was a source — nothing new is stored'),
   positions: z.number().int().nullable().describe('Positions on a new board; null otherwise'),
+  entries: z.number().int().nullable().describe('Entries of a new RSS or Atom feed; null otherwise'),
   passing: z.number().int().nullable().describe('Positions of a new board that pass the company and place screening; null otherwise'),
   similar: z
     .array(z.object({ source_id: z.number().int(), name: z.string(), url: z.string() }))
@@ -96,7 +97,8 @@ export class AddSourceTool implements IJobsDBTool {
         title: 'Add a source',
         description:
           'Add any career page or job board as a source, by its http(s) link. The tool itself recognizes the boards it can ' +
-          'read through their API; any other link is added as a plain page if it answers 200 (fetch_mode says which). Call it at once when ' +
+          'read through their API; a link that answers an RSS or Atom feed is added as a feed; any other link is added as a plain page if it ' +
+          'answers 200 (fetch_mode says which). Call it at once when ' +
           'the owner asks to add a link, with the link as given: do not open the page, look for duplicates or ask again ' +
           'first — the tool checks and its answer says what to mention. Several links — one call each. Never call it ' +
           'unless the owner asks. A repeat is safe: the same link is not added twice (created: false). The first scan is ' +
@@ -132,6 +134,7 @@ export class AddSourceTool implements IJobsDBTool {
         is_active: source.source_is_active,
         created: result.created,
         positions: result.positions ?? null,
+        entries: result.entries ?? null,
         passing: result.passing ?? null,
         similar: (result.similar ?? []).map(other => ({
           source_id: other.source_id,
@@ -186,6 +189,7 @@ export class AddSourceTool implements IJobsDBTool {
     const notes = [
       source.source_is_active ? '' : 'it is switched off',
       created ? `the schedule scans it, or now: pnpm sources:scan --source ${source.source_id}` : '',
+      result.entries === undefined ? '' : `a feed of ${result.entries} entries — the scan opens the page of each new one`,
       similar === '' ? '' : `looks like the same company as ${similar}`,
       result.looksLikePosting ? 'the address looks like one vacancy, not a list' : ''
     ].filter(note => note !== '');

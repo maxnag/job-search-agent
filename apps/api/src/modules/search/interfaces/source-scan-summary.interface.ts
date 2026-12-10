@@ -83,6 +83,13 @@ export interface ISourceScanSummary {
   readonly queued: number;
 
   /**
+   * New entries of a feed left for the next scan — beyond the page limit, or their page failed; 0 for other sources
+   *
+   * @var {number}
+   */
+  readonly unread: number;
+
+  /**
    * Why the listing was not seen whole — the reason nothing was closed; empty when it was
    *
    * @var {readonly ListingGapEnum[]}

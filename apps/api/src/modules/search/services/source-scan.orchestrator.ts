@@ -17,6 +17,7 @@ import { PipelineEventsService } from '../../vacancies/services/pipeline-events.
 import { SourceScanOutcomeEnum } from '../enums/source-scan-outcome.enum.js';
 import { listingSkipReason } from '../helpers/listing-filter.helper.js';
 import { planListingScan } from '../helpers/listing-scan.helper.js';
+import type { IFeedListing } from '../interfaces/feed-listing.interface.js';
 import type { IListingExtraction } from '../interfaces/listing-extraction.interface.js';
 import type { IListingLinks } from '../interfaces/listing-links.interface.js';
 import type { IListingMemory } from '../interfaces/listing-memory.interface.js';
@@ -28,6 +29,7 @@ import type { ISourceScanSummary } from '../interfaces/source-scan-summary.inter
 import { ListingLinkRepository } from '../repositories/listing-link.repository.js';
 import { SourceRepository } from '../repositories/source.repository.js';
 import { ATSListingService } from './a-t-s-listing.service.js';
+import { FeedListingService } from './feed-listing.service.js';
 import { ListingExtractionService } from './listing-extraction.service.js';
 import { ListingPagesService } from './listing-pages.service.js';
 import { ProfilePreferencesService } from './profile-preferences.service.js';
@@ -47,7 +49,7 @@ const STOPPING_ERRORS: ReadonlyMap<CrawlErrorCodeEnum, SourceStatusEnum> = new M
  *
  * @type {readonly string[]}
  */
-const SOURCE_FAILURE_CODES: readonly string[] = ['ATS_RESPONSE_INVALID', 'SOURCE_URL_NOT_ATS'];
+const SOURCE_FAILURE_CODES: readonly string[] = ['ATS_RESPONSE_INVALID', 'FEED_INVALID', 'SOURCE_URL_NOT_ATS'];
 
 /**
  * True for an error whose message starts with the code of a source failure
@@ -82,9 +84,10 @@ const HOUR_MS = 3_600_000;
 const DAY_MS = 86_400_000;
 
 /**
- * Scans the career pages: fetch the listing politely — its pages, or the positions of an applicant tracking system
- * board — let the LLM pick and classify the positions, drop the ones no profile searches for by code, write the
- * vacancies, queue the new ones for extraction, tell the owner about the vacancies they heard of that are gone
+ * Scans the career pages: fetch the listing politely — its pages, the positions of an applicant tracking system board,
+ * or the entries of a feed with the pages of the new ones — let the LLM pick and classify the positions, drop the ones
+ * no profile searches for by code, write the vacancies, queue the new ones for extraction, tell the owner about the
+ * vacancies they heard of that are gone. A feed shows only its latest entries, so its scan closes nothing
  */
 @Injectable()
 export class SourceScanOrchestrator {
@@ -99,6 +102,7 @@ export class SourceScanOrchestrator {
    * @param {ListingPagesService} listingPagesService
    * @param {ListingExtractionService} listingExtractionService
    * @param {ATSListingService} atsListingService
+   * @param {FeedListingService} feedListingService
    * @param {ProfilePreferencesService} profilePreferencesService
    * @param {PipelineEventsService} pipelineEventsService
    * @param {SourceRepository} sourceRepository
@@ -112,6 +116,7 @@ export class SourceScanOrchestrator {
     private readonly listingPagesService: ListingPagesService,
     private readonly listingExtractionService: ListingExtractionService,
     private readonly atsListingService: ATSListingService,
+    private readonly feedListingService: FeedListingService,
     private readonly profilePreferencesService: ProfilePreferencesService,
     private readonly pipelineEventsService: PipelineEventsService,
     private readonly sourceRepository: SourceRepository,
@@ -213,6 +218,16 @@ export class SourceScanOrchestrator {
       );
     }
 
+    if (source.source_fetch_mode === SourceFetchModeEnum.FEED) {
+      const feed = await this.fetchListing(source, async () => this.readFeed(source));
+
+      if (!feed) {
+        return this.summary(source.source_id, SourceScanOutcomeEnum.BLOCKED);
+      }
+
+      return this.processListing(source, request, async () => this.feedListingService.classify(source, feed));
+    }
+
     const listing = await this.fetchListing(source, async () => this.listingPagesService.read(source.source_url, source.source_fetch_mode));
 
     if (!listing) {
@@ -220,6 +235,26 @@ export class SourceScanOrchestrator {
     }
 
     return this.processListing(source, request, async () => this.readCareerPage(source, listing, request));
+  }
+
+  /**
+   * Fetch the feed of a source and the pages of its new entries, with what earlier scans read of them
+   *
+   * @param {SourceRowType} source
+   *
+   * @throws {CrawlError} If the feed was not fetched, or the site refused the crawler on a page
+   * @throws {Error} `FEED_INVALID` if the source answers no RSS or Atom feed
+   *
+   * @returns {Promise<IFeedListing>}
+   */
+  private async readFeed(source: SourceRowType): Promise<IFeedListing> {
+    const entries = await this.feedListingService.fetchEntries(source);
+    const memory = await this.listingMemory(
+      source.source_id,
+      entries.map(entry => entry.url)
+    );
+
+    return this.feedListingService.readPages(source, entries, memory);
   }
 
   /**
@@ -460,7 +495,7 @@ export class SourceScanOrchestrator {
         positions.map(position => position.url),
         positions.map(position => vacancyDedupKey(position.company, position.title))
       ),
-      this.vacancyRepository.findOpenBySource(source.source_id)
+      source.source_fetch_mode === SourceFetchModeEnum.FEED ? [] : this.vacancyRepository.findOpenBySource(source.source_id)
     ]);
     const now = new Date();
     const recheckBefore = new Date(now.getTime() - this.configService.get('VACANCY_RECHECK_HOURS', { infer: true }) * HOUR_MS);
@@ -505,6 +540,7 @@ export class SourceScanOrchestrator {
       skipped: written.filter(vacancy => vacancy.stage === VacancyStageEnum.SKIPPED).length,
       closed: result.closedIds.length,
       queued: extractIds.length + plan.recheckIds.length,
+      unread: listing.unread ?? 0,
       gaps: listing.gaps
     };
 
@@ -536,6 +572,7 @@ export class SourceScanOrchestrator {
       skipped: 0,
       closed: 0,
       queued: 0,
+      unread: 0,
       gaps: []
     };
   }

@@ -7,10 +7,12 @@ import type { IATSBoard } from '../../ats/interfaces/a-t-s-board.interface.js';
 import type { IATSListing } from '../../ats/interfaces/a-t-s-client.interface.js';
 import { CrawlErrorCodeEnum } from '../../crawler/enums/crawl-error-code.enum.js';
 import { CrawlError } from '../../crawler/errors/crawl.error.js';
+import type { IFetchedPage } from '../../crawler/interfaces/fetched-page.interface.js';
 import { CrawlerService } from '../../crawler/services/crawler.service.js';
 import { VACANCY_FIELD_LIMITS, clipText } from '../../vacancies/helpers/vacancy-fields.helper.js';
 import { SourceRegistrationErrorCodeEnum } from '../enums/source-registration-error-code.enum.js';
 import { SourceRegistrationError } from '../errors/source-registration.error.js';
+import { parseFeed } from '../helpers/feed.helper.js';
 import { looksLikePosting, similarSources } from '../helpers/source-warning.helper.js';
 import type { ISourceRegistrationRequest, ISourceRegistrationResult } from '../interfaces/source-registration.interface.js';
 import { SourceRepository } from '../repositories/source.repository.js';
@@ -154,12 +156,13 @@ export class SourceRegistrationService {
   }
 
   /**
-   * Add a career page that is not a board — fetched as plain HTML, read once to know that it is there
+   * Add a career page that is not a board — fetched as plain HTML, read once to know that it is there; a page that
+   * answers an RSS or Atom feed is added as a feed
    *
    * @param {ISourceRegistrationRequest} request
    *
    * @throws {SourceRegistrationError} `SOURCE_URL_INVALID` if the link is not an http(s) URL, `SOURCE_PAGE_UNREADABLE`
-   * if the page did not answer 200
+   * if the page did not answer 200 or is a feed without entries
    *
    * @returns {Promise<ISourceRegistrationResult>}
    */
@@ -176,11 +179,22 @@ export class SourceRegistrationService {
       return { source: existing, created: false };
     }
 
-    await this.assertPage(parsed.href);
+    const page = await this.assertPage(parsed.href);
+    const entries = parseFeed(page.html, page.url);
 
-    const name = request.name?.trim() || parsed.hostname.replace(/^www\./, '');
+    if (entries?.length === 0) {
+      throw new SourceRegistrationError(SourceRegistrationErrorCodeEnum.SOURCE_PAGE_UNREADABLE, 'the feed has no entries');
+    }
 
-    const result = await this.create({ url: parsed.href, name: clipText(name, VACANCY_FIELD_LIMITS.company) }, SourceFetchModeEnum.HTML);
+    const name = clipText(request.name?.trim() || parsed.hostname.replace(/^www\./, ''), VACANCY_FIELD_LIMITS.company);
+
+    if (entries) {
+      const result = await this.create({ url: parsed.href, name }, SourceFetchModeEnum.FEED);
+
+      return result.created ? { ...result, entries: entries.length } : result;
+    }
+
+    const result = await this.create({ url: parsed.href, name }, SourceFetchModeEnum.HTML);
 
     return result.created ? { ...result, looksLikePosting: looksLikePosting(parsed.href) } : result;
   }
@@ -192,13 +206,13 @@ export class SourceRegistrationService {
    *
    * @throws {SourceRegistrationError} `SOURCE_PAGE_UNREADABLE` if the page did not answer 200
    *
-   * @returns {Promise<void>}
+   * @returns {Promise<IFetchedPage>}
    */
-  private async assertPage(url: string): Promise<void> {
-    let status: number;
+  private async assertPage(url: string): Promise<IFetchedPage> {
+    let page: IFetchedPage;
 
     try {
-      ({ status } = await this.crawlerService.fetchPage(url, SourceFetchModeEnum.HTML));
+      page = await this.crawlerService.fetchPage(url, SourceFetchModeEnum.HTML);
     } catch (error) {
       if (!(error instanceof CrawlError)) {
         throw error;
@@ -210,12 +224,14 @@ export class SourceRegistrationService {
       throw new SourceRegistrationError(SourceRegistrationErrorCodeEnum.SOURCE_PAGE_UNREADABLE, reason, { cause: error });
     }
 
-    if (status !== HTTP_OK) {
+    if (page.status !== HTTP_OK) {
       throw new SourceRegistrationError(
         SourceRegistrationErrorCodeEnum.SOURCE_PAGE_UNREADABLE,
-        `the page answered HTTP ${status} instead of ${HTTP_OK}`
+        `the page answered HTTP ${page.status} instead of ${HTTP_OK}`
       );
     }
+
+    return page;
   }
 
   /**

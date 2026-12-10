@@ -79,8 +79,9 @@ function summaryLine(summary: ISourceScanSummary): string {
   ];
 
   const gaps = summary.gaps.length > 0 ? paint('yellow', ` — incomplete (${summary.gaps.join(', ')}), nothing closed`) : '';
+  const unread = summary.unread > 0 ? paint('yellow', ` — ${summary.unread} feed entries left for the next scan`) : '';
 
-  return `${source} ${outcome}: ${counts.join(', ')}${gaps}\n`;
+  return `${source} ${outcome}: ${counts.join(', ')}${gaps}${unread}\n`;
 }
 
 /**

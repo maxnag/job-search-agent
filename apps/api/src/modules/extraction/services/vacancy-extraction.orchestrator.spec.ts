@@ -638,6 +638,15 @@ describe('VacancyExtractionOrchestrator (unit)', () => {
       expect(crawler.fetchPage.mock.calls.map(([, mode]) => mode)).toEqual(['html', 'rendered']);
     });
 
+    it('reads the page of a feed entry as plain HTML, never in the mode of its source', async () => {
+      sources.findOne.mockResolvedValue({ ...HTML_SOURCE, source_fetch_mode: SourceFetchModeEnum.FEED });
+      crawler.fetchPage.mockResolvedValue(pageOf('<main><p>Backend Developer</p><p>TypeScript required, five years of Node.js</p></main>'));
+
+      await subjectUnderTest.extract(7);
+
+      expect(crawler.fetchPage.mock.calls[0]?.[1]).toBe('html');
+    });
+
     it('never reads a rendered page again', async () => {
       sources.findOne.mockResolvedValue({ ...HTML_SOURCE, source_fetch_mode: SourceFetchModeEnum.RENDERED });
       crawler.fetchPage.mockResolvedValue(pageOf('<div id="app"></div>'));
