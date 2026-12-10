@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.40.0](https://github.com/maxnag/job-search-agent/compare/v0.39.0...v0.40.0) (2026-12-10)
+
+
+### Features
+
+* **sources:** read vacancies from RSS and Atom feeds ([#149](https://github.com/maxnag/job-search-agent/issues/149)) ([3a1bca6](https://github.com/maxnag/job-search-agent/commit/3a1bca6ba0e500ea3fc6d2c775f50e5816df09b2))
+
 ## [0.39.0](https://github.com/maxnag/job-search-agent/compare/v0.38.1...v0.39.0) (2026-12-10)
 
 
