@@ -76,7 +76,7 @@ describe('ApplicationsPage', () => {
     const query = vi.mocked(applicationsAPI.list).mock.calls[0]?.[0];
 
     expect(query?.getAll('status')).toEqual(['applied', 'responded', 'interview', 'offer']);
-    expect(query?.getAll('country')).toEqual(['IL', 'UA']);
+    expect(query?.getAll('country')).toEqual(['none', 'IL', 'UA']);
     expect(query?.get('channel')).toBe('none');
   });
 
@@ -84,7 +84,7 @@ describe('ApplicationsPage', () => {
     const props = listProps(await renderPage({}, true));
 
     expect(props).toMatchObject({ list: LIST, countries: ['IL', 'DE'], phone: true });
-    expect(props.search).toMatchObject({ country: ['IL', 'UA'] });
+    expect(props.search).toMatchObject({ country: ['none', 'IL', 'UA'] });
   });
 
   it.each([

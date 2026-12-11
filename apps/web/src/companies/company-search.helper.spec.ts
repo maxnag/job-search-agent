@@ -9,7 +9,7 @@ import { parseCompanySearch, toCompanyAPIQuery, toCompanyQuery } from './company
 describe('parseCompanySearch', () => {
   it('starts with the fitting companies of the default countries', () => {
     expect(parseCompanySearch({})).toEqual({
-      country: ['IL', 'UA'],
+      country: ['none', 'IL', 'UA'],
       matched: true,
       sort: CompanySortEnum.MATCHED,
       order: SortOrderEnum.DESC,
@@ -66,7 +66,7 @@ describe('toCompanyAPIQuery', () => {
     const defaults = toCompanyAPIQuery(parseCompanySearch({}));
     const any = toCompanyAPIQuery(parseCompanySearch({ country: '' }));
 
-    expect(defaults.getAll('country')).toEqual(['IL', 'UA']);
+    expect(defaults.getAll('country')).toEqual(['none', 'IL', 'UA']);
     expect(defaults.get('matched')).toBe('true');
     expect(defaults.get('page_size')).toBe('25');
     expect(any.has('country')).toBe(false);

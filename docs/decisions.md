@@ -764,6 +764,14 @@ list to work through. There is no production: the UI lives on the owner's machin
   of the menu of a computer. The layout reads the color scheme from the API before the frame, so the page does not
   flash; with the API down it is `auto`
 
+**Amended with the vacancies of no country (2026-12-11):**
+- A vacancy whose country neither the listing nor the extraction knows has none, and matching may still find it
+  `fit` — its Telegram card is sent. A filter of countries alone would hide it, so the country filter has one more
+  value, `none` (`NO_COUNTRY` of `@job-agent/shared`): the vacancies with no country, alone or with the codes. The
+  web and the API take it as a country of the query; the repositories turn it into `is null` through one condition
+- The default countries are `none`, Israel and Ukraine: a vacancy the owner got a card about shows in every list
+  with its defaults. *No country* is the first entry of each country select
+
 ---
 
 ## ADR-026: A choice is ticked under every Telegram message of its vacancy

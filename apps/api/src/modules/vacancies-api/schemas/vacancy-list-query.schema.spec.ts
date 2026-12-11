@@ -26,7 +26,7 @@ describe('vacancyListQuerySchema', () => {
       vacancyListQuerySchema.parse({
         stage: 'listed',
         verdict: ['fit', 'almost'],
-        country: ['IL', 'UA'],
+        country: ['none', 'IL', 'UA'],
         level: 'senior',
         last_action: ['interested', 'none'],
         source_id: ['3', '5']
@@ -34,7 +34,7 @@ describe('vacancyListQuerySchema', () => {
     ).toMatchObject({
       stage: [VacancyStageEnum.LISTED],
       verdict: [VacancyMatchVerdictEnum.FIT, VacancyMatchVerdictEnum.ALMOST],
-      country: ['IL', 'UA'],
+      country: ['none', 'IL', 'UA'],
       level: [SeniorityLevelEnum.SENIOR],
       lastAction: [VacancyLastActionEnum.INTERESTED, VacancyLastActionEnum.NONE],
       sourceId: [3, 5]

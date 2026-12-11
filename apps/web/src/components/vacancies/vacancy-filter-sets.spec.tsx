@@ -18,7 +18,7 @@ describe('VacancyFilterSets', () => {
       expect.objectContaining({
         stage: [VacancyStageEnum.LISTED, VacancyStageEnum.EXTRACTED],
         verdict: [VacancyMatchVerdictEnum.FIT, VacancyMatchVerdictEnum.ALMOST],
-        country: ['IL', 'UA'],
+        country: ['none', 'IL', 'UA'],
         sinceDays: 3,
         q: undefined,
         sourceId: undefined,
@@ -33,7 +33,7 @@ describe('VacancyFilterSets', () => {
     renderWithProviders(<VacancyFilterSets ofCompany={false} onChange={onChange} />);
     await userEvent.click(screen.getByRole('button', { name: 'Not Fit' }));
 
-    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ stage: [], verdict: [], country: ['IL', 'UA'], sinceDays: 3 }));
+    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ stage: [], verdict: [], country: ['none', 'IL', 'UA'], sinceDays: 3 }));
   });
 
   it('offers a company page one reset to no filter at all', async () => {

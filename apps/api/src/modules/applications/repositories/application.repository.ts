@@ -24,6 +24,7 @@ import {
 
 import { DatabaseService } from '../../database/services/database.service.js';
 import { companyKey } from '../../report/helpers/company-key.helper.js';
+import { countryCondition } from '../../report/helpers/country-condition.helper.js';
 import { vacancyIdOfQuery } from '../../vacancies/helpers/vacancy-id-query.helper.js';
 import { isViewed, viewedJoin } from '../../viewed-api/helpers/viewed-record.helper.js';
 import type { IApplicationEventCreate } from '../interfaces/application-event-create.interface.js';
@@ -551,12 +552,7 @@ export class ApplicationRepository {
       filter.query === undefined ? undefined : this.queryCondition(filter.query),
       filter.statuses?.length ? inArray(applications.application_status, [...filter.statuses]) : undefined,
       this.channelCondition(filter),
-      filter.countries?.length
-        ? inArray(
-            vacancies.vacancy_country,
-            filter.countries.map(country => country.toUpperCase())
-          )
-        : undefined,
+      countryCondition(filter.countries),
       filter.sinceDays === undefined
         ? undefined
         : gte(applications.application_applied_at, sql`now() - make_interval(days => ${filter.sinceDays})`),

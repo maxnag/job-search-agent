@@ -9,7 +9,7 @@ import { toApplicationQuery } from '@/applications/application-search.helper';
 import { APPLICATION_CHANNEL_FILTERS, APPLICATION_PERIODS, type ApplicationSearchType } from '@/applications/application-search.schema';
 import { DebouncedText } from '@/components/debounced-text';
 import { FilterPanel } from '@/components/filter-panel';
-import { DEFAULT_COUNTRIES } from '@/search/default-countries.constants';
+import { countryOptions } from '@/search/country-options.helper';
 import { useListSearch } from '@/search/use-list-search';
 import type { ApplicationListType } from '@/server/schemas/application-list.schema';
 
@@ -82,6 +82,7 @@ interface IApplicationListProps {
 export function ApplicationList({ list, search, countries, phone, filtersOpened }: Readonly<IApplicationListProps>): React.JSX.Element {
   const t = useTranslations('applications.filters');
   const tEnums = useTranslations('enums');
+  const tCommon = useTranslations('common');
   const { isPending, update } = useListSearch(search, toApplicationQuery, UIStatePageEnum.APPLICATIONS);
   const size = phone ? 'xs' : 'sm';
 
@@ -133,7 +134,7 @@ export function ApplicationList({ list, search, countries, phone, filtersOpened 
             size={size}
             label={t('country')}
             placeholder={search.country.length ? undefined : t('any')}
-            data={[...new Set([...DEFAULT_COUNTRIES, ...countries, ...search.country])]}
+            data={countryOptions([...countries, ...search.country], tCommon('noCountry'))}
             value={search.country}
             onChange={country => update({ country })}
             clearable

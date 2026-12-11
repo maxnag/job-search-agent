@@ -9,6 +9,7 @@ import type { IMatchReason } from '../../matching/interfaces/match-reason.interf
 import { vacancyIdOfQuery } from '../../vacancies/helpers/vacancy-id-query.helper.js';
 import { isViewed, viewedJoin } from '../../viewed-api/helpers/viewed-record.helper.js';
 import { companyKey } from '../helpers/company-key.helper.js';
+import { countryCondition } from '../helpers/country-condition.helper.js';
 import type { IVacancyReportFilter } from '../interfaces/vacancy-report-filter.interface.js';
 import type { IVacancyReportPage, IVacancyReportPageRequest } from '../interfaces/vacancy-report-page.interface.js';
 import type { IVacancyReportData } from '../interfaces/vacancy-report.interface.js';
@@ -247,12 +248,7 @@ export class VacancyReportRepository {
       filter.workMode === undefined ? undefined : eq(vacancies.vacancy_work_mode, filter.workMode),
       filter.city === undefined ? undefined : ilike(vacancies.vacancy_city, filter.city.replace(LIKE_SPECIAL, '\\$&')),
       filter.level === undefined ? undefined : eq(vacancies.vacancy_level, filter.level),
-      filter.countries?.length
-        ? inArray(
-            vacancies.vacancy_country,
-            filter.countries.map(country => country.toUpperCase())
-          )
-        : undefined,
+      countryCondition(filter.countries),
       filter.levels?.length ? inArray(vacancies.vacancy_level, [...filter.levels]) : undefined,
       filter.query === undefined ? undefined : this.queryCondition(filter.query),
       filter.title === undefined ? undefined : ilike(vacancies.vacancy_title, this.containing(filter.title)),

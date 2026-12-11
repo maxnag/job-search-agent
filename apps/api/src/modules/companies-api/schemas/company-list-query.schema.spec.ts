@@ -37,6 +37,10 @@ describe('companyListQuerySchema', () => {
     });
   });
 
+  it('takes the vacancies with no country among the countries', () => {
+    expect(companyListQuerySchema.parse({ country: ['none', 'IL'] }).country).toEqual(['none', 'IL']);
+  });
+
   it.each([
     ['an unknown order', { sort: 'size' }],
     ['a page size the list does not offer', { page_size: '30' }],

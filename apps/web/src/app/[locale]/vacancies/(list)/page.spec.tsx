@@ -86,7 +86,7 @@ describe('VacanciesPage', () => {
     const props = listProps(await renderPage({}, true));
 
     expect(props).toMatchObject({ list: LIST, options: OPTIONS, phone: true });
-    expect(props.search).toMatchObject({ country: ['IL', 'UA'] });
+    expect(props.search).toMatchObject({ country: ['none', 'IL', 'UA'] });
   });
 
   it.each([

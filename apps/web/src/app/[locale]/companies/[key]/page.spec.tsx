@@ -127,7 +127,7 @@ describe('CompanyPage', () => {
     expect(list.props).toMatchObject({ companyKey: 'acme', filtersOpened: false });
     expect(query?.get('company_key')).toBe('acme');
     expect(query?.getAll('verdict')).toEqual(['fit']);
-    expect(query?.getAll('country')).toEqual(['IL', 'UA']);
+    expect(query?.getAll('country')).toEqual(['none', 'IL', 'UA']);
     expect(query?.has('stage')).toBe(false);
   });
 

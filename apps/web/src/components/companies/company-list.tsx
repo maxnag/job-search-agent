@@ -8,7 +8,7 @@ import { UIStatePageEnum } from '@job-agent/shared';
 import { toCompanyQuery } from '@/companies/company-search.helper';
 import type { CompanySearchType } from '@/companies/company-search.schema';
 import { DebouncedText } from '@/components/debounced-text';
-import { DEFAULT_COUNTRIES } from '@/search/default-countries.constants';
+import { countryOptions } from '@/search/country-options.helper';
 import { useListSearch } from '@/search/use-list-search';
 import type { CompanyListType } from '@/server/schemas/company-list.schema';
 
@@ -56,6 +56,7 @@ interface ICompanyListProps {
  */
 export function CompanyList({ list, search, countries, phone }: Readonly<ICompanyListProps>): React.JSX.Element {
   const t = useTranslations('companies.filters');
+  const tCommon = useTranslations('common');
   const { isPending, update } = useListSearch(search, toCompanyQuery, UIStatePageEnum.COMPANIES);
   const size = phone ? 'xs' : 'sm';
 
@@ -67,7 +68,7 @@ export function CompanyList({ list, search, countries, phone }: Readonly<ICompan
           size={size}
           label={t('country')}
           placeholder={search.country.length ? undefined : t('any')}
-          data={[...new Set([...DEFAULT_COUNTRIES, ...countries, ...search.country])]}
+          data={countryOptions([...countries, ...search.country], tCommon('noCountry'))}
           value={search.country}
           onChange={country => update({ country })}
           clearable

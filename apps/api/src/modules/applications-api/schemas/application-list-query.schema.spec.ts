@@ -22,7 +22,7 @@ describe('applicationListQuerySchema', () => {
 
   it('takes one value and many values of a list alike', () => {
     expect(applicationListQuerySchema.parse({ status: ApplicationStatusEnum.OFFER }).status).toEqual([ApplicationStatusEnum.OFFER]);
-    expect(applicationListQuerySchema.parse({ country: ['IL', 'UA'] }).country).toEqual(['IL', 'UA']);
+    expect(applicationListQuerySchema.parse({ country: ['none', 'IL', 'UA'] }).country).toEqual(['none', 'IL', 'UA']);
   });
 
   it('takes «no channel» next to the channels', () => {

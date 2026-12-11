@@ -87,9 +87,15 @@ describe('SourceListRepository (e2e)', () => {
       await insertMatch(database, israel.vacancy_id, resumeId);
       await insertMatch(database, britain.vacancy_id, resumeId);
 
-      const [counted] = await repository.findAll({ countries: ['il', 'UA'] }, BY_NAME);
+      const nowhere = await insertVacancy(database, source.source_id, { vacancy_stage: VacancyStageEnum.EXTRACTED, vacancy_country: null });
 
-      expect(counted).toMatchObject({ vacancies: 2, openVacancies: 1, fit: 1 });
+      await insertMatch(database, nowhere.vacancy_id, resumeId);
+
+      const [counted] = await repository.findAll({ countries: ['il', 'UA'] }, BY_NAME);
+      const [withNoCountry] = await repository.findAll({ countries: ['none', 'IL'] }, BY_NAME);
+
+      expect(counted).toMatchObject({ vacancies: 3, openVacancies: 1, fit: 1 });
+      expect(withNoCountry).toMatchObject({ vacancies: 3, openVacancies: 2, fit: 2 });
     });
 
     it('selects by status, kind and switch', async () => {

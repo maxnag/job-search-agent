@@ -139,12 +139,14 @@ describe('CompanyRepository (e2e)', () => {
     await insertMatch(database, fit, resumeId);
     await vacancyOf(source.source_id, 'Contoso', 'contoso');
     await vacancyOf(source.source_id, 'Northwind', 'northwind', { vacancy_country: 'GB' });
+    await vacancyOf(source.source_id, 'Fabrikam', 'fabrikam', { vacancy_country: null });
 
     const keys = async (filter: Parameters<CompanyRepository['findPage']>[0]): Promise<string[]> =>
       (await repository.findPage(filter, BY_MATCHED)).companies.map(company => company.companyKey);
 
     expect(await keys({ matched: true })).toEqual(['acme']);
     expect((await keys({ countries: ['il'] })).sort((left, right) => left.localeCompare(right))).toEqual(['acme', 'contoso']);
+    expect(await keys({ countries: ['none'] })).toEqual(['fabrikam']);
     expect(await keys({ query: 'tos' })).toEqual(['contoso']);
     expect(await keys({ companyKey: 'northwind' })).toEqual(['northwind']);
   });

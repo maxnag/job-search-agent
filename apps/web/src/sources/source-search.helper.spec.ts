@@ -100,7 +100,7 @@ describe('toSourceAPIQuery', () => {
   it('counts in the default countries and sends the filters in force', () => {
     const query = toSourceAPIQuery(parseSourceSearch({ status: 'blocked' }));
 
-    expect(query.getAll('country')).toEqual(['IL', 'UA']);
+    expect(query.getAll('country')).toEqual(['none', 'IL', 'UA']);
     expect(query.get('status')).toBe('blocked');
     expect(query.get('active')).toBe('true');
   });

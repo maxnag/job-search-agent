@@ -12,6 +12,7 @@ import {
   WorkModeEnum
 } from '@job-agent/shared';
 
+import { countryFilterValue } from '../../../common/helpers/country-filter.helper.js';
 import { queryList } from '../../../common/helpers/query-list.helper.js';
 
 /**
@@ -22,7 +23,7 @@ export const vacancyListQuerySchema = z
     stage: queryList(z.enum(VacancyStageEnum)),
     verdict: queryList(z.enum(VacancyMatchVerdictEnum)),
     source_id: queryList(z.coerce.number().int().positive()),
-    country: queryList(z.string().trim().length(2)),
+    country: queryList(countryFilterValue()),
     city: z.string().trim().min(1).optional(),
     work_mode: z.enum(WorkModeEnum).optional(),
     level: queryList(z.enum(SeniorityLevelEnum)),

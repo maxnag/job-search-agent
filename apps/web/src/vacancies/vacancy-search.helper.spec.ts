@@ -49,7 +49,7 @@ describe('parseVacancySearch', () => {
     expect(DEFAULTS).toEqual({
       stage: [VacancyStageEnum.LISTED, VacancyStageEnum.EXTRACTED],
       verdict: [VacancyMatchVerdictEnum.FIT, VacancyMatchVerdictEnum.ALMOST],
-      country: ['IL', 'UA'],
+      country: ['none', 'IL', 'UA'],
       level: [SeniorityLevelEnum.SENIOR, SeniorityLevelEnum.STAFF, SeniorityLevelEnum.PRINCIPAL],
       lastAction: [VacancyLastActionEnum.INTERESTED, VacancyLastActionEnum.APPLIED, VacancyLastActionEnum.NONE],
       sinceDays: 3,
@@ -116,7 +116,7 @@ describe('toVacancyQuery', () => {
   });
 
   it('writes the default list in another order as the default', () => {
-    expect(toVacancyQuery({ ...DEFAULTS, country: ['UA', 'IL'] }).toString()).toBe('');
+    expect(toVacancyQuery({ ...DEFAULTS, country: ['UA', 'none', 'IL'] }).toString()).toBe('');
   });
 
   it('writes every filter that differs, and reads back the same filters', () => {
@@ -146,7 +146,7 @@ describe('toVacancyAPIQuery', () => {
     const query = toVacancyAPIQuery(DEFAULTS);
 
     expect(query.getAll('stage')).toEqual([...VACANCY_SEARCH_DEFAULTS.stage]);
-    expect(query.getAll('country')).toEqual(['IL', 'UA']);
+    expect(query.getAll('country')).toEqual(['none', 'IL', 'UA']);
     expect(query.getAll('last_action')).toEqual([...VACANCY_SEARCH_DEFAULTS.lastAction]);
     expect(query.get('since_days')).toBe('3');
     expect(query.get('sort')).toBe('firstSeenAt');
@@ -166,7 +166,7 @@ describe('the defaults of a list', () => {
   it('reads an address of a company page as the countries of the search, every other filter empty', () => {
     const search = parseVacancySearch({}, VACANCY_SEARCH_COMPANY);
 
-    expect(search).toMatchObject({ stage: [], verdict: [], country: ['IL', 'UA'], level: [], lastAction: [], viewed: true });
+    expect(search).toMatchObject({ stage: [], verdict: [], country: ['none', 'IL', 'UA'], level: [], lastAction: [], viewed: true });
     expect(search.sinceDays).toBeUndefined();
   });
 
@@ -218,7 +218,7 @@ describe('sourceVacanciesHref', () => {
 
     expect(href.startsWith('/vacancies?')).toBe(true);
     expect(href).toContain('source_id=7');
-    expect(search).toMatchObject({ sourceId: 7, country: ['IL', 'UA'], stage: [], verdict: [], level: [], lastAction: [] });
+    expect(search).toMatchObject({ sourceId: 7, country: ['none', 'IL', 'UA'], stage: [], verdict: [], level: [], lastAction: [] });
     expect(search.sinceDays).toBeUndefined();
   });
 });
