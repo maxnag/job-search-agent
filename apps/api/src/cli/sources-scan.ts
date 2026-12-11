@@ -3,8 +3,9 @@ import { NestFactory } from '@nestjs/core';
 import { Logger as PinoLogger } from 'nestjs-pino';
 import 'reflect-metadata';
 
-import { LogLevelEnum } from '@job-agent/shared';
+import { LogLevelEnum, OutOfFundsProviderEnum } from '@job-agent/shared';
 
+import { OutOfFundsService } from '../modules/billing/services/out-of-funds.service.js';
 import { RequestContextService } from '../modules/logging/services/request-context.service.js';
 import { paint } from '../modules/report/helpers/terminal-style.helper.js';
 import type { TextFormat } from '../modules/report/interfaces/text-format.interface.js';
@@ -14,6 +15,7 @@ import { SourceRepository } from '../modules/search/repositories/source.reposito
 import { SourceScanOrchestrator } from '../modules/search/services/source-scan.orchestrator.js';
 import { readCLI } from './helpers/c-l-i-args.helper.js';
 import type { ICLISpec } from './helpers/interfaces/c-l-i-spec.interface.js';
+import { outOfFundsLine } from './helpers/out-of-funds-line.helper.js';
 
 /**
  * Options and help of the command
@@ -106,6 +108,16 @@ if (args) {
 
   await app.get(RequestContextService).run(async () => {
     try {
+      const outOfFunds = app.get(OutOfFundsService);
+      const blocked = await outOfFundsLine(outOfFunds, [OutOfFundsProviderEnum.ANTHROPIC]);
+
+      if (blocked) {
+        process.stderr.write(blocked);
+        process.exitCode = 1;
+
+        return;
+      }
+
       const ids = sourceId === undefined ? await sourceIds(app.get(SourceRepository), force) : [sourceId];
 
       if (ids.length === 0) {
@@ -120,6 +132,14 @@ if (args) {
 
           process.stdout.write(`${paint('bold', '#' + id)} ${paint('red', 'failed')}: ${reason}\n`);
           process.exitCode = 1;
+
+          const stopped = await outOfFundsLine(outOfFunds, [OutOfFundsProviderEnum.ANTHROPIC]);
+
+          if (stopped) {
+            process.stderr.write(stopped);
+
+            break;
+          }
         }
       }
 

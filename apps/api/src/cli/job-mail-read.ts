@@ -3,8 +3,9 @@ import { NestFactory } from '@nestjs/core';
 import { Logger as PinoLogger } from 'nestjs-pino';
 import 'reflect-metadata';
 
-import { JobMailKindEnum, LogLevelEnum } from '@job-agent/shared';
+import { JobMailKindEnum, LogLevelEnum, OutOfFundsProviderEnum } from '@job-agent/shared';
 
+import { OutOfFundsService } from '../modules/billing/services/out-of-funds.service.js';
 import { senderDomain } from '../modules/job-mail/helpers/job-mail-address.helper.js';
 import type {
   IJobMailDoneFolder,
@@ -20,6 +21,7 @@ import type { TextFormat } from '../modules/report/interfaces/text-format.interf
 import type { ILinkCandidate } from '../modules/search/interfaces/link-candidate.interface.js';
 import { readCLI } from './helpers/c-l-i-args.helper.js';
 import type { ICLISpec } from './helpers/interfaces/c-l-i-spec.interface.js';
+import { outOfFundsLine } from './helpers/out-of-funds-line.helper.js';
 
 /**
  * Options and help of the command
@@ -277,8 +279,12 @@ if (args) {
   await app.get(RequestContextService).run(async () => {
     try {
       const jobMail = app.get(JobMailReadOrchestrator);
+      const blocked = await outOfFundsLine(app.get(OutOfFundsService), [OutOfFundsProviderEnum.ANTHROPIC]);
 
-      if (!jobMail.isEnabled()) {
+      if (blocked) {
+        process.stderr.write(blocked);
+        process.exitCode = 1;
+      } else if (!jobMail.isEnabled()) {
         process.stderr.write('Job mail is off: set JOB_MAIL_IMAP_USER and JOB_MAIL_IMAP_PASSWORD in .env.\n');
         process.exitCode = 1;
       } else if (since === null) {

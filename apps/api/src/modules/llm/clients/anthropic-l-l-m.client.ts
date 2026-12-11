@@ -2,8 +2,11 @@ import Anthropic from '@anthropic-ai/sdk';
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
 import { Logger } from '@nestjs/common';
 
-import { LLMProviderEnum } from '@job-agent/shared';
+import { LLMProviderEnum, OutOfFundsProviderEnum } from '@job-agent/shared';
 
+import { outOfFundsError } from '../../billing/helpers/out-of-funds-error.helper.js';
+import type { OutOfFundsService } from '../../billing/services/out-of-funds.service.js';
+import { anthropicOutOfFundsReason } from '../helpers/anthropic-out-of-funds.helper.js';
 import { parseSchemaAnswer } from '../helpers/schema-answer.helper.js';
 import type { IAnthropicLLMClientOptions } from '../interfaces/l-l-m-client-options.interface.js';
 import type { ILLMHealth, ISchemaRequest, ISchemaResult } from '../interfaces/l-l-m-client.interface.js';
@@ -40,10 +43,12 @@ export class AnthropicLLMClient extends LLMClient {
   /**
    * @param {IAnthropicLLMClientOptions} options
    * @param {LLMSettingsService} llmSettingsService
+   * @param {OutOfFundsService} [outOfFundsService]
    */
   constructor(
     options: IAnthropicLLMClientOptions,
-    private readonly llmSettingsService: LLMSettingsService
+    private readonly llmSettingsService: LLMSettingsService,
+    private readonly outOfFundsService?: OutOfFundsService
   ) {
     super();
     this.client = new Anthropic({ apiKey: options.apiKey, timeout: options.timeoutMs });
@@ -56,15 +61,22 @@ export class AnthropicLLMClient extends LLMClient {
    *
    * @template TOutput
    *
+   * @throws {Error} `LLM_OUT_OF_FUNDS` if the API refused for money, or its flag is set — no request is sent then
    * @throws {Error} `LLM_OUTPUT_TRUNCATED` if the answer was cut by `max_tokens`
    * @throws {Error} `LLM_OUTPUT_SCHEMA_INVALID` if the answer does not match the schema
    *
    * @returns {Promise<ISchemaResult<TOutput>>}
    */
   async generateBySchema<TOutput>(request: ISchemaRequest<TOutput>): Promise<ISchemaResult<TOutput>> {
+    const blocked = await this.outOfFundsService?.findOne(OutOfFundsProviderEnum.ANTHROPIC);
+
+    if (blocked) {
+      throw outOfFundsError(OutOfFundsProviderEnum.ANTHROPIC, blocked.reason);
+    }
+
     const settings = await this.llmSettingsService.findOne(request.step, anthropicParamsSchema);
     const effort = settings.params.thinking === 'adaptive' ? settings.params.effort : undefined;
-    const message = await this.client.messages.create({
+    const message = await this.create({
       model: settings.model,
       max_tokens: settings.params.max_tokens,
       system: request.system,
@@ -89,6 +101,32 @@ export class AnthropicLLMClient extends LLMClient {
     const text = message.content.map(block => (block.type === 'text' ? block.text : '')).join('');
 
     return { data: parseSchemaAnswer(request.schema, text), model: settings.model };
+  }
+
+  /**
+   * Send the request; a refusal for money sets the flag of the API — the owner is told and the queues that need it wait
+   *
+   * @param {Anthropic.MessageCreateParamsNonStreaming} params
+   *
+   * @throws {Error} `LLM_OUT_OF_FUNDS` if the API refused for money
+   * @throws {Anthropic.APIError} For any other failure of the API
+   *
+   * @returns {Promise<Anthropic.Message>}
+   */
+  private async create(params: Anthropic.MessageCreateParamsNonStreaming): Promise<Anthropic.Message> {
+    try {
+      return await this.client.messages.create(params);
+    } catch (error) {
+      const reason = anthropicOutOfFundsReason(error);
+
+      if (reason === undefined) {
+        throw error;
+      }
+
+      await this.outOfFundsService?.block(OutOfFundsProviderEnum.ANTHROPIC, reason);
+
+      throw outOfFundsError(OutOfFundsProviderEnum.ANTHROPIC, reason, error);
+    }
   }
 
   /**

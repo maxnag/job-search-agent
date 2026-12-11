@@ -10,6 +10,7 @@ import type { IExtractVacancyJob } from '../interfaces/extract-vacancy-job.inter
 import type { IExtractionOrigin } from '../interfaces/extraction-origin.interface.js';
 import type { IMailReplaySummaryJob } from '../interfaces/mail-replay-summary-job.interface.js';
 import type { IMailReplyJob } from '../interfaces/mail-reply-job.interface.js';
+import type { IOutOfFundsJob } from '../interfaces/out-of-funds-job.interface.js';
 import type { ISourceBlockedJob } from '../interfaces/source-blocked-job.interface.js';
 import type { ISourceCandidateJob } from '../interfaces/source-candidate-job.interface.js';
 import type { IVacancyJob } from '../interfaces/vacancy-job.interface.js';
@@ -172,6 +173,17 @@ export class PipelineEventsService {
    */
   async jobMailDisabled(): Promise<void> {
     await this.notifyQueue.add(JobNameEnum.JOB_MAIL_DISABLED, this.requestContext.jobData({}));
+  }
+
+  /**
+   * Tell the owner a paid API refused a request for money — once, by the caller that set its flag
+   *
+   * @param {IOutOfFundsJob} notice
+   *
+   * @returns {Promise<void>}
+   */
+  async outOfFunds(notice: IOutOfFundsJob): Promise<void> {
+    await this.notifyQueue.add(JobNameEnum.OUT_OF_FUNDS, this.requestContext.jobData(notice));
   }
 
   /**

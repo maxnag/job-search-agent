@@ -7,6 +7,7 @@ import { LogServiceNameEnum } from '@job-agent/shared';
 import { createConfigModule } from './config/config-module.factory.js';
 import type { IEnv } from './config/env.schema.js';
 import { ApplicationsAPIModule } from './modules/applications-api/applications-a-p-i.module.js';
+import { BillingModule } from './modules/billing/billing.module.js';
 import { CompaniesAPIModule } from './modules/companies-api/companies-a-p-i.module.js';
 import { DatabaseModule } from './modules/database/database.module.js';
 import { ExtractionModule } from './modules/extraction/extraction.module.js';
@@ -60,6 +61,7 @@ function apiLoggerParams(configService: ConfigService<IEnv, true>): Params {
     DatabaseModule,
     RedisModule,
     QueuesModule.forRoot(),
+    BillingModule,
     LLMModule,
     HealthModule,
     SearchWorkerModule,

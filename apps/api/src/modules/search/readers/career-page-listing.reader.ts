@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 
 import { SourceFetchModeEnum } from '@job-agent/shared';
 
+import { isOutOfFundsError } from '../../billing/helpers/out-of-funds-error.helper.js';
 import type { IListingExtraction } from '../interfaces/listing-extraction.interface.js';
 import type { IListingLinks } from '../interfaces/listing-links.interface.js';
 import type { IListingReadContext } from '../interfaces/listing-read-context.interface.js';
@@ -75,7 +76,8 @@ export class CareerPageListingReader implements IListingReader<IListingLinks> {
    * @param {IListingReadContext} context
    * @param {IListingLinks} listing
    *
-   * @throws {Error} `LLM_OUTPUT_SCHEMA_INVALID` or a transient LLM / database error of the plain HTML reading
+   * @throws {Error} `LLM_OUTPUT_SCHEMA_INVALID` or a transient LLM / database error of the plain HTML reading;
+   *   `LLM_OUT_OF_FUNDS` of the reading in the browser too
    *
    * @returns {Promise<IListingExtraction>}
    */
@@ -92,9 +94,12 @@ export class CareerPageListingReader implements IListingReader<IListingLinks> {
 
   /**
    * Read the page of a plain HTML source in the browser; positions found there switch the source to `rendered`. Any
-   * failure keeps the source as it is — the plain HTML reading stands
+   * failure keeps the source as it is — the plain HTML reading stands —, except a refusal of the LLM for money: the scan
+   * fails and waits for the top-up
    *
    * @param {SourceRowType} source
+   *
+   * @throws {Error} `LLM_OUT_OF_FUNDS` if the Anthropic API refused for money
    *
    * @returns {Promise<IListingExtraction | undefined>}
    */
@@ -119,6 +124,10 @@ export class CareerPageListingReader implements IListingReader<IListingLinks> {
 
       return read;
     } catch (error) {
+      if (isOutOfFundsError(error)) {
+        throw error;
+      }
+
       this.logger.warn({ message: 'Rendered page not read', source_id: source.source_id, reason: (error as Error).message });
 
       return undefined;

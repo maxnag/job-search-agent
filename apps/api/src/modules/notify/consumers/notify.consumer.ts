@@ -13,6 +13,7 @@ import { logJobFailure } from '../../queues/helpers/job-failure.helper.js';
 import { RedisService } from '../../redis/services/redis.service.js';
 import type { IMailReplaySummaryJob } from '../../vacancies/interfaces/mail-replay-summary-job.interface.js';
 import type { IMailReplyJob } from '../../vacancies/interfaces/mail-reply-job.interface.js';
+import type { IOutOfFundsJob } from '../../vacancies/interfaces/out-of-funds-job.interface.js';
 import type { ISourceBlockedJob } from '../../vacancies/interfaces/source-blocked-job.interface.js';
 import type { ISourceCandidateJob } from '../../vacancies/interfaces/source-candidate-job.interface.js';
 import type { IVacancyJob } from '../../vacancies/interfaces/vacancy-job.interface.js';
@@ -120,6 +121,8 @@ export class NotifyConsumer extends QueueWorkerHost {
 
       case JobNameEnum.JOB_MAIL_DISABLED:
         return this.notificationService.sendJobMailDisabled();
+      case JobNameEnum.OUT_OF_FUNDS:
+        return this.notificationService.sendOutOfFunds(job.data as IOutOfFundsJob);
       case JobNameEnum.MAIL_REPLY:
         return this.notificationService.sendMailReply(job.data as IMailReplyJob);
       case JobNameEnum.MAIL_REPLAY_SUMMARY:

@@ -1,7 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 
+import type { IOutOfFundsEntry } from '@job-agent/shared';
+
 import type { IEnv } from '../../../config/env.schema.js';
+import { OutOfFundsService } from '../../billing/services/out-of-funds.service.js';
 import { DatabaseService } from '../../database/services/database.service.js';
 import { LLMClient } from '../../llm/clients/l-l-m.client.js';
 import { RedisService } from '../../redis/services/redis.service.js';
@@ -25,12 +28,14 @@ export class HealthService {
    * @param {DatabaseService} databaseService
    * @param {RedisService} redisService
    * @param {LLMClient} llmClient
+   * @param {OutOfFundsService} outOfFundsService
    * @param {ConfigService<IEnv, true>} configService
    */
   constructor(
     private readonly databaseService: DatabaseService,
     private readonly redisService: RedisService,
     private readonly llmClient: LLMClient,
+    private readonly outOfFundsService: OutOfFundsService,
     private readonly configService: ConfigService<IEnv, true>
   ) {}
 
@@ -44,7 +49,7 @@ export class HealthService {
     const report = await this.collect();
 
     if (this.configService.get('NODE_ENV', { infer: true }) === 'production') {
-      return { status: report.status, version: report.version, uptime_seconds: report.uptime_seconds };
+      return { status: report.status, version: report.version, uptime_seconds: report.uptime_seconds, out_of_funds: report.out_of_funds };
     }
 
     return report;
@@ -57,10 +62,11 @@ export class HealthService {
    */
   private async collect(): Promise<IHealthReport> {
     const timeoutMs = this.configService.get('HEALTH_CHECK_TIMEOUT_MS', { infer: true });
-    const [postgres, redis, llm] = await Promise.all([
+    const [postgres, redis, llm, outOfFunds] = await Promise.all([
       this.probe('postgres', async () => this.databaseService.ping(), timeoutMs),
       this.probe('redis', async () => this.redisService.ping(), timeoutMs),
-      this.llmClient.checkHealth(timeoutMs)
+      this.llmClient.checkHealth(timeoutMs),
+      this.outOfFunds(timeoutMs)
     ]);
 
     if (!llm.up) {
@@ -78,9 +84,25 @@ export class HealthService {
       status: postgres === 'up' && redis === 'up' ? 'ok' : 'error',
       version: this.configService.get('APP_VERSION', { infer: true }),
       uptime_seconds: Math.floor(process.uptime()),
+      out_of_funds: outOfFunds,
       checks: { postgres, redis, llm: llm.up ? 'up' : 'down' },
       llm: { provider: llm.provider, missing_models: llm.missingModels, missing_settings: llm.missingSettings }
     };
+  }
+
+  /**
+   * The paid APIs out of funds; nothing when Redis does not answer — the Redis check reports that
+   *
+   * @param {number} timeoutMs
+   *
+   * @returns {Promise<readonly IOutOfFundsEntry[]>}
+   */
+  private async outOfFunds(timeoutMs: number): Promise<readonly IOutOfFundsEntry[]> {
+    try {
+      return await withTimeout(async () => this.outOfFundsService.findAll(), timeoutMs);
+    } catch {
+      return [];
+    }
   }
 
   /**

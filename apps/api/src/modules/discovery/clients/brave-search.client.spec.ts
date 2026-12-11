@@ -105,7 +105,7 @@ describe('BraveSearchClient (unit)', () => {
       await other.close();
     });
 
-    it.each([401, 402, 403])('throws BRAVE_SEARCH_UNAUTHORIZED on HTTP %i', async status => {
+    it.each([401, 403])('throws BRAVE_SEARCH_UNAUTHORIZED on HTTP %i', async status => {
       vi.spyOn(globalThis, 'fetch').mockResolvedValue(answer(status));
 
       await expect(subjectUnderTest.search('q')).rejects.toThrow(`BRAVE_SEARCH_UNAUTHORIZED: HTTP ${status}`);

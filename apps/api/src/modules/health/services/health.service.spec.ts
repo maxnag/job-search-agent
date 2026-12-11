@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LLMProviderEnum, LLMStepEnum } from '@job-agent/shared';
 
 import { createConfigMock } from '../../../../test/config-service.mock.js';
+import { OutOfFundsService } from '../../billing/services/out-of-funds.service.js';
 import { DatabaseService } from '../../database/services/database.service.js';
 import { LLMClient } from '../../llm/clients/l-l-m.client.js';
 import { RedisService } from '../../redis/services/redis.service.js';
@@ -16,11 +17,14 @@ describe('HealthService (unit)', () => {
   let database: DeepMocked<DatabaseService>;
   let redis: DeepMocked<RedisService>;
   let llm: DeepMocked<LLMClient>;
+  let outOfFunds: DeepMocked<OutOfFundsService>;
 
   const create = async (nodeEnv: string): Promise<HealthService> => {
     database = createMock<DatabaseService>();
     redis = createMock<RedisService>();
     llm = createMock<LLMClient>();
+    outOfFunds = createMock<OutOfFundsService>();
+    outOfFunds.findAll.mockResolvedValue([]);
     llm.checkHealth.mockResolvedValue({ provider: LLMProviderEnum.ANTHROPIC, up: true, missingModels: [], missingSettings: [] });
     moduleFixture = await Test.createTestingModule({
       providers: [
@@ -28,6 +32,7 @@ describe('HealthService (unit)', () => {
         { provide: DatabaseService, useValue: database },
         { provide: RedisService, useValue: redis },
         { provide: LLMClient, useValue: llm },
+        { provide: OutOfFundsService, useValue: outOfFunds },
         { provide: ConfigService, useValue: createConfigMock({ NODE_ENV: nodeEnv, APP_VERSION: '1.2.3', HEALTH_CHECK_TIMEOUT_MS: 1000 }) }
       ]
     }).compile();
@@ -55,6 +60,7 @@ describe('HealthService (unit)', () => {
       status: 'ok',
       version: '1.2.3',
       uptime_seconds: 125,
+      out_of_funds: [],
       checks: { postgres: 'up', redis: 'up', llm: 'up' },
       llm: { provider: LLMProviderEnum.ANTHROPIC, missing_models: [], missing_settings: [] }
     });
@@ -63,7 +69,7 @@ describe('HealthService (unit)', () => {
   it('shows only the status, the version and the whole seconds of uptime in production', async () => {
     const service = await create('production');
 
-    await expect(service.check()).resolves.toEqual({ status: 'ok', version: '1.2.3', uptime_seconds: 125 });
+    await expect(service.check()).resolves.toEqual({ status: 'ok', version: '1.2.3', uptime_seconds: 125, out_of_funds: [] });
   });
 
   it.each([

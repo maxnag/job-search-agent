@@ -16,6 +16,7 @@ export enum JobNameEnum {
   NOTIFY_PENDING = 'notify-pending',
   READ_JOB_MAIL = 'read-job-mail',
   JOB_MAIL_DISABLED = 'job-mail-disabled',
+  OUT_OF_FUNDS = 'out-of-funds',
   MAIL_REPLY = 'mail-reply',
   MAIL_REPLAY_SUMMARY = 'mail-replay-summary'
 }

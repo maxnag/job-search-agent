@@ -1,4 +1,4 @@
-import type { LLMProviderEnum, LLMStepEnum } from '@job-agent/shared';
+import type { IOutOfFundsEntry, LLMProviderEnum, LLMStepEnum } from '@job-agent/shared';
 
 import type { HealthStateType } from './health-state.interface.js';
 
@@ -26,6 +26,13 @@ export interface IHealthStatus {
    * @var {number}
    */
   readonly uptime_seconds: number;
+
+  /**
+   * Paid APIs out of funds — empty while every one has money or Redis does not answer
+   *
+   * @var {readonly IOutOfFundsEntry[]}
+   */
+  readonly out_of_funds: readonly IOutOfFundsEntry[];
 }
 
 /**

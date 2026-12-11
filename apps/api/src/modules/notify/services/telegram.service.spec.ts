@@ -10,6 +10,7 @@ import { ApplicationStatusEnum, SourceCandidateDecisionEnum, SourceCandidateStat
 import { createConfigMock } from '../../../../test/config-service.mock.js';
 import { createRequestContextMock } from '../../../../test/request-context.mock.js';
 import { ApplicationService } from '../../applications/services/application.service.js';
+import { OutOfFundsService } from '../../billing/services/out-of-funds.service.js';
 import { SourceCandidateService } from '../../discovery/services/source-candidate.service.js';
 import { RequestContextService } from '../../logging/services/request-context.service.js';
 import { PipelineEventsService } from '../../vacancies/services/pipeline-events.service.js';
@@ -94,6 +95,7 @@ describe('TelegramService (unit)', () => {
         { provide: ApplicationService, useValue: applications },
         { provide: SourceCandidateService, useValue: candidates },
         { provide: PipelineEventsService, useValue: events },
+        { provide: OutOfFundsService, useValue: createMock<OutOfFundsService>() },
         { provide: ConfigService, useValue: createConfigMock(env) }
       ]
     }).compile();
@@ -128,10 +130,10 @@ describe('TelegramService (unit)', () => {
     expect(subjectUnderTest).toBeDefined();
   });
 
-  it('is configured with a token and a chat, listening to the vacancy and the candidate buttons', () => {
+  it('is configured with a token and a chat, listening to the vacancy, the candidate and the out-of-funds buttons', () => {
     expect(subjectUnderTest.isConfigured).toBe(true);
     expect(Bot).toHaveBeenCalledWith('123456:fictional-token');
-    expect(bot().callbackQuery).toHaveBeenCalledTimes(2);
+    expect(bot().callbackQuery).toHaveBeenCalledTimes(3);
     expect((bot().callbackQuery.mock.calls[0]?.[0] as RegExp).test('action:7:interested')).toBe(true);
     expect((bot().callbackQuery.mock.calls[1]?.[0] as RegExp).test('candidate:5:add')).toBe(true);
   });

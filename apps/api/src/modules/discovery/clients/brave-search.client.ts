@@ -1,7 +1,12 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 
+import { OutOfFundsProviderEnum } from '@job-agent/shared';
+
 import type { IEnv } from '../../../config/env.schema.js';
+import { outOfFundsError } from '../../billing/helpers/out-of-funds-error.helper.js';
+import { OutOfFundsService } from '../../billing/services/out-of-funds.service.js';
+import { braveOutOfFundsReason } from '../helpers/brave-out-of-funds.helper.js';
 import { braveSearchSchema } from '../schemas/brave-search.schema.js';
 
 /**
@@ -19,11 +24,18 @@ const SEARCH_URL = 'https://api.search.brave.com/res/v1/web/search';
 const RESULTS_PER_QUERY = 20;
 
 /**
- * Answers that mean the key is wrong or out of credit — no later query can succeed
+ * Answers that mean the key is wrong — no later query can succeed
  *
  * @type {ReadonlySet<number>}
  */
-const UNAUTHORIZED_STATUSES: ReadonlySet<number> = new Set([401, 402, 403]);
+const UNAUTHORIZED_STATUSES: ReadonlySet<number> = new Set([401, 403]);
+
+/**
+ * Answers whose body may say the money ran out: 402, and 429 for the monthly quota
+ *
+ * @type {ReadonlySet<number>}
+ */
+const FUNDS_STATUSES: ReadonlySet<number> = new Set([402, 429]);
 
 /**
  * Status of a rate-limited request
@@ -40,8 +52,12 @@ const TOO_MANY_REQUESTS = 429;
 export class BraveSearchClient {
   /**
    * @param {ConfigService<IEnv, true>} configService
+   * @param {OutOfFundsService} [outOfFundsService]
    */
-  constructor(private readonly configService: ConfigService<IEnv, true>) {}
+  constructor(
+    private readonly configService: ConfigService<IEnv, true>,
+    @Optional() private readonly outOfFundsService?: OutOfFundsService
+  ) {}
 
   /**
    * True when a key is configured
@@ -58,8 +74,9 @@ export class BraveSearchClient {
    * @param {string} query
    *
    * @throws {Error} `BRAVE_SEARCH_DISABLED` if no key is configured
-   * @throws {Error} `BRAVE_SEARCH_UNAUTHORIZED` if the key is refused or out of credit
-   * @throws {Error} `BRAVE_SEARCH_RATE_LIMITED` on 429
+   * @throws {Error} `BRAVE_SEARCH_OUT_OF_FUNDS` if the API refused for money, or its flag is set — no request is sent then
+   * @throws {Error} `BRAVE_SEARCH_UNAUTHORIZED` if the key is refused
+   * @throws {Error} `BRAVE_SEARCH_RATE_LIMITED` on a per-second 429
    * @throws {Error} `BRAVE_SEARCH_FAILED` on another failed answer, a timeout or an answer of an unknown shape
    *
    * @returns {Promise<string[]>}
@@ -71,12 +88,22 @@ export class BraveSearchClient {
       throw new Error('BRAVE_SEARCH_DISABLED: BRAVE_SEARCH_API_KEY is not set');
     }
 
+    const blocked = await this.outOfFundsService?.findOne(OutOfFundsProviderEnum.BRAVE);
+
+    if (blocked) {
+      throw outOfFundsError(OutOfFundsProviderEnum.BRAVE, blocked.reason);
+    }
+
     const url = new URL(SEARCH_URL);
 
     url.searchParams.set('q', query);
     url.searchParams.set('count', `${RESULTS_PER_QUERY}`);
 
     const response = await this.request(url, key);
+
+    if (FUNDS_STATUSES.has(response.status)) {
+      await this.refuseForMoney(response);
+    }
 
     if (UNAUTHORIZED_STATUSES.has(response.status)) {
       throw new Error(`BRAVE_SEARCH_UNAUTHORIZED: HTTP ${response.status}`);
@@ -97,6 +124,29 @@ export class BraveSearchClient {
     }
 
     return (answer.data.web?.results ?? []).map(result => result.url);
+  }
+
+  /**
+   * Throw when the body of a 402 or a 429 says the money ran out, after setting the flag of the API; a per-second 429
+   * passes
+   *
+   * @param {Response} response
+   *
+   * @throws {Error} `BRAVE_SEARCH_OUT_OF_FUNDS` if the answer is a refusal for money
+   *
+   * @returns {Promise<void>}
+   */
+  private async refuseForMoney(response: Response): Promise<void> {
+    const body: unknown = await response.json().catch(() => undefined);
+    const reason = braveOutOfFundsReason(response.status, body);
+
+    if (reason === undefined) {
+      return;
+    }
+
+    await this.outOfFundsService?.block(OutOfFundsProviderEnum.BRAVE, reason);
+
+    throw outOfFundsError(OutOfFundsProviderEnum.BRAVE, reason);
   }
 
   /**

@@ -1,8 +1,9 @@
 import { Badge } from '@mantine/core';
-import { getTranslations } from 'next-intl/server';
+import { getFormatter, getTranslations } from 'next-intl/server';
 
 import { APIStatusLive } from '@/components/a-p-i-status-live';
 import { APIStatusTooltip } from '@/components/a-p-i-status-tooltip';
+import { OutOfFundsBadges } from '@/components/out-of-funds-badges';
 import { formatUptime } from '@/components/uptime.helper';
 import { APIHealthStatusEnum } from '@/server/a-p-i-health-status.enum';
 import { healthAPI } from '@/server/api/health.a-p-i';
@@ -45,14 +46,25 @@ interface IAPIStatusProps {
 /**
  * Badge with the state of the API — an async server component: it awaits the API on the server, the browser gets
  * the finished badge, turned to "down" at once when the stream of data changes is lost. Its tooltip shows the
- * versions of the API and the UI and the uptime of the API; a compact badge puts the state there too
+ * versions of the API and the UI and the uptime of the API; a compact badge puts the state there too. A red badge
+ * follows for each paid API of the agent out of funds
  *
  * @param {IAPIStatusProps} props
  *
  * @returns {Promise<React.JSX.Element>}
  */
 export async function APIStatus({ compact = false }: Readonly<IAPIStatusProps>): Promise<React.JSX.Element> {
-  const [{ status, version, uptimeSeconds }, t] = await Promise.all([healthAPI.status(), getTranslations('apiStatus')]);
+  const [{ status, version, uptimeSeconds, outOfFunds }, t, tFunds, format] = await Promise.all([
+    healthAPI.status(),
+    getTranslations('apiStatus'),
+    getTranslations('outOfFunds'),
+    getFormatter()
+  ]);
+  const badges = outOfFunds.map(entry => ({
+    key: entry.provider,
+    label: compact ? tFunds(`short.${entry.provider}`) : tFunds(`badge.${entry.provider}`),
+    lines: [tFunds(`reasons.${entry.reason}`), tFunds('since', { since: format.dateTime(entry.since, 'dateTime') }), tFunds('hint')]
+  }));
   const lines = [
     compact ? t(LABELS[status]) : undefined,
     version === undefined ? undefined : t('apiVersion', { version }),
@@ -61,13 +73,16 @@ export async function APIStatus({ compact = false }: Readonly<IAPIStatusProps>):
   ].filter(line => line !== undefined);
 
   return (
-    <APIStatusLive compact={compact} webVersion={WEB_VERSION}>
-      <APIStatusTooltip lines={lines}>
-        <Badge color={COLORS[status]} variant="light">
-          {compact ? t('short') : t(LABELS[status])}
-        </Badge>
-      </APIStatusTooltip>
-    </APIStatusLive>
+    <>
+      <APIStatusLive compact={compact} webVersion={WEB_VERSION}>
+        <APIStatusTooltip lines={lines}>
+          <Badge color={COLORS[status]} variant="light">
+            {compact ? t('short') : t(LABELS[status])}
+          </Badge>
+        </APIStatusTooltip>
+      </APIStatusLive>
+      <OutOfFundsBadges badges={badges} />
+    </>
   );
 }
 

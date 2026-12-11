@@ -66,6 +66,25 @@
     "uiVersion": "UI {version}",
     "uptime": "Up {uptime}"
   },
+  "outOfFunds": {
+    "badge": {
+      "anthropic": "Anthropic: out of funds",
+      "brave": "Brave Search: out of funds"
+    },
+    "short": {
+      "anthropic": "Anthropic",
+      "brave": "Brave"
+    },
+    "reasons": {
+      "credit": "Prepaid credits are spent",
+      "payment": "Payment problem",
+      "tier_spend_cap": "Monthly spend cap of the usage tier",
+      "spend_limit": "Your spend limit is reached",
+      "quota": "Monthly quota of the plan is used up"
+    },
+    "since": "Since {since}",
+    "hint": "Top up, then press the button under its Telegram notice"
+  },
   "errors": {
     "title": "Something went wrong",
     "description": "The page could not be shown. The API may be stopped.",
