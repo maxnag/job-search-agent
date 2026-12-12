@@ -1,14 +1,17 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 
-import { SourceCandidateStatusEnum } from '@job-agent/shared';
+import { LLMProviderEnum, OutOfFundsProviderEnum, SourceCandidateStatusEnum } from '@job-agent/shared';
 
 import type { IEnv } from '../../../config/env.schema.js';
 import { boardIdentity, parseATSBoard } from '../../ats/helpers/a-t-s-board.helper.js';
 import type { IATSBoard } from '../../ats/interfaces/a-t-s-board.interface.js';
 import type { IATSListing, IATSPosition } from '../../ats/interfaces/a-t-s-client.interface.js';
+import { OUT_OF_FUNDS_ERROR_CODES } from '../../billing/constants/out-of-funds.constants.js';
+import { isOutOfFundsError, outOfFundsError } from '../../billing/helpers/out-of-funds-error.helper.js';
+import { OutOfFundsService } from '../../billing/services/out-of-funds.service.js';
 import type { IProfilePreferencesEntry } from '../../search/interfaces/profile-preferences-entry.interface.js';
 import { SourceRepository } from '../../search/repositories/source.repository.js';
 import { ATSListingService } from '../../search/services/a-t-s-listing.service.js';
@@ -51,7 +54,12 @@ const DAY_MS = 86_400_000;
  *
  * @type {readonly string[]}
  */
-const FATAL_SEARCH_CODES: readonly string[] = ['BRAVE_SEARCH_DISABLED', 'BRAVE_SEARCH_UNAUTHORIZED', 'BRAVE_SEARCH_RATE_LIMITED'];
+const FATAL_SEARCH_CODES: readonly string[] = [
+  'BRAVE_SEARCH_DISABLED',
+  OUT_OF_FUNDS_ERROR_CODES[OutOfFundsProviderEnum.BRAVE],
+  'BRAVE_SEARCH_UNAUTHORIZED',
+  'BRAVE_SEARCH_RATE_LIMITED'
+];
 
 /**
  * What reading the boards of one system shares: the profiles, the dry-run switch, the progress
@@ -108,6 +116,7 @@ export class DiscoveryOrchestrator {
    * @param {SourceCandidateRepository} sourceCandidateRepository
    * @param {SourceRepository} sourceRepository
    * @param {ConfigService<IEnv, true>} configService
+   * @param {OutOfFundsService} [outOfFundsService]
    */
   constructor(
     private readonly braveSearchClient: BraveSearchClient,
@@ -116,7 +125,8 @@ export class DiscoveryOrchestrator {
     private readonly pipelineEventsService: PipelineEventsService,
     private readonly sourceCandidateRepository: SourceCandidateRepository,
     private readonly sourceRepository: SourceRepository,
-    private readonly configService: ConfigService<IEnv, true>
+    private readonly configService: ConfigService<IEnv, true>,
+    @Optional() private readonly outOfFundsService?: OutOfFundsService
   ) {}
 
   /**
@@ -137,12 +147,15 @@ export class DiscoveryOrchestrator {
    * @param {boolean} dryRun
    * @param {(progress: IDiscoveryProgress) => void} [onProgress] Told after every query and every board
    *
-   * @throws {Error} `BRAVE_SEARCH_DISABLED`, `BRAVE_SEARCH_UNAUTHORIZED` or `BRAVE_SEARCH_RATE_LIMITED` — the run stops
+   * @throws {Error} `LLM_OUT_OF_FUNDS`, `BRAVE_SEARCH_DISABLED`, `BRAVE_SEARCH_OUT_OF_FUNDS`, `BRAVE_SEARCH_UNAUTHORIZED` or
+   *   `BRAVE_SEARCH_RATE_LIMITED` — the run stops
    * @throws {Error} `PROFILE_PREFERENCES_INVALID` or a database error
    *
    * @returns {Promise<IDiscoverySummary>}
    */
   async discover(dryRun: boolean, onProgress?: (progress: IDiscoveryProgress) => void): Promise<IDiscoverySummary> {
+    await this.assertLLMFunded();
+
     const profiles = await this.profilePreferencesService.findAll();
     const queries = buildDiscoveryQueries(profiles, this.configService.get('DISCOVER_MAX_QUERIES', { infer: true }));
     const boards = await this.searchBoards(queries, onProgress);
@@ -152,6 +165,12 @@ export class DiscoveryOrchestrator {
     const results = await Promise.allSettled(
       groups.map(async group => this.checkGroup(group, { profiles, dryRun, counter, ...(onProgress ? { onProgress } : {}) }))
     );
+    const outOfFunds = results.find(result => result.status === 'rejected' && isOutOfFundsError(result.reason));
+
+    if (outOfFunds?.status === 'rejected') {
+      throw outOfFunds.reason;
+    }
+
     const outcomes = results.flatMap(result => (result.status === 'fulfilled' ? result.value : []));
     const discovered = outcomes.filter(outcome => outcome !== undefined);
     const failed = fresh.length - discovered.length;
@@ -176,12 +195,32 @@ export class DiscoveryOrchestrator {
   }
 
   /**
+   * Stop the run before any web search when the LLM is Anthropic and its flag is set: the boards would be counted by
+   * place only, and the queries to Brave spent for nothing
+   *
+   * @throws {Error} `LLM_OUT_OF_FUNDS` if the flag of Anthropic is set
+   *
+   * @returns {Promise<void>}
+   */
+  private async assertLLMFunded(): Promise<void> {
+    if (this.configService.get('LLM_PROVIDER', { infer: true }) !== LLMProviderEnum.ANTHROPIC) {
+      return;
+    }
+
+    const blocked = await this.outOfFundsService?.findOne(OutOfFundsProviderEnum.ANTHROPIC);
+
+    if (blocked) {
+      throw outOfFundsError(OutOfFundsProviderEnum.ANTHROPIC, blocked.reason);
+    }
+  }
+
+  /**
    * Distinct boards among the results of every query; a failed query is skipped, unless no later one can succeed
    *
    * @param {readonly string[]} queries
    * @param {(progress: IDiscoveryProgress) => void} [onProgress]
    *
-   * @throws {Error} `BRAVE_SEARCH_DISABLED`, `BRAVE_SEARCH_UNAUTHORIZED` or `BRAVE_SEARCH_RATE_LIMITED`
+   * @throws {Error} `BRAVE_SEARCH_DISABLED`, `BRAVE_SEARCH_OUT_OF_FUNDS`, `BRAVE_SEARCH_UNAUTHORIZED` or `BRAVE_SEARCH_RATE_LIMITED`
    *
    * @returns {Promise<IATSBoard[]>}
    */
@@ -210,7 +249,7 @@ export class DiscoveryOrchestrator {
    *
    * @param {string} query
    *
-   * @throws {Error} `BRAVE_SEARCH_DISABLED`, `BRAVE_SEARCH_UNAUTHORIZED` or `BRAVE_SEARCH_RATE_LIMITED`
+   * @throws {Error} `BRAVE_SEARCH_DISABLED`, `BRAVE_SEARCH_OUT_OF_FUNDS`, `BRAVE_SEARCH_UNAUTHORIZED` or `BRAVE_SEARCH_RATE_LIMITED`
    *
    * @returns {Promise<IATSBoard[]>}
    */
@@ -260,12 +299,14 @@ export class DiscoveryOrchestrator {
 
   /**
    * The positions of a board the profiles want, their role and level read by the LLM; when the LLM fails, the board is
-   * counted by company and place only — a board is never lost to an LLM error
+   * counted by company and place only — a board is never lost to an LLM error, but a refusal for money stops the run
    *
    * @param {IATSBoard} board
    * @param {IATSListing} listing
    * @param {string} company
    * @param {readonly IProfilePreferencesEntry[]} profiles
+   *
+   * @throws {Error} `LLM_OUT_OF_FUNDS` if the Anthropic API refused for money
    *
    * @returns {Promise<IATSPosition[]>}
    */
@@ -278,6 +319,10 @@ export class DiscoveryOrchestrator {
     try {
       return await this.atsListingService.passingRoles(board, listing, company, profiles);
     } catch (error) {
+      if (isOutOfFundsError(error)) {
+        throw error;
+      }
+
       this.logger.warn({
         message: 'Board roles not read, counted by place only',
         kind: board.kind,
@@ -290,10 +335,13 @@ export class DiscoveryOrchestrator {
   }
 
   /**
-   * Read the boards of one applicant tracking system one after another; a board not read is `undefined`
+   * Read the boards of one applicant tracking system one after another; a board not read is `undefined`, a refusal of a
+   * paid API for money stops the group
    *
    * @param {readonly IATSBoard[]} group
    * @param {IBoardCheck} check
+   *
+   * @throws {Error} `LLM_OUT_OF_FUNDS` or `BRAVE_SEARCH_OUT_OF_FUNDS`
    *
    * @returns {Promise<(IDiscoveredBoard | undefined)[]>}
    */
@@ -304,6 +352,10 @@ export class DiscoveryOrchestrator {
       try {
         outcomes.push(await this.checkBoard(board, check));
       } catch (error) {
+        if (isOutOfFundsError(error)) {
+          throw error;
+        }
+
         outcomes.push(undefined);
         this.logger.debug({ message: 'Board not read', kind: board.kind, board: board.board, reason: (error as Error).message });
       }

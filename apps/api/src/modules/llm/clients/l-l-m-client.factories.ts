@@ -35,13 +35,14 @@ function requiredSetting(configService: ConfigService<IEnv, true>, provider: LLM
  * @type {Readonly<Record<LLMProviderEnum, LLMClientFactoryType>>}
  */
 export const LLM_CLIENT_FACTORIES: Readonly<Record<LLMProviderEnum, LLMClientFactoryType>> = {
-  [LLMProviderEnum.ANTHROPIC]: (configService, llmSettingsService) =>
+  [LLMProviderEnum.ANTHROPIC]: (configService, llmSettingsService, outOfFundsService) =>
     new AnthropicLLMClient(
       {
         apiKey: requiredSetting(configService, LLMProviderEnum.ANTHROPIC),
         timeoutMs: configService.get('LLM_TIMEOUT_MS', { infer: true })
       },
-      llmSettingsService
+      llmSettingsService,
+      outOfFundsService
     ),
   [LLMProviderEnum.OLLAMA]: (configService, llmSettingsService) =>
     new OllamaLLMClient(

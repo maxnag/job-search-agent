@@ -2,15 +2,22 @@ import { Injectable, Logger, OnApplicationBootstrap, OnApplicationShutdown } fro
 import { ConfigService } from '@nestjs/config';
 import { Bot, type CallbackQueryContext, type Context, GrammyError, type InlineKeyboard } from 'grammy';
 
-import { type SourceCandidateDecisionEnum, SourceCandidateStatusEnum, VacancyActionKindEnum } from '@job-agent/shared';
+import {
+  type OutOfFundsProviderEnum,
+  type SourceCandidateDecisionEnum,
+  SourceCandidateStatusEnum,
+  VacancyActionKindEnum
+} from '@job-agent/shared';
 
 import type { IEnv } from '../../../config/env.schema.js';
 import { localDay } from '../../applications/helpers/local-day.helper.js';
 import type { ISimilarApplicationRow } from '../../applications/interfaces/similar-application.interface.js';
 import { ApplicationService } from '../../applications/services/application.service.js';
+import { OutOfFundsService } from '../../billing/services/out-of-funds.service.js';
 import { SourceCandidateService } from '../../discovery/services/source-candidate.service.js';
 import { RequestContextService } from '../../logging/services/request-context.service.js';
 import { PipelineEventsService } from '../../vacancies/services/pipeline-events.service.js';
+import { FUNDS_DATA, outOfFundsKeyboard } from '../helpers/out-of-funds-notice.helper.js';
 import { CANDIDATE_DATA, candidateKeyboard } from '../helpers/source-candidate-card.helper.js';
 import { ACTION_DATA, actionKeyboard, similarApplicationLines } from '../helpers/vacancy-card.helper.js';
 import { VacancyActionService } from './vacancy-action.service.js';
@@ -99,6 +106,7 @@ export class TelegramService implements OnApplicationBootstrap, OnApplicationShu
    * @param {ApplicationService} applicationService
    * @param {SourceCandidateService} sourceCandidateService
    * @param {PipelineEventsService} pipelineEventsService
+   * @param {OutOfFundsService} outOfFundsService
    * @param {ConfigService<IEnv, true>} configService
    * @param {RequestContextService} requestContext
    */
@@ -107,6 +115,7 @@ export class TelegramService implements OnApplicationBootstrap, OnApplicationShu
     private readonly applicationService: ApplicationService,
     private readonly sourceCandidateService: SourceCandidateService,
     private readonly pipelineEventsService: PipelineEventsService,
+    private readonly outOfFundsService: OutOfFundsService,
     private readonly configService: ConfigService<IEnv, true>,
     private readonly requestContext: RequestContextService
   ) {
@@ -121,6 +130,7 @@ export class TelegramService implements OnApplicationBootstrap, OnApplicationShu
     this.bot = new Bot(token);
     this.bot.callbackQuery(ACTION_DATA, async context => this.requestContext.run(async () => this.onAction(context)));
     this.bot.callbackQuery(CANDIDATE_DATA, async context => this.requestContext.run(async () => this.onCandidate(context)));
+    this.bot.callbackQuery(FUNDS_DATA, async context => this.requestContext.run(async () => this.onFunds(context)));
     this.bot.catch(error => {
       this.logger.error(`Telegram update failed: ${error.message}`, error.stack);
     });
@@ -307,6 +317,36 @@ export class TelegramService implements OnApplicationBootstrap, OnApplicationShu
 
     await this.tick(context, candidateKeyboard(+(candidateId ?? 0), status));
     await context.answerCallbackQuery({ text: CANDIDATE_ANSWERS.get(status) ?? 'Saved' });
+  }
+
+  /**
+   * The owner topped up a paid API: clear its flag, resume the queues that need it and show when; a second press
+   * finds nothing to clear
+   *
+   * @param {CallbackQueryContext<Context>} context
+   *
+   * @returns {Promise<void>}
+   */
+  private async onFunds(context: CallbackQueryContext<Context>): Promise<void> {
+    const message = context.callbackQuery.message;
+
+    if (!message || String(message.chat.id) !== this.chatId) {
+      await context.answerCallbackQuery();
+
+      return;
+    }
+
+    const [, provider] = FUNDS_DATA.exec(context.callbackQuery.data) ?? [];
+    const cleared = await this.outOfFundsService.release(provider as OutOfFundsProviderEnum);
+
+    if (!cleared) {
+      await context.answerCallbackQuery({ text: 'Already resumed' });
+
+      return;
+    }
+
+    await this.tick(context, outOfFundsKeyboard(provider as OutOfFundsProviderEnum, new Date()));
+    await context.answerCallbackQuery({ text: 'Resumed — a new refusal sends a new notice' });
   }
 
   /**

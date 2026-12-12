@@ -94,6 +94,35 @@ export class RedisService implements OnApplicationShutdown {
   }
 
   /**
+   * Set one field of a hash unless it is there already
+   *
+   * @param {string} key
+   * @param {string} field
+   * @param {string} value
+   *
+   * @throws {Error} If Redis does not answer
+   *
+   * @returns {Promise<boolean>} True when this call set the field
+   */
+  async hashSetIfAbsent(key: string, field: string, value: string): Promise<boolean> {
+    return (await this.client.hsetnx(key, field, value)) === 1;
+  }
+
+  /**
+   * Remove one field of a hash
+   *
+   * @param {string} key
+   * @param {string} field
+   *
+   * @throws {Error} If Redis does not answer
+   *
+   * @returns {Promise<boolean>} True when the field was there
+   */
+  async hashDelete(key: string, field: string): Promise<boolean> {
+    return (await this.client.hdel(key, field)) === 1;
+  }
+
+  /**
    * Close the connection: politely while Redis answers; a connection to a Redis that is gone is dropped — `QUIT` would
    * wait for it, and its reconnecting would keep the process alive
    *

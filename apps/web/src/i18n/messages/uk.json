@@ -66,6 +66,25 @@
     "uiVersion": "UI {version}",
     "uptime": "Активний {uptime}"
   },
+  "outOfFunds": {
+    "badge": {
+      "anthropic": "Anthropic: немає грошей",
+      "brave": "Brave Search: немає грошей"
+    },
+    "short": {
+      "anthropic": "Anthropic",
+      "brave": "Brave"
+    },
+    "reasons": {
+      "credit": "Передплачені кредити витрачено",
+      "payment": "Проблема з оплатою",
+      "tier_spend_cap": "Місячний ліміт витрат тарифу",
+      "spend_limit": "Досягнуто вашого ліміту витрат",
+      "quota": "Місячну квоту плану вичерпано"
+    },
+    "since": "З {since}",
+    "hint": "Поповніть, потім натисніть кнопку під сповіщенням у Telegram"
+  },
   "errors": {
     "title": "Щось пішло не так",
     "description": "Сторінку не вдалося показати. Можливо, API зупинено.",

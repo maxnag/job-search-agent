@@ -3,8 +3,9 @@ import { NestFactory } from '@nestjs/core';
 import { Logger as PinoLogger } from 'nestjs-pino';
 import 'reflect-metadata';
 
-import { LogLevelEnum, SourceCandidateStatusEnum } from '@job-agent/shared';
+import { LogLevelEnum, OutOfFundsProviderEnum, SourceCandidateStatusEnum } from '@job-agent/shared';
 
+import { OutOfFundsService } from '../modules/billing/services/out-of-funds.service.js';
 import { DiscoveryStageEnum } from '../modules/discovery/enums/discovery-stage.enum.js';
 import type { IDiscoveryProgress } from '../modules/discovery/interfaces/discovery-progress.interface.js';
 import type { IDiscoveredBoard, IDiscoverySummary } from '../modules/discovery/interfaces/discovery-summary.interface.js';
@@ -13,6 +14,7 @@ import { RequestContextService } from '../modules/logging/services/request-conte
 import { paint } from '../modules/report/helpers/terminal-style.helper.js';
 import { readCLI } from './helpers/c-l-i-args.helper.js';
 import type { ICLISpec } from './helpers/interfaces/c-l-i-spec.interface.js';
+import { outOfFundsLine } from './helpers/out-of-funds-line.helper.js';
 
 /**
  * Options and help of the command
@@ -95,8 +97,12 @@ if (args) {
   await app.get(RequestContextService).run(async () => {
     try {
       const discovery = app.get(DiscoveryOrchestrator);
+      const blocked = await outOfFundsLine(app.get(OutOfFundsService), [OutOfFundsProviderEnum.BRAVE, OutOfFundsProviderEnum.ANTHROPIC]);
 
-      if (discovery.isEnabled()) {
+      if (blocked) {
+        process.stderr.write(blocked);
+        process.exitCode = 1;
+      } else if (discovery.isEnabled()) {
         process.stdout.write(report(await discovery.discover(dryRun, showProgress)));
       } else {
         process.stderr.write('Discovery is off: set BRAVE_SEARCH_API_KEY in .env.\n');

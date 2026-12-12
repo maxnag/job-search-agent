@@ -7,8 +7,10 @@ import { ApplicationService } from '../../applications/services/application.serv
 import { SourceCandidateRepository } from '../../discovery/repositories/source-candidate.repository.js';
 import type { IMailReplaySummaryJob } from '../../vacancies/interfaces/mail-replay-summary-job.interface.js';
 import type { IMailReplyJob } from '../../vacancies/interfaces/mail-reply-job.interface.js';
+import type { IOutOfFundsJob } from '../../vacancies/interfaces/out-of-funds-job.interface.js';
 import { PipelineEventsService } from '../../vacancies/services/pipeline-events.service.js';
 import { formatMailReplaySummary, formatMailReplyNotice } from '../helpers/mail-reply-notice.helper.js';
+import { formatOutOfFundsNotice, outOfFundsKeyboard } from '../helpers/out-of-funds-notice.helper.js';
 import { candidateKeyboard, formatSourceCandidateCard } from '../helpers/source-candidate-card.helper.js';
 import {
   actionKeyboard,
@@ -236,6 +238,28 @@ export class NotificationService {
 
     await this.telegramService.send(formatJobMailDisabledNotice());
     this.logger.log({ message: 'Job mail off notice sent' });
+
+    return true;
+  }
+
+  /**
+   * Tell the owner a paid API is out of funds, with the button that resumes the work after topping up
+   *
+   * @param {IOutOfFundsJob} notice
+   *
+   * @throws {GrammyError} If Telegram refuses the message
+   *
+   * @returns {Promise<boolean>} True when the message was sent
+   */
+  async sendOutOfFunds(notice: IOutOfFundsJob): Promise<boolean> {
+    if (!this.telegramService.isConfigured) {
+      return false;
+    }
+
+    const { provider, reason, since } = notice;
+
+    await this.telegramService.send(formatOutOfFundsNotice({ provider, reason, since }), outOfFundsKeyboard(provider));
+    this.logger.log({ message: 'Out of funds notice sent', provider, reason });
 
     return true;
   }

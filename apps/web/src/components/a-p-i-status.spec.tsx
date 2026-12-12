@@ -31,7 +31,7 @@ describe('APIStatus', () => {
     [APIHealthStatusEnum.DEGRADED, 'API: running, but a database, Redis or the LLM is not', 'yellow'],
     [APIHealthStatusEnum.DOWN, 'API: not reachable', 'red']
   ])('shows %s as its text in its colour', async (status, text, color) => {
-    vi.mocked(healthAPI.status).mockResolvedValue({ status });
+    vi.mocked(healthAPI.status).mockResolvedValue({ status, outOfFunds: [] });
 
     renderWithProviders(await APIStatus({}));
 
@@ -41,7 +41,12 @@ describe('APIStatus', () => {
   });
 
   it('shows the versions and the uptime in the tooltip, nothing more on the badge', async () => {
-    vi.mocked(healthAPI.status).mockResolvedValue({ status: APIHealthStatusEnum.OK, version: '1.0.0', uptimeSeconds: 177600 });
+    vi.mocked(healthAPI.status).mockResolvedValue({
+      status: APIHealthStatusEnum.OK,
+      version: '1.0.0',
+      uptimeSeconds: 177600,
+      outOfFunds: []
+    });
 
     renderWithProviders(await APIStatus({}));
 
@@ -50,7 +55,7 @@ describe('APIStatus', () => {
   });
 
   it('shows only the version of the UI when the API is not reachable', async () => {
-    vi.mocked(healthAPI.status).mockResolvedValue({ status: APIHealthStatusEnum.DOWN });
+    vi.mocked(healthAPI.status).mockResolvedValue({ status: APIHealthStatusEnum.DOWN, outOfFunds: [] });
 
     renderWithProviders(await APIStatus({}));
 
@@ -70,7 +75,7 @@ describe('APIStatusFallback', () => {
 
 describe('APIStatus on a phone', () => {
   it('shows only the word API, the state in its colour and first in the tooltip', async () => {
-    vi.mocked(healthAPI.status).mockResolvedValue({ status: APIHealthStatusEnum.DOWN });
+    vi.mocked(healthAPI.status).mockResolvedValue({ status: APIHealthStatusEnum.DOWN, outOfFunds: [] });
 
     renderWithProviders(await APIStatus({ compact: true }));
 

@@ -1,7 +1,10 @@
 import type { ConfigService } from '@nestjs/config';
 import { UnrecoverableError } from 'bullmq';
 
+import { OutOfFundsProviderEnum } from '@job-agent/shared';
+
 import type { IEnv } from '../../../config/env.schema.js';
+import { OUT_OF_FUNDS_ERROR_CODES } from '../../billing/constants/out-of-funds.constants.js';
 import { CrawlError } from '../../crawler/errors/crawl.error.js';
 import type { IJobErrorOptions } from '../interfaces/job-error-options.interface.js';
 
@@ -14,6 +17,7 @@ const PERMANENT_CODES: readonly string[] = [
   'ATS_POSTING_UNKNOWN',
   'ATS_RESPONSE_INVALID',
   'BRAVE_SEARCH_DISABLED',
+  OUT_OF_FUNDS_ERROR_CODES[OutOfFundsProviderEnum.BRAVE],
   'BRAVE_SEARCH_UNAUTHORIZED',
   'FEED_INVALID',
   'JOB_MAIL_AUTH_FAILED',

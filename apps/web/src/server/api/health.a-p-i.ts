@@ -2,6 +2,8 @@ import { connection } from 'next/server';
 import 'server-only';
 import { z } from 'zod';
 
+import { OutOfFundsProviderEnum, OutOfFundsReasonEnum } from '@job-agent/shared';
+
 import { APIClientError } from '../a-p-i-client.error';
 import { APIHealthStatusEnum } from '../a-p-i-health-status.enum';
 import type { IAPIHealth } from '../a-p-i-health.interface';
@@ -22,9 +24,16 @@ const healthSchema = z
   .object({
     status: z.enum(['ok', 'error']),
     version: z.string(),
-    uptime_seconds: z.number().int().nonnegative()
+    uptime_seconds: z.number().int().nonnegative(),
+    out_of_funds: z
+      .array(z.object({ provider: z.enum(OutOfFundsProviderEnum), reason: z.enum(OutOfFundsReasonEnum), since: z.iso.datetime() }))
+      .default([])
   })
-  .transform(({ uptime_seconds, ...health }) => ({ ...health, uptimeSeconds: uptime_seconds }));
+  .transform(({ uptime_seconds, out_of_funds, ...health }) => ({
+    ...health,
+    uptimeSeconds: uptime_seconds,
+    outOfFunds: out_of_funds.map(entry => ({ ...entry, since: new Date(entry.since) }))
+  }));
 
 /**
  * The health of the API
@@ -47,13 +56,14 @@ export const healthAPI = {
       return {
         status: health.status === 'ok' ? APIHealthStatusEnum.OK : APIHealthStatusEnum.DEGRADED,
         version: health.version,
-        uptimeSeconds: health.uptimeSeconds
+        uptimeSeconds: health.uptimeSeconds,
+        outOfFunds: health.outOfFunds
       };
     } catch (error) {
       if (error instanceof APIClientError) {
         (await serverLogger('HealthAPI')).warn({ message: 'API health check failed', code: error.code });
 
-        return { status: APIHealthStatusEnum.DOWN };
+        return { status: APIHealthStatusEnum.DOWN, outOfFunds: [] };
       }
 
       throw error;
