@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.42.1](https://github.com/maxnag/job-search-agent/compare/v0.42.0...v0.42.1) (2026-12-12)
+
+
+### Bug Fixes
+
+* stop the API at once and make mac:stop wait for it ([#160](https://github.com/maxnag/job-search-agent/issues/160)) ([82b51c2](https://github.com/maxnag/job-search-agent/commit/82b51c252a64612d6ee0eb8a4bedea983f62679f))
+
 ## [0.42.0](https://github.com/maxnag/job-search-agent/compare/v0.41.1...v0.42.0) (2026-12-12)
 
 
