@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.41.0](https://github.com/maxnag/job-search-agent/compare/v0.40.1...v0.41.0) (2026-12-12)
+
+
+### Features
+
+* tell in Telegram when a paid API runs out of funds ([#154](https://github.com/maxnag/job-search-agent/issues/154)) ([fdc31e0](https://github.com/maxnag/job-search-agent/commit/fdc31e08b109378b940bc97156b322d539a17368))
+
 ## [0.40.1](https://github.com/maxnag/job-search-agent/compare/v0.40.0...v0.40.1) (2026-12-10)
 
 
