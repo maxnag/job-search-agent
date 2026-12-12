@@ -39,7 +39,11 @@ describe('countryCode', () => {
     expect(countryCode().parse(' il ')).toBe('IL');
   });
 
-  it.each(['ISR', 'I', '1a', ''])('refuses %j', value => {
+  it('reads the value of no country as it is', () => {
+    expect(countryCode().parse(' none ')).toBe('none');
+  });
+
+  it.each(['ISR', 'I', '1a', '', 'NONE'])('refuses %j', value => {
     expect(countryCode().safeParse(value).success).toBe(false);
   });
 });

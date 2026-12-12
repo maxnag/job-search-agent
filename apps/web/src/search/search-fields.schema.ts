@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { DEFAULT_LIST_PAGE_SIZE, LIST_PAGE_SIZES, SortOrderEnum } from '@job-agent/shared';
+import { DEFAULT_LIST_PAGE_SIZE, LIST_PAGE_SIZES, NO_COUNTRY, SortOrderEnum } from '@job-agent/shared';
 
 /**
  * A text filter: trimmed, an empty or a wrong one is none
@@ -44,15 +44,16 @@ export function listOf<TItem>(item: z.ZodType<TItem>, defaults: readonly TItem[]
 }
 
 /**
- * A country code of the query: two letters, upper case
+ * A country of the query: two letters, upper case, or `NO_COUNTRY` for the vacancies with no country
  *
  * @returns {z.ZodType<string>}
  */
 export function countryCode() {
   return z
     .string()
-    .transform(value => value.trim().toUpperCase())
-    .pipe(z.string().regex(/^[A-Z]{2}$/));
+    .transform(value => value.trim())
+    .transform(value => (value === NO_COUNTRY ? value : value.toUpperCase()))
+    .pipe(z.union([z.literal(NO_COUNTRY), z.string().regex(/^[A-Z]{2}$/)]));
 }
 
 /**

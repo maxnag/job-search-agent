@@ -96,6 +96,7 @@
   },
   "common": {
     "loading": "Loading…",
+    "noCountry": "No country",
     "formBusy": "Wait for the answer — do not close the window or the tab, or the answer is lost."
   },
   "enums": {

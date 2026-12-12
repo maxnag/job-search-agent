@@ -60,7 +60,7 @@ describe('SourcesPage', () => {
     const query = vi.mocked(sourcesAPI.list).mock.calls[0]?.[0];
 
     expect(query?.get('active')).toBe('true');
-    expect(query?.getAll('country')).toEqual(['IL', 'UA']);
+    expect(query?.getAll('country')).toEqual(['none', 'IL', 'UA']);
     expect(sourcesAPI.candidates).not.toHaveBeenCalled();
     expect(props.search).toMatchObject({ tab: 'sources', active: true });
   });

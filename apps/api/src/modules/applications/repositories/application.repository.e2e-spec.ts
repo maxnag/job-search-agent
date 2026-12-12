@@ -1,5 +1,5 @@
 import { Test, type TestingModule } from '@nestjs/testing';
-import { eq, sql } from 'drizzle-orm';
+import { eq, inArray, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import {
@@ -515,6 +515,7 @@ describe('ApplicationRepository (e2e)', () => {
     it('filters by the status, the country (any case) and the period of applied', async () => {
       const interview = await applied({ vacancy_country: 'IL' });
       const old = await applied({ vacancy_country: 'UA' });
+      const nowhere = await applied({ vacancy_country: null });
 
       await repository.createEvent({
         applicationId: interview.applicationId,
@@ -525,10 +526,11 @@ describe('ApplicationRepository (e2e)', () => {
       await database.db
         .update(applications)
         .set({ application_applied_at: sql`now() - interval '40 days'` })
-        .where(eq(applications.application_id, old.applicationId));
+        .where(inArray(applications.application_id, [old.applicationId, nowhere.applicationId]));
 
       await expect(listed({ statuses: [ApplicationStatusEnum.INTERVIEW] })).resolves.toEqual([interview.vacancyId]);
       await expect(listed({ countries: ['ua'] })).resolves.toEqual([old.vacancyId]);
+      await expect(listed({ countries: ['none'] })).resolves.toEqual([nowhere.vacancyId]);
       await expect(listed({ sinceDays: 30 })).resolves.toEqual([interview.vacancyId]);
     });
 

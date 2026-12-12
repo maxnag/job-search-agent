@@ -10,6 +10,7 @@ import {
   SortOrderEnum
 } from '@job-agent/shared';
 
+import { countryFilterValue } from '../../../common/helpers/country-filter.helper.js';
 import { queryList } from '../../../common/helpers/query-list.helper.js';
 
 /**
@@ -21,7 +22,7 @@ export const applicationListQuerySchema = z
     q: z.string().trim().min(1).max(200).optional(),
     status: queryList(z.enum(ApplicationStatusEnum)),
     channel: queryList(z.union([z.enum(ApplicationChannelEnum), z.literal(APPLICATION_NO_CHANNEL)])),
-    country: queryList(z.string().trim().length(2)),
+    country: queryList(countryFilterValue()),
     since_days: z.coerce.number().int().positive().optional(),
     viewed: z.stringbool().optional(),
     sort: z.enum(ApplicationSortEnum).default(ApplicationSortEnum.STATUS_AT),

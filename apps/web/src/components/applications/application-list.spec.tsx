@@ -110,7 +110,7 @@ describe('ApplicationList', () => {
     renderList();
 
     expect(picked('Status')).toEqual(['Applied', 'Responded', 'Interview', 'Offer']);
-    expect(picked('Country')).toEqual(['IL', 'UA']);
+    expect(picked('Country')).toEqual(['No country', 'IL', 'UA']);
     expect(screen.getByRole('button', { name: /^Filters/ }).textContent).toBe('Filters2');
     expect(screen.getByRole('link', { name: 'Backend Developer' })).toBeDefined();
   });
@@ -136,7 +136,7 @@ describe('ApplicationList', () => {
       within(listbox(field('Country')))
         .getAllByRole('option', { hidden: true })
         .map(option => option.textContent)
-    ).toEqual(['IL', 'UA', 'DE', 'PL']);
+    ).toEqual(['No country', 'IL', 'UA', 'DE', 'PL']);
   });
 
   it('puts a channel into the address, the first page again', async () => {

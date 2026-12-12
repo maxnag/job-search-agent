@@ -370,8 +370,11 @@ describe('VacancyReportRepository (e2e)', () => {
       });
       const berlin = await insertVacancy(database, sourceId, { vacancy_country: 'DE', vacancy_level: SeniorityLevelEnum.SENIOR });
       const junior = await insertVacancy(database, sourceId, { vacancy_country: 'IL', vacancy_level: SeniorityLevelEnum.JUNIOR });
+      const nowhere = await insertVacancy(database, sourceId, { vacancy_country: null, vacancy_level: SeniorityLevelEnum.PRINCIPAL });
 
       await expect(page({ countries: ['il', 'UA'] })).resolves.toEqual([junior.vacancy_id, kyiv.vacancy_id, telAviv.vacancy_id]);
+      await expect(page({ countries: ['none'] })).resolves.toEqual([nowhere.vacancy_id]);
+      await expect(page({ countries: ['none', 'UA'] })).resolves.toEqual([nowhere.vacancy_id, kyiv.vacancy_id]);
       await expect(page({ levels: [SeniorityLevelEnum.SENIOR, SeniorityLevelEnum.STAFF] })).resolves.toEqual([
         berlin.vacancy_id,
         kyiv.vacancy_id,

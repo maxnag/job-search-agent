@@ -65,7 +65,7 @@ describe('CompaniesPage', () => {
     const query = vi.mocked(companiesAPI.list).mock.calls[0]?.[0];
 
     expect(query?.get('matched')).toBe('true');
-    expect(query?.getAll('country')).toEqual(['IL', 'UA']);
+    expect(query?.getAll('country')).toEqual(['none', 'IL', 'UA']);
     expect(query?.get('sort')).toBe('matched');
   });
 

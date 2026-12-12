@@ -25,7 +25,7 @@ describe('parseApplicationSearch', () => {
         ApplicationStatusEnum.OFFER
       ],
       channel: [],
-      country: ['IL', 'UA'],
+      country: ['none', 'IL', 'UA'],
       sinceDays: undefined,
       viewed: false,
       sort: ApplicationSortEnum.STATUS_AT,
@@ -87,7 +87,7 @@ describe('toApplicationQuery', () => {
   });
 
   it('writes the defaults in another order as no change', () => {
-    expect(toApplicationQuery({ ...DEFAULTS, country: ['UA', 'IL'] }).toString()).toBe('');
+    expect(toApplicationQuery({ ...DEFAULTS, country: ['UA', 'none', 'IL'] }).toString()).toBe('');
   });
 
   it('writes an emptied list as "any", so it stays apart from the default', () => {
@@ -121,7 +121,7 @@ describe('toApplicationQuery', () => {
 describe('toApplicationAPIQuery', () => {
   it('sends every filter in force, the defaults included, and no empty list', () => {
     expect(toApplicationAPIQuery({ ...DEFAULTS, status: [] }).toString()).toBe(
-      'country=IL&country=UA&viewed=false&sort=statusAt&order=desc&page=1&page_size=25'
+      'country=none&country=IL&country=UA&viewed=false&sort=statusAt&order=desc&page=1&page_size=25'
     );
   });
 

@@ -7,6 +7,7 @@ import { SeniorityLevelEnum, VacancyLastActionEnum, VacancyMatchVerdictEnum, Vac
 
 import { CheckedOption } from '@/components/checked-option';
 import { DebouncedText } from '@/components/debounced-text';
+import { countryOptions } from '@/search/country-options.helper';
 import { DEFAULT_COUNTRIES } from '@/search/default-countries.constants';
 import type { VacancyFilterOptionsType } from '@/server/schemas/vacancy-filter-options.schema';
 import { VACANCY_PERIODS, type VacancySearchType } from '@/vacancies/vacancy-search.schema';
@@ -96,6 +97,7 @@ interface IVacancyFiltersProps {
 export function VacancyFilters({ search, options, compact, ofCompany, onChange }: Readonly<IVacancyFiltersProps>): React.JSX.Element {
   const t = useTranslations('vacancies.filters');
   const tEnums = useTranslations('enums');
+  const tCommon = useTranslations('common');
   const any = t('any');
   const size = compact ? 'xs' : 'sm';
 
@@ -162,7 +164,7 @@ export function VacancyFilters({ search, options, compact, ofCompany, onChange }
         size={size}
         label={t('country')}
         placeholder={search.country.length ? undefined : any}
-        data={[...new Set([...DEFAULT_COUNTRIES, ...options.countries, ...search.country])]}
+        data={countryOptions([...options.countries, ...search.country], tCommon('noCountry'))}
         value={search.country}
         onChange={country => onChange({ country })}
         clearable

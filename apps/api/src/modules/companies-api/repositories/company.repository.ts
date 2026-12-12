@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { type SQL, and, asc, desc, eq, ilike, inArray, ne, sql } from 'drizzle-orm';
+import { type SQL, and, asc, desc, eq, ilike, ne, sql } from 'drizzle-orm';
 
 import { sources, vacancies, vacancyActions, viewedRecords } from '@job-agent/db';
 import { CompanySortEnum, SortOrderEnum, VacancyActionKindEnum, VacancyStageEnum, ViewedKindEnum } from '@job-agent/shared';
@@ -7,6 +7,7 @@ import { CompanySortEnum, SortOrderEnum, VacancyActionKindEnum, VacancyStageEnum
 import { DatabaseService } from '../../database/services/database.service.js';
 import { bestVerdicts } from '../../report/helpers/best-verdicts.helper.js';
 import { companyKey } from '../../report/helpers/company-key.helper.js';
+import { countryCondition } from '../../report/helpers/country-condition.helper.js';
 import { isGroupViewed, viewedJoin } from '../../viewed-api/helpers/viewed-record.helper.js';
 import type { ICompanyFilter, ICompanyPage, ICompanyPageRequest, ICompanyRow } from '../interfaces/company-filter.interface.js';
 
@@ -144,12 +145,7 @@ export class CompanyRepository {
       filter.closed === true ? undefined : ne(vacancies.vacancy_stage, VacancyStageEnum.CLOSED),
       filter.companyKey === undefined ? undefined : eq(companyKey(), filter.companyKey),
       filter.query === undefined ? undefined : ilike(vacancies.vacancy_company, `%${filter.query.replace(LIKE_SPECIAL, '\\$&')}%`),
-      filter.countries?.length
-        ? inArray(
-            vacancies.vacancy_country,
-            filter.countries.map(country => country.toUpperCase())
-          )
-        : undefined
+      countryCondition(filter.countries)
     ];
   }
 }

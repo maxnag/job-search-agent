@@ -7,6 +7,7 @@ import { useFormatter, useTranslations } from 'next-intl';
 import { SortOrderEnum, SourceSortEnum, ViewedKindEnum } from '@job-agent/shared';
 
 import { Link } from '@/i18n/navigation';
+import { countryLabel } from '@/search/country-options.helper';
 import { DEFAULT_COUNTRIES } from '@/search/default-countries.constants';
 import type { SourceListType } from '@/server/schemas/source-list.schema';
 import type { SourceSearchType } from '@/sources/source-search.schema';
@@ -76,6 +77,8 @@ export function SourceTable({ sources, fetching, search, onChange }: Readonly<IS
   const t = useTranslations('sources.table');
   const tSources = useTranslations('sources');
   const tEnums = useTranslations('enums');
+  const tCommon = useTranslations('common');
+  const defaultCountries = DEFAULT_COUNTRIES.map(country => countryLabel(country, tCommon('noCountry'))).join(', ');
   const format = useFormatter();
   const sortStatus: DataTableSortStatus<SourceRowType> = {
     columnAccessor: search.sort,
@@ -155,7 +158,7 @@ export function SourceTable({ sources, fetching, search, onChange }: Readonly<IS
           title: (
             <Tooltip
               withArrow
-              label={t('countriesHint', { countries: DEFAULT_COUNTRIES.join(', ') })}
+              label={t('countriesHint', { countries: defaultCountries })}
               events={{ hover: true, focus: true, touch: true }}>
               <span style={{ cursor: 'help' }}>{t('open')}</span>
             </Tooltip>
@@ -172,7 +175,7 @@ export function SourceTable({ sources, fetching, search, onChange }: Readonly<IS
           title: (
             <Tooltip
               withArrow
-              label={t('countriesHint', { countries: DEFAULT_COUNTRIES.join(', ') })}
+              label={t('countriesHint', { countries: defaultCountries })}
               events={{ hover: true, focus: true, touch: true }}>
               <span style={{ cursor: 'help' }}>{t('matched')}</span>
             </Tooltip>

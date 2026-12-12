@@ -60,6 +60,7 @@ export * from './ui-state/ui-state-page.enum.js';
 export * from './ui-state/ui-state.constants.js';
 export * from './ui-state/ui-state.interface.js';
 export * from './vacancies/hebrew-requirement.enum.js';
+export * from './vacancies/no-country.constants.js';
 export * from './vacancies/role-family.enum.js';
 export * from './vacancies/seniority-level.enum.js';
 export * from './vacancies/sort-order.enum.js';

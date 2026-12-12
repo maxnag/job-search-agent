@@ -166,7 +166,7 @@ describe('VacancyFilters', () => {
     ['Verdict', 'Almost', { verdict: ['fit'] }],
     ['My choice', 'Skipped', { lastAction: ['interested', 'applied', 'none', 'skipped'] }],
     ['Level', 'Junior', { level: ['senior', 'staff', 'principal', 'junior'] }],
-    ['Country', 'GB', { country: ['IL', 'UA', 'GB'] }],
+    ['Country', 'GB', { country: ['none', 'IL', 'UA', 'GB'] }],
     ['City', 'IL, Haifa', { city: 'Haifa' }],
     ['Work mode', 'Remote', { workMode: 'remote' }],
     ['Source', 'Northwind', { sourceId: 3 }],

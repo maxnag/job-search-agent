@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import { CompanySortEnum, DEFAULT_LIST_PAGE_SIZE, LIST_PAGE_SIZES, SortOrderEnum } from '@job-agent/shared';
 
+import { countryFilterValue } from '../../../common/helpers/country-filter.helper.js';
 import { queryList } from '../../../common/helpers/query-list.helper.js';
 
 /**
@@ -10,7 +11,7 @@ import { queryList } from '../../../common/helpers/query-list.helper.js';
 export const companyListQuerySchema = z
   .object({
     q: z.string().trim().min(1).max(200).optional(),
-    country: queryList(z.string().trim().length(2)),
+    country: queryList(countryFilterValue()),
     matched: z.stringbool().optional(),
     closed: z.stringbool().optional(),
     sort: z.enum(CompanySortEnum).default(CompanySortEnum.MATCHED),

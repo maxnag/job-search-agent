@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { type AnyColumn, type SQL, and, asc, count, desc, eq, inArray, sql } from 'drizzle-orm';
+import { type AnyColumn, type SQL, and, asc, count, desc, eq, sql } from 'drizzle-orm';
 
 import { sourceCandidates, sources, vacancies, viewedRecords } from '@job-agent/db';
 import {
@@ -14,6 +14,7 @@ import {
 import type { ISortRequest } from '../../../common/interfaces/sort-request.interface.js';
 import { DatabaseService } from '../../database/services/database.service.js';
 import { bestVerdicts } from '../../report/helpers/best-verdicts.helper.js';
+import { countryCondition } from '../../report/helpers/country-condition.helper.js';
 import { isGroupViewed, isViewed, viewedJoin } from '../../viewed-api/helpers/viewed-record.helper.js';
 import type { ISourceListFilter } from '../interfaces/source-list-filter.interface.js';
 import type { ISourceCandidateRow, ISourceListRow } from '../interfaces/source-list-row.interface.js';
@@ -61,12 +62,7 @@ export class SourceListRepository {
     const { db } = this.databaseService;
     const direction = request.order === SortOrderEnum.ASC ? asc : desc;
     const best = bestVerdicts(db);
-    const inCountries = filter.countries?.length
-      ? inArray(
-          vacancies.vacancy_country,
-          filter.countries.map(country => country.toUpperCase())
-        )
-      : sql`true`;
+    const inCountries = countryCondition(filter.countries) ?? sql`true`;
     const open = sql`${vacancies.vacancy_stage} <> ${VacancyStageEnum.CLOSED} and ${inCountries}`;
 
     return db

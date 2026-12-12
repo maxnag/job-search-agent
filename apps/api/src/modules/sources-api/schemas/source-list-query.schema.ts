@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import { SortOrderEnum, SourceFetchModeEnum, SourceSortEnum, SourceStatusEnum } from '@job-agent/shared';
 
+import { countryFilterValue } from '../../../common/helpers/country-filter.helper.js';
 import { queryList } from '../../../common/helpers/query-list.helper.js';
 
 /**
@@ -12,7 +13,7 @@ export const sourceListQuerySchema = z
     status: z.enum(SourceStatusEnum).optional(),
     fetch_mode: z.enum(SourceFetchModeEnum).optional(),
     active: z.stringbool().optional(),
-    country: queryList(z.string().trim().length(2)),
+    country: queryList(countryFilterValue()),
     sort: z.enum(SourceSortEnum).default(SourceSortEnum.ID),
     order: z.enum(SortOrderEnum).default(SortOrderEnum.DESC)
   })
