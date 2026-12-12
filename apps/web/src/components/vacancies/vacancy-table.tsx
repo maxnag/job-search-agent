@@ -7,6 +7,7 @@ import { useFormatter, useTranslations } from 'next-intl';
 import { VacancySortEnum, VacancyStageEnum } from '@job-agent/shared';
 
 import { listTableProps } from '@/components/list-table.helper';
+import { SearchHighlight } from '@/components/search-highlight';
 import { Link } from '@/i18n/navigation';
 import { backQuery } from '@/search/back-query.helper';
 import type { VacancyListType } from '@/server/schemas/vacancy-list.schema';
@@ -113,7 +114,7 @@ export function VacancyTable({ list, search, defaults, companyKey, fetching, onC
           sortable: true,
           render: vacancy => (
             <RecordLink href={`/vacancies/${vacancy.vacancyId}${back}`} isViewed={vacancy.isViewed}>
-              {vacancy.title}
+              <SearchHighlight text={vacancy.title} query={search.q} />
             </RecordLink>
           )
         },
@@ -124,10 +125,10 @@ export function VacancyTable({ list, search, defaults, companyKey, fetching, onC
           render: vacancy =>
             companyKey === undefined ? (
               <Anchor component={Link} href={`/companies/${encodeURIComponent(vacancy.companyKey)}`} c="inherit" underline="hover">
-                {vacancy.company}
+                <SearchHighlight text={vacancy.company} query={search.q} />
               </Anchor>
             ) : (
-              vacancy.company
+              <SearchHighlight text={vacancy.company} query={search.q} />
             )
         },
         {

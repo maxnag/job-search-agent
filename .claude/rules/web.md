@@ -81,6 +81,9 @@ installed version live in `node_modules/next/dist/docs` — read them before wri
 - [ ] The API orders a list (`sort`, `order`), never the browser; the order lives in the address
 - [ ] A record is opened through `RecordLink` (a page of ours, which renders `MarkViewed`) or `ExternalRecordLink`
       (a site, a board, a PDF); a record already opened sends no mark again
+- [ ] A table under a text search field (`q`) draws each text the API searches through `SearchHighlight`
+      (`components/search-highlight.tsx`) with the query — the found part is marked; an id and a filter by a fixed
+      list of values are never marked
 - [ ] A default shared by several lists is one constant — the countries are `DEFAULT_COUNTRIES`
       (`src/search/default-countries.constants.ts`), never a literal `['IL', 'UA']`
 - [ ] The menu of a computer folds into a strip of icons by the burger — the cookie `jsa-navbar-collapsed`, read by

@@ -9,6 +9,7 @@ import { CompanySortEnum } from '@job-agent/shared';
 import { toCompanyQuery } from '@/companies/company-search.helper';
 import type { CompanySearchType } from '@/companies/company-search.schema';
 import { listTableProps } from '@/components/list-table.helper';
+import { SearchHighlight } from '@/components/search-highlight';
 import { backQuery } from '@/search/back-query.helper';
 import type { CompanyListType } from '@/server/schemas/company-list.schema';
 
@@ -87,7 +88,7 @@ export function CompanyTable({ list, search, fetching, onChange }: Readonly<ICom
           sortable: true,
           render: company => (
             <RecordLink href={`/companies/${encodeURIComponent(company.companyKey)}${back}`} isViewed={company.isViewed}>
-              {company.name}
+              <SearchHighlight text={company.name} query={search.q} />
             </RecordLink>
           )
         },
