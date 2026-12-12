@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.42.0](https://github.com/maxnag/job-search-agent/compare/v0.41.1...v0.42.0) (2026-12-12)
+
+
+### Features
+
+* **web:** mark the searched text in the lists of vacancies and companies ([#158](https://github.com/maxnag/job-search-agent/issues/158)) ([b2e4905](https://github.com/maxnag/job-search-agent/commit/b2e4905ef49b27d49b5e4917ff129ed935858ea3))
+
 ## [0.41.1](https://github.com/maxnag/job-search-agent/compare/v0.41.0...v0.41.1) (2026-12-12)
 
 
