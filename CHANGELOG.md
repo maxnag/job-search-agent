@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.41.1](https://github.com/maxnag/job-search-agent/compare/v0.41.0...v0.41.1) (2026-12-12)
+
+
+### Bug Fixes
+
+* show the vacancies with no country in the default lists ([#156](https://github.com/maxnag/job-search-agent/issues/156)) ([63547cd](https://github.com/maxnag/job-search-agent/commit/63547cdad8078b860e2ba33e93c441ebe9d3108a))
+
 ## [0.41.0](https://github.com/maxnag/job-search-agent/compare/v0.40.1...v0.41.0) (2026-12-12)
 
 
