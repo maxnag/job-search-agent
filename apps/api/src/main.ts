@@ -8,7 +8,7 @@ import { AppModule } from './app.module.js';
 import type { IEnv } from './config/env.schema.js';
 
 const logger = new Logger('Bootstrap');
-const app = await NestFactory.create(AppModule, { bufferLogs: true });
+const app = await NestFactory.create(AppModule, { bufferLogs: true, forceCloseConnections: true });
 
 app.useLogger(app.get(PinoLogger));
 

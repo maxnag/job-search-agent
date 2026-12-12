@@ -116,7 +116,7 @@ describe('MailReplyDecisionService (unit)', () => {
         { provide: PipelineEventsService, useValue: events },
         { provide: ApplicationRepository, useValue: applications },
         { provide: JobMailMessageRepository, useValue: jobMailMessages },
-        { provide: ConfigService, useValue: createConfigMock({ MAIL_REPLY_MATCH_WINDOW_DAYS: 14 }) }
+        { provide: ConfigService, useValue: createConfigMock({ MAIL_REPLY_MATCH_WINDOW_MS: 1_209_600_000 }) }
       ]
     }).compile();
 
@@ -157,7 +157,7 @@ describe('MailReplyDecisionService (unit)', () => {
       expect(match.application).toBeNull();
     });
 
-    it('tells two applications apart by the window of MAIL_REPLY_MATCH_WINDOW_DAYS', async () => {
+    it('tells two applications apart by the window of MAIL_REPLY_MATCH_WINDOW_MS', async () => {
       jobMailMessages.findReplyCandidates.mockResolvedValue([
         candidate(),
         candidate({ applicationId: 5, vacancyId: 50, appliedAt: new Date('2026-11-10T12:00:01Z') }),

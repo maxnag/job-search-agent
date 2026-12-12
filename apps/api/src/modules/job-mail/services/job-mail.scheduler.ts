@@ -6,11 +6,12 @@ import type { Queue } from 'bullmq';
 import { JobNameEnum, SchedulerIdEnum } from '@job-agent/shared';
 
 import type { IEnv } from '../../../config/env.schema.js';
+import { MINUTE_MS } from '../../queues/constants/day.constants.js';
 import { everyMinutesPattern, localTimeZone, quietHoursOf } from '../../queues/helpers/day-schedule.helper.js';
 import { JobMailReadOrchestrator } from './job-mail-read.orchestrator.js';
 
 /**
- * Keeps the Job Scheduler of the `email` queue: the mailbox is read every `JOB_MAIL_INTERVAL_MINUTES` outside the quiet
+ * Keeps the Job Scheduler of the `email` queue: the mailbox is read every `JOB_MAIL_INTERVAL_MS` outside the quiet
  * hours; removed while the provider has no keys, and when the mailbox refuses them — until the API starts again
  */
 @Injectable()
@@ -58,7 +59,7 @@ export class JobMailScheduler implements OnApplicationBootstrap {
    * @returns {Promise<void>}
    */
   private async schedule(): Promise<void> {
-    const minutes = this.configService.get('JOB_MAIL_INTERVAL_MINUTES', { infer: true });
+    const minutes = this.configService.get('JOB_MAIL_INTERVAL_MS', { infer: true }) / MINUTE_MS;
 
     try {
       if (!this.jobMailReadOrchestrator.isEnabled()) {

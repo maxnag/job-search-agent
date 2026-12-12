@@ -36,7 +36,7 @@ describe('UIChangeStreamService (unit)', () => {
       providers: [
         UIChangeStreamService,
         { provide: UIChangeSource, useValue: { changes$: changes.asObservable() } },
-        { provide: ConfigService, useValue: createConfigMock({ UI_EVENTS_COALESCE_MS: 700, UI_EVENTS_HEARTBEAT_SECONDS: 25 }) }
+        { provide: ConfigService, useValue: createConfigMock({ UI_EVENTS_COALESCE_MS: 700, UI_EVENTS_HEARTBEAT_MS: 25_000 }) }
       ]
     }).compile();
 
@@ -111,5 +111,15 @@ describe('UIChangeStreamService (unit)', () => {
 
     vi.advanceTimersByTime(1);
     expect(events).toEqual([{ type: 'heartbeat', data: '' }]);
+  });
+  it('ends the stream, heartbeat included, when the changes end — the HTTP server does not wait for it on a stop', () => {
+    let completed = false;
+
+    subscription = subjectUnderTest.stream('owner').subscribe({ next: event => events.push(event), complete: () => (completed = true) });
+    changes.complete();
+    vi.advanceTimersByTime(25_000);
+
+    expect(completed).toBe(true);
+    expect(events).toEqual([]);
   });
 });

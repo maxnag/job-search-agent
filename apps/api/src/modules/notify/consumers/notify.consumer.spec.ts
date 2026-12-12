@@ -10,6 +10,7 @@ import { JobNameEnum } from '@job-agent/shared';
 
 import { createConfigMock } from '../../../../test/config-service.mock.js';
 import { createRequestContextMock } from '../../../../test/request-context.mock.js';
+import { createWorkerMock } from '../../../../test/worker.mock.js';
 import { RequestContextService } from '../../logging/services/request-context.service.js';
 import { RedisService } from '../../redis/services/redis.service.js';
 import { NotificationService } from '../services/notification.service.js';
@@ -64,6 +65,7 @@ describe('NotifyConsumer (unit)', () => {
     }).compile();
 
     subjectUnderTest = moduleFixture.get(NotifyConsumer);
+    Object.assign(subjectUnderTest, { _worker: createWorkerMock() });
   });
 
   afterEach(async () => {

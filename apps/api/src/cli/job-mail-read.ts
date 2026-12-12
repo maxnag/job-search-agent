@@ -31,13 +31,13 @@ import { outOfFundsLine } from './helpers/out-of-funds-line.helper.js';
 const SPEC: ICLISpec = {
   command: 'job-mail:read',
   summary:
-    'Read the mailbox now: the e-mails of the last JOB_MAIL_LOOKBACK_HOURS not read before, the kind of each told by the LLM from its headers; the vacancies of every job alert are screened and queued for extraction, every reply about an application is read and its status written. A handled e-mail is marked as read and moved to JOB_MAIL_IMAP_DONE_MAILBOX.',
+    'Read the mailbox now: the e-mails of the last JOB_MAIL_LOOKBACK_MS not read before, the kind of each told by the LLM from its headers; the vacancies of every job alert are screened and queued for extraction, every reply about an application is read and its status written. A handled e-mail is marked as read and moved to JOB_MAIL_IMAP_DONE_MAILBOX.',
   options: [
     {
       name: 'dry-run',
       description: 'Read and classify every e-mail of the window, read before or not, and show the links of the job alerts; store nothing'
     },
-    { name: 'hours', value: 'n', description: 'Width of the window in hours instead of JOB_MAIL_LOOKBACK_HOURS', integer: true },
+    { name: 'hours', value: 'n', description: 'Width of the window in hours instead of JOB_MAIL_LOOKBACK_MS', integer: true },
     { name: 'since', value: 'YYYY-MM-DD', description: 'Start of the window: the e-mails received from this day on' },
     {
       name: 'replay',

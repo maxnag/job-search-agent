@@ -9,6 +9,7 @@ import { JobNameEnum } from '@job-agent/shared';
 
 import { createConfigMock } from '../../../../test/config-service.mock.js';
 import { createRequestContextMock } from '../../../../test/request-context.mock.js';
+import { createWorkerMock } from '../../../../test/worker.mock.js';
 import { RequestContextService } from '../../logging/services/request-context.service.js';
 import { RedisService } from '../../redis/services/redis.service.js';
 import { PipelineEventsService } from '../../vacancies/services/pipeline-events.service.js';
@@ -76,6 +77,7 @@ describe('JobMailConsumer (unit)', () => {
     }).compile();
 
     subjectUnderTest = moduleFixture.get(JobMailConsumer);
+    Object.assign(subjectUnderTest, { _worker: createWorkerMock() });
   });
 
   afterEach(async () => {

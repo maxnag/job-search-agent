@@ -19,8 +19,7 @@ export interface IListingMemory {
   readonly notPostings: ReadonlyMap<string, string>;
 
   /**
-   * Hashes of the links the LLM did not take for a job posting longer ago than `LISTING_LINK_FORGET_DAYS`, by URL —
-   * read again
+   * Hashes of the links the LLM did not take for a job posting longer ago than `LISTING_LINK_FORGET_MS`, by URL — read again
    *
    * @var {ReadonlyMap<string, string>}
    */

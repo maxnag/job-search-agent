@@ -1,14 +1,16 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { connect } from 'node:net';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 
 /**
  * Starts, stops and shows the API and the web UI on the owner's Mac as two launchd services. They start only by
  * command, never at login: the plist files live outside ~/Library/LaunchAgents and are loaded by `start`, unloaded
- * by `stop`. A running service does not depend on a terminal and launchd brings it back after a crash.
+ * by `stop`. A running service does not depend on a terminal and launchd brings it back after a crash. `stop` returns
+ * once each process has ended and its port is free, the web UI first: it holds the event stream of the API.
  *
  * Usage: node --env-file-if-exists=.env scripts/launchd.mjs start | stop | status
  */
@@ -42,14 +44,45 @@ const LOG_DIRECTORY = join(homedir(), 'Library', 'Logs', 'job-search-agent');
 const DOMAIN = `gui/${process.getuid?.() ?? 0}`;
 
 /**
- * Seconds launchd waits before it starts a crashed service again
+ * Milliseconds launchd waits before it starts a crashed service again — 30 seconds; the plist takes whole seconds
  *
  * @type {number}
  */
-const THROTTLE_INTERVAL_SECONDS = 30;
+const THROTTLE_INTERVAL_MS = 30_000;
 
 /**
- * Milliseconds to wait for an answer when checking whether a port is taken
+ * Milliseconds launchd waits for a stopping service before it kills it — 30 seconds: more than the API waits for its
+ * running jobs (`SHUTDOWN_JOB_WAIT_MS`, 10 seconds by default) and closes its connections; the plist takes whole
+ * seconds
+ *
+ * @type {number}
+ */
+const EXIT_TIMEOUT_MS = 30_000;
+
+/**
+ * Milliseconds the script waits for a service to end before it gives up — 45 seconds, more than launchd waits before
+ * the kill
+ *
+ * @type {number}
+ */
+const STOP_TIMEOUT_MS = EXIT_TIMEOUT_MS + 15_000;
+
+/**
+ * Milliseconds between two checks whether a stopping service has ended — half a second
+ *
+ * @type {number}
+ */
+const STOP_POLL_MS = 500;
+
+/**
+ * Milliseconds in a second
+ *
+ * @type {number}
+ */
+const MS_PER_SECOND = 1000;
+
+/**
+ * Milliseconds to wait for an answer when checking whether a port is taken — 1 second
  *
  * @type {number}
  */
@@ -121,6 +154,17 @@ const SERVICES = [
 const COMMANDS = { start, stop, status };
 
 /**
+ * Whole seconds of a duration in milliseconds, for launchd and for the owner to read
+ *
+ * @param {number} ms
+ *
+ * @returns {number}
+ */
+function toSeconds(ms) {
+  return Math.round(ms / MS_PER_SECOND);
+}
+
+/**
  * Path of the stdout and stderr file of a service
  *
  * @param {{ name: string }} service
@@ -164,6 +208,86 @@ function launchctl(args) {
  */
 function isLoaded(service) {
   return launchctl(['print', `${DOMAIN}/${service.label}`]).code === 0;
+}
+
+/**
+ * The start of the line of `launchctl print` that names the process of a service
+ *
+ * @type {string}
+ */
+const PID_FIELD = 'pid = ';
+
+/**
+ * PID of the running process of a service, if launchd has one
+ *
+ * @param {{ label: string }} service
+ *
+ * @returns {number | undefined}
+ */
+function pidOf(service) {
+  const { code, output } = launchctl(['print', `${DOMAIN}/${service.label}`]);
+  const line = code === 0 ? output.split('\n').find(text => text.trim().startsWith(PID_FIELD)) : undefined;
+  const pid = line?.trim().slice(PID_FIELD.length);
+
+  return pid && /^\d+$/.test(pid) ? +pid : undefined;
+}
+
+/**
+ * Whether a process is still alive
+ *
+ * @param {number | undefined} pid
+ *
+ * @returns {boolean}
+ */
+function isAlive(pid) {
+  if (pid === undefined) {
+    return false;
+  }
+
+  try {
+    process.kill(pid, 0);
+
+    return true;
+  } catch (error) {
+    return error.code === 'EPERM';
+  }
+}
+
+/**
+ * Whether a service is being stopped: `stop` removes its plist before it unloads it, so a loaded service without
+ * one is on its way out
+ *
+ * @param {{ label: string }} service
+ *
+ * @returns {boolean}
+ */
+function isStopping(service) {
+  return isLoaded(service) && !existsSync(plistPath(service));
+}
+
+/**
+ * Wait until a stopping service is unloaded, its process has ended and its port is free, at most
+ * `STOP_TIMEOUT_MS`
+ *
+ * @param {{ name: string, label: string, host: string, port: string }} service
+ * @param {number | undefined} pid Process of the service before the stop
+ *
+ * @returns {Promise<number | undefined>} Milliseconds the stop took, undefined if it did not end in time
+ */
+async function waitForStop(service, pid) {
+  const started = Date.now();
+
+  console.log(`${service.name}: stopping, please wait…`);
+
+  while (Date.now() - started < STOP_TIMEOUT_MS) {
+    if (!isLoaded(service) && !isAlive(pid) && !(await isPortTaken(service))) {
+      return Date.now() - started;
+    }
+
+    await sleep(STOP_POLL_MS);
+  }
+
+  return undefined;
 }
 
 /**
@@ -237,7 +361,8 @@ function plist(service) {
     '  </dict>',
     '  <key>RunAtLoad</key><true/>',
     '  <key>KeepAlive</key><true/>',
-    `  <key>ThrottleInterval</key><integer>${THROTTLE_INTERVAL_SECONDS}</integer>`,
+    `  <key>ThrottleInterval</key><integer>${toSeconds(THROTTLE_INTERVAL_MS)}</integer>`,
+    `  <key>ExitTimeOut</key><integer>${toSeconds(EXIT_TIMEOUT_MS)}</integer>`,
     `  <key>StandardOutPath</key>${string(logPath(service))}`,
     `  <key>StandardErrorPath</key>${string(logPath(service))}`,
     '</dict>',
@@ -286,11 +411,18 @@ function rotateLog(service) {
 }
 
 /**
- * Build the project, then load the services that are not running yet
+ * Build the project, then load the services that are not running yet; a service still stopping is waited for first
  *
  * @returns {Promise<void>}
  */
 async function start() {
+  for (const service of SERVICES.filter(isStopping)) {
+    if ((await waitForStop(service, pidOf(service))) === undefined) {
+      console.error(`${service.name}: still stopping after ${toSeconds(STOP_TIMEOUT_MS)} s — nothing started`);
+      process.exit(1);
+    }
+  }
+
   const pending = SERVICES.filter(service => !isLoaded(service));
 
   for (const service of SERVICES.filter(service => !pending.includes(service))) {
@@ -339,28 +471,43 @@ async function start() {
 }
 
 /**
- * Unload the running services: launchd stops them and no longer brings them back
+ * Unload the running services, the web UI first, and wait for each to end: launchd stops them and no longer brings
+ * them back
  *
  * @returns {Promise<void>}
  */
 async function stop() {
-  for (const service of SERVICES) {
+  for (const service of [...SERVICES].reverse()) {
     if (!isLoaded(service)) {
       console.log(`${service.name}: not running`);
 
       continue;
     }
 
+    const pid = pidOf(service);
+
+    rmSync(plistPath(service), { force: true });
+
     const result = launchctl(['bootout', `${DOMAIN}/${service.label}`]);
 
-    if (result.code !== 0) {
+    if (result.code !== 0 && isLoaded(service)) {
+      writeFileSync(plistPath(service), plist(service));
       console.error(`${service.name}: launchctl bootout failed — ${result.output.trim()}`);
       process.exitCode = 1;
 
       continue;
     }
 
-    console.log(`${service.name}: stopped`);
+    const tookMs = await waitForStop(service, pid);
+
+    if (tookMs === undefined) {
+      console.error(`${service.name}: still running after ${toSeconds(STOP_TIMEOUT_MS)} s — see pnpm mac:status`);
+      process.exitCode = 1;
+
+      continue;
+    }
+
+    console.log(`${service.name}: stopped in ${toSeconds(tookMs)} s`);
   }
 }
 

@@ -6,10 +6,11 @@ import type { Queue } from 'bullmq';
 import { JobNameEnum, SchedulerIdEnum } from '@job-agent/shared';
 
 import type { IEnv } from '../../../config/env.schema.js';
+import { MINUTE_MS } from '../../queues/constants/day.constants.js';
 import { everyMinutesPattern, localTimeZone, quietHoursOf } from '../../queues/helpers/day-schedule.helper.js';
 
 /**
- * Keeps the Job Scheduler that queues the cards not sent yet every `NOTIFY_SWEEP_MINUTES` outside the quiet hours
+ * Keeps the Job Scheduler that queues the cards not sent yet every `NOTIFY_SWEEP_MS` outside the quiet hours
  */
 @Injectable()
 export class NotifyScheduler implements OnApplicationBootstrap {
@@ -44,7 +45,7 @@ export class NotifyScheduler implements OnApplicationBootstrap {
    * @returns {Promise<void>}
    */
   private async schedule(): Promise<void> {
-    const minutes = this.configService.get('NOTIFY_SWEEP_MINUTES', { infer: true });
+    const minutes = this.configService.get('NOTIFY_SWEEP_MS', { infer: true }) / MINUTE_MS;
 
     try {
       await this.notifyQueue.upsertJobScheduler(

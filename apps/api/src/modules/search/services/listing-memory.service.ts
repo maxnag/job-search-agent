@@ -7,13 +7,6 @@ import type { IListingMemory } from '../interfaces/listing-memory.interface.js';
 import { ListingLinkRepository } from '../repositories/listing-link.repository.js';
 
 /**
- * Milliseconds in a day
- *
- * @type {number}
- */
-const DAY_MS = 86_400_000;
-
-/**
  * What earlier scans of a source read of its listing — so a scan neither reads a known vacancy again nor gives the LLM
  * a link it did not take for a posting
  */
@@ -32,7 +25,7 @@ export class ListingMemoryService {
 
   /**
    * What earlier scans of a source read of the links of its listing: its vacancies the LLM has read and its links the
-   * LLM did not take for postings — within the last `LISTING_LINK_FORGET_DAYS`, and longer ago
+   * LLM did not take for postings — within the last `LISTING_LINK_FORGET_MS`, and longer ago
    *
    * @param {number} sourceId
    * @param {readonly string[]} urls Links of the listing
@@ -44,7 +37,7 @@ export class ListingMemoryService {
       this.vacancyRepository.findListedBySource(sourceId, urls),
       this.listingLinkRepository.findBySource(sourceId)
     ]);
-    const readAfter = Date.now() - this.configService.get('LISTING_LINK_FORGET_DAYS', { infer: true }) * DAY_MS;
+    const readAfter = Date.now() - this.configService.get('LISTING_LINK_FORGET_MS', { infer: true });
     const hashes = (isFresh: boolean): Map<string, string> =>
       new Map(links.filter(link => link.readAt.getTime() > readAfter === isFresh).map(link => [link.url, link.hash]));
 

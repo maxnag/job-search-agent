@@ -101,7 +101,7 @@ describe('DiscoveryOrchestrator (unit)', () => {
     events = createMock<PipelineEventsService>();
     candidates = createMock<SourceCandidateRepository>();
     sources = createMock<SourceRepository>();
-    env = { DISCOVER_MAX_QUERIES: 1, DISCOVER_RECHECK_DAYS: 30, DISCOVER_BOARD_TIMEOUT_MS: 8000, DISCOVER_MAX_CARDS: 10 };
+    env = { DISCOVER_MAX_QUERIES: 1, DISCOVER_RECHECK_MS: 2_592_000_000, DISCOVER_BOARD_TIMEOUT_MS: 8000, DISCOVER_MAX_CARDS: 10 };
     preferences.findAll.mockResolvedValue([PROFILE]);
     brave.search.mockResolvedValue([NORTHWIND]);
     sources.findAll.mockResolvedValue([]);

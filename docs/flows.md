@@ -53,9 +53,9 @@ flowchart LR
   mcp --> db
 ```
 
-- `scan-sources` every `SEARCH_INTERVAL_HOURS` (± `SEARCH_JITTER_MINUTES`) queues one `scan-source` per source;
-  `discover-sources` runs by `DISCOVER_CRON`; `read-job-mail` every `JOB_MAIL_INTERVAL_MINUTES`; `notify-pending`
-  every `NOTIFY_SWEEP_MINUTES` picks up cards not sent yet. All of them only outside the quiet hours
+- `scan-sources` every `SEARCH_INTERVAL_MS` (± `SEARCH_JITTER_MS`) queues one `scan-source` per source;
+  `discover-sources` runs by `DISCOVER_CRON`; `read-job-mail` every `JOB_MAIL_INTERVAL_MS`; `notify-pending`
+  every `NOTIFY_SWEEP_MS` picks up cards not sent yet. All of them only outside the quiet hours
   (`QUIET_HOURS_START` → `QUIET_HOURS_END`, 21 → 7): the first run of the day at their end; work queued before them
   finishes, and its cards go out at once (ADR-035)
 - `extract` runs `EXTRACT_CONCURRENCY` jobs at once (`1` for Ollama); `notify` sends one message a second
@@ -72,7 +72,7 @@ flowchart TD
   profiles --> queries["Queries: site:‹domain of the system› ‹country› ‹role›<br/>discovery-query.helper.ts · ATS_BOARD_SITES<br/>at most DISCOVER_MAX_QUERIES"]
   queries --> brave["Brave Search API<br/>(BRAVE_SEARCH_API_KEY)"]
   brave --> parse["Each result URL → its board<br/>parseATSBoard · *_ADDRESSES of each client"]
-  parse --> known{"Already a source,<br/>or a candidate checked<br/>within DISCOVER_RECHECK_DAYS?"}
+  parse --> known{"Already a source,<br/>or a candidate checked<br/>within DISCOVER_RECHECK_MS?"}
   known -->|yes| skip(["skipped"])
   known -->|no| read["Read the board through its API<br/>(Greenhouse · Lever · Comeet client,<br/>DISCOVER_BOARD_TIMEOUT_MS)"]
   read --> place["Code: company, country and work mode<br/>(positionPlaces · listingSkipReason)"]
@@ -120,7 +120,7 @@ flowchart TD
   html --> pages["Next pages of a numbered list<br/>up to LISTING_MAX_PAGES"]
   rendered --> pages
   pages --> links["Links, numbered; hidden elements dropped<br/>up to LISTING_MAX_LINKS"]
-  links --> memory{"Link known?<br/>vacancy / not a posting<br/>(listing_links, LISTING_LINK_FORGET_DAYS)"}
+  links --> memory{"Link known?<br/>vacancy / not a posting<br/>(listing_links, LISTING_LINK_FORGET_MS)"}
   memory -->|known| reuseLinks["reused without the LLM"]
   memory -->|new| llmLinks["LLM step listing:<br/>which numbers are postings,<br/>title · role · level · place"]
 
@@ -142,7 +142,7 @@ flowchart TD
   dedup --> write[("vacancies: new → listed, screened out → skipped")]
   write --> close{"Listing complete?<br/>(no pagination / link / scroll gap)"}
   close -->|"yes, and not a feed"| closeGone["Open vacancies gone from it → closed"]
-  close -->|no| keep["Nothing closed; unseen ones rechecked<br/>after VACANCY_RECHECK_HOURS"]
+  close -->|no| keep["Nothing closed; unseen ones rechecked<br/>after VACANCY_RECHECK_MS"]
   write --> queue[["extract: extract-vacancy for the listed ones"]]
 ```
 
@@ -166,7 +166,7 @@ inbox until the owner decides about it in the web; nothing else in the mailbox i
 
 ```mermaid
 flowchart TD
-  job(["read-job-mail<br/>every JOB_MAIL_INTERVAL_MINUTES"]) --> window["IMAP: the last JOB_MAIL_LOOKBACK_HOURS<br/>at most JOB_MAIL_MAX_MESSAGES"]
+  job(["read-job-mail<br/>every JOB_MAIL_INTERVAL_MS"]) --> window["IMAP: the last JOB_MAIL_LOOKBACK_MS<br/>at most JOB_MAIL_MAX_MESSAGES"]
   window --> seen{"Message-ID in job_mail_messages?"}
   seen -->|yes| skip(["skipped"])
   seen -->|no| triage["LLM step mail: the kind, from the headers only<br/>(prompt job-mail-triage.md)"]
@@ -183,7 +183,7 @@ flowchart TD
   screen --> vacancy[("vacancies under the source of the sender domain")]
   vacancy --> queue[["extract: extract-vacancy"]]
   triage -->|recruiter| reply["LLM step mail_reply: kind, company, position,<br/>day, one sentence (prompt mail-reply.md)"]
-  reply --> match{"Code: one application opened before the e-mail<br/>(or a day after) — company, Comeet board, company domain,<br/>a learned sender domain; then position, then MAIL_REPLY_MATCH_WINDOW_DAYS"}
+  reply --> match{"Code: one application opened before the e-mail<br/>(or a day after) — company, Comeet board, company domain,<br/>a learned sender domain; then position, then MAIL_REPLY_MATCH_WINDOW_MS"}
   match -->|found| event[("application_events: the status the reply names,<br/>source mail; none for other;<br/>a reply but received takes the mark opened off")]
   match -->|"none or several"| about{"About an application?<br/>(not other; names a company or a position)"}
   about -->|no| dismissed[("job_mail_messages: dismissed")]
@@ -352,7 +352,7 @@ sequenceDiagram
 
 - The page of a record does not refresh for `viewed`: its own mark would render it twice. The tab remembers it, and
   a list brought back with *Back* or *Forward* refreshes once
-- `heartbeat` every `UI_EVENTS_HEARTBEAT_SECONDS` keeps a quiet stream open
+- `heartbeat` every `UI_EVENTS_HEARTBEAT_MS` keeps a quiet stream open
 - The API down: Next answers 502, every tab shows the API *not reachable*, the tab with the lock opens the stream
   again every 5 s; when it opens, every tab refreshes once
 - Sections and their topics: vacancies — `vacancies`, `applications`, `viewed`; applications — `applications`,

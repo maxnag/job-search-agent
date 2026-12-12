@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { JobMailProviderEnum, LLMProviderEnum, LogLevelEnum } from '@job-agent/shared';
 
 import { BrowserChannelEnum } from '../modules/crawler/enums/browser-channel.enum.js';
-import { HOURS_IN_DAY, MINUTES_IN_HOUR } from '../modules/queues/constants/day.constants.js';
+import { HOURS_IN_DAY, HOUR_MS, MINUTES_IN_HOUR, MINUTE_MS } from '../modules/queues/constants/day.constants.js';
 import { cycleDivisors, dividesCycle } from '../modules/queues/helpers/day-schedule.helper.js';
 
 /**
@@ -81,16 +81,20 @@ function hourOfDay() {
 }
 
 /**
- * The interval of a scheduler must divide its cycle, so the runs fall on the same minutes or hours every day
+ * The interval of a scheduler, in milliseconds, must be a whole number of its unit that divides its cycle, so the runs
+ * fall on the same minutes or hours every day
  *
  * @param {z.RefinementCtx} context
- * @param {[string, number, number]} interval The key, its value and the cycle it divides — 60 minutes or 24 hours
+ * @param {[string, number, number, number]} interval The key, its value, the unit in milliseconds — a minute or an
+ * hour — and the cycle in units it divides — 60 minutes or 24 hours
  *
  * @returns {void}
  */
-function checkInterval(context: z.RefinementCtx, [key, value, cycle]: [string, number, number]): void {
-  if (!dividesCycle(value, cycle)) {
-    context.addIssue({ code: 'custom', path: [key], message: `must divide ${cycle}: one of ${cycleDivisors(cycle).join(', ')}` });
+function checkInterval(context: z.RefinementCtx, [key, valueMs, unitMs, cycle]: [string, number, number, number]): void {
+  if (!dividesCycle(valueMs / unitMs, cycle)) {
+    const allowed = cycleDivisors(cycle).map(step => step * unitMs);
+
+    context.addIssue({ code: 'custom', path: [key], message: `must divide ${cycle * unitMs}: one of ${allowed.join(', ')}` });
   }
 }
 
@@ -108,24 +112,32 @@ export const envSchema = z
     OTEL_EXPORTER_OTLP_ENDPOINT: z.preprocess(emptyToUndefined, z.url().optional()),
 
     DATABASE_URL: z.url(),
+    /** 5 seconds */
     DATABASE_CONNECTION_TIMEOUT_MS: positiveInt().default(5000),
 
     REDIS_HOST: z.string().min(1),
     REDIS_PORT: positiveInt(),
     BULL_BOARD_PATH: z.string().startsWith('/'),
     JOB_ATTEMPTS: positiveInt().default(3),
-    JOB_BACKOFF_MS: positiveInt().default(60000),
+    /** 1 minute */
+    JOB_BACKOFF_MS: positiveInt().default(60_000),
+    /** 10 seconds */
+    SHUTDOWN_JOB_WAIT_MS: positiveInt().default(10_000),
 
     LLM_PROVIDER: z.enum(LLMProviderEnum),
-    LLM_TIMEOUT_MS: positiveInt().default(60000),
+    /** 1 minute */
+    LLM_TIMEOUT_MS: positiveInt().default(60_000),
     ANTHROPIC_API_KEY: z.preprocess(emptyToUndefined, z.string().optional()),
     OLLAMA_URL: z.preprocess(emptyToUndefined, z.url().optional()),
     EXTRACT_CONCURRENCY: positiveInt().default(1),
 
+    /** 3 seconds */
     HEALTH_CHECK_TIMEOUT_MS: positiveInt().default(3000),
 
+    /** 700 milliseconds */
     UI_EVENTS_COALESCE_MS: positiveInt().default(700),
-    UI_EVENTS_HEARTBEAT_SECONDS: positiveInt().default(25),
+    /** 25 seconds */
+    UI_EVENTS_HEARTBEAT_MS: positiveInt().default(25_000),
 
     STORAGE_DIR: z
       .string()
@@ -135,16 +147,24 @@ export const envSchema = z
     RESUME_UPLOAD_MAX_BYTES: positiveInt().default(10485760),
 
     HTTP_USER_AGENT: z.preprocess(emptyToUndefined, z.string().min(1).default(DEFAULT_USER_AGENT)),
-    HTTP_TIMEOUT_MS: positiveInt().default(20000),
+    /** 20 seconds */
+    HTTP_TIMEOUT_MS: positiveInt().default(20_000),
+    /** 3 seconds */
     CRAWL_DELAY_MIN_MS: positiveInt().default(3000),
+    /** 9 seconds */
     CRAWL_DELAY_MAX_MS: positiveInt().default(9000),
+    /** 1 second */
     CRAWL_API_DELAY_MIN_MS: positiveInt().default(1000),
+    /** 2 seconds */
     CRAWL_API_DELAY_MAX_MS: positiveInt().default(2000),
-    ROBOTS_CACHE_TTL_MS: positiveInt().default(86400000),
+    /** 1 day */
+    ROBOTS_CACHE_TTL_MS: positiveInt().default(86_400_000),
 
     RENDER_BROWSER_CHANNEL: z.preprocess(emptyToUndefined, z.enum(BrowserChannelEnum).optional()),
     RENDER_MAX_SCROLLS: positiveInt().default(20),
-    RENDER_TIMEOUT_MS: positiveInt().default(60000),
+    /** 1 minute */
+    RENDER_TIMEOUT_MS: positiveInt().default(60_000),
+    /** 2.5 seconds */
     RENDER_SCROLL_WAIT_MS: positiveInt().default(2500),
 
     APPLY_BROWSER_ENABLED: z.preprocess(emptyToUndefined, z.stringbool().default(false)),
@@ -154,19 +174,24 @@ export const envSchema = z
       .min(1)
       .default('storage/apply-browser')
       .transform(dir => resolve(REPOSITORY_ROOT, dir)),
-    APPLY_FILL_TIMEOUT_MS: positiveInt().default(30000),
+    /** 30 seconds */
+    APPLY_FILL_TIMEOUT_MS: positiveInt().default(30_000),
 
     QUIET_HOURS_START: hourOfDay().default(21),
     QUIET_HOURS_END: hourOfDay().default(7),
 
-    SEARCH_INTERVAL_HOURS: positiveInt().default(3),
-    SEARCH_JITTER_MINUTES: z.coerce.number().int().nonnegative().default(30),
+    /** 3 hours */
+    SEARCH_INTERVAL_MS: positiveInt().default(10_800_000),
+    /** 30 minutes */
+    SEARCH_JITTER_MS: z.coerce.number().int().nonnegative().default(1_800_000),
     LISTING_MAX_PAGES: positiveInt().default(10),
     LISTING_MAX_LINKS: positiveInt().default(500),
     LISTING_BATCH_SIZE: positiveInt().default(100),
-    LISTING_LINK_FORGET_DAYS: positiveInt().default(7),
+    /** 7 days */
+    LISTING_LINK_FORGET_MS: positiveInt().default(604_800_000),
     FEED_PAGE_READS_PER_SCAN: positiveInt().default(30),
-    VACANCY_RECHECK_HOURS: positiveInt().default(24),
+    /** 1 day */
+    VACANCY_RECHECK_MS: positiveInt().default(86_400_000),
     VACANCY_TEXT_MAX_CHARS: positiveInt().default(30000),
     VACANCY_MIN_TEXT_CHARS: positiveInt().default(200),
     VACANCY_EXTRACT_MAX_FAILURES: positiveInt().default(3),
@@ -185,13 +210,16 @@ export const envSchema = z
         .regex(/^-?\d+$/)
         .optional()
     ),
-    NOTIFY_SWEEP_MINUTES: positiveInt().default(5),
+    /** 5 minutes */
+    NOTIFY_SWEEP_MS: positiveInt().default(300_000),
 
     BRAVE_SEARCH_API_KEY: z.preprocess(emptyToUndefined, z.string().min(1).optional()),
     DISCOVER_MAX_QUERIES: positiveInt().default(40),
     DISCOVER_CRON: z.preprocess(emptyToUndefined, z.string().min(1).default('0 9 * * 1')),
-    DISCOVER_RECHECK_DAYS: positiveInt().default(30),
-    DISCOVER_BOARD_TIMEOUT_MS: positiveInt().default(10000),
+    /** 30 days */
+    DISCOVER_RECHECK_MS: positiveInt().default(2_592_000_000),
+    /** 10 seconds */
+    DISCOVER_BOARD_TIMEOUT_MS: positiveInt().default(10_000),
     DISCOVER_MAX_CARDS: positiveInt().default(10),
 
     JOB_MAIL_PROVIDER: z.enum(JobMailProviderEnum).default(JobMailProviderEnum.IMAP),
@@ -201,12 +229,16 @@ export const envSchema = z
     JOB_MAIL_IMAP_PASSWORD: z.preprocess(emptyToUndefined, z.string().min(1).optional()),
     JOB_MAIL_IMAP_MAILBOX: z.preprocess(emptyToUndefined, z.string().min(1).default('INBOX')),
     JOB_MAIL_IMAP_DONE_MAILBOX: z.preprocess(emptyToUndefined, z.string().min(1).optional()),
-    JOB_MAIL_LOOKBACK_HOURS: positiveInt().default(24),
+    /** 1 day */
+    JOB_MAIL_LOOKBACK_MS: positiveInt().default(86_400_000),
     JOB_MAIL_MAX_MESSAGES: positiveInt().default(100),
     JOB_MAIL_TRIAGE_BATCH_SIZE: positiveInt().default(50),
-    JOB_MAIL_INTERVAL_MINUTES: positiveInt().default(30),
-    JOB_MAIL_TIMEOUT_MS: positiveInt().default(30000),
-    MAIL_REPLY_MATCH_WINDOW_DAYS: positiveInt().default(14),
+    /** 30 minutes */
+    JOB_MAIL_INTERVAL_MS: positiveInt().default(1_800_000),
+    /** 30 seconds */
+    JOB_MAIL_TIMEOUT_MS: positiveInt().default(30_000),
+    /** 14 days */
+    MAIL_REPLY_MATCH_WINDOW_MS: positiveInt().default(1_209_600_000),
 
     MCP_MAX_ROWS: positiveInt().default(50)
   })
@@ -229,9 +261,9 @@ export const envSchema = z
       context.addIssue({ code: 'custom', path: ['CRAWL_API_DELAY_MAX_MS'], message: 'must not be less than CRAWL_API_DELAY_MIN_MS' });
     }
 
-    checkInterval(context, ['JOB_MAIL_INTERVAL_MINUTES', env.JOB_MAIL_INTERVAL_MINUTES, MINUTES_IN_HOUR]);
-    checkInterval(context, ['NOTIFY_SWEEP_MINUTES', env.NOTIFY_SWEEP_MINUTES, MINUTES_IN_HOUR]);
-    checkInterval(context, ['SEARCH_INTERVAL_HOURS', env.SEARCH_INTERVAL_HOURS, HOURS_IN_DAY]);
+    checkInterval(context, ['JOB_MAIL_INTERVAL_MS', env.JOB_MAIL_INTERVAL_MS, MINUTE_MS, MINUTES_IN_HOUR]);
+    checkInterval(context, ['NOTIFY_SWEEP_MS', env.NOTIFY_SWEEP_MS, MINUTE_MS, MINUTES_IN_HOUR]);
+    checkInterval(context, ['SEARCH_INTERVAL_MS', env.SEARCH_INTERVAL_MS, HOUR_MS, HOURS_IN_DAY]);
   });
 
 /**

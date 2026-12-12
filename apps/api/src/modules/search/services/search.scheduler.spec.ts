@@ -32,7 +32,7 @@ describe('SearchScheduler (unit)', () => {
         {
           provide: ConfigService,
           useValue: createConfigMock({
-            SEARCH_INTERVAL_HOURS: 6,
+            SEARCH_INTERVAL_MS: 21_600_000,
             DISCOVER_CRON: discoverCron,
             BRAVE_SEARCH_API_KEY: key,
             QUIET_HOURS_START: 21,

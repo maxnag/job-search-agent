@@ -22,7 +22,7 @@ describe('NotifyScheduler (unit)', () => {
       providers: [
         NotifyScheduler,
         { provide: getQueueToken(QueueNameEnum.NOTIFY), useValue: queue },
-        { provide: ConfigService, useValue: createConfigMock({ NOTIFY_SWEEP_MINUTES: 15, QUIET_HOURS_START: 21, QUIET_HOURS_END: 7 }) }
+        { provide: ConfigService, useValue: createConfigMock({ NOTIFY_SWEEP_MS: 900_000, QUIET_HOURS_START: 21, QUIET_HOURS_END: 7 }) }
       ]
     }).compile();
 

@@ -211,7 +211,7 @@ describe('PgNotifyUIChangeSource (unit)', () => {
 
   it('closes the connection and completes the changes on shutdown', async () => {
     await start();
-    await subjectUnderTest.onApplicationShutdown();
+    await subjectUnderTest.beforeApplicationShutdown();
 
     expect(listeners[0]?.end).toHaveBeenCalled();
     expect(completed).toBe(true);
@@ -219,7 +219,7 @@ describe('PgNotifyUIChangeSource (unit)', () => {
 
   it('plans no retry after shutdown', async () => {
     await start();
-    await subjectUnderTest.onApplicationShutdown();
+    await subjectUnderTest.beforeApplicationShutdown();
     listeners[0]?.emit('error', new Error('terminated'));
     await vi.advanceTimersByTimeAsync(5000);
 
@@ -232,7 +232,7 @@ describe('PgNotifyUIChangeSource (unit)', () => {
     listeners[0]?.end.mockRejectedValue(new Error('already closed'));
     listeners[0]?.emit('error', new Error('terminated'));
 
-    await expect(subjectUnderTest.onApplicationShutdown()).resolves.toBeUndefined();
+    await expect(subjectUnderTest.beforeApplicationShutdown()).resolves.toBeUndefined();
     await vi.advanceTimersByTimeAsync(5000);
 
     expect(listeners).toHaveLength(1);

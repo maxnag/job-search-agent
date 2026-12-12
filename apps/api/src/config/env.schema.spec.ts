@@ -98,13 +98,13 @@ describe('envSchema', () => {
 
 describe('envSchema — live updates of the web', () => {
   it('fills the coalescing window and the heartbeat', () => {
-    expect(envSchema.parse(BASE)).toMatchObject({ UI_EVENTS_COALESCE_MS: 700, UI_EVENTS_HEARTBEAT_SECONDS: 25 });
+    expect(envSchema.parse(BASE)).toMatchObject({ UI_EVENTS_COALESCE_MS: 700, UI_EVENTS_HEARTBEAT_MS: 25_000 });
   });
 
   it('refuses a window or a heartbeat that is not positive', () => {
-    expect(issues({ ...BASE, UI_EVENTS_COALESCE_MS: '0', UI_EVENTS_HEARTBEAT_SECONDS: '-1' })).toEqual([
+    expect(issues({ ...BASE, UI_EVENTS_COALESCE_MS: '0', UI_EVENTS_HEARTBEAT_MS: '-1' })).toEqual([
       'UI_EVENTS_COALESCE_MS',
-      'UI_EVENTS_HEARTBEAT_SECONDS'
+      'UI_EVENTS_HEARTBEAT_MS'
     ]);
   });
 });
@@ -114,8 +114,9 @@ describe('envSchema — crawling and Telegram', () => {
     expect(envSchema.parse(BASE)).toMatchObject({
       CRAWL_DELAY_MIN_MS: 3000,
       CRAWL_DELAY_MAX_MS: 9000,
-      SEARCH_INTERVAL_HOURS: expect.any(Number) as number,
-      NOTIFY_SWEEP_MINUTES: expect.any(Number) as number
+      SEARCH_INTERVAL_MS: 10_800_000,
+      NOTIFY_SWEEP_MS: 300_000,
+      SHUTDOWN_JOB_WAIT_MS: 10_000
     });
     expect(envSchema.parse(BASE).RENDER_BROWSER_CHANNEL).toBeUndefined();
   });
@@ -129,16 +130,20 @@ describe('envSchema — crawling and Telegram', () => {
     expect(issues({ ...BASE, QUIET_HOURS_START: '24', QUIET_HOURS_END: '-1' })).toEqual(['QUIET_HOURS_START', 'QUIET_HOURS_END']);
   });
 
-  it('takes the intervals that divide their cycle — 60 minutes or 24 hours — and refuses the others', () => {
-    expect(issues({ ...BASE, JOB_MAIL_INTERVAL_MINUTES: '60', NOTIFY_SWEEP_MINUTES: '1', SEARCH_INTERVAL_HOURS: '24' })).toEqual([]);
-    expect(issues({ ...BASE, JOB_MAIL_INTERVAL_MINUTES: '45', NOTIFY_SWEEP_MINUTES: '120', SEARCH_INTERVAL_HOURS: '5' })).toEqual([
-      'JOB_MAIL_INTERVAL_MINUTES',
-      'NOTIFY_SWEEP_MINUTES',
-      'SEARCH_INTERVAL_HOURS'
+  it('takes the intervals of whole minutes or hours that divide their cycle — an hour or a day — and refuses the others', () => {
+    expect(issues({ ...BASE, JOB_MAIL_INTERVAL_MS: '3600000', NOTIFY_SWEEP_MS: '60000', SEARCH_INTERVAL_MS: '86400000' })).toEqual([]);
+    expect(issues({ ...BASE, JOB_MAIL_INTERVAL_MS: '2700000', NOTIFY_SWEEP_MS: '7200000', SEARCH_INTERVAL_MS: '18000000' })).toEqual([
+      'JOB_MAIL_INTERVAL_MS',
+      'NOTIFY_SWEEP_MS',
+      'SEARCH_INTERVAL_MS'
     ]);
-    expect(envSchema.safeParse({ ...BASE, SEARCH_INTERVAL_HOURS: '5' }).error?.issues[0]?.message).toBe(
-      'must divide 24: one of 1, 2, 3, 4, 6, 8, 12, 24'
+    expect(envSchema.safeParse({ ...BASE, SEARCH_INTERVAL_MS: '18000000' }).error?.issues[0]?.message).toBe(
+      'must divide 86400000: one of 3600000, 7200000, 10800000, 14400000, 21600000, 28800000, 43200000, 86400000'
     );
+  });
+
+  it('refuses an interval that is not a whole number of its unit', () => {
+    expect(issues({ ...BASE, NOTIFY_SWEEP_MS: '90000', SEARCH_INTERVAL_MS: '5400000' })).toEqual(['NOTIFY_SWEEP_MS', 'SEARCH_INTERVAL_MS']);
   });
 
   it('accepts equal crawl pauses and refuses a lower bound above the upper one', () => {

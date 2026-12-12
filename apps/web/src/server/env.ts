@@ -20,8 +20,10 @@ function emptyToUndefined(value: unknown): unknown {
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('production'),
   WEB_API_URL: z.url().default('http://127.0.0.1:3000'),
+  /** 5 seconds */
   WEB_API_TIMEOUT_MS: z.coerce.number().int().positive().default(5000),
-  WEB_API_SLOW_TIMEOUT_MS: z.coerce.number().int().positive().default(180000),
+  /** 3 minutes */
+  WEB_API_SLOW_TIMEOUT_MS: z.coerce.number().int().positive().default(180_000),
   LOG_LEVEL: z.enum(LogLevelEnum).default(LogLevelEnum.INFO),
   OTEL_EXPORTER_OTLP_ENDPOINT: z.preprocess(emptyToUndefined, z.url().optional())
 });

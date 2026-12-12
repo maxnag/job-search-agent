@@ -43,7 +43,7 @@ export interface IFeedListing {
 
   /**
    * Entries whose page describes no posting with a company (a board hides the company of an anonymous posting) —
-   * remembered, so their pages are not opened again for `LISTING_LINK_FORGET_DAYS`
+   * remembered, so their pages are not opened again for `LISTING_LINK_FORGET_MS`
    *
    * @var {readonly IListingLink[]}
    */

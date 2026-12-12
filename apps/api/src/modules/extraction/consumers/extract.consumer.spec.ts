@@ -2,13 +2,14 @@ import { type DeepMocked, createMock } from '@golevelup/ts-vitest';
 import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Test, type TestingModule } from '@nestjs/testing';
-import { type Job, UnrecoverableError, type Worker } from 'bullmq';
+import { type Job, UnrecoverableError } from 'bullmq';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { JobNameEnum } from '@job-agent/shared';
 
 import { createConfigMock } from '../../../../test/config-service.mock.js';
 import { createRequestContextMock } from '../../../../test/request-context.mock.js';
+import { createWorkerMock } from '../../../../test/worker.mock.js';
 import { CrawlErrorCodeEnum } from '../../crawler/enums/crawl-error-code.enum.js';
 import { CrawlError } from '../../crawler/errors/crawl.error.js';
 import { RequestContextService } from '../../logging/services/request-context.service.js';
@@ -58,6 +59,7 @@ describe('ExtractConsumer (unit)', () => {
     }).compile();
 
     subjectUnderTest = moduleFixture.get(ExtractConsumer);
+    Object.assign(subjectUnderTest, { _worker: createWorkerMock() });
   });
 
   afterEach(async () => {
@@ -70,7 +72,7 @@ describe('ExtractConsumer (unit)', () => {
   });
 
   it('sets the concurrency of its worker from the configuration at start', () => {
-    const worker = { concurrency: 1 } as Worker;
+    const worker = createWorkerMock({ concurrency: 1 });
 
     Object.assign(subjectUnderTest, { _worker: worker });
     subjectUnderTest.onApplicationBootstrap();

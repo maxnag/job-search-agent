@@ -126,7 +126,7 @@ describe('SourceScanOrchestrator (unit)', () => {
         { provide: getQueueToken(QueueNameEnum.SEARCH), useValue: queue },
         {
           provide: ConfigService,
-          useValue: createConfigMock({ SEARCH_JITTER_MINUTES: 10, VACANCY_RECHECK_HOURS: 24 })
+          useValue: createConfigMock({ SEARCH_JITTER_MS: 600_000, VACANCY_RECHECK_MS: 86_400_000 })
         }
       ]
     }).compile();

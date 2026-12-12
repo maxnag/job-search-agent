@@ -57,7 +57,7 @@ with a random pause, a regular browser User-Agent; 403, 429 or a captcha stops t
 1. **Listing:** cheerio reduces the page to numbered links with the text around them; the LLM (`listing` step) picks the
    vacancies by number and reads title, place, role family and level from the title. Only new links reach it: a
    vacancy of the source read before comes from the database, a link it did not take for a posting is left out while
-   its text stays the same, for at most `LISTING_LINK_FORGET_DAYS` (ADR-018 amendment)
+   its text stays the same, for at most `LISTING_LINK_FORGET_MS` (ADR-018 amendment)
 2. **Screening by code** against the preferences of every profile: role family, lowest level, country, work mode,
    excluded cities and companies. A position nobody wants is kept as `skipped` with the reason (ADR-018)
 3. **Extraction** of the rest, then matching and a Telegram card on each event (ADR-019)
@@ -99,7 +99,7 @@ opens the page of each new entry — one at a time with the crawl pause, at most
 rest on the next one — and takes the company, the country and the first city from its JSON-LD `JobPosting`; the
 `listing` step reads only the titles for role family and level, then the usual screening follows. An entry known
 from an earlier scan comes from the database; a page with no posting or no company (an anonymous vacancy) is
-remembered like a link that is not a posting and not opened again for `LISTING_LINK_FORGET_DAYS`. A refusal of the
+remembered like a link that is not a posting and not opened again for `LISTING_LINK_FORGET_MS`. A refusal of the
 site on any page stops the source. A feed shows only its latest entries, so a scan of it closes nothing; the page of
 a vacancy is read for the extraction as plain HTML.
 
@@ -124,7 +124,7 @@ times a day. On failure a screenshot and a page snapshot are saved.
 
 ### Mail, extraction, matching, notifications
 
-**Mail** (ADR-022, ADR-031) is read over IMAP for the last `JOB_MAIL_LOOKBACK_HOURS`; each e-mail once. The `mail`
+**Mail** (ADR-022, ADR-031) is read over IMAP for the last `JOB_MAIL_LOOKBACK_MS`; each e-mail once. The `mail`
 step tells its kind from the headers only — sender name, domain, subject; code takes an `other` e-mail for a reply
 when its sender domain is the company of an application opened before it (or within a day after) — the domain of the
 vacancy or of its career page, or the Comeet notifications of its board; never a shared domain or the sender of the job
@@ -133,7 +133,7 @@ alert the vacancy came from:
 | E-mail kind | Action |
 |---|---|
 | Job alert (LinkedIn, Glassdoor, AllJobs, a company's own mailing …) | body fetched, links read like a listing → screen → `extract`; the cards of a LinkedIn alert are read from its plain text by code — title, company and place as the alert writes them; a LinkedIn / Glassdoor vacancy is never opened and gets a card without a description; then archived |
-| Reply about an application (`recruiter`) | body read by the `mail_reply` step: kind, company, position, day, one sentence; code ties it to an application opened before it (or within a day after) — by the company, the Comeet board, the company domain or a sender domain the owner tied before; several are told apart by the position, then by the ones opened within `MAIL_REPLY_MATCH_WINDOW_DAYS` — and writes the status it names into the history (`application_events`, source `mail`); any reply but `received` takes the mark *opened* off the application, so the list shows it again; a Telegram notice without buttons; then archived. A reply tied to no single application stays unread in the inbox and waits in the web (*Applications → Unmatched mail*) for the owner to tie it or set it aside; one about a new position, or naming neither a company nor a position, is set aside and archived at once |
+| Reply about an application (`recruiter`) | body read by the `mail_reply` step: kind, company, position, day, one sentence; code ties it to an application opened before it (or within a day after) — by the company, the Comeet board, the company domain or a sender domain the owner tied before; several are told apart by the position, then by the ones opened within `MAIL_REPLY_MATCH_WINDOW_MS` — and writes the status it names into the history (`application_events`, source `mail`); any reply but `received` takes the mark *opened* off the application, so the list shows it again; a Telegram notice without buttons; then archived. A reply tied to no single application stays unread in the inbox and waits in the web (*Applications → Unmatched mail*) for the owner to tie it or set it aside; one about a new position, or naming neither a company nor a position, is set aside and archived at once |
 | Anything else | recorded, body not read, left as it was |
 
 Archived: marked as read and moved to `JOB_MAIL_IMAP_DONE_MAILBOX`; nothing else in the mailbox is ever changed. Every
@@ -194,10 +194,10 @@ failure, and jobs that must survive the Mac's sleep.
 
 | Queue | Does | Specifics |
 |---|---|---|
-| `search` | scan a source → screened positions; discovery of boards | Job Schedulers: scans every `SEARCH_INTERVAL_HOURS` + jitter, discovery on `DISCOVER_CRON`; `concurrency: 1`, one request at a time per site |
-| `email` | read the mailbox → kinds, vacancies of the job alerts | Job Scheduler every `JOB_MAIL_INTERVAL_MINUTES`; `concurrency: 1`; removed until restart when the password is refused |
+| `search` | scan a source → screened positions; discovery of boards | Job Schedulers: scans every `SEARCH_INTERVAL_MS` + jitter, discovery on `DISCOVER_CRON`; `concurrency: 1`, one request at a time per site |
+| `email` | read the mailbox → kinds, vacancies of the job alerts | Job Scheduler every `JOB_MAIL_INTERVAL_MS`; `concurrency: 1`; removed until restart when the password is refused |
 | `extract` | open a vacancy → JSON → match → save | `EXTRACT_CONCURRENCY` (`1` for Ollama), retries with growing backoff |
-| `notify` | cards and notices to Telegram, the tick of a choice under them | `concurrency: 1`, one message a second; sweep of unsent cards and unsynced choices every `NOTIFY_SWEEP_MINUTES` |
+| `notify` | cards and notices to Telegram, the tick of a choice under them | `concurrency: 1`, one message a second; sweep of unsent cards and unsynced choices every `NOTIFY_SWEEP_MS` |
 
 Schedules are Job Schedulers on cron patterns of the day hours: from `QUIET_HOURS_START` to `QUIET_HOURS_END` (21 → 7,
 local time) none creates a job, the work already queued finishes, and the first run of the day comes at the end of
@@ -205,4 +205,8 @@ the quiet hours (ADR-035). Bull Board is mounted in NestJS as a separate route. 
 `request_id` of the chain that queued it — an HTTP request, a Telegram button, an MCP call or a command; a job a
 schedule queued gets one of its own on its first attempt — and every log line of the job carries it (ADR-034). A
 failed job keeps every error it had; in production an error of this project — its message starts with its code
-(`VACANCY_TEXT_EMPTY: …`) — keeps its message alone, an error of a library or the runtime keeps its stack.
+(`VACANCY_TEXT_EMPTY: …`) — keeps its message alone, an error of a library or the runtime keeps its stack. A
+stopping API pauses its workers and waits for their running jobs at most `SHUTDOWN_JOB_WAIT_MS`, then closes them; a
+job left running goes back to its queue by the stalled check of the next start. The event streams of the web end
+before the HTTP server closes, which cuts any connection left open — the API logs `API stopping` at the signal and
+`API stopped` with `duration_ms`.
