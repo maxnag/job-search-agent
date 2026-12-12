@@ -1,9 +1,13 @@
+import { setTimeout } from 'node:timers/promises';
+
 import { WorkerHost } from '@nestjs/bullmq';
 import { Inject, Logger, type OnModuleDestroy } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import type { Job } from 'bullmq';
 
 import { isRequestId } from '@job-agent/shared';
 
+import type { IEnv } from '../../../config/env.schema.js';
 import type { IJobTraceData } from '../../logging/interfaces/job-trace-data.interface.js';
 import { RequestContextService } from '../../logging/services/request-context.service.js';
 import { RedisService } from '../../redis/services/redis.service.js';
@@ -36,10 +40,11 @@ function jobBindings(job: Job, attempt: number): Record<string, unknown> {
 /**
  * A queue consumer whose every line carries its job — `queue`, `job_name`, `job_id`, `job_attempt` — and the request
  * id of the chain that queued it, whichever class writes the line. A job that succeeds ends with one line of its
- * duration. A consumer extends it and implements `handle`. It also lets the API stop when Redis is gone: BullMQ
- * closes a worker by waiting for its jobs, and without Redis that wait never ends — the process outlives SIGTERM. The
- * consumers close before BullMQ does: with Redis gone the worker is closed at once, its running job is left to the
- * stalled check of the next start
+ * duration. A consumer extends it and implements `handle`. It also keeps a stop short: BullMQ closes a worker by
+ * waiting for its jobs, a scan or an extraction may run for minutes, and without Redis that wait never ends — the
+ * process outlives SIGTERM. The consumers close before BullMQ does: every worker waits for its running jobs until one
+ * deadline shared by all of them, `SHUTDOWN_JOB_WAIT_MS` after the stop began, then is closed at once; with Redis
+ * gone it is closed at once. A job left running is taken up by the stalled check of the next start
  */
 export abstract class QueueWorkerHost extends WorkerHost implements OnModuleDestroy {
   /**
@@ -57,12 +62,28 @@ export abstract class QueueWorkerHost extends WorkerHost implements OnModuleDest
   private readonly jobLogger = new Logger(this.constructor.name);
 
   /**
+   * When the workers stop waiting for their jobs, set by the first worker that closes: the consumers of different
+   * modules close one module after another, and a deadline of each would add up
+   *
+   * @var {number | undefined}
+   */
+  private static shutdownDeadline: number | undefined;
+
+  /**
    * Opens the logging context of a job
    *
    * @var {RequestContextService}
    */
   @Inject(RequestContextService)
   private readonly requestContext!: RequestContextService;
+
+  /**
+   * Settings: how long a stopping worker waits for its jobs
+   *
+   * @var {ConfigService<IEnv, true>}
+   */
+  @Inject(ConfigService)
+  private readonly hostConfigService!: ConfigService<IEnv, true>;
 
   /**
    * @param {RedisService} redisService
@@ -143,17 +164,47 @@ export abstract class QueueWorkerHost extends WorkerHost implements OnModuleDest
   }
 
   /**
-   * With Redis not connected — gone, or not reached yet by a process stopped right after its start — close the worker
-   * without waiting for its jobs; with Redis connected, BullMQ closes it as usual
+   * Close the worker without waiting for its jobs when Redis is not connected — gone, or not reached yet by a process
+   * stopped right after its start — or when its running jobs do not end before the shared deadline; otherwise the
+   * worker is paused with no job left, and BullMQ closes it as usual
    *
    * @returns {Promise<void>}
    */
   async onModuleDestroy(): Promise<void> {
-    if (this.redisService.isConnected()) {
+    if (!this.redisService.isConnected()) {
+      this.hostLogger.warn({ message: 'Redis not connected, worker closed without waiting for its jobs', queue: this.worker.name });
+      await this.worker.close(true);
+
       return;
     }
 
-    this.hostLogger.warn({ message: 'Redis not connected, worker closed without waiting for its jobs', queue: this.worker.name });
+    if (await this.jobsEndInTime()) {
+      return;
+    }
+
+    this.hostLogger.warn({
+      message: 'Running jobs did not end in time, worker closed without waiting for them',
+      queue: this.worker.name,
+      wait_ms: this.hostConfigService.get('SHUTDOWN_JOB_WAIT_MS', { infer: true })
+    });
     await this.worker.close(true);
+  }
+
+  /**
+   * Pause the worker and wait for its running jobs until the shared deadline
+   *
+   * @returns {Promise<boolean>} Whether every running job ended in time
+   */
+  private async jobsEndInTime(): Promise<boolean> {
+    const waitMs = this.hostConfigService.get('SHUTDOWN_JOB_WAIT_MS', { infer: true });
+
+    QueueWorkerHost.shutdownDeadline ??= Date.now() + waitMs;
+
+    const paused = this.worker.pause().then(
+      () => true,
+      () => false
+    );
+
+    return Promise.race([paused, setTimeout(Math.max(QueueWorkerHost.shutdownDeadline - Date.now(), 0), false, { ref: false })]);
   }
 }

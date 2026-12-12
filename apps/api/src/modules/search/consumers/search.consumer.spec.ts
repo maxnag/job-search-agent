@@ -9,6 +9,7 @@ import { ATSKindEnum, JobNameEnum, SourceCandidateStatusEnum } from '@job-agent/
 
 import { createConfigMock } from '../../../../test/config-service.mock.js';
 import { createRequestContextMock } from '../../../../test/request-context.mock.js';
+import { createWorkerMock } from '../../../../test/worker.mock.js';
 import { CrawlErrorCodeEnum } from '../../crawler/enums/crawl-error-code.enum.js';
 import { CrawlError } from '../../crawler/errors/crawl.error.js';
 import { DiscoveryOrchestrator } from '../../discovery/services/discovery.orchestrator.js';
@@ -77,6 +78,7 @@ describe('SearchConsumer (unit)', () => {
     }).compile();
 
     subjectUnderTest = moduleFixture.get(SearchConsumer);
+    Object.assign(subjectUnderTest, { _worker: createWorkerMock() });
   });
 
   afterEach(async () => {

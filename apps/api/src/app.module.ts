@@ -13,6 +13,7 @@ import { DatabaseModule } from './modules/database/database.module.js';
 import { ExtractionModule } from './modules/extraction/extraction.module.js';
 import { HealthModule } from './modules/health/health.module.js';
 import { JobMailWorkerModule } from './modules/job-mail/job-mail-worker.module.js';
+import { LifecycleModule } from './modules/lifecycle/lifecycle.module.js';
 import { LLMModule } from './modules/llm/l-l-m.module.js';
 import { logSettings } from './modules/logging/helpers/log-settings.helper.js';
 import { serverLoggerParams } from './modules/logging/helpers/logger-params.helper.js';
@@ -58,6 +59,7 @@ function apiLoggerParams(configService: ConfigService<IEnv, true>): Params {
     createConfigModule(),
     LoggerModule.forRootAsync({ inject: [ConfigService], useFactory: apiLoggerParams }),
     LoggingModule,
+    LifecycleModule,
     DatabaseModule,
     RedisModule,
     QueuesModule.forRoot(),

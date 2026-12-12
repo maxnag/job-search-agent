@@ -164,7 +164,7 @@ function isHandled(known: IJobMailKnown | undefined, replay: boolean): boolean {
 }
 
 /**
- * Reads the mailbox: the e-mails of the last `JOB_MAIL_LOOKBACK_HOURS` not read before, their kind told by the LLM from
+ * Reads the mailbox: the e-mails of the last `JOB_MAIL_LOOKBACK_MS` not read before, their kind told by the LLM from
  * the headers; only a job alert and a reply about an application have their body fetched. The links of a job alert are
  * read like a listing — the LLM picks the vacancies by number, code screens them by the profiles —, and the new
  * vacancies go to the extraction; a job alert closes nothing, it is never the whole list. A reply goes to
@@ -629,7 +629,7 @@ export class JobMailReadOrchestrator {
       positions.map(position => vacancyDedupKey(position.company, position.title))
     );
     const now = new Date();
-    const recheckBefore = new Date(now.getTime() - this.configService.get('VACANCY_RECHECK_HOURS', { infer: true }) * HOUR_MS);
+    const recheckBefore = new Date(now.getTime() - this.configService.get('VACANCY_RECHECK_MS', { infer: true }));
     const plan = planListingScan({ sourceId: alert.source.source_id, positions, gaps: [], known, open: [], now, recheckBefore });
     const result = await this.vacancyRepository.applyScan(plan);
     const extractIds = [...result.created, ...result.updated]
@@ -774,12 +774,14 @@ export class JobMailReadOrchestrator {
   /**
    * Start of the window
    *
-   * @param {number} [hours] Width of the window, `JOB_MAIL_LOOKBACK_HOURS` by default
+   * @param {number} [hours] Width of the window in hours, `JOB_MAIL_LOOKBACK_MS` by default
    *
    * @returns {Date}
    */
   private windowStart(hours?: number): Date {
-    return new Date(Date.now() - (hours ?? this.configService.get('JOB_MAIL_LOOKBACK_HOURS', { infer: true })) * HOUR_MS);
+    const widthMs = hours === undefined ? this.configService.get('JOB_MAIL_LOOKBACK_MS', { infer: true }) : hours * HOUR_MS;
+
+    return new Date(Date.now() - widthMs);
   }
 
   /**

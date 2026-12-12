@@ -316,7 +316,7 @@ amendment). Every request goes through one crawler:
 - 403, 429 or a challenge page (Cloudflare, DataDome, PerimeterX) stops the source (`source_status = blocked`), a
   forbidden path stops it as `blocked_by_robots`; the owner is told and switches it back by hand
 - no proxy rotation, no captcha solving, no retry against a refusal
-- sources are scanned every `SEARCH_INTERVAL_HOURS`, each shifted by a random part of `SEARCH_JITTER_MINUTES`
+- sources are scanned every `SEARCH_INTERVAL_MS`, each shifted by a random part of `SEARCH_JITTER_MS`
 
 **Consequences:**
 - (+) A site sees a slow, regular visitor; the owner learns at once when a site says no
@@ -365,13 +365,13 @@ that the screening drops nothing they need.
 the LLM read before (`vacancy_listing_read_at`, matched by URL — on a board under the same title) takes its reading
 from the database; a match by the dedup key of another source never does. A link of a career page the LLM did not
 take for a posting is stored in `listing_links` with the hash of its text and the text around it, and is left out
-while the hash is the same, for at most `LISTING_LINK_FORGET_DAYS`; a link gone from a whole listing is forgotten. An
+while the hash is the same, for at most `LISTING_LINK_FORGET_MS`; a link gone from a whole listing is forgotten. An
 answer that names no posting at all may be a failure of the model, so its new links are not stored. A board position
 the LLM did not return is no longer dropped: the board lists only postings, so it stays a vacancy without a role
 family and a level, and its page is extracted. A position dropped by code before the LLM keeps no reading, so a
 change of the preferences sends it to the LLM. Screening by code still runs on every scan.
 - (+) An unchanged listing costs no LLM call — on the Mac the GPU stays idle through a scan wave
-- (+) A vacancy the LLM missed is missed for at most `LISTING_LINK_FORGET_DAYS`, a board position never
+- (+) A vacancy the LLM missed is missed for at most `LISTING_LINK_FORGET_MS`, a board position never
 - (−) A "General application" of a board now goes to extraction; a lone new link of a page that is not a posting goes
   to the LLM on every scan
 
@@ -386,7 +386,7 @@ change of the preferences sends it to the LLM. Screening by code still runs on e
 **Decision:** a card goes to Telegram as soon as something happens: a vacancy matched as `fit` or `almost` against the
 current resume, a vacancy the owner was told about closed or changed, a source stopped. `no_fit` is never sent.
 A card is sent once per vacancy and profile — a new resume version inherits the time the card was sent. Cards that
-could not go out (no bot configured yet, Telegram down) are picked up every `NOTIFY_SWEEP_MINUTES`. The bot runs by
+could not go out (no bot configured yet, Telegram down) are picked up every `NOTIFY_SWEEP_MS`. The bot runs by
 long polling inside the API — no webhook, no public address — and answers only its own chat; a button press is
 stored in `vacancy_actions` with its history.
 
@@ -405,7 +405,7 @@ scan reports its gaps — pagination left unread (`rel="next"`, a "Next" link in
 numbered page or offset ahead, a row of page numbers or of numbered buttons, a "Load more" button — past
 `LISTING_MAX_PAGES`, on a page not read, or with no address to follow, ADR-017 amendment), the `LISTING_MAX_LINKS` cut, a `rendered` page whose links still grew when
 the scrolling stopped. A listing with a gap closes nothing: an extracted vacancy not on it is read again on its own page
-once it is due (`VACANCY_RECHECK_HOURS`), and the page decides — gone or saying the position is closed. The signs are
+once it is due (`VACANCY_RECHECK_MS`), and the page decides — gone or saying the position is closed. The signs are
 found by code, not by the LLM, and are wide on purpose: a false gap only delays a closing, a missed one sends the owner
 a false "closed" card. An ATS board answers with the whole list and has no gaps
 
@@ -480,7 +480,7 @@ such company by hand.
   results. A board not yet known is listed through its API and stored in `source_candidates` with what the system
   answered: company, positions, how many pass the screening by company and place, a few examples. A board with a
   passing position becomes a Telegram card with *Add as a source* / *Ignore*; at most `DISCOVER_MAX_CARDS` cards wait
-  for a decision. *Ignore* is final; a board with nothing passing is checked again after `DISCOVER_RECHECK_DAYS`
+  for a decision. *Ignore* is final; a board with nothing passing is checked again after `DISCOVER_RECHECK_MS`
 - **No LLM in discovery,** and no key — no discovery: without `BRAVE_SEARCH_API_KEY` the schedule is removed with one
   warning and the API runs as before
 
@@ -531,8 +531,8 @@ letter is private. The owner reads mail in Gmail today, but may move to another 
   password (`JOB_MAIL_IMAP_*`) — no OAuth client and no Google project
 - **Read-only is enforced by code:** the folder is opened with `EXAMINE`, a message is fetched with `BODY.PEEK`, and
   the adapter has no command that stores flags, moves, deletes or sends. An e-mail stays unread if it was unread
-- **A window, never the history:** each run looks at the last `JOB_MAIL_LOOKBACK_HOURS` (at most
-  `JOB_MAIL_MAX_MESSAGES` e-mails), every `JOB_MAIL_INTERVAL_MINUTES` on the `email` queue. Every e-mail looked at is
+- **A window, never the history:** each run looks at the last `JOB_MAIL_LOOKBACK_MS` (at most
+  `JOB_MAIL_MAX_MESSAGES` e-mails), every `JOB_MAIL_INTERVAL_MS` on the `email` queue. Every e-mail looked at is
   a row of `job_mail_messages`, keyed by its `Message-ID` header — the same key whatever the provider — so no e-mail
   is classified or read twice
 - **The kind is told by the LLM from the headers only** — sender name, sender domain and subject, fenced as data
@@ -799,7 +799,7 @@ with the buttons: its card and the notice of a change. The id of a sent message 
 **Consequences:**
 - (+) The same choice everywhere: Telegram, the web UI and the MCP answers agree
 - (+) A failure of Telegram loses nothing — the choice stays unsynced until a sweep shows it
-- (−) A choice made through the MCP server reaches Telegram only with the next sweep (`NOTIFY_SWEEP_MINUTES`)
+- (−) A choice made through the MCP server reaches Telegram only with the next sweep (`NOTIFY_SWEEP_MS`)
 - (−) One more table to keep in step with the messages the bot sends
 
 **Amendment (2026-12-07):** a message about a vacancy is built with what the owner already did about it. A message
@@ -1004,7 +1004,7 @@ neither find it nor fix a wrong tie. Now:
 - A tie by the owner teaches the company of the sender domain (the domain the company registered, never a shared
   one) in `job_mail_sender_companies`; the next reply from it ties by itself
 - Several fitting applications are told apart by the position, then by the ones opened within
-  `MAIL_REPLY_MATCH_WINDOW_DAYS` of the reply — the position wins, a window never overrides a named one
+  `MAIL_REPLY_MATCH_WINDOW_MS` of the reply — the position wins, a window never overrides a named one
 - Every reading tries the `unmatched` replies again by what is stored, without the LLM: an application may have been
   opened since. A reply the owner tied, set aside or untied is never tied by code again
 - *Untie* on a status read from a reply deletes that event, the application takes the latest status left, the reply
@@ -1076,7 +1076,7 @@ tabs, so a stream per tab blocks ordinary requests once six tabs are open. The a
 - **The API listens on one connection of its own** outside the pool (`PgNotifyUIChangeSource` behind the abstract
   `UIChangeSource`); a lost connection is opened again after 5 s and then every topic is told as changed. A burst of
   one topic is coalesced to its first and last change within `UI_EVENTS_COALESCE_MS`; `GET /api/events` sends them
-  as server-sent events (`change` with the topic, `heartbeat` every `UI_EVENTS_HEARTBEAT_SECONDS`) to the events of
+  as server-sent events (`change` with the topic, `heartbeat` every `UI_EVENTS_HEARTBEAT_MS`) to the events of
   its scope
 - **Next passes the stream on** at its own `/api/events` (ADR-025: the browser never knows the API), uncompressed and
   uncached, for as long as the browser holds it; an API that gives no stream is answered 502

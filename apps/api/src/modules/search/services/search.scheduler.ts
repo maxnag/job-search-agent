@@ -6,10 +6,11 @@ import type { Queue } from 'bullmq';
 import { JobNameEnum, SchedulerIdEnum } from '@job-agent/shared';
 
 import type { IEnv } from '../../../config/env.schema.js';
+import { HOUR_MS } from '../../queues/constants/day.constants.js';
 import { cronHours, everyHoursPattern, isQuietHour, localTimeZone, quietHoursOf } from '../../queues/helpers/day-schedule.helper.js';
 
 /**
- * Keeps the Job Schedulers of the `search` queue: the scan of the sources every `SEARCH_INTERVAL_HOURS` outside the
+ * Keeps the Job Schedulers of the `search` queue: the scan of the sources every `SEARCH_INTERVAL_MS` outside the
  * quiet hours, the first of the day at their end, and the discovery of company boards on the `DISCOVER_CRON` schedule —
  * the owner's own, only warned about when it falls into the quiet hours; removed while `BRAVE_SEARCH_API_KEY` is not
  * set. Cron schedules both, so neither their creation nor a restart runs them at once
@@ -57,7 +58,7 @@ export class SearchScheduler implements OnApplicationBootstrap {
    * @returns {Promise<void>}
    */
   private async scheduleScans(): Promise<void> {
-    const hours = this.configService.get('SEARCH_INTERVAL_HOURS', { infer: true });
+    const hours = this.configService.get('SEARCH_INTERVAL_MS', { infer: true }) / HOUR_MS;
 
     try {
       const pattern = everyHoursPattern(hours, quietHoursOf(this.configService));

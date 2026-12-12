@@ -45,7 +45,7 @@ describe('ListingMemoryService (unit)', () => {
         ListingMemoryService,
         { provide: VacancyRepository, useValue: vacancies },
         { provide: ListingLinkRepository, useValue: listingLinks },
-        { provide: ConfigService, useValue: createConfigMock({ LISTING_LINK_FORGET_DAYS: 7 }) }
+        { provide: ConfigService, useValue: createConfigMock({ LISTING_LINK_FORGET_MS: 604_800_000 }) }
       ]
     }).compile();
 
@@ -77,7 +77,7 @@ describe('ListingMemoryService (unit)', () => {
       expect(listingLinks.findBySource).toHaveBeenCalledWith(1);
     });
 
-    it('takes a link read just within LISTING_LINK_FORGET_DAYS for fresh, one just past it for stale', async () => {
+    it('takes a link read just within LISTING_LINK_FORGET_MS for fresh, one just past it for stale', async () => {
       listingLinks.findBySource.mockResolvedValue([
         { ...ABOUT, readAt: new Date(Date.now() - 7 * DAY_MS + 60_000) },
         { ...BLOG, readAt: new Date(Date.now() - 7 * DAY_MS - 60_000) }

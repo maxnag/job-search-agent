@@ -57,20 +57,6 @@ function isSourceFailure(error: unknown): error is Error {
 }
 
 /**
- * Milliseconds in a minute
- *
- * @type {number}
- */
-const MINUTE_MS = 60_000;
-
-/**
- * Milliseconds in an hour
- *
- * @type {number}
- */
-const HOUR_MS = 3_600_000;
-
-/**
  * Scans the sources: the reader of the source fetches its listing politely — a refusal of the site stops the source —
  * and reads it with the LLM; then the positions no profile searches for are dropped by code, the vacancies written, the
  * new ones queued for extraction and the owner told about the vacancies they heard of that are gone. How a listing is
@@ -109,14 +95,14 @@ export class SourceScanOrchestrator {
   ) {}
 
   /**
-   * Queue a scan of every scannable source, each shifted by a random delay up to `SEARCH_JITTER_MINUTES`; a source
+   * Queue a scan of every scannable source, each shifted by a random delay up to `SEARCH_JITTER_MS`; a source
    * whose scan is still waiting is not queued twice
    *
    * @returns {Promise<number>} The number of sources queued
    */
   async queueScans(): Promise<number> {
     const sources = await this.sourceRepository.findScannable();
-    const jitterMs = this.configService.get('SEARCH_JITTER_MINUTES', { infer: true }) * MINUTE_MS;
+    const jitterMs = this.configService.get('SEARCH_JITTER_MS', { infer: true });
 
     await Promise.all(
       sources.map(async source =>
@@ -337,7 +323,7 @@ export class SourceScanOrchestrator {
       reader.closesUnseen ? this.vacancyRepository.findOpenBySource(source.source_id) : []
     ]);
     const now = new Date();
-    const recheckBefore = new Date(now.getTime() - this.configService.get('VACANCY_RECHECK_HOURS', { infer: true }) * HOUR_MS);
+    const recheckBefore = new Date(now.getTime() - this.configService.get('VACANCY_RECHECK_MS', { infer: true }));
     const plan = planListingScan({ sourceId: source.source_id, positions, gaps: listing.gaps, known, open, now, recheckBefore });
     const result = await this.vacancyRepository.applyScan(plan);
     const written = [...result.created, ...result.updated];

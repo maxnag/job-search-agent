@@ -7,7 +7,7 @@ import type { IEnv } from '../../../config/env.schema.js';
 import { ApplicationRepository } from '../../applications/repositories/application.repository.js';
 import { ApplicationService } from '../../applications/services/application.service.js';
 import { PipelineEventsService } from '../../vacancies/services/pipeline-events.service.js';
-import { APPLICATION_RECORD_GRACE_MS, DAY_MS } from '../constants/mail-reply.constants.js';
+import { APPLICATION_RECORD_GRACE_MS } from '../constants/mail-reply.constants.js';
 import { MailReplyDecisionResultEnum } from '../enums/mail-reply-decision-result.enum.js';
 import { senderDomain } from '../helpers/job-mail-address.helper.js';
 import { isCompanySender, isSharedDomain, matchMailReply, registrableDomain } from '../helpers/mail-reply-match.helper.js';
@@ -372,11 +372,11 @@ export class MailReplyDecisionService {
   }
 
   /**
-   * How far from a reply an application counts as recent, `MAIL_REPLY_MATCH_WINDOW_DAYS`
+   * How far from a reply an application counts as recent, `MAIL_REPLY_MATCH_WINDOW_MS`
    *
    * @returns {number}
    */
   private windowMs(): number {
-    return this.configService.get('MAIL_REPLY_MATCH_WINDOW_DAYS', { infer: true }) * DAY_MS;
+    return this.configService.get('MAIL_REPLY_MATCH_WINDOW_MS', { infer: true });
   }
 }

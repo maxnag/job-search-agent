@@ -27,7 +27,10 @@ describe('JobMailScheduler (unit)', () => {
         JobMailScheduler,
         { provide: JobMailReadOrchestrator, useValue: orchestrator },
         { provide: getQueueToken(QueueNameEnum.EMAIL), useValue: queue },
-        { provide: ConfigService, useValue: createConfigMock({ JOB_MAIL_INTERVAL_MINUTES: 30, QUIET_HOURS_START: 21, QUIET_HOURS_END: 7 }) }
+        {
+          provide: ConfigService,
+          useValue: createConfigMock({ JOB_MAIL_INTERVAL_MS: 1_800_000, QUIET_HOURS_START: 21, QUIET_HOURS_END: 7 })
+        }
       ]
     }).compile();
 
@@ -43,7 +46,7 @@ describe('JobMailScheduler (unit)', () => {
     expect(subjectUnderTest).toBeDefined();
   });
 
-  it('schedules the reading every JOB_MAIL_INTERVAL_MINUTES outside the quiet hours', async () => {
+  it('schedules the reading every JOB_MAIL_INTERVAL_MS outside the quiet hours', async () => {
     subjectUnderTest.onApplicationBootstrap();
 
     await vi.waitFor(() => {

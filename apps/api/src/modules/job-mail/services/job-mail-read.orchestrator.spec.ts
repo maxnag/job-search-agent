@@ -218,10 +218,10 @@ describe('JobMailReadOrchestrator (unit)', () => {
           provide: ConfigService,
           useValue: createConfigMock({
             JOB_MAIL_PROVIDER: JobMailProviderEnum.IMAP,
-            JOB_MAIL_LOOKBACK_HOURS: 24,
+            JOB_MAIL_LOOKBACK_MS: 86_400_000,
             JOB_MAIL_MAX_MESSAGES: 100,
             JOB_MAIL_IMAP_DONE_MAILBOX: 'Jobs/Done',
-            VACANCY_RECHECK_HOURS: 24,
+            VACANCY_RECHECK_MS: 86_400_000,
             LISTING_MAX_LINKS: 500
           })
         }

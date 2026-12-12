@@ -43,13 +43,6 @@ const QUERY_PAUSE_MS = 1000;
 const CARD_EXAMPLES = 3;
 
 /**
- * Milliseconds in a day
- *
- * @type {number}
- */
-const DAY_MS = 86_400_000;
-
-/**
  * Search errors after which no later query can succeed — the run stops
  *
  * @type {readonly string[]}
@@ -271,7 +264,7 @@ export class DiscoveryOrchestrator {
 
   /**
    * Boards that are neither a source nor a candidate, compared by `boardIdentity` — a Comeet board under another slug
-   * is the same board. A candidate with no matching position counts as new again once `DISCOVER_RECHECK_DAYS` have
+   * is the same board. A candidate with no matching position counts as new again once `DISCOVER_RECHECK_MS` have
    * passed since its check
    *
    * @param {readonly IATSBoard[]} boards
@@ -287,7 +280,7 @@ export class DiscoveryOrchestrator {
         .map(board => boardIdentity(board))
     );
     const candidateBoards = new Map(candidates.map(row => [boardIdentity(sourceCandidateBoard(row)), row]));
-    const recheckBefore = Date.now() - this.configService.get('DISCOVER_RECHECK_DAYS', { infer: true }) * DAY_MS;
+    const recheckBefore = Date.now() - this.configService.get('DISCOVER_RECHECK_MS', { infer: true });
 
     return boards.filter(board => {
       const identity = boardIdentity(board);

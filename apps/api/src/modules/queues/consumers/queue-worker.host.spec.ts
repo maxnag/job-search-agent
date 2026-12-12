@@ -1,12 +1,17 @@
 import { type DeepMocked, createMock } from '@golevelup/ts-vitest';
 import { Logger } from '@nestjs/common';
 import type { Job, Worker } from 'bullmq';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { createConfigMock } from '../../../../test/config-service.mock.js';
 import { createRequestContextMock } from '../../../../test/request-context.mock.js';
 import type { RequestContextService } from '../../logging/services/request-context.service.js';
 import { RedisService } from '../../redis/services/redis.service.js';
 import { QueueWorkerHost } from './queue-worker.host.js';
+
+const timers = vi.hoisted(() => ({ setTimeout: vi.fn(async () => new Promise<boolean>(() => undefined)) }));
+
+vi.mock('node:timers/promises', () => timers);
 
 /**
  * A consumer of a queue as the app has them
@@ -64,6 +69,9 @@ function jobWith(data: object, attemptsMade = 0): DeepMocked<Job> {
 
 const BINDINGS = { queue: 'extract', job_name: 'extract-vacancy', job_id: '42', job_attempt: 1 };
 
+/** 10 seconds */
+const WAIT_MS = 10_000;
+
 describe('QueueWorkerHost (unit)', () => {
   let redis: DeepMocked<RedisService>;
   let worker: DeepMocked<Worker>;
@@ -76,19 +84,84 @@ describe('QueueWorkerHost (unit)', () => {
     worker.close.mockResolvedValue(undefined);
     requestContext = createRequestContextMock();
     subjectUnderTest = new TestConsumer(redis);
-    Object.assign(subjectUnderTest, { _worker: worker, requestContext });
+    Object.assign(subjectUnderTest, {
+      _worker: worker,
+      requestContext,
+      hostConfigService: createConfigMock({ SHUTDOWN_JOB_WAIT_MS: WAIT_MS })
+    });
+    Object.assign(QueueWorkerHost, { shutdownDeadline: undefined });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    timers.setTimeout.mockClear();
   });
 
   it('should be defined', () => {
     expect(subjectUnderTest).toBeDefined();
   });
 
-  it('leaves the worker to BullMQ while Redis is connected — its jobs finish first', async () => {
+  it('pauses the worker until its jobs end and leaves the closing to BullMQ when they end in time', async () => {
     redis.isConnected.mockReturnValue(true);
+    worker.pause.mockResolvedValue(undefined);
 
     await subjectUnderTest.onModuleDestroy();
 
+    expect(worker.pause).toHaveBeenCalledWith();
     expect(worker.close).not.toHaveBeenCalled();
+  });
+
+  it('closes the worker without waiting once SHUTDOWN_JOB_WAIT_MS has passed and a job still runs', async () => {
+    const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+
+    vi.spyOn(Date, 'now').mockReturnValue(1_000_000);
+    redis.isConnected.mockReturnValue(true);
+    worker.pause.mockReturnValue(new Promise(() => undefined));
+    timers.setTimeout.mockResolvedValueOnce(false);
+
+    await subjectUnderTest.onModuleDestroy();
+
+    expect(timers.setTimeout).toHaveBeenCalledWith(WAIT_MS, false, { ref: false });
+    expect(worker.close).toHaveBeenCalledWith(true);
+    expect(warn).toHaveBeenCalledWith({
+      message: 'Running jobs did not end in time, worker closed without waiting for them',
+      queue: 'search',
+      wait_ms: WAIT_MS
+    });
+  });
+
+  it('closes the worker without waiting when pausing it fails', async () => {
+    vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    redis.isConnected.mockReturnValue(true);
+    worker.pause.mockRejectedValue(new Error('Connection is closed'));
+
+    await subjectUnderTest.onModuleDestroy();
+
+    expect(worker.close).toHaveBeenCalledWith(true);
+  });
+
+  it('gives every worker one deadline: a worker closed later waits only for what is left of it', async () => {
+    const now = vi.spyOn(Date, 'now').mockReturnValue(1_000_000);
+
+    redis.isConnected.mockReturnValue(true);
+    worker.pause.mockResolvedValue(undefined);
+
+    await subjectUnderTest.onModuleDestroy();
+
+    const later = new TestConsumer(redis);
+
+    Object.assign(later, { _worker: worker, hostConfigService: createConfigMock({ SHUTDOWN_JOB_WAIT_MS: WAIT_MS }) });
+    now.mockReturnValue(1_000_000 + 4000);
+
+    await later.onModuleDestroy();
+
+    expect(timers.setTimeout).toHaveBeenLastCalledWith(WAIT_MS - 4000, false, { ref: false });
+
+    now.mockReturnValue(1_000_000 + WAIT_MS + 1);
+
+    await later.onModuleDestroy();
+
+    expect(timers.setTimeout).toHaveBeenLastCalledWith(0, false, { ref: false });
   });
 
   it('closes the worker without waiting for its jobs when Redis is not connected', async () => {

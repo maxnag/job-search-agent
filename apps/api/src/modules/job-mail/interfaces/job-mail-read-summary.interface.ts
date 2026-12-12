@@ -99,7 +99,7 @@ export interface IJobMailReadSummary {
  */
 export interface IJobMailReadOptions {
   /**
-   * Width of the window in hours, `JOB_MAIL_LOOKBACK_HOURS` by default
+   * Width of the window in hours, `JOB_MAIL_LOOKBACK_MS` by default
    *
    * @var {number | undefined}
    */

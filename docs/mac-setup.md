@@ -52,12 +52,17 @@ The API and the web UI run as two launchd services, started only by a command �
 
 ```bash
 pnpm mac:start     # build, then start the services that are not running; refuses when a port is taken (a dev server)
-pnpm mac:stop      # stop both; launchd no longer brings them back
+pnpm mac:stop      # stop the web UI, then the API, each waited for until it has ended; launchd no longer brings them back
 pnpm mac:status    # running or not, PID, the last exit code, the address and the log of each
 ```
 
 - A running service does not depend on a terminal; launchd starts it again 30 s after a crash — the API waiting for
   Postgres and Redis keeps restarting until they are up
+- `mac:stop` prints `stopping, please wait…` and returns only when the process has ended and its port is free, so
+  `pnpm mac:stop && pnpm mac:start` brings both up. The web UI goes first: it holds the event stream of the API. A
+  stopping API waits for its running jobs at most `SHUTDOWN_JOB_WAIT_MS` (10 s), then leaves them to the next start;
+  launchd kills a service still running 30 s after the stop. `mac:start` run while a service is still stopping waits
+  for it
 - The plist files are written on every start to `~/Library/Application Support/job-search-agent/`, not to
   `~/Library/LaunchAgents`, which macOS loads at login. They run the Node.js of the shell that ran `mac:start` by its
   absolute path, so a new Node.js version is picked up by the next start

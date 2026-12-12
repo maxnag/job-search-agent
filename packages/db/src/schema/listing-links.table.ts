@@ -5,9 +5,9 @@ import { sources } from './sources.table.js';
 
 /**
  * Links of a source the LLM read at the listing step and did not take for a job posting — navigation, a blog post, a
- * general application. `listing_link_hash` is the hash of the text of the link and of the text around it, as the LLM
+ * general application. `listing_link_hash` is the hash of the text of the link and of the surrounding text, as the LLM
  * saw them: while it is the same, the link is not given to the LLM again. `listing_link_read_at` is when the LLM last
- * read it — a link read longer ago than `LISTING_LINK_FORGET_DAYS` goes to the LLM again, so a posting the LLM missed is
+ * read it — a link read longer ago than `LISTING_LINK_FORGET_MS` goes to the LLM again, so a posting the LLM missed is
  * not missed for good. A link gone from the listing is forgotten
  */
 export const listingLinks = pgTable(

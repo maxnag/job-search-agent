@@ -1,4 +1,4 @@
-import { Injectable, Logger, OnApplicationBootstrap, OnApplicationShutdown } from '@nestjs/common';
+import { BeforeApplicationShutdown, Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { sql } from 'drizzle-orm';
 import { PgDialect } from 'drizzle-orm/pg-core';
@@ -31,7 +31,7 @@ const LISTEN_STATEMENT: string = new PgDialect().sqlToQuery(sql`LISTEN ${sql.ide
  * told as changed, since what was written meanwhile is unknown
  */
 @Injectable()
-export class PgNotifyUIChangeSource extends UIChangeSource implements OnApplicationBootstrap, OnApplicationShutdown {
+export class PgNotifyUIChangeSource extends UIChangeSource implements OnApplicationBootstrap, BeforeApplicationShutdown {
   /**
    * Logger of the source
    *
@@ -98,11 +98,12 @@ export class PgNotifyUIChangeSource extends UIChangeSource implements OnApplicat
   }
 
   /**
-   * Stop listening and close the connection
+   * Stop listening before the HTTP server closes: the changes end, the event streams end with them, and the server does
+   * not wait for them
    *
    * @returns {Promise<void>}
    */
-  async onApplicationShutdown(): Promise<void> {
+  async beforeApplicationShutdown(): Promise<void> {
     this.stopped = true;
     clearTimeout(this.reconnectTimer);
     this.subject.complete();
