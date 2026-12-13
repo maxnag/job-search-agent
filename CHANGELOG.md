@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.42.2](https://github.com/maxnag/job-search-agent/compare/v0.42.1...v0.42.2) (2026-12-13)
+
+
+### Bug Fixes
+
+* tag the logs of the launchd services as production ([#162](https://github.com/maxnag/job-search-agent/issues/162)) ([f455ac5](https://github.com/maxnag/job-search-agent/commit/f455ac501f5c210a98569ae4653d523bc19e2022))
+
 ## [0.42.1](https://github.com/maxnag/job-search-agent/compare/v0.42.0...v0.42.1) (2026-12-12)
 
 
