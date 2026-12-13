@@ -1220,8 +1220,9 @@ the project had the project written into its queries. A dashboard of the standar
   templates into `@job-agent/shared` (`logging/`), `modules/logging` and `apps/web/src/server`; a process flushes its
   last lines on shutdown
 - **The delivery is the standard's**: the code names the process only; the project and the environment come from
-  `OTEL_RESOURCE_ATTRIBUTES` (`job-agent`, `local` — development and the mini-production are one machine with one
-  `.env`), and `OTEL_NODE_RESOURCE_DETECTORS=env`
+  `OTEL_RESOURCE_ATTRIBUTES` (`job-agent`; the environment is a property of how a process starts — `local` from `.env`
+  for development and the commands, `production` set by `scripts/launchd.mjs` for the services of the mini-production),
+  and `OTEL_NODE_RESOURCE_DETECTORS=env`
 - **The store and the dashboards are the standard's**: the Loki and Grafana configuration and the dashboards
   `logs-overview`, `logs-http` and `logs-jobs` are copied unchanged; a panel only this project needs goes into a
   dashboard of its own

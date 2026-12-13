@@ -113,7 +113,7 @@ Secrets live in `.env` (gitignored); every key is listed in `.env.example`. The 
 | `TZ` | time zone of the app process and of every container (`Asia/Jerusalem` / `Europe/Kyiv`); Postgres also gets it as `timezone`, so dates in the database show in local time, and Grafana as its default time zone |
 | `LOG_LEVEL` | `trace` … `fatal`, default `info` — the API, the MCP servers, the commands (what reaches Loki) and the web |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | OTLP endpoint of Loki (`http://localhost:3100/otlp`; its port follows `LOKI_PORT`) — the API, the MCP servers, the commands and the web ship there, each under its own `service_name`; empty — the terminal only |
-| `OTEL_RESOURCE_ATTRIBUTES` | the project and the environment of every line: `service.namespace=job-agent,deployment.environment.name=local` — one machine, one environment |
+| `OTEL_RESOURCE_ATTRIBUTES` | the project and the environment of every line: `service.namespace=job-agent,deployment.environment.name=local` — development and the commands; the services of `pnpm mac:start` get `production` from `scripts/launchd.mjs` |
 | `OTEL_NODE_RESOURCE_DETECTORS` | `env` — only the attributes above; without it every line carries the host, the OS and the process |
 | `LOKI_PORT`, `GRAFANA_PORT` | host ports of Loki and Grafana |
 | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `POSTGRES_PORT` | Postgres container |
