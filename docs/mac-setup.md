@@ -79,8 +79,11 @@ variable the process already has:
 | `NODE_ENV` | `production` |
 | `APP_HOST`, `WEB_HOST` | `127.0.0.1` |
 | `WEB_ALLOWED_DEV_ORIGINS` | empty |
+| `OTEL_RESOURCE_ATTRIBUTES` | `service.namespace=job-agent,deployment.environment.name=production` |
 
-Everything else — the ports, the keys, `WEB_API_URL` — comes from `.env`.
+Everything else — the ports, the keys, `WEB_API_URL` — comes from `.env`. The log lines of the services carry
+`deployment_environment_name="production"` in Loki, those of `pnpm api:dev`, `pnpm web:dev` and the commands `local`
+from `.env`; the dashboards choose the environment.
 
 ## Update
 

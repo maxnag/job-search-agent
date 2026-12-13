@@ -104,7 +104,9 @@ const LAUNCHCTL = '/bin/launchctl';
 
 /**
  * Settings of the mini-production, given to both services over `.env`: `--env-file` never replaces a variable the
- * process already has, so `.env` stays the one of development and keeps everything else — ports, keys, the API address
+ * process already has, so `.env` stays the one of development and keeps everything else — ports, keys, the API address.
+ * The log lines of the services carry the environment `production`, those of development `local`; the resource
+ * attributes are one variable, so the namespace is repeated here
  *
  * @type {Readonly<Record<string, string>>}
  */
@@ -112,7 +114,8 @@ const PRODUCTION_ENV = Object.freeze({
   NODE_ENV: 'production',
   APP_HOST: '127.0.0.1',
   WEB_HOST: '127.0.0.1',
-  WEB_ALLOWED_DEV_ORIGINS: ''
+  WEB_ALLOWED_DEV_ORIGINS: '',
+  OTEL_RESOURCE_ATTRIBUTES: 'service.namespace=job-agent,deployment.environment.name=production'
 });
 
 /**
