@@ -8,7 +8,7 @@ import { DatabaseService } from '../../database/services/database.service.js';
 import { companyKey } from '../../report/helpers/company-key.helper.js';
 import type { IJobMailKnown } from '../interfaces/job-mail-known.interface.js';
 import type { JobMailMessageInsertType } from '../interfaces/job-mail-message-row.interface.js';
-import type { IMailReplyCandidate } from '../interfaces/mail-reply-match.interface.js';
+import type { IMailReplyCandidate, IRepliedDomain } from '../interfaces/mail-reply-match.interface.js';
 import type { IMailArchiveDue, IMailReplyDecision, IMailReplyRow, IMailReplyRows } from '../interfaces/mail-reply-row.interface.js';
 
 /**
@@ -256,6 +256,49 @@ export class JobMailMessageRepository {
       .limit(1);
 
     return row?.companyKey ?? null;
+  }
+
+  /**
+   * The sender domains of the replies tied to these applications, by code or by the owner
+   *
+   * @param {readonly number[]} applicationIds
+   *
+   * @returns {Promise<IRepliedDomain[]>}
+   */
+  async findRepliedDomains(applicationIds: readonly number[]): Promise<IRepliedDomain[]> {
+    if (applicationIds.length === 0) {
+      return [];
+    }
+
+    const rows = await this.databaseService.db
+      .selectDistinct({ applicationId: jobMailMessages.application_id, senderDomain: jobMailMessages.job_mail_message_sender_domain })
+      .from(jobMailMessages)
+      .where(inArray(jobMailMessages.application_id, [...new Set(applicationIds)]));
+
+    return rows.flatMap(row => (row.applicationId === null ? [] : [{ applicationId: row.applicationId, senderDomain: row.senderDomain }]));
+  }
+
+  /**
+   * The companies learned for these sender domains, by domain
+   *
+   * @param {readonly string[]} domains Registered domains
+   *
+   * @returns {Promise<Map<string, string>>} Company key by domain
+   */
+  async findLearnedCompanies(domains: readonly string[]): Promise<Map<string, string>> {
+    if (domains.length === 0) {
+      return new Map();
+    }
+
+    const rows = await this.databaseService.db
+      .select({
+        domain: jobMailSenderCompanies.job_mail_sender_company_domain,
+        companyKey: jobMailSenderCompanies.job_mail_sender_company_key
+      })
+      .from(jobMailSenderCompanies)
+      .where(inArray(jobMailSenderCompanies.job_mail_sender_company_domain, [...new Set(domains)]));
+
+    return new Map(rows.map(row => [row.domain, row.companyKey]));
   }
 
   /**

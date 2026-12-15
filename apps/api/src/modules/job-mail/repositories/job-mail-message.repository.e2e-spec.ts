@@ -286,5 +286,48 @@ describe('JobMailMessageRepository (e2e)', () => {
 
       await expect(repository.findLearnedCompany('northwind.example')).resolves.toBeNull();
     });
+
+    it('gives the companies learned for the domains asked, asking nothing for none', async () => {
+      await repository.learnCompany('northwind.example', 'northwind');
+      await repository.learnCompany('contoso.example', 'contoso');
+
+      await expect(repository.findLearnedCompanies(['northwind.example', 'northwind.example', 'fabrikam.example'])).resolves.toEqual(
+        new Map([['northwind.example', 'northwind']])
+      );
+      await expect(repository.findLearnedCompanies([])).resolves.toEqual(new Map());
+    });
+
+    it('gives each sender domain of the replies tied to the applications asked, once, asking nothing for none', async () => {
+      const source = await insertSource(database);
+      const [first, second, other] = await database.db
+        .insert(applications)
+        .values(
+          await Promise.all(
+            [1, 2, 3].map(async () => ({
+              vacancy_id: (await insertVacancy(database, source.source_id)).vacancy_id,
+              application_status: ApplicationStatusEnum.APPLIED,
+              application_applied_at: new Date('2026-12-03T09:00:00Z'),
+              application_status_at: '2026-12-03'
+            }))
+          )
+        )
+        .returning();
+
+      await reply('<a@northwind.example>', {
+        application_id: first?.application_id,
+        job_mail_message_sender_domain: 'talent.northwind.example'
+      });
+      await reply('<b@northwind.example>', {
+        application_id: first?.application_id,
+        job_mail_message_sender_domain: 'talent.northwind.example'
+      });
+      await reply('<c@contoso.example>', { application_id: other?.application_id, job_mail_message_sender_domain: 'contoso.example' });
+      await reply('<d@fabrikam.example>', { job_mail_message_sender_domain: 'fabrikam.example' });
+
+      await expect(repository.findRepliedDomains([first?.application_id ?? 0, second?.application_id ?? 0])).resolves.toEqual([
+        { applicationId: first?.application_id, senderDomain: 'talent.northwind.example' }
+      ]);
+      await expect(repository.findRepliedDomains([])).resolves.toEqual([]);
+    });
   });
 });

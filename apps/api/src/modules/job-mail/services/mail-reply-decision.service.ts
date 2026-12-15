@@ -20,6 +20,18 @@ import { JobMailMessageRepository } from '../repositories/job-mail-message.repos
 import { ManualVacancyService } from './manual-vacancy.service.js';
 
 /**
+ * Key of an application and a registered domain a reply tied to it came from
+ *
+ * @param {number} applicationId
+ * @param {string} domain
+ *
+ * @returns {string}
+ */
+function repliedKey(applicationId: number, domain: string): string {
+  return `${applicationId}|${domain}`;
+}
+
+/**
  * Ties a reply about an application to its application: by code — when the reply is read, and again on every reading
  * of the mailbox for the replies left in the inbox — or by the owner in the web, by the vacancy id or by the link of a
  * vacancy the system may not know yet; the owner may also set a reply aside or untie one. A tie by the owner teaches
@@ -351,7 +363,10 @@ export class MailReplyDecisionService {
 
   /**
    * For each e-mail, the application whose company writes from its sender domain, opened before the e-mail or within a
-   * day after it; null when there is none. Applications are read once, only when there are e-mails
+   * day after it; null when there is none. The company writes from the domain of its vacancy, its career page or its
+   * Comeet board — or from a registered domain a reply tied to the application came from, or one the owner taught it.
+   * A shared domain names no company. Applications, the domains of their replies and the learned companies are read
+   * once, only when there are e-mails
    *
    * @param {readonly IJobMailHeaders[]} jobMails
    *
@@ -364,11 +379,24 @@ export class MailReplyDecisionService {
 
     const latest = Math.max(...jobMails.map(jobMail => jobMail.receivedAt.getTime()));
     const candidates = await this.jobMailMessageRepository.findReplyCandidates(this.openedBy(new Date(latest)));
+    const domains = jobMails.map(jobMail => registrableDomain(senderDomain(jobMail.senderAddress)));
+    const [replied, learned] = await Promise.all([
+      this.jobMailMessageRepository.findRepliedDomains(candidates.map(candidate => candidate.applicationId)),
+      this.jobMailMessageRepository.findLearnedCompanies(domains.filter(domain => !isSharedDomain(domain)))
+    ]);
+    const repliedFrom = new Set(replied.map(row => repliedKey(row.applicationId, registrableDomain(row.senderDomain))));
 
-    return jobMails.map(jobMail => {
+    return jobMails.map((jobMail, index) => {
       const openedBy = this.openedBy(jobMail.receivedAt).getTime();
-      const domain = senderDomain(jobMail.senderAddress);
-      const application = candidates.find(candidate => candidate.appliedAt.getTime() <= openedBy && isCompanySender(candidate, domain));
+      const domain = domains[index] ?? '';
+      const known = !isSharedDomain(domain);
+      const learnedKey = known ? learned.get(domain) : undefined;
+      const application = candidates.find(
+        candidate =>
+          candidate.appliedAt.getTime() <= openedBy &&
+          (isCompanySender(candidate, senderDomain(jobMail.senderAddress)) ||
+            (known && (repliedFrom.has(repliedKey(candidate.applicationId, domain)) || candidate.companyKey === learnedKey)))
+      );
 
       return application?.applicationId ?? null;
     });
