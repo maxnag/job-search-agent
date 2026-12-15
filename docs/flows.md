@@ -159,7 +159,9 @@ flowchart TD
 ## 4. Job-alert e-mails and replies
 
 The LLM sees only the headers of an e-mail to tell its kind (ADR-022); code takes an `other` e-mail for a reply when
-its sender writes from the domain of the company of an application opened before it, or within a day after. A job alert has its body fetched and is read
+its sender writes from the domain of the company of an application opened before it, or within a day after — the
+domain of its vacancy or career page, its Comeet board, a registered domain a reply tied to that application came
+from, or one the owner taught for its company. A job alert has its body fetched and is read
 like a listing; a reply about an application has its body read for the status it names (ADR-031). A handled job alert
 or reply is marked as read and moved to the done folder; a reply tied to no single application stays unread in the
 inbox until the owner decides about it in the web; nothing else in the mailbox is changed.

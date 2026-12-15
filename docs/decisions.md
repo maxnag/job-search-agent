@@ -1013,6 +1013,13 @@ neither find it nor fix a wrong tie. Now:
 Rejected: setting aside every reply code could not tie (the owner loses the ones about a real application); asking the
 LLM to pick the application (ADR-002 — the model reports, code decides).
 
+**Amended with the domains of earlier replies (2026-12-15):** a second reply of a company whose vacancy came from a
+job alert was read as `other` — its headers named no application, and the links of the vacancy (`linkedin.com`) gave
+code no company domain to correct the kind by. Now code takes an `other` e-mail for a reply also when a reply tied to
+an application of the window came from the same registered domain, or when the owner taught that domain the company
+of the application (`job_mail_sender_companies`); a shared domain never counts. Rejected: a prompt example alone
+(the kind stays the model's guess, and a change needs an evaluation run).
+
 **Amended with a tie by the link of the vacancy (2026-12-15):** a reply about a position the owner applied to outside
 the agent had nothing to tie to — the vacancy was never added. Now the one field of a tie takes a vacancy ID or the
 link of the vacancy, told apart by its shape, and `POST /api/mail-replies/:id/bind` takes `{ vacancy_id }` or

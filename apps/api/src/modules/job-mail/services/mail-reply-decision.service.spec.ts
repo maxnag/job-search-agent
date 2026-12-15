@@ -109,6 +109,8 @@ describe('MailReplyDecisionService (unit)', () => {
     applicationService.addEvent.mockResolvedValue(true);
     jobMailMessages.findReply.mockResolvedValue(stored());
     jobMailMessages.findLearnedCompany.mockResolvedValue(null);
+    jobMailMessages.findRepliedDomains.mockResolvedValue([]);
+    jobMailMessages.findLearnedCompanies.mockResolvedValue(new Map());
     jobMailMessages.findReplyCandidates.mockResolvedValue([candidate()]);
     jobMailMessages.findUnmatched.mockResolvedValue({ total: 1, replies: [stored()] });
     applications.findByVacancy.mockResolvedValue({ applicationId: 4, companyKey: 'northwind' } as IApplicationRow);
@@ -223,6 +225,58 @@ describe('MailReplyDecisionService (unit)', () => {
     it('asks no applications without e-mails', async () => {
       await expect(subjectUnderTest.companyApplications([])).resolves.toEqual([]);
       expect(jobMailMessages.findReplyCandidates).not.toHaveBeenCalled();
+      expect(jobMailMessages.findRepliedDomains).not.toHaveBeenCalled();
+      expect(jobMailMessages.findLearnedCompanies).not.toHaveBeenCalled();
+    });
+
+    describe('a vacancy whose links name no company domain — from a job alert', () => {
+      const fromAlert = candidate({ vacancyURL: 'https://www.linkedin.com/jobs/view/7/', sourceURL: 'mailto:@linkedin.com' });
+
+      beforeEach(() => {
+        jobMailMessages.findReplyCandidates.mockResolvedValue([fromAlert, { ...fromAlert, applicationId: 5, companyKey: 'contoso' }]);
+      });
+
+      it('knows nothing of the sender by the links alone', async () => {
+        await expect(subjectUnderTest.companyApplications([headers()])).resolves.toEqual([null]);
+      });
+
+      it('gives the application a reply from the same registered domain was tied to, and reads the domains once', async () => {
+        jobMailMessages.findRepliedDomains.mockResolvedValue([{ applicationId: 4, senderDomain: 'talent.northwind.example' }]);
+
+        await expect(subjectUnderTest.companyApplications([headers(), headers({ providerId: '8' })])).resolves.toEqual([4, 4]);
+        expect(jobMailMessages.findRepliedDomains).toHaveBeenCalledTimes(1);
+        expect(jobMailMessages.findRepliedDomains).toHaveBeenCalledWith([4, 5]);
+      });
+
+      it('gives no application a reply from another domain was tied to', async () => {
+        jobMailMessages.findRepliedDomains.mockResolvedValue([{ applicationId: 4, senderDomain: 'contoso.example' }]);
+
+        await expect(subjectUnderTest.companyApplications([headers()])).resolves.toEqual([null]);
+      });
+
+      it('gives the application of the company the owner taught the domain, asking for the registered domain', async () => {
+        jobMailMessages.findLearnedCompanies.mockResolvedValue(new Map([['contoso.example', 'contoso']]));
+
+        await expect(subjectUnderTest.companyApplications([headers({ senderAddress: 'hr@jobs.contoso.example' })])).resolves.toEqual([5]);
+        expect(jobMailMessages.findLearnedCompanies).toHaveBeenCalledWith(['contoso.example']);
+      });
+
+      it('never takes a shared domain, even one a reply came from or one learned', async () => {
+        jobMailMessages.findRepliedDomains.mockResolvedValue([{ applicationId: 4, senderDomain: 'greenhouse-mail.io' }]);
+        jobMailMessages.findLearnedCompanies.mockResolvedValue(new Map([['greenhouse-mail.io', 'northwind']]));
+
+        await expect(subjectUnderTest.companyApplications([headers({ senderAddress: 'no-reply@greenhouse-mail.io' })])).resolves.toEqual([
+          null
+        ]);
+        expect(jobMailMessages.findLearnedCompanies).toHaveBeenCalledWith([]);
+      });
+
+      it('never takes an application opened later than a day after the e-mail, even one its domain replied to', async () => {
+        jobMailMessages.findReplyCandidates.mockResolvedValue([{ ...fromAlert, appliedAt: new Date('2026-11-26T12:00:01Z') }]);
+        jobMailMessages.findRepliedDomains.mockResolvedValue([{ applicationId: 4, senderDomain: 'northwind.example' }]);
+
+        await expect(subjectUnderTest.companyApplications([headers()])).resolves.toEqual([null]);
+      });
     });
   });
 

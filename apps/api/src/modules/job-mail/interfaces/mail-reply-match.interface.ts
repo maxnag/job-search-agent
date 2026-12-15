@@ -140,3 +140,22 @@ export interface IMailReplyMatch {
    */
   readonly fitting: readonly IMailReplyCandidate[];
 }
+
+/**
+ * A sender domain a reply tied to an application came from
+ */
+export interface IRepliedDomain {
+  /**
+   * Application id
+   *
+   * @var {number}
+   */
+  readonly applicationId: number;
+
+  /**
+   * Domain of the sender, as stored
+   *
+   * @var {string}
+   */
+  readonly senderDomain: string;
+}
