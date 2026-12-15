@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.43.1](https://github.com/maxnag/job-search-agent/compare/v0.43.0...v0.43.1) (2026-12-15)
+
+
+### Bug Fixes
+
+* **job-mail:** take an e-mail from a known reply domain for a reply ([#171](https://github.com/maxnag/job-search-agent/issues/171)) ([032d616](https://github.com/maxnag/job-search-agent/commit/032d6163a00f586a2cefd5ff85be6b779e168daf))
+
 ## [0.43.0](https://github.com/maxnag/job-search-agent/compare/v0.42.3...v0.43.0) (2026-12-15)
 
 
