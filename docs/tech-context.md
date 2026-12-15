@@ -26,6 +26,7 @@ ranges, the lockfile holds the versions below. Peer compatibility was checked by
 | Web UI | Next.js (App Router), React | 16.4.6, 19.3.1 | host |
 | Web components | Mantine (`core`, `hooks`), Tabler icons | 9.8.2, 3.52.0 | host |
 | Web dates | `@mantine/dates` + `dayjs` (date picker) | 9.8.2, 1.11.23 | host |
+| Web charts | `@mantine/charts` + `recharts` (the home page) | 9.8.2, 3.11.3 | host |
 | Web table | `mantine-datatable` (pagination, sorting) | 9.8.4 | host |
 | Web languages | `next-intl` (language in the address) | 4.15.3 | host |
 | Logs | `nestjs-pino`, `pino-http`, `pino`, `pino-opentelemetry-transport`, `pino-pretty` (the web: `pino`, the transport and `pino-pretty`) | 5.3.2, 11.0.0, 10.4.0, 5.0.0, 13.2.0 | host |

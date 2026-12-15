@@ -1,17 +1,18 @@
 'use client';
 
 import { NavLink, Tooltip } from '@mantine/core';
-import { IconBriefcase, IconBuildingSkyscraper, IconFileCv, IconSend, IconWorldWww } from '@tabler/icons-react';
+import { IconBriefcase, IconBuildingSkyscraper, IconChartBar, IconFileCv, IconSend, IconWorldWww } from '@tabler/icons-react';
 import { useTranslations } from 'next-intl';
 
 import { Link, usePathname } from '@/i18n/navigation';
 
 /**
- * Sections of the menu: address and dictionary key
+ * Sections of the menu: address and dictionary key; the home page first
  *
- * @type {readonly { href: string, key: 'vacancies' | 'applications' | 'companies' | 'sources' | 'resumes', icon: typeof IconBriefcase }[]}
+ * @type {readonly { href: string, key: string, icon: typeof IconBriefcase }[]}
  */
 const SECTIONS = [
+  { href: '/', key: 'home', icon: IconChartBar },
   { href: '/vacancies', key: 'vacancies', icon: IconBriefcase },
   { href: '/applications', key: 'applications', icon: IconSend },
   { href: '/companies', key: 'companies', icon: IconBuildingSkyscraper },
@@ -46,9 +47,9 @@ interface INavLinksProps {
 }
 
 /**
- * Menu of the sections; the section of the current address is highlighted. Folded, it shows the icons alone and names
- * a section in a tooltip and to a screen reader. A client component: it reads the address in the browser with
- * `usePathname`
+ * Menu of the sections; the section of the current address is highlighted — the home page only on its own
+ * address. Folded, it shows the icons alone and names a section in a tooltip and to a screen reader. A client
+ * component: it reads the address in the browser with `usePathname`
  *
  * @param {INavLinksProps} props
  *
@@ -69,7 +70,7 @@ export function NavLinks({ onNavigate, compact = false, applicationsBadge }: INa
             aria-label={compact ? t(section.key) : undefined}
             leftSection={<section.icon size={18} stroke={1.5} />}
             rightSection={!compact && section.key === 'applications' ? applicationsBadge : undefined}
-            active={pathname.startsWith(section.href)}
+            active={section.href === '/' ? pathname === '/' : pathname.startsWith(section.href)}
             onClick={onNavigate}
           />
         </Tooltip>

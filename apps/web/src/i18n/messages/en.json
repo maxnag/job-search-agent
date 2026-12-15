@@ -4,6 +4,7 @@
     "shortTitle": "Job Agent"
   },
   "nav": {
+    "home": "Overview",
     "vacancies": "Vacancies",
     "applications": "Applications",
     "companies": "Companies",
@@ -15,6 +16,9 @@
     "unmatchedMail": "{total, plural, one {# reply waits} other {# replies wait}} for you"
   },
   "pages": {
+    "home": {
+      "title": "Overview"
+    },
     "vacancies": {
       "title": "Vacancies",
       "total": "{total, plural, one {# vacancy} other {# vacancies}}"
@@ -43,6 +47,66 @@
     "mailReplies": {
       "title": "Unmatched mail",
       "total": "{total, plural, =0 {No replies wait} one {# reply waits for you} other {# replies wait for you}}"
+    }
+  },
+  "home": {
+    "periodLabel": "Period",
+    "period": "{days, plural, =1 {24 hours} other {# days}}",
+    "applicationsTitle": "Applications",
+    "vacanciesTitle": "Vacancies",
+    "tiles": {
+      "sent": "CVs sent",
+      "answered": "Answered",
+      "rejected": "Rejected",
+      "interviews": "Interviews",
+      "offers": "Offers",
+      "silent": "Silent over 14 days",
+      "found": "New vacancies",
+      "matched": "Fit or almost"
+    },
+    "applications": "Applications",
+    "attentionTitle": "Needs you",
+    "attention": {
+      "unviewed": "{count, plural, one {# fitting vacancy} other {# fitting vacancies}} of the last 3 days not opened",
+      "unmatchedMail": "{count, plural, one {# reply is} other {# replies are}} not tied to an application",
+      "stoppedSources": "{count, plural, one {# source is} other {# sources are}} stopped",
+      "silentApplications": "{count, plural, one {# application} other {# applications}} with no answer for over 14 days",
+      "allClear": "Nothing waits for you"
+    },
+    "statusesTitle": "All applications by status",
+    "statusesEmpty": "No applications yet",
+    "statusLabel": "Status",
+    "silentStatus": "Silent > 14 days",
+    "autoReplyStatus": "Auto-reply only",
+    "unansweredStatus": "Sent, no answer yet",
+    "responseRate": "Companies answered {answered} of {total} ({rate, number, percent})",
+    "funnelTitle": "Way of the vacancies found in the period",
+    "funnelEmpty": "No vacancies found in the period",
+    "funnelNodes": {
+      "found": "New vacancies",
+      "screened_out": "Screened out by code",
+      "no_verdict": "No verdict",
+      "no_fit": "Do not fit",
+      "matched": "Fit or almost",
+      "interested": "Interested",
+      "skipped": "Skipped",
+      "no_choice": "Not decided",
+      "closed": "Closed before a choice",
+      "applied": "Applied",
+      "no_answer": "No answer yet",
+      "auto_reply": "Auto-reply only",
+      "answered": "Answered",
+      "interview": "Interview",
+      "offer": "Offer",
+      "rejected": "Rejected",
+      "withdrawn": "Withdrawn",
+      "waiting": "In progress"
+    },
+    "activityTitle": "Activity",
+    "series": {
+      "applications": "CVs sent",
+      "answers": "Answers",
+      "vacancies": "New vacancies (right axis)"
     }
   },
   "locale": {

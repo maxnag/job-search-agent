@@ -9,6 +9,7 @@ import type { IEnv } from './config/env.schema.js';
 import { ApplicationsAPIModule } from './modules/applications-api/applications-a-p-i.module.js';
 import { BillingModule } from './modules/billing/billing.module.js';
 import { CompaniesAPIModule } from './modules/companies-api/companies-a-p-i.module.js';
+import { DashboardAPIModule } from './modules/dashboard-api/dashboard-a-p-i.module.js';
 import { DatabaseModule } from './modules/database/database.module.js';
 import { ExtractionModule } from './modules/extraction/extraction.module.js';
 import { HealthModule } from './modules/health/health.module.js';
@@ -78,7 +79,8 @@ function apiLoggerParams(configService: ConfigService<IEnv, true>): Params {
     UIStateAPIModule,
     UIEventsModule,
     ViewedAPIModule,
-    MailRepliesAPIModule
+    MailRepliesAPIModule,
+    DashboardAPIModule
   ]
 })
 export class AppModule {}

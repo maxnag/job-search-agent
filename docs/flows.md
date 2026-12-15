@@ -364,5 +364,5 @@ sequenceDiagram
 - `heartbeat` every `UI_EVENTS_HEARTBEAT_MS` keeps a quiet stream open
 - The API down: Next answers 502, every tab shows the API *not reachable*, the tab with the lock opens the stream
   again every 5 s; when it opens, every tab refreshes once
-- Sections and their topics: vacancies — `vacancies`, `applications`, `viewed`; applications — `applications`,
-  `viewed`; companies — `vacancies`, `sources`, `viewed`; sources — `sources`, `candidates`; resumes — `resumes`
+- Sections and their topics: the home page — `vacancies`, `applications`, `sources`, `viewed`, `job_mail`; vacancies —
+  `vacancies`, `applications`, `viewed`; applications — `applications`, `viewed`, `job_mail`; companies — `vacancies`, `sources`, `viewed`; sources — `sources`, `candidates`; resumes — `resumes`

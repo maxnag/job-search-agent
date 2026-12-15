@@ -28,6 +28,25 @@ describe('NavLinks', () => {
     expect(screen.getByRole('link', { name: 'Vacancies' }).hasAttribute('data-active')).toBe(false);
   });
 
+  it('links the home page first and marks it only on its own address', () => {
+    vi.mocked(usePathname).mockReturnValue('/en');
+
+    renderWithProviders(<NavLinks />);
+
+    const links = screen.getAllByRole('link');
+
+    expect(links[0]?.textContent).toBe('Overview');
+    expect(links[0]?.getAttribute('href')).toBe('/en');
+    expect(links[0]?.hasAttribute('data-active')).toBe(true);
+    expect(screen.getByRole('link', { name: 'Vacancies' }).hasAttribute('data-active')).toBe(false);
+  });
+
+  it('leaves the home page unmarked inside a section', () => {
+    renderWithProviders(<NavLinks />);
+
+    expect(screen.getByRole('link', { name: 'Overview' }).hasAttribute('data-active')).toBe(false);
+  });
+
   it('shows the Ukrainian names under /uk', () => {
     vi.mocked(usePathname).mockReturnValue('/uk/vacancies');
 

@@ -4,6 +4,7 @@
     "shortTitle": "Job Agent"
   },
   "nav": {
+    "home": "Огляд",
     "vacancies": "Вакансії",
     "applications": "Відгуки",
     "companies": "Компанії",
@@ -15,6 +16,9 @@
     "unmatchedMail": "{total, plural, one {# відповідь чекає} few {# відповіді чекають} many {# відповідей чекають} other {# відповіді чекають}} на вас"
   },
   "pages": {
+    "home": {
+      "title": "Огляд"
+    },
     "vacancies": {
       "title": "Вакансії",
       "total": "{total, plural, one {# вакансія} few {# вакансії} many {# вакансій} other {# вакансії}}"
@@ -43,6 +47,66 @@
     "mailReplies": {
       "title": "Нерозібрані листи",
       "total": "{total, plural, =0 {Жодна відповідь не чекає} one {# відповідь чекає на вас} few {# відповіді чекають на вас} many {# відповідей чекають на вас} other {# відповіді чекають на вас}}"
+    }
+  },
+  "home": {
+    "periodLabel": "Період",
+    "period": "{days, plural, =1 {24 години} few {# дні} many {# днів} other {# дня}}",
+    "applicationsTitle": "Відгуки",
+    "vacanciesTitle": "Вакансії",
+    "tiles": {
+      "sent": "Надіслано резюме",
+      "answered": "Відповіли",
+      "rejected": "Відмови",
+      "interviews": "Співбесіди",
+      "offers": "Офери",
+      "silent": "Мовчать понад 14 днів",
+      "found": "Нові вакансії",
+      "matched": "Підходять або майже"
+    },
+    "applications": "Відгуки",
+    "attentionTitle": "Потребує уваги",
+    "attention": {
+      "unviewed": "{count, plural, one {# вакансія, що підходить,} few {# вакансії, що підходять,} many {# вакансій, що підходять,} other {# вакансії, що підходять,}} за 3 дні ще не відкрито",
+      "unmatchedMail": "{count, plural, one {# відповідь не прив'язана} few {# відповіді не прив'язані} many {# відповідей не прив'язані} other {# відповіді не прив'язані}} до відгуку",
+      "stoppedSources": "{count, plural, one {# джерело зупинено} few {# джерела зупинено} many {# джерел зупинено} other {# джерела зупинено}}",
+      "silentApplications": "{count, plural, one {# відгук} few {# відгуки} many {# відгуків} other {# відгуку}} без відповіді понад 14 днів",
+      "allClear": "Нічого не чекає на вас"
+    },
+    "statusesTitle": "Усі відгуки за статусом",
+    "statusesEmpty": "Відгуків ще немає",
+    "statusLabel": "Статус",
+    "silentStatus": "Мовчать > 14 днів",
+    "autoReplyStatus": "Лише автовідповідь",
+    "unansweredStatus": "Надіслано, але без відповіді",
+    "responseRate": "Компанії відповіли на {answered} з {total} ({rate, number, percent})",
+    "funnelTitle": "Шлях вакансій, знайдених за період",
+    "funnelEmpty": "За період вакансій не знайдено",
+    "funnelNodes": {
+      "found": "Нові вакансії",
+      "screened_out": "Відсіяно кодом",
+      "no_verdict": "Без вердикту",
+      "no_fit": "Не підходять",
+      "matched": "Підходять або майже",
+      "interested": "Цікаво",
+      "skipped": "Пропущено",
+      "no_choice": "Без рішення",
+      "closed": "Закрилась",
+      "applied": "Відгукнувся",
+      "no_answer": "Ще без відповіді",
+      "auto_reply": "Лише автовідповідь",
+      "answered": "Відповіли",
+      "interview": "Співбесіда",
+      "offer": "Офер",
+      "rejected": "Відмова",
+      "withdrawn": "Відкликано",
+      "waiting": "У процесі"
+    },
+    "activityTitle": "Активність",
+    "series": {
+      "applications": "Надіслано резюме",
+      "answers": "Відповіді",
+      "vacancies": "Нові вакансії (права вісь)"
     }
   },
   "locale": {

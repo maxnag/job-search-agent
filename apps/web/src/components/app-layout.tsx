@@ -94,7 +94,7 @@ function writeNavbarCollapsed(collapsed: boolean): void {
 }
 
 /**
- * Frame of every page: header with the name that opens the vacancies, the API state, language and theme, the menu of
+ * Frame of every page: header with the name that opens the home page, the API state, language and theme, the menu of
  * the sections, the content. A client component because the menu opens and closes. On a phone the burger opens the
  * menu over the page. On a computer the menu stands beside the page; the burger folds it into a strip of icons and
  * back, remembered in a cookie the server reads. The pointer on the folded strip or on the burger opens the menu over
@@ -169,7 +169,7 @@ export function AppLayout({
               {...hover}
             />
             <Title order={4} style={{ whiteSpace: 'nowrap' }}>
-              <Link href="/vacancies" onClick={navigate} style={{ color: 'inherit', textDecoration: 'none' }}>
+              <Link href="/" onClick={navigate} style={{ color: 'inherit', textDecoration: 'none' }}>
                 {phone ? t('app.shortTitle') : t('app.title')}
               </Link>
             </Title>

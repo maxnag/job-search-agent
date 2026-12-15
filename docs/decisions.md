@@ -765,12 +765,11 @@ list to work through. There is no production: the UI lives on the owner's machin
 - `PATCH /api/sources/:id` changes the owner's switch alone, with no confirmation — the same press undoes it. Both
   tables of the section have a column *Actions* right after the id: the switch of a source, *Add* / *Ignore* of a
   candidate. The sources start with the newest (`id`, `desc`)
-- The name in the header opens `/vacancies`
 
 **Amended with the remembered lists (2026-12-05):**
 - The web remembers the owner's last choices in one Redis hash (`jsa:ui-state`) through `/api/ui-state`: the query
-  of each list of the menu (`/vacancies`, `/applications`, `/companies`, `/sources`, `/resumes` — the path without
-  the language), the color scheme, and the fold of the filters per kind of device. Redis and not a cookie: the choices
+  of the home page and of each list of the menu (`/`, `/vacancies`, `/applications`, `/companies`, `/sources`,
+  `/resumes` — the path without the language), the color scheme, and the fold of the filters per kind of device. Redis and not a cookie: the choices
   follow the owner to every device and browser; losing them costs nothing, so the store of the queues is enough. A
   Redis that does not answer gives the defaults, and a choice not remembered only stays in the tab
 - A query is remembered when the owner changes it on its list — before the address changes, a reset too (an empty
@@ -780,6 +779,30 @@ list to work through. There is no production: the UI lives on the owner's machin
 - The cookies keep only what belongs to the browser: the language (read by the proxy before any page) and the fold
   of the menu of a computer. The layout reads the color scheme from the API before the frame, so the page does not
   flash; with the API down it is `auto`
+
+**Amended with the home page (2026-12-15):**
+- The bare language (`/en`, `/uk`) is the home page — a summary of the last 24 hours, 3, 7 or 30 days, the period in
+  the address (`days`) and remembered as a list's query; the name in the header and the first entry of the menu open
+  it. `GET /api/dashboard?days=&country=` answers it in one request, every block counted by its own aggregate query
+  in parallel — a few milliseconds on the owner's data, so no cache: a cached summary would also lag behind the live
+  refresh of the page
+- A period is N × 24 hours up to now, the period of the list of vacancies, so a count matches the list; the period
+  before it has as many hours. The events of an application carry a day and no time: they count by the local days the
+  period touches. A short period draws its activity hour by hour, a long one day by day
+- **Applications first:** sent, answered, refused, interviewed, offered — each against the period before; the silent
+  ones; every application by its current status, apart from the period. `responded` is the automatic receipt of the
+  CV, not an answer: an answer is an interview, an offer or a refusal, from a reply or set by the owner — an event the
+  code writes when a vacancy closes is none. An application is silent when it has no answer 14 days after it was sent
+- **Vacancies of the owner's countries:** the web sends `DEFAULT_COUNTRIES` (no country, Israel, Ukraine), the API
+  filters by the same condition as the lists. A vacancy counts in the period it was found, closed or not, so a past
+  period never shrinks; the screening by code is told by the reason it wrote, not by the stage, which closing replaces
+- The funnel follows the vacancies of the period: screened out, no verdict, not fitting, fitting; the owner's choice —
+  or *closed* when a fitting one closed before it; the application, only a receipt, an answer, an interview, an offer.
+  An application flows from whatever verdict its vacancy has
+- The charts are `@mantine/charts` (Recharts under it), drawn by client components from data a server component read;
+  their styles load with the home page, after the core styles
+- What waits for the owner is a list of counts linked to their lists: fitting vacancies not opened (the default list
+  of vacancies), replies tied to no application, stopped sources, silent applications
 
 **Amended with the vacancies of no country (2026-12-11):**
 - A vacancy whose country neither the listing nor the extraction knows has none, and matching may still find it

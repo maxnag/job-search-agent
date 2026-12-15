@@ -15,6 +15,8 @@ const topic = (value: string): UIChangeTopicEnum => value as UIChangeTopicEnum;
 
 describe('pageShowsTopic', () => {
   it.each([
+    ['/', ['vacancies', 'applications', 'sources', 'viewed', 'job_mail']],
+    ['', ['vacancies', 'applications', 'sources', 'viewed', 'job_mail']],
     ['/vacancies', ['vacancies', 'applications', 'viewed']],
     ['/applications', ['applications', 'viewed', 'job_mail']],
     ['/applications/mail-replies', ['applications', 'viewed', 'job_mail']],
@@ -32,7 +34,7 @@ describe('pageShowsTopic', () => {
     expect(pageShowsTopic('/companies/northwind', topic('sources'))).toBe(true);
   });
 
-  it.each(['/', '', '/settings', '/unknown/vacancies'])('refreshes %j for no topic', pathname => {
+  it.each(['/settings', '/unknown/vacancies'])('refreshes %j for no topic', pathname => {
     expect(pageShowsTopic(pathname, topic('vacancies'))).toBe(false);
   });
 });
