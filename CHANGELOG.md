@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.43.0](https://github.com/maxnag/job-search-agent/compare/v0.42.3...v0.43.0) (2026-12-15)
+
+
+### Features
+
+* **applications:** tie an unmatched mail reply by the vacancy link ([#169](https://github.com/maxnag/job-search-agent/issues/169)) ([9eae17d](https://github.com/maxnag/job-search-agent/commit/9eae17dfbf70e2173e050f59329480e4091a9c6b))
+
 ## [0.42.3](https://github.com/maxnag/job-search-agent/compare/v0.42.2...v0.42.3) (2026-12-15)
 
 
