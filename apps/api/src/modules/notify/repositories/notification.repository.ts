@@ -134,7 +134,7 @@ export class NotificationRepository {
         and(
           isNull(vacancyMatches.vacancy_match_notified_at),
           inArray(vacancyMatches.vacancy_match_verdict, [...CARD_VERDICTS]),
-          sql`resume_is_currentt`,
+          sql`${resumes.resume_is_current}`,
           eq(vacancies.vacancy_stage, VacancyStageEnum.EXTRACTED),
           isNotLastActionSkipped(vacancies.vacancy_id)
         )
