@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.42.3](https://github.com/maxnag/job-search-agent/compare/v0.42.2...v0.42.3) (2026-12-15)
+
+
+### Bug Fixes
+
+* **notify:** use schema column for current resume filter ([#167](https://github.com/maxnag/job-search-agent/issues/167)) ([3ec999e](https://github.com/maxnag/job-search-agent/commit/3ec999ed2bf0aec19eb23a5ad31bce27743d7d5f))
+
 ## [0.42.2](https://github.com/maxnag/job-search-agent/compare/v0.42.1...v0.42.2) (2026-12-13)
 
 
