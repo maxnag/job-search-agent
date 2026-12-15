@@ -15,6 +15,7 @@ import type { IMailReplyCandidate } from '../interfaces/mail-reply-match.interfa
 import type { IMailReplyRow } from '../interfaces/mail-reply-row.interface.js';
 import { JobMailMessageRepository } from '../repositories/job-mail-message.repository.js';
 import { MailReplyDecisionService } from './mail-reply-decision.service.js';
+import { ManualVacancyService } from './manual-vacancy.service.js';
 
 /**
  * When the fictional reply came — noon UTC, the same day in any zone of the owner
@@ -96,12 +97,15 @@ describe('MailReplyDecisionService (unit)', () => {
   let events: DeepMocked<PipelineEventsService>;
   let applications: DeepMocked<ApplicationRepository>;
   let jobMailMessages: DeepMocked<JobMailMessageRepository>;
+  let manualVacancies: DeepMocked<ManualVacancyService>;
 
   beforeEach(async () => {
     applicationService = createMock<ApplicationService>();
     events = createMock<PipelineEventsService>();
     applications = createMock<ApplicationRepository>();
     jobMailMessages = createMock<JobMailMessageRepository>();
+    manualVacancies = createMock<ManualVacancyService>();
+    manualVacancies.findOrCreate.mockResolvedValue({ vacancyId: 40, created: true });
     applicationService.addEvent.mockResolvedValue(true);
     jobMailMessages.findReply.mockResolvedValue(stored());
     jobMailMessages.findLearnedCompany.mockResolvedValue(null);
@@ -116,6 +120,7 @@ describe('MailReplyDecisionService (unit)', () => {
         { provide: PipelineEventsService, useValue: events },
         { provide: ApplicationRepository, useValue: applications },
         { provide: JobMailMessageRepository, useValue: jobMailMessages },
+        { provide: ManualVacancyService, useValue: manualVacancies },
         { provide: ConfigService, useValue: createConfigMock({ MAIL_REPLY_MATCH_WINDOW_MS: 1_209_600_000 }) }
       ]
     }).compile();
@@ -292,6 +297,50 @@ describe('MailReplyDecisionService (unit)', () => {
       applications.findByVacancy.mockResolvedValue(undefined);
 
       await expect(subjectUnderTest.bind(9, 41)).resolves.toBe('not_applied');
+      expect(jobMailMessages.decide).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('bindByURL', () => {
+    const url = 'https://jobs.board.example/northwind/8';
+
+    it('adds the vacancy of the link, opens its application on the day of the reply, reads its page and ties the reply', async () => {
+      await expect(subjectUnderTest.bindByURL(9, url)).resolves.toBe('done');
+
+      expect(manualVacancies.findOrCreate).toHaveBeenCalledWith({ url, title: url, company: 'Northwind' });
+      expect(applicationService.open).toHaveBeenCalledWith(40, { appliedAt: RECEIVED_AT });
+      expect(events.queueExtraction).toHaveBeenCalledWith([40], { force: true });
+      expect(applications.findByVacancy).toHaveBeenCalledWith(40);
+      expect(jobMailMessages.decide).toHaveBeenCalledWith(9, { status: 'processed', applicationId: 4, byOwner: true, archiveDue: true });
+    });
+
+    it('names the vacancy by the position of the reply, and the company by the sender domain when the reply names none', async () => {
+      jobMailMessages.findReply.mockResolvedValue(stored({ company: null, position: 'Platform Engineer' }));
+
+      await subjectUnderTest.bindByURL(9, url);
+
+      expect(manualVacancies.findOrCreate).toHaveBeenCalledWith({ url, title: 'Platform Engineer', company: 'talent.northwind.example' });
+    });
+
+    it('reads no page of a vacancy known already', async () => {
+      manualVacancies.findOrCreate.mockResolvedValue({ vacancyId: 40, created: false });
+
+      await expect(subjectUnderTest.bindByURL(9, url)).resolves.toBe('done');
+
+      expect(applicationService.open).toHaveBeenCalledWith(40, { appliedAt: RECEIVED_AT });
+      expect(events.queueExtraction).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['no such reply', undefined, 'not_found'],
+      ['a reply tied already', stored({ status: JobMailMessageStatusEnum.PROCESSED }), 'decided'],
+      ['a reply set aside', stored({ status: JobMailMessageStatusEnum.DISMISSED }), 'decided']
+    ])('refuses %s and adds no vacancy', async (_case, reply, result) => {
+      jobMailMessages.findReply.mockResolvedValue(reply);
+
+      await expect(subjectUnderTest.bindByURL(9, url)).resolves.toBe(result);
+      expect(manualVacancies.findOrCreate).not.toHaveBeenCalled();
+      expect(applicationService.open).not.toHaveBeenCalled();
       expect(jobMailMessages.decide).not.toHaveBeenCalled();
     });
   });

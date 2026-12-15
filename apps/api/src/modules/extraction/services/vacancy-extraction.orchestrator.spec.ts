@@ -537,6 +537,20 @@ describe('VacancyExtractionOrchestrator (unit)', () => {
       expect(sources.markFailed).not.toHaveBeenCalled();
       expect(events.sourceBlocked).not.toHaveBeenCalled();
     });
+
+    it('skips a vacancy added by its link whose site refuses the crawler, leaving the source of such vacancies alone', async () => {
+      sources.findOne.mockResolvedValue({ ...JOB_MAIL_SOURCE, source_url: 'manual:', source_fetch_mode: SourceFetchModeEnum.MANUAL });
+      vacancies.findOne.mockResolvedValue({ ...LINKEDIN_VACANCY, vacancy_url: 'https://careers.example.com/jobs/7' });
+      crawler.fetchPage.mockRejectedValue(new CrawlError(CrawlErrorCodeEnum.SOURCE_BLOCKED, 'careers.example.com: HTTP 403'));
+
+      await expect(subjectUnderTest.extract(7)).resolves.toMatchObject({ outcome: VacancyExtractionOutcomeEnum.SKIPPED });
+      expect(vacancies.update).toHaveBeenCalledWith(7, {
+        vacancy_stage: VacancyStageEnum.SKIPPED,
+        vacancy_skip_reason: 'the site of the vacancy refused the crawler (403, 429 or a challenge)'
+      });
+      expect(sources.markFailed).not.toHaveBeenCalled();
+      expect(events.sourceBlocked).not.toHaveBeenCalled();
+    });
   });
 
   describe('a vacancy page of a source that is not a board', () => {

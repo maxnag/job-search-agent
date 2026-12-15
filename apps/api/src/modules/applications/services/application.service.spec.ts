@@ -90,6 +90,14 @@ describe('ApplicationService (unit)', () => {
     expect(repository.create).toHaveBeenCalledWith({ vacancyId: 7, resumeId: null, channel: null, today: '2026-11-29' });
   });
 
+  it('opens it on the moment and the local day given — the day a reply about it came', async () => {
+    const appliedAt = new Date('2026-11-20T12:00:00Z');
+
+    await subjectUnderTest.open(7, { appliedAt });
+
+    expect(repository.create).toHaveBeenCalledWith({ vacancyId: 7, resumeId: null, channel: null, appliedAt, today: '2026-11-20' });
+  });
+
   it('answers the application already open as it is', async () => {
     repository.create.mockResolvedValue({ applicationId: 12, created: false });
 

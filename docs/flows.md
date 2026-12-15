@@ -193,7 +193,7 @@ flowchart TD
   unmatched --> notice
   queue --> archive["Archive: mark as read, then MOVE to JOB_MAIL_IMAP_DONE_MAILBOX"]
   notice -->|"processed, dismissed"| archive
-  unmatched --> web["Web: Applications → Unmatched mail —<br/>tie to an application, or not about an application"]
+  unmatched --> web["Web: Applications → Unmatched mail —<br/>tie by a vacancy ID or link, or not about an application"]
   web --> due[("decided: archived by the next reading,<br/>found by its Message-ID")]
 ```
 
@@ -201,6 +201,12 @@ Every reading tries the unmatched replies again by what is stored — an applica
 sender domain learned when the owner tied another reply — and archives the replies decided since. A reply the owner
 tied, set aside or untied is never tied by code again. *Untie* on a status read from a reply takes it out of the
 history; the application takes the latest status left, and the reply waits for the owner again.
+
+The field of a tie takes a vacancy ID (`123` or `#123`) or the link of the vacancy (http or https). A link of a known
+vacancy ties to it; a new one becomes a vacancy of the source `manual:` — mode `manual`, never scanned, its vacancies
+skipped rather than the source stopped when a site refuses the crawler — named by the position and the company of the
+reply. Its application opens on the day the reply came, so the status of the reply is the latest, and its page is
+queued for extraction even while the source is switched off.
 
 `pnpm job-mail:read --replay --since <day>` reads the mailbox again from a day: every e-mail not handled as a job
 alert or a reply — nor waiting for the owner, nor set aside — is classified again, the job alerts handled before are archived, and one summary goes to Telegram

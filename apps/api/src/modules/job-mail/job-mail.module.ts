@@ -13,6 +13,7 @@ import { JobMailTriageService } from './services/job-mail-triage.service.js';
 import { MailReplyDecisionService } from './services/mail-reply-decision.service.js';
 import { MailReplyOrchestrator } from './services/mail-reply.orchestrator.js';
 import { MailReplyService } from './services/mail-reply.service.js';
+import { ManualVacancyService } from './services/manual-vacancy.service.js';
 
 /**
  * Job alerts and replies from the mailbox: the adapter of `JOB_MAIL_PROVIDER` reads it, the LLM tells the kind of each
@@ -31,6 +32,7 @@ import { MailReplyService } from './services/mail-reply.service.js';
     JobMailMessageRepository,
     JobMailTriageService,
     MailReplyService,
+    ManualVacancyService,
     MailReplyDecisionService,
     MailReplyOrchestrator,
     JobMailReadOrchestrator

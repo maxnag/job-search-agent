@@ -1,4 +1,4 @@
-import { SourceFetchModeEnum } from '@job-agent/shared';
+import { isUnlistedFetchMode } from '@job-agent/shared';
 
 import { parseATSBoard } from '../../ats/helpers/a-t-s-board.helper.js';
 import { normalizeCompany } from '../../vacancies/helpers/vacancy-key.helper.js';
@@ -87,7 +87,7 @@ export function similarSources(source: SourceRowType, sources: readonly SourceRo
   const domain = domainWord(host);
 
   return sources.filter(other => {
-    if (other.source_id === source.source_id || other.source_fetch_mode === SourceFetchModeEnum.JOB_MAIL) {
+    if (other.source_id === source.source_id || isUnlistedFetchMode(other.source_fetch_mode)) {
       return false;
     }
 

@@ -314,8 +314,11 @@ describe('SourcesAPIService (unit)', () => {
       expect(events.queueExtraction).not.toHaveBeenCalled();
     });
 
-    it('queues the waiting vacancies of a sender of job alerts switched on', async () => {
-      sources.setActive.mockResolvedValue({ ...SOURCE, source_is_active: true, source_fetch_mode: SourceFetchModeEnum.JOB_MAIL });
+    it.each([
+      ['a sender of job alerts', SourceFetchModeEnum.JOB_MAIL],
+      ['the source of the vacancies added by hand', SourceFetchModeEnum.MANUAL]
+    ])('queues the waiting vacancies of %s switched on', async (_case, mode) => {
+      sources.setActive.mockResolvedValue({ ...SOURCE, source_is_active: true, source_fetch_mode: mode });
       vacancies.findListedIds.mockResolvedValue([7, 8]);
 
       await subjectUnderTest.update(29, { isActive: true });

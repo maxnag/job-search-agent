@@ -40,6 +40,13 @@ describe('MailRepliesController (unit)', () => {
   it('ties a reply to the vacancy of the body and answers the replies left', async () => {
     await expect(subjectUnderTest.bind(9, { vacancyId: 40 })).resolves.toEqual({ total: 1 });
     expect(service.bind).toHaveBeenCalledWith(9, 40);
+    expect(service.bindByURL).not.toHaveBeenCalled();
+  });
+
+  it('ties a reply to the vacancy of the link of the body and answers the replies left', async () => {
+    await expect(subjectUnderTest.bind(9, { url: 'https://jobs.board.example/northwind/8' })).resolves.toEqual({ total: 1 });
+    expect(service.bindByURL).toHaveBeenCalledWith(9, 'https://jobs.board.example/northwind/8');
+    expect(service.bind).not.toHaveBeenCalled();
   });
 
   it('sets aside and unties a reply, answering the replies left', async () => {

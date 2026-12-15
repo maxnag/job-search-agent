@@ -150,7 +150,7 @@ export class ApplicationRepository {
           resume_id: application.resumeId,
           application_channel: application.channel,
           application_status: ApplicationStatusEnum.APPLIED,
-          application_applied_at: sql`now()`,
+          application_applied_at: application.appliedAt ?? sql`now()`,
           application_status_at: application.today
         })
         .onConflictDoNothing({ target: applications.vacancy_id })

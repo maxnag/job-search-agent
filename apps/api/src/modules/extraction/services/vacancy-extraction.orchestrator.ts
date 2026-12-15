@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 
-import { SourceFetchModeEnum, SourceStatusEnum, VacancyStageEnum } from '@job-agent/shared';
+import { SourceFetchModeEnum, SourceStatusEnum, VacancyStageEnum, isUnlistedFetchMode } from '@job-agent/shared';
 
 import type { IEnv } from '../../../config/env.schema.js';
 import { parseATSBoard } from '../../ats/helpers/a-t-s-board.helper.js';
@@ -66,7 +66,7 @@ const ROBOTS_SKIP_REASON = 'robots.txt disallows the vacancy page';
 const PRIVATE_ADDRESS_SKIP_REASON = 'the vacancy link leads to a private network address';
 
 /**
- * Skip reason of a vacancy from a job mail whose site refused the crawler — the job mail source is not stopped by it
+ * Skip reason of a vacancy of a source without a listing whose site refused the crawler — the source is not stopped by it
  *
  * @type {string}
  */
@@ -259,7 +259,7 @@ export class VacancyExtractionOrchestrator {
         return { outcome: VacancyExtractionOutcomeEnum.SKIPPED };
       }
 
-      if (error.code === CrawlErrorCodeEnum.SOURCE_BLOCKED && source?.source_fetch_mode === SourceFetchModeEnum.JOB_MAIL) {
+      if (error.code === CrawlErrorCodeEnum.SOURCE_BLOCKED && source && isUnlistedFetchMode(source.source_fetch_mode)) {
         await this.vacancyRepository.update(vacancy.vacancy_id, {
           vacancy_stage: VacancyStageEnum.SKIPPED,
           vacancy_skip_reason: SITE_REFUSED_SKIP_REASON

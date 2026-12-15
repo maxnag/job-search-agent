@@ -38,6 +38,7 @@ describe('MailRepliesAPIService (unit)', () => {
   beforeEach(async () => {
     decisions = createMock<MailReplyDecisionService>();
     decisions.bind.mockResolvedValue(MailReplyDecisionResultEnum.DONE);
+    decisions.bindByURL.mockResolvedValue(MailReplyDecisionResultEnum.DONE);
     decisions.dismiss.mockResolvedValue(MailReplyDecisionResultEnum.DONE);
     decisions.unbind.mockResolvedValue(MailReplyDecisionResultEnum.DONE);
     moduleFixture = await Test.createTestingModule({
@@ -114,6 +115,23 @@ describe('MailRepliesAPIService (unit)', () => {
   });
 
   describe('decisions', () => {
+    it('ties a reply by the link of a vacancy', async () => {
+      await expect(subjectUnderTest.bindByURL(9, 'https://jobs.board.example/northwind/8')).resolves.toBeUndefined();
+      expect(decisions.bindByURL).toHaveBeenCalledWith(9, 'https://jobs.board.example/northwind/8');
+    });
+
+    it.each([
+      [MailReplyDecisionResultEnum.NOT_FOUND, NotFoundException, 'MAIL_REPLY_NOT_FOUND'],
+      [MailReplyDecisionResultEnum.DECIDED, ConflictException, 'MAIL_REPLY_DECIDED']
+    ])('refuses a tie by a link the decision answers %s', async (result, type, code) => {
+      decisions.bindByURL.mockResolvedValue(result);
+
+      const error = await subjectUnderTest.bindByURL(9, 'https://jobs.board.example/northwind/8').catch((thrown: unknown) => thrown);
+
+      expect(error).toBeInstanceOf(type);
+      expect((error as NotFoundException).getResponse()).toMatchObject({ code });
+    });
+
     it('ties, sets aside and unties a reply', async () => {
       await subjectUnderTest.bind(9, 40);
       await subjectUnderTest.dismiss(9);

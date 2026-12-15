@@ -122,7 +122,7 @@ export async function decideMailReplyAction(_previous: IMailReplyState, form: Fo
   const checked = validateMailReplyForm({
     job_mail_message_id: form.get('job_mail_message_id'),
     decision: form.get('decision'),
-    vacancy_id: form.get('vacancy_id') ?? undefined
+    vacancy: form.get('vacancy') ?? undefined
   });
 
   if (!checked.ok) {
@@ -136,7 +136,7 @@ export async function decideMailReplyAction(_previous: IMailReplyState, form: Fo
     (error, requestId) => ({ error: errorByAPICode(MAIL_REPLY_ERRORS, error, MailReplyErrorEnum.FAILED), requestId }),
     async () => {
       if (fields.decision === MailReplyDecisionEnum.BIND) {
-        await mailRepliesAPI.bind(fields.job_mail_message_id, { vacancy_id: fields.vacancy_id });
+        await mailRepliesAPI.bind(fields.job_mail_message_id, fields.vacancy);
       } else if (fields.decision === MailReplyDecisionEnum.DISMISS) {
         await mailRepliesAPI.dismiss(fields.job_mail_message_id);
       } else {

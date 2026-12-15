@@ -8,6 +8,7 @@ import { DatabaseService } from '../../database/services/database.service.js';
 import { isNotLastActionSkipped } from '../helpers/vacancy-last-action.helper.js';
 import type { IListedVacancy } from '../interfaces/listed-vacancy.interface.js';
 import type { IListingScanPlan, IListingScanResult } from '../interfaces/listing-scan-plan.interface.js';
+import type { VacancyInsertType } from '../interfaces/vacancy-insert.interface.js';
 import type { VacancyRowType } from '../interfaces/vacancy-row.interface.js';
 import type { VacancyUpdateType } from '../interfaces/vacancy-update.interface.js';
 
@@ -30,6 +31,50 @@ export class VacancyRepository {
    */
   async findOne(vacancyId: number): Promise<VacancyRowType | undefined> {
     const [row] = await this.databaseService.db.select().from(vacancies).where(eq(vacancies.vacancy_id, vacancyId)).limit(1);
+
+    return row;
+  }
+
+  /**
+   * Vacancy by its URL
+   *
+   * @param {string} url
+   *
+   * @returns {Promise<VacancyRowType | undefined>}
+   */
+  async findByURL(url: string): Promise<VacancyRowType | undefined> {
+    const [row] = await this.databaseService.db.select().from(vacancies).where(eq(vacancies.vacancy_url, url)).limit(1);
+
+    return row;
+  }
+
+  /**
+   * Vacancy by its dedup key within a country — empty for one of no known country
+   *
+   * @param {string} dedupKey
+   * @param {string} dedupCountry
+   *
+   * @returns {Promise<VacancyRowType | undefined>}
+   */
+  async findByDedupKey(dedupKey: string, dedupCountry: string): Promise<VacancyRowType | undefined> {
+    const [row] = await this.databaseService.db
+      .select()
+      .from(vacancies)
+      .where(and(eq(vacancies.vacancy_dedup_key, dedupKey), eq(vacancies.vacancy_dedup_country, dedupCountry)))
+      .limit(1);
+
+    return row;
+  }
+
+  /**
+   * Add one vacancy; `undefined` when one with the URL, or with the dedup key in the country, already exists
+   *
+   * @param {VacancyInsertType} values
+   *
+   * @returns {Promise<VacancyRowType | undefined>}
+   */
+  async create(values: VacancyInsertType): Promise<VacancyRowType | undefined> {
+    const [row] = await this.databaseService.db.insert(vacancies).values(values).onConflictDoNothing().returning();
 
     return row;
   }

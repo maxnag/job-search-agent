@@ -83,6 +83,7 @@ describe('NotificationService (unit)', () => {
     notifications.findPendingUnreadIds.mockResolvedValue([]);
     notifications.findPrevious.mockResolvedValue({ choice: undefined, application: undefined });
     notifications.isSkipped.mockResolvedValue(false);
+    notifications.isApplied.mockResolvedValue(false);
     moduleFixture = await Test.createTestingModule({
       providers: [
         NotificationService,
@@ -177,6 +178,16 @@ describe('NotificationService (unit)', () => {
 
       await expect(subjectUnderTest.sendMatch(31)).resolves.toBe(false);
       expect(notifications.isSkipped).toHaveBeenCalledWith(CARD.vacancyId);
+      expect(telegram.send).not.toHaveBeenCalled();
+      expect(notifications.markNotified).not.toHaveBeenCalled();
+    });
+
+    it('sends no card for a vacancy the owner applied to, and leaves the match untold', async () => {
+      notifications.findMatchCard.mockResolvedValue(CARD);
+      notifications.isApplied.mockResolvedValue(true);
+
+      await expect(subjectUnderTest.sendMatch(31)).resolves.toBe(false);
+      expect(notifications.isApplied).toHaveBeenCalledWith(CARD.vacancyId);
       expect(telegram.send).not.toHaveBeenCalled();
       expect(notifications.markNotified).not.toHaveBeenCalled();
     });
@@ -385,6 +396,16 @@ describe('NotificationService (unit)', () => {
 
       expect(applications.findSimilar).toHaveBeenCalledWith(7);
       expect(html).toContain('<a href="https://boards.example.com/northwind/5">#5</a>');
+    });
+
+    it('sends no card without a description for a vacancy the owner applied to', async () => {
+      notifications.findUnreadCard.mockResolvedValue(UNREAD);
+      notifications.isApplied.mockResolvedValue(true);
+
+      await expect(subjectUnderTest.sendUnread(7)).resolves.toBe(false);
+      expect(notifications.isApplied).toHaveBeenCalledWith(7);
+      expect(telegram.send).not.toHaveBeenCalled();
+      expect(notifications.createMessage).not.toHaveBeenCalled();
     });
 
     it('sends nothing for a vacancy that is not due — told already, described or no longer listed', async () => {

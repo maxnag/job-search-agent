@@ -161,6 +161,24 @@ describe('NotificationRepository (e2e)', () => {
     });
   });
 
+  describe('isApplied', () => {
+    it('tells a vacancy with an application from one without, and an unknown one', async () => {
+      const applied = await insertVacancy(database, sourceId);
+      const notApplied = await insertVacancy(database, sourceId);
+
+      await database.db.insert(applications).values({
+        vacancy_id: applied.vacancy_id,
+        application_status: ApplicationStatusEnum.APPLIED,
+        application_applied_at: new Date('2026-12-05T10:00:00Z'),
+        application_status_at: '2026-12-05'
+      });
+
+      await expect(repository.isApplied(applied.vacancy_id)).resolves.toBe(true);
+      await expect(repository.isApplied(notApplied.vacancy_id)).resolves.toBe(false);
+      await expect(repository.isApplied(2_000_000_000)).resolves.toBe(false);
+    });
+  });
+
   describe('cards of the vacancies with no description', () => {
     const UNREAD_REASON = 'no description: the page of this site is never read (LinkedIn, Glassdoor)';
 

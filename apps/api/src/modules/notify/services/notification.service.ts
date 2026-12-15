@@ -58,7 +58,7 @@ export class NotificationService {
 
   /**
    * Send the card of a verdict once: one already sent, a `no_fit`, a verdict of an older resume version, of a vacancy
-   * no longer open or of one the owner skipped last is left alone
+   * no longer open, of one the owner skipped last or applied to is left alone
    *
    * @param {number} vacancyMatchId
    *
@@ -83,7 +83,8 @@ export class NotificationService {
       card.isCurrentResume &&
       card.stage === VacancyStageEnum.EXTRACTED &&
       card.verdict !== VacancyMatchVerdictEnum.NO_FIT &&
-      !(await this.notificationRepository.isSkipped(card.vacancyId));
+      !(await this.notificationRepository.isSkipped(card.vacancyId)) &&
+      !(await this.notificationRepository.isApplied(card.vacancyId));
 
     if (!due) {
       this.logger.debug({ message: 'Card not due', vacancy_match_id: vacancyMatchId });
@@ -103,7 +104,7 @@ export class NotificationService {
 
   /**
    * Send the card of a vacancy whose page is never read once: one with a message about it already, one that got a
-   * description, left `listed` or was skipped last is left alone
+   * description, left `listed`, skipped last or applied to is left alone
    *
    * @param {number} vacancyId
    *
@@ -118,7 +119,7 @@ export class NotificationService {
 
     const card = await this.notificationRepository.findUnreadCard(vacancyId);
 
-    if (!card) {
+    if (!card || (await this.notificationRepository.isApplied(vacancyId))) {
       this.logger.debug({ message: 'Unread card not due', vacancy_id: vacancyId });
 
       return false;

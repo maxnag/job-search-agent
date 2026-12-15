@@ -1,6 +1,6 @@
 'use client';
 
-import { Alert, Anchor, Badge, Button, Card, Group, NumberInput, Stack, Text } from '@mantine/core';
+import { Alert, Anchor, Badge, Button, Card, Group, Stack, Text, TextInput } from '@mantine/core';
 import { IconExternalLink, IconLink, IconMailOff } from '@tabler/icons-react';
 import { useFormatter, useTranslations } from 'next-intl';
 import { startTransition, useActionState, useState } from 'react';
@@ -51,8 +51,8 @@ interface IMailReplyCardProps {
 
 /**
  * One reply with what the LLM read from it and the decisions of the owner: tie it to an application that fits by one
- * press, or to the application of any vacancy by its ID, or set it aside. One decision at a time — every button waits
- * while one is sent
+ * press, or to the application of any vacancy by its ID or by its link, typed in one field, or set it aside. One
+ * decision at a time — every button waits while one is sent
  *
  * @param {IMailReplyCardProps} props
  *
@@ -62,7 +62,7 @@ function MailReplyCard({ reply }: Readonly<IMailReplyCardProps>): React.JSX.Elem
   const t = useTranslations('applications.mailReplies');
   const tKind = useTranslations('enums.mailReplyKind');
   const format = useFormatter();
-  const [vacancyId, setVacancyId] = useState<string | number>('');
+  const [vacancy, setVacancy] = useState('');
   const [checkError, setCheckError] = useState<MailReplyErrorEnum | undefined>(undefined);
   const [state, formAction, isPending] = useActionState(decideMailReplyAction, {} satisfies IMailReplyState);
   const error = checkError ?? (isPending ? undefined : state.error);
@@ -71,12 +71,12 @@ function MailReplyCard({ reply }: Readonly<IMailReplyCardProps>): React.JSX.Elem
    * Check a decision as the Server Action will, then send it
    *
    * @param {MailReplyDecisionEnum} decision
-   * @param {string | number} [vacancy]
+   * @param {string | number} [target] The ID of the vacancy, or its link
    *
    * @returns {void}
    */
-  const decide = (decision: MailReplyDecisionEnum, vacancy?: string | number): void => {
-    const checked = validateMailReplyForm({ job_mail_message_id: reply.jobMailMessageId, decision, vacancy_id: vacancy });
+  const decide = (decision: MailReplyDecisionEnum, target?: string | number): void => {
+    const checked = validateMailReplyForm({ job_mail_message_id: reply.jobMailMessageId, decision, vacancy: target });
 
     if (!checked.ok) {
       setCheckError(checked.error);
@@ -91,8 +91,8 @@ function MailReplyCard({ reply }: Readonly<IMailReplyCardProps>): React.JSX.Elem
     form.set('job_mail_message_id', String(reply.jobMailMessageId));
     form.set('decision', decision);
 
-    if (vacancy !== undefined) {
-      form.set('vacancy_id', String(vacancy));
+    if (target !== undefined) {
+      form.set('vacancy', String(target));
     }
 
     startTransition(() => formAction(form));
@@ -156,22 +156,19 @@ function MailReplyCard({ reply }: Readonly<IMailReplyCardProps>): React.JSX.Elem
         )}
 
         <Group gap="xs" align="flex-end">
-          <NumberInput
-            label={t('vacancyId')}
-            value={vacancyId}
-            onChange={setVacancyId}
-            min={1}
-            allowDecimal={false}
-            allowNegative={false}
-            hideControls
-            w={140}
+          <TextInput
+            label={t('vacancy')}
+            value={vacancy}
+            onChange={event => setVacancy(event.currentTarget.value)}
+            placeholder="123 · https://"
+            w={320}
             size="xs"
           />
           <Button
             size="xs"
             leftSection={<IconLink size={14} />}
             loading={isPending}
-            onClick={() => decide(MailReplyDecisionEnum.BIND, vacancyId)}>
+            onClick={() => decide(MailReplyDecisionEnum.BIND, vacancy)}>
             {t('bind')}
           </Button>
           <Button

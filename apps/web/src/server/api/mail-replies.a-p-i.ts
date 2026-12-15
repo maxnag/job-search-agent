@@ -2,7 +2,7 @@ import { connection } from 'next/server';
 import { cache } from 'react';
 import 'server-only';
 
-import type { IMailReplyBindRequest } from '@job-agent/shared';
+import type { IMailReplyBindRequest, IMailReplyBindURLRequest } from '@job-agent/shared';
 
 import { type MailReplyCountType, mailReplyCountSchema } from '../schemas/mail-reply-count.schema';
 import { type MailReplyListType, mailReplyListSchema } from '../schemas/mail-reply-list.schema';
@@ -40,16 +40,17 @@ export const mailRepliesAPI = {
   }),
 
   /**
-   * Tie a reply to the application of a vacancy
+   * Tie a reply to the application of a vacancy, by its id or by its link — the API finds or adds the vacancy of a
+   * link and opens its application
    *
    * @param {number} jobMailMessageId
-   * @param {IMailReplyBindRequest} request
+   * @param {IMailReplyBindRequest | IMailReplyBindURLRequest} request
    *
    * @throws {APIClientError} If the API refuses (`apiCode` says why), fails or answers in an unknown shape
    *
    * @returns {Promise<MailReplyCountType>} The replies left
    */
-  bind: async (jobMailMessageId: number, request: IMailReplyBindRequest): Promise<MailReplyCountType> =>
+  bind: async (jobMailMessageId: number, request: IMailReplyBindRequest | IMailReplyBindURLRequest): Promise<MailReplyCountType> =>
     requestJSON(`/api/mail-replies/${jobMailMessageId}/bind`, mailReplyCountSchema, { method: 'POST', body: request }),
 
   /**

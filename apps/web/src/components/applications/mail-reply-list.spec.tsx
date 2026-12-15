@@ -68,13 +68,13 @@ describe('MailReplyList', () => {
     );
   });
 
-  it('names what the reply left out, offers no Gmail link without a Message-ID, and asks for a vacancy ID with no fitting application', () => {
+  it('names what the reply left out, offers no Gmail link without a Message-ID, and asks for a vacancy ID or link with no fitting application', () => {
     renderWithProviders(<MailReplyList replies={[reply({ company: null, position: null, messageId: null, fitting: [] })]} />);
 
     expect(screen.getByText('Company not named')).toBeDefined();
     expect(screen.getByText('Position not named')).toBeDefined();
     expect(screen.queryByRole('link', { name: 'Open in Gmail' })).toBeNull();
-    expect(screen.getByText('No application of this company — tie it by the vacancy ID')).toBeDefined();
+    expect(screen.getByText(/^No application of this company — tie it by the vacancy ID, or by its link/)).toBeDefined();
   });
 
   it('ties the reply to a fitting application by one press', async () => {
@@ -88,27 +88,30 @@ describe('MailReplyList', () => {
     });
     expect(sent()?.get('job_mail_message_id')).toBe('9');
     expect(sent()?.get('decision')).toBe('bind');
-    expect(sent()?.get('vacancy_id')).toBe('40');
+    expect(sent()?.get('vacancy')).toBe('40');
   });
 
-  it('ties the reply to the vacancy ID typed', async () => {
+  it.each([
+    ['ID', '77'],
+    ['link', 'https://jobs.board.example/northwind/8']
+  ])('ties the reply to the vacancy %s typed', async (_case, typed) => {
     vi.mocked(decideMailReplyAction).mockResolvedValue({});
     renderWithProviders(<MailReplyList replies={[reply({ fitting: [] })]} />);
 
-    await userEvent.type(screen.getByRole('textbox', { name: 'Vacancy ID' }), '77');
+    await userEvent.type(screen.getByRole('textbox', { name: 'Vacancy ID or link' }), typed);
     await userEvent.click(screen.getByRole('button', { name: 'Tie' }));
 
     await waitFor(() => {
-      expect(sent()?.get('vacancy_id')).toBe('77');
+      expect(sent()?.get('vacancy')).toBe(typed);
     });
   });
 
-  it('asks for a vacancy ID before sending a tie without one', async () => {
+  it('asks for a vacancy ID or link before sending a tie without one', async () => {
     renderWithProviders(<MailReplyList replies={[reply()]} />);
 
     await userEvent.click(screen.getByRole('button', { name: 'Tie' }));
 
-    expect(await screen.findByText('Enter the ID of a vacancy')).toBeDefined();
+    expect(await screen.findByText('Enter a vacancy ID or its link, http(s)')).toBeDefined();
     expect(decideMailReplyAction).not.toHaveBeenCalled();
   });
 
@@ -121,14 +124,14 @@ describe('MailReplyList', () => {
     await waitFor(() => {
       expect(sent()?.get('decision')).toBe('dismiss');
     });
-    expect(sent()?.has('vacancy_id')).toBe(false);
+    expect(sent()?.has('vacancy')).toBe(false);
   });
 
   it('says why the API refused, with the request id', async () => {
     vi.mocked(decideMailReplyAction).mockResolvedValue({ error: MailReplyErrorEnum.NOT_APPLIED, requestId: 'req-1' });
     renderWithProviders(<MailReplyList replies={[reply()]} />);
 
-    await userEvent.type(screen.getByRole('textbox', { name: 'Vacancy ID' }), '41');
+    await userEvent.type(screen.getByRole('textbox', { name: 'Vacancy ID or link' }), '41');
     await userEvent.click(screen.getByRole('button', { name: 'Tie' }));
 
     expect(await screen.findByText('This vacancy has no application — press Applied on it first')).toBeDefined();

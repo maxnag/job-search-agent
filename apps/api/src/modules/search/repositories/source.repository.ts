@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
-import { and, asc, eq, ne, sql } from 'drizzle-orm';
+import { and, asc, eq, notInArray, sql } from 'drizzle-orm';
 
 import { sources } from '@job-agent/db';
-import { SourceFetchModeEnum, SourceStatusEnum } from '@job-agent/shared';
+import { type SourceFetchModeEnum, SourceStatusEnum, UNLISTED_FETCH_MODES } from '@job-agent/shared';
 
 import { DatabaseService } from '../../database/services/database.service.js';
 import type { SourceInsertType } from '../interfaces/source-insert.interface.js';
@@ -58,7 +58,7 @@ export class SourceRepository {
   }
 
   /**
-   * Sources the schedule scans: switched on by the owner and not stopped by the crawler; a job mail source has no page
+   * Sources the schedule scans: switched on by the owner and not stopped by the crawler; a source without a listing has no page
    *
    * @returns {Promise<SourceRowType[]>}
    */
@@ -70,14 +70,14 @@ export class SourceRepository {
         and(
           eq(sources.source_is_active, true),
           eq(sources.source_status, SourceStatusEnum.OK),
-          ne(sources.source_fetch_mode, SourceFetchModeEnum.JOB_MAIL)
+          notInArray(sources.source_fetch_mode, [...UNLISTED_FETCH_MODES])
         )
       )
       .orderBy(asc(sources.source_id));
   }
 
   /**
-   * Sources the owner switched on, whatever the crawler noted — a forced scan; a job mail source has no page
+   * Sources the owner switched on, whatever the crawler noted — a forced scan; a source without a listing has no page
    *
    * @returns {Promise<SourceRowType[]>}
    */
@@ -85,7 +85,7 @@ export class SourceRepository {
     return this.databaseService.db
       .select()
       .from(sources)
-      .where(and(eq(sources.source_is_active, true), ne(sources.source_fetch_mode, SourceFetchModeEnum.JOB_MAIL)))
+      .where(and(eq(sources.source_is_active, true), notInArray(sources.source_fetch_mode, [...UNLISTED_FETCH_MODES])))
       .orderBy(asc(sources.source_id));
   }
 

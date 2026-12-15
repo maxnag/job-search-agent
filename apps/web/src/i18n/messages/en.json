@@ -145,7 +145,8 @@
       "rendered": "JavaScript page",
       "feed": "RSS / Atom feed",
       "ats": "ATS board",
-      "job_mail": "Job alerts"
+      "job_mail": "Job alerts",
+      "manual": "Added by link"
     },
     "sourceStatus": {
       "ok": "OK",
@@ -568,13 +569,13 @@
       "eventDate": "Date set: {day}",
       "received": "Received {date} from {domain}",
       "fitting": "Applications it may be about",
-      "noFitting": "No application of this company — tie it by the vacancy ID",
-      "vacancyId": "Vacancy ID",
+      "noFitting": "No application of this company — tie it by the vacancy ID, or by its link: a vacancy the agent does not know is added and its application opened",
+      "vacancy": "Vacancy ID or link",
       "bind": "Tie",
       "dismiss": "Not about an application",
       "openMail": "Open in Gmail",
       "errors": {
-        "vacancyIdInvalid": "Enter the ID of a vacancy",
+        "vacancyInvalid": "Enter a vacancy ID or its link, http(s)",
         "notApplied": "This vacancy has no application — press Applied on it first",
         "decided": "The reply is decided already",
         "failed": "Not saved — try again"
