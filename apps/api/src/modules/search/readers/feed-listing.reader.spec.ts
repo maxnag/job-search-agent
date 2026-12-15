@@ -26,11 +26,37 @@ const ENTRIES = [
   { url: 'https://jobs.example.com/jobs/2/', title: 'Developer 2', publishedAt: null }
 ];
 
-const MEMORY: IListingMemory = { vacancies: new Map(), notPostings: new Map(), staleNotPostings: new Map() };
+const MEMORY: IListingMemory = {
+  vacancies: new Map(),
+  notPostings: new Map(),
+  staleNotPostings: new Map(),
+  duplicates: new Map(),
+  storedHashes: new Map()
+};
 
-const FEED: IFeedListing = { entries: 2, pagesRead: 2, known: [], read: [], unread: 0, notPostings: [], ignoredURLs: [] };
+const FEED: IFeedListing = {
+  entries: 2,
+  pagesRead: 2,
+  known: [],
+  read: [],
+  unread: 0,
+  notPostings: [],
+  ignoredURLs: [],
+  readLinks: [],
+  rememberedURLs: []
+};
 
-const EXTRACTION: IListingExtraction = { pages: 3, links: 2, positions: [], reused: 0, ignoredURLs: [], notPostings: [], gaps: [] };
+const EXTRACTION: IListingExtraction = {
+  pages: 3,
+  links: 2,
+  positions: [],
+  reused: 0,
+  ignoredURLs: [],
+  notPostings: [],
+  readLinks: [],
+  rememberedURLs: [],
+  gaps: []
+};
 
 describe('FeedListingReader (unit)', () => {
   let moduleFixture: TestingModule;
@@ -95,7 +121,13 @@ describe('FeedListingReader (unit)', () => {
     it('lets the LLM read the titles of the fetched feed', async () => {
       feedListing.classify.mockResolvedValue(EXTRACTION);
 
-      const context = { source: SOURCE, request: { sourceId: 7 }, profiles: [], isSwitchedOff: () => Promise.resolve(false) };
+      const context = {
+        source: SOURCE,
+        request: { sourceId: 7 },
+        profiles: [],
+        hasOpenVacancies: false,
+        isSwitchedOff: () => Promise.resolve(false)
+      };
 
       await expect(subjectUnderTest.read(context, FEED)).resolves.toBe(EXTRACTION);
       expect(feedListing.classify).toHaveBeenCalledWith(SOURCE, FEED);

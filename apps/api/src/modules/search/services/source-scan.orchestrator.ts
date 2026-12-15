@@ -16,6 +16,7 @@ import { VacancyRepository } from '../../vacancies/repositories/vacancy.reposito
 import { PipelineEventsService } from '../../vacancies/services/pipeline-events.service.js';
 import { SourceScanOutcomeEnum } from '../enums/source-scan-outcome.enum.js';
 import { listingSkipReason } from '../helpers/listing-filter.helper.js';
+import { listingReading } from '../helpers/listing-memory.helper.js';
 import { planListingScan } from '../helpers/listing-scan.helper.js';
 import type { IListingExtraction } from '../interfaces/listing-extraction.interface.js';
 import type { IListingReader } from '../interfaces/listing-reader.interface.js';
@@ -193,25 +194,36 @@ export class SourceScanOrchestrator {
   }
 
   /**
-   * Store the links of a listing that are not job postings; a listing seen whole forgets the ones gone from it, an
-   * empty one forgets nothing. A failure costs only an LLM reading of the links on the next scan, so it is logged and
-   * the scan goes on
+   * Store the links of a listing that are not vacancies of the source: the ones the LLM did not take for job postings,
+   * and the positions it read on this scan that are duplicates of other vacancies, with their reading. The stored
+   * duplicates taken from the memory on this scan are kept while they still are duplicates. A listing seen whole forgets
+   * the links gone from it, an empty one forgets nothing. A failure costs only an LLM reading of the links on the next
+   * scan, so it is logged and the scan goes on
    *
    * @param {number} sourceId
    * @param {IListingExtraction} listing
+   * @param {readonly string[]} duplicateURLs URLs of the positions that did not become vacancies of the source
    *
    * @returns {Promise<void>}
    */
-  private async rememberNotPostings(sourceId: number, listing: IListingExtraction): Promise<void> {
+  private async rememberLinks(sourceId: number, listing: IListingExtraction, duplicateURLs: readonly string[]): Promise<void> {
+    const duplicates = new Set(duplicateURLs);
+    const positions = new Map(listing.positions.map(position => [position.url, position]));
+
     try {
-      await this.listingLinkRepository.replaceForSource(
+      await this.listingLinkRepository.replaceForSource({
         sourceId,
-        listing.notPostings,
-        listing.ignoredURLs,
-        listing.gaps.length === 0 && listing.links > 0
-      );
+        notPostings: listing.notPostings,
+        duplicates: listing.readLinks.flatMap(link => {
+          const position = duplicates.has(link.url) ? positions.get(link.url) : undefined;
+
+          return position ? [{ ...link, reading: listingReading(position) }] : [];
+        }),
+        keptURLs: [...listing.ignoredURLs, ...listing.rememberedURLs.filter(url => duplicates.has(url))],
+        forget: listing.gaps.length === 0 && listing.links > 0
+      });
     } catch (error) {
-      this.logger.warn({ message: 'Links that are not postings not stored', source_id: sourceId, reason: (error as Error).message });
+      this.logger.warn({ message: 'Links that are not vacancies not stored', source_id: sourceId, reason: (error as Error).message });
     }
   }
 
@@ -312,16 +324,19 @@ export class SourceScanOrchestrator {
     reader: IListingReader<TFetched>,
     fetched: TFetched
   ): Promise<ISourceScanSummary> {
-    const profiles = await this.profilePreferencesService.findAll();
-    const listing = await reader.read({ source, request, profiles, isSwitchedOff: async () => this.isSwitchedOff(request) }, fetched);
-    const positions = listing.positions.map(position => ({ ...position, skipReason: listingSkipReason(position, profiles) }));
-    const [known, open] = await Promise.all([
-      this.vacancyRepository.findKnown(
-        positions.map(position => position.url),
-        positions.map(position => vacancyDedupKey(position.company, position.title))
-      ),
+    const [profiles, open] = await Promise.all([
+      this.profilePreferencesService.findAll(),
       reader.closesUnseen ? this.vacancyRepository.findOpenBySource(source.source_id) : []
     ]);
+    const listing = await reader.read(
+      { source, request, profiles, hasOpenVacancies: open.length > 0, isSwitchedOff: async () => this.isSwitchedOff(request) },
+      fetched
+    );
+    const positions = listing.positions.map(position => ({ ...position, skipReason: listingSkipReason(position, profiles) }));
+    const known = await this.vacancyRepository.findKnown(
+      positions.map(position => position.url),
+      positions.map(position => vacancyDedupKey(position.company, position.title))
+    );
     const now = new Date();
     const recheckBefore = new Date(now.getTime() - this.configService.get('VACANCY_RECHECK_MS', { infer: true }));
     const plan = planListingScan({ sourceId: source.source_id, positions, gaps: listing.gaps, known, open, now, recheckBefore });
@@ -329,7 +344,7 @@ export class SourceScanOrchestrator {
     const written = [...result.created, ...result.updated];
     const extractIds = written.filter(vacancy => vacancy.stage === VacancyStageEnum.LISTED).map(vacancy => vacancy.vacancyId);
 
-    await this.rememberNotPostings(source.source_id, listing);
+    await this.rememberLinks(source.source_id, listing, plan.duplicateURLs);
     await this.pipelineEventsService.queueExtraction([...extractIds, ...plan.recheckIds], {
       sourceId: source.source_id,
       force: request.force

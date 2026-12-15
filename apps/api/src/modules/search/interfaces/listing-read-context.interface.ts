@@ -28,6 +28,14 @@ export interface IListingReadContext {
   readonly profiles: readonly IProfilePreferencesEntry[];
 
   /**
+   * Whether the source has open vacancies — an answer naming no posting is then taken for a failure of the model; false
+   * for a listing that closes nothing, which is not asked
+   *
+   * @var {boolean}
+   */
+  readonly hasOpenVacancies: boolean;
+
+  /**
    * Whether the source is switched off now — a reader asks before a costly step of its own; a forced scan answers false
    *
    * @returns {Promise<boolean>}

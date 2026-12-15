@@ -13,9 +13,21 @@ import { ListingMemoryService } from './listing-memory.service.js';
 
 const DAY_MS = 86_400_000;
 
-const ABOUT = { url: 'https://careers.example.com/about', hash: 'a'.repeat(64) };
+const ABOUT = { url: 'https://careers.example.com/about', hash: 'a'.repeat(64), reading: null };
 
-const BLOG = { url: 'https://careers.example.com/blog', hash: 'b'.repeat(64) };
+const BLOG = { url: 'https://careers.example.com/blog', hash: 'b'.repeat(64), reading: null };
+
+const READING = {
+  title: 'QA Engineer',
+  company: 'Contoso',
+  country: 'IL',
+  city: null,
+  workMode: null,
+  roleFamily: RoleFamilyEnum.QA,
+  level: null
+};
+
+const DUPLICATE = { url: 'https://careers.example.com/jobs/9', hash: 'd'.repeat(64), reading: READING };
 
 const STORED_JOB: IListedVacancy = {
   url: 'https://careers.example.com/jobs/1',
@@ -71,7 +83,12 @@ describe('ListingMemoryService (unit)', () => {
       await expect(subjectUnderTest.findOne(1, [STORED_JOB.url])).resolves.toEqual({
         vacancies: new Map([[STORED_JOB.url, STORED_JOB]]),
         notPostings: new Map([[ABOUT.url, ABOUT.hash]]),
-        staleNotPostings: new Map([[BLOG.url, BLOG.hash]])
+        staleNotPostings: new Map([[BLOG.url, BLOG.hash]]),
+        duplicates: new Map(),
+        storedHashes: new Map([
+          [ABOUT.url, ABOUT.hash],
+          [BLOG.url, BLOG.hash]
+        ])
       });
       expect(vacancies.findListedBySource).toHaveBeenCalledWith(1, [STORED_JOB.url]);
       expect(listingLinks.findBySource).toHaveBeenCalledWith(1);
@@ -93,8 +110,25 @@ describe('ListingMemoryService (unit)', () => {
       await expect(subjectUnderTest.findOne(1, [STORED_JOB.url])).resolves.toEqual({
         vacancies: new Map(),
         notPostings: new Map(),
-        staleNotPostings: new Map()
+        staleNotPostings: new Map(),
+        duplicates: new Map(),
+        storedHashes: new Map()
       });
+    });
+
+    it('gives a fresh duplicate as a position with its reading and the time of it, and forgets a stale one', async () => {
+      const readAt = new Date(Date.now() - DAY_MS);
+      const stale = { ...DUPLICATE, url: 'https://careers.example.com/jobs/10', readAt: new Date(Date.now() - 8 * DAY_MS) };
+
+      listingLinks.findBySource.mockResolvedValue([{ ...DUPLICATE, readAt }, stale]);
+
+      const memory = await subjectUnderTest.findOne(1, []);
+
+      expect(memory.duplicates).toEqual(
+        new Map([[DUPLICATE.url, { hash: DUPLICATE.hash, position: { ...READING, url: DUPLICATE.url, listingReadAt: readAt } }]])
+      );
+      expect(memory.notPostings.size + memory.staleNotPostings.size).toBe(0);
+      expect([...memory.storedHashes.keys()]).toEqual([DUPLICATE.url, stale.url]);
     });
   });
 });

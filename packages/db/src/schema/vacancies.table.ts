@@ -9,14 +9,15 @@ import { sources } from './sources.table.js';
  * Vacancies seen on the listing pages. One vacancy found in two places is one row: the URL is unique, and so is the
  * normalized `company + title` key within a country — `vacancy_dedup_country` is the country known when the vacancy
  * was first listed, empty when none was, and never changes; the same title in two countries is two vacancies.
- * `vacancy_data` is the extraction of its page, `vacancy_text_hash` tells a
- * changed page from the same one, `vacancy_checked_at` is when its page was last read. `vacancy_external_id` is the id
- * of the position in the applicant tracking system of an `ats` source, null for other sources. A vacancy from a job
- * mail whose `vacancy_url` is never opened (LinkedIn, Glassdoor) is read from `vacancy_text_url` when it has one — the
- * same position on the board of the company. `vacancy_listing_read_at` is when the LLM last read the position at the listing
- * step — the next scan of its source takes the reading from the row instead of asking again; null for a position
- * never read by the LLM, or dropped by code before it on its last scan. `vacancy_extract_failures` counts the reads in a
- * row that gave nothing usable — no text, or an LLM answer that failed the schema; the vacancy is skipped at the limit
+ * `vacancy_data` is the extraction of its page, `vacancy_text_hash` tells a changed page from the same one — of a
+ * vacancy never extracted, the page that said the position is closed —, `vacancy_checked_at` is when its page was last
+ * read. `vacancy_external_id` is the id of the position in the applicant tracking system of an `ats` source, null for
+ * other sources. A vacancy from a job mail whose `vacancy_url` is never opened (LinkedIn, Glassdoor) is read from
+ * `vacancy_text_url` when it has one — the same position on the board of the company. `vacancy_listing_read_at` is
+ * when the LLM last read the position at the listing step — the next scan of its source takes the reading from the row
+ * instead of asking again; null for a position never read by the LLM, or dropped by code before it on its last scan.
+ * `vacancy_extract_failures` counts the reads in a row that gave nothing usable — no text, or an LLM answer that
+ * failed the schema; the vacancy is skipped at the limit
  */
 export const vacancies = pgTable(
   'vacancies',

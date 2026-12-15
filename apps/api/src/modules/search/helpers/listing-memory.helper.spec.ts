@@ -4,11 +4,45 @@ import { RoleFamilyEnum, SeniorityLevelEnum, WorkModeEnum } from '@job-agent/sha
 
 import type { IListedVacancy } from '../../vacancies/interfaces/listed-vacancy.interface.js';
 import type { ILinkCandidate } from '../interfaces/link-candidate.interface.js';
-import { listingLink, storedPosition, withoutKnownNotPostings } from './listing-memory.helper.js';
+import type { IListedPosition } from '../interfaces/listed-position.interface.js';
+import type { IListingMemory } from '../interfaces/listing-memory.interface.js';
+import { askedLinks, listingLink, listingReading, rememberedDuplicate, splitByMemory, storedPosition } from './listing-memory.helper.js';
 
 const ABOUT: ILinkCandidate = { url: 'https://careers.example.com/about', text: 'About us', context: 'Company' };
 
 const BLOG: ILinkCandidate = { url: 'https://careers.example.com/blog', text: 'Blog', context: '' };
+
+const JOB: ILinkCandidate = { url: 'https://careers.example.com/jobs/7', text: 'Backend Developer', context: 'Haifa' };
+
+const DUPLICATE: IListedPosition = {
+  url: JOB.url,
+  title: 'Backend Developer',
+  company: 'Northwind',
+  country: 'IL',
+  city: 'Haifa',
+  workMode: WorkModeEnum.HYBRID,
+  roleFamily: RoleFamilyEnum.BACKEND,
+  level: SeniorityLevelEnum.SENIOR,
+  listingReadAt: new Date('2026-12-01T10:00:00Z')
+};
+
+/**
+ * A memory with only the given parts
+ *
+ * @param {Partial<IListingMemory>} parts
+ *
+ * @returns {IListingMemory}
+ */
+function memoryOf(parts: Partial<IListingMemory>): IListingMemory {
+  return {
+    vacancies: new Map(),
+    notPostings: new Map(),
+    staleNotPostings: new Map(),
+    duplicates: new Map(),
+    storedHashes: new Map(),
+    ...parts
+  };
+}
 
 describe('listing memory helper', () => {
   describe('listingLink', () => {
@@ -35,24 +69,72 @@ describe('listing memory helper', () => {
     });
   });
 
-  describe('withoutKnownNotPostings', () => {
+  describe('splitByMemory', () => {
     it('leaves out a stored link with the same hash and keeps the rest in their order', () => {
-      const known = new Map([[ABOUT.url, listingLink(ABOUT).hash]]);
+      const memory = memoryOf({ notPostings: new Map([[ABOUT.url, listingLink(ABOUT).hash]]) });
       const job: ILinkCandidate = { url: 'https://careers.example.com/jobs/1', text: 'Backend Developer', context: '' };
 
-      expect(withoutKnownNotPostings([BLOG, ABOUT, job], known)).toEqual({ ignored: [listingLink(ABOUT)], rest: [BLOG, job] });
+      expect(splitByMemory([BLOG, ABOUT, job], memory)).toEqual({ ignored: [listingLink(ABOUT)], remembered: [], rest: [BLOG, job] });
     });
 
     it('gives the LLM a stored link whose text changed', () => {
-      const known = new Map([[ABOUT.url, listingLink(ABOUT).hash]]);
+      const memory = memoryOf({ notPostings: new Map([[ABOUT.url, listingLink(ABOUT).hash]]) });
       const changed = { ...ABOUT, text: 'Senior Backend Developer' };
 
-      expect(withoutKnownNotPostings([changed], known)).toEqual({ ignored: [], rest: [changed] });
+      expect(splitByMemory([changed], memory)).toEqual({ ignored: [], remembered: [], rest: [changed] });
+    });
+
+    it('takes a duplicate with the same hash from its reading, and gives the LLM one whose text changed', () => {
+      const memory = memoryOf({ duplicates: new Map([[JOB.url, { hash: listingLink(JOB).hash, position: DUPLICATE }]]) });
+      const changed = { ...JOB, context: 'Tel Aviv' };
+
+      expect(splitByMemory([JOB], memory)).toEqual({ ignored: [], remembered: [DUPLICATE], rest: [] });
+      expect(splitByMemory([changed], memory)).toEqual({ ignored: [], remembered: [], rest: [changed] });
     });
 
     it('leaves out nothing without stored links, and has nothing to split without links', () => {
-      expect(withoutKnownNotPostings([ABOUT], new Map())).toEqual({ ignored: [], rest: [ABOUT] });
-      expect(withoutKnownNotPostings([], new Map([[ABOUT.url, listingLink(ABOUT).hash]]))).toEqual({ ignored: [], rest: [] });
+      expect(splitByMemory([ABOUT], memoryOf({}))).toEqual({ ignored: [], remembered: [], rest: [ABOUT] });
+      expect(splitByMemory([], memoryOf({ notPostings: new Map([[ABOUT.url, listingLink(ABOUT).hash]]) }))).toEqual({
+        ignored: [],
+        remembered: [],
+        rest: []
+      });
+    });
+  });
+
+  describe('rememberedDuplicate', () => {
+    it('gives the stored position only while the hash of the link is the same', () => {
+      const duplicates = new Map([[JOB.url, { hash: listingLink(JOB).hash, position: DUPLICATE }]]);
+
+      expect(rememberedDuplicate(listingLink(JOB), duplicates)).toBe(DUPLICATE);
+      expect(rememberedDuplicate(listingLink({ ...JOB, text: 'Frontend Developer' }), duplicates)).toBeUndefined();
+      expect(rememberedDuplicate(listingLink(ABOUT), duplicates)).toBeUndefined();
+    });
+  });
+
+  describe('askedLinks', () => {
+    it('counts the links the memory does not have and the ones it has with another hash', () => {
+      const stored = new Map([
+        [ABOUT.url, listingLink(ABOUT).hash],
+        [BLOG.url, 'another hash']
+      ]);
+
+      expect(askedLinks([listingLink(ABOUT), listingLink(BLOG), listingLink(JOB)], stored)).toEqual({ askedNew: 1, askedChanged: 1 });
+      expect(askedLinks([], stored)).toEqual({ askedNew: 0, askedChanged: 0 });
+    });
+  });
+
+  describe('listingReading', () => {
+    it('keeps what the LLM read of a position, without its URL, id and time', () => {
+      expect(listingReading({ ...DUPLICATE, externalId: '42' })).toEqual({
+        title: 'Backend Developer',
+        company: 'Northwind',
+        country: 'IL',
+        city: 'Haifa',
+        workMode: WorkModeEnum.HYBRID,
+        roleFamily: RoleFamilyEnum.BACKEND,
+        level: SeniorityLevelEnum.SENIOR
+      });
     });
   });
 

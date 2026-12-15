@@ -7,6 +7,7 @@ import { RoleFamilyEnum, SeniorityLevelEnum, SourceFetchModeEnum, SourceStatusEn
 
 import { CrawlErrorCodeEnum } from '../../crawler/enums/crawl-error-code.enum.js';
 import { CrawlError } from '../../crawler/errors/crawl.error.js';
+import { ListingGapEnum } from '../enums/listing-gap.enum.js';
 import type { IListedPosition } from '../interfaces/listed-position.interface.js';
 import type { IListingExtraction } from '../interfaces/listing-extraction.interface.js';
 import type { IListingLinks } from '../interfaces/listing-links.interface.js';
@@ -48,14 +49,26 @@ const BACKEND: IListedPosition = {
   level: SeniorityLevelEnum.SENIOR
 };
 
-const EMPTY: IListingExtraction = { pages: 1, links: 4, positions: [], reused: 0, ignoredURLs: [], notPostings: [], gaps: [] };
+const EMPTY: IListingExtraction = {
+  pages: 1,
+  links: 4,
+  positions: [],
+  reused: 0,
+  ignoredURLs: [],
+  notPostings: [],
+  readLinks: [],
+  rememberedURLs: [],
+  gaps: []
+};
 
 const RENDERED_READ: IListingExtraction = { ...EMPTY, links: 9, positions: [BACKEND] };
 
 const MEMORY: IListingMemory = {
   vacancies: new Map(),
   notPostings: new Map([['https://careers.example.com/about', 'a']]),
-  staleNotPostings: new Map()
+  staleNotPostings: new Map(),
+  duplicates: new Map(),
+  storedHashes: new Map()
 };
 
 /**
@@ -67,7 +80,13 @@ const MEMORY: IListingMemory = {
  * @returns {IListingReadContext}
  */
 function contextOf(source: SourceRowType, switchedOff = false): IListingReadContext {
-  return { source, request: { sourceId: source.source_id }, profiles: [], isSwitchedOff: () => Promise.resolve(switchedOff) };
+  return {
+    source,
+    request: { sourceId: source.source_id },
+    profiles: [],
+    hasOpenVacancies: false,
+    isSwitchedOff: () => Promise.resolve(switchedOff)
+  };
 }
 
 describe('CareerPageListingReader (unit)', () => {
@@ -133,7 +152,7 @@ describe('CareerPageListingReader (unit)', () => {
 
       await expect(subjectUnderTest.read(contextOf(SOURCE), LISTING)).resolves.toMatchObject({ positions: [BACKEND] });
       expect(memory.findOne).toHaveBeenCalledWith(1, ['https://careers.example.com/jobs/1']);
-      expect(listing.extract).toHaveBeenCalledWith(LISTING, 'Northwind', MEMORY);
+      expect(listing.extract).toHaveBeenCalledWith(LISTING, 'Northwind', MEMORY, false);
       expect(pages.read).not.toHaveBeenCalled();
     });
 
@@ -154,7 +173,7 @@ describe('CareerPageListingReader (unit)', () => {
       const read = await subjectUnderTest.read(contextOf(SOURCE), LISTING);
 
       expect(pages.read).toHaveBeenCalledWith(SOURCE.source_url, 'rendered');
-      expect(listing.extract).toHaveBeenLastCalledWith(RENDERED_LISTING, 'Northwind', MEMORY);
+      expect(listing.extract).toHaveBeenLastCalledWith(RENDERED_LISTING, 'Northwind', MEMORY, false);
       expect(sources.setFetchMode).toHaveBeenCalledWith(1, 'rendered');
       expect(logSpy).toHaveBeenCalledWith({
         message: 'Source fetch mode switched',
@@ -166,13 +185,36 @@ describe('CareerPageListingReader (unit)', () => {
       expect(read).toBe(RENDERED_READ);
     });
 
-    it('keeps a page with no posting in the browser either as plain HTML', async () => {
+    it('keeps a page with no posting in the browser either as plain HTML, with the links of both readings', async () => {
+      const about = { url: 'https://careers.example.com/about', hash: 'a'.repeat(64) };
+      const team = { url: 'https://careers.example.com/team', hash: 't'.repeat(64) };
+      const blog = 'https://careers.example.com/blog';
+
       vi.spyOn(Logger.prototype, 'debug').mockImplementation(() => undefined);
       pages.read.mockResolvedValue(RENDERED_LISTING);
-      listing.extract.mockResolvedValue(EMPTY);
+      listing.extract.mockResolvedValueOnce({ ...EMPTY, notPostings: [about], ignoredURLs: [blog] }).mockResolvedValueOnce({
+        ...EMPTY,
+        links: 6,
+        notPostings: [about, team],
+        ignoredURLs: [blog],
+        gaps: [ListingGapEnum.SCROLL_LIMIT]
+      });
 
-      await expect(subjectUnderTest.read(contextOf(SOURCE), LISTING)).resolves.toBe(EMPTY);
+      await expect(subjectUnderTest.read(contextOf(SOURCE), LISTING)).resolves.toEqual({
+        ...EMPTY,
+        notPostings: [about, team],
+        ignoredURLs: [blog],
+        gaps: ['scroll_limit']
+      });
       expect(sources.setFetchMode).not.toHaveBeenCalled();
+    });
+
+    it('tells the extraction whether the source has open vacancies', async () => {
+      listing.extract.mockResolvedValue({ ...EMPTY, positions: [BACKEND] });
+
+      await subjectUnderTest.read({ ...contextOf(SOURCE), hasOpenVacancies: true }, LISTING);
+
+      expect(listing.extract).toHaveBeenCalledWith(LISTING, 'Northwind', MEMORY, true);
     });
 
     it('keeps the plain HTML reading when the browser fails, and warns', async () => {

@@ -71,7 +71,7 @@ export class CareerPageListingReader implements IListingReader<IListingLinks> {
    * Read the links of a career page. A plain HTML page in which no posting was found is opened once in the browser —
    * unless the source was switched off meanwhile: the list of a page drawn by its scripts is there only, and when
    * postings show up, the source is fetched so from now on. A page with no posting in the browser either stays plain
-   * HTML and is tried again at its next empty scan
+   * HTML and is tried again at its next empty scan; what the LLM read of the links of both is remembered
    *
    * @param {IListingReadContext} context
    * @param {IListingLinks} listing
@@ -83,13 +83,19 @@ export class CareerPageListingReader implements IListingReader<IListingLinks> {
    */
   async read(context: IListingReadContext, listing: IListingLinks): Promise<IListingExtraction> {
     const { source } = context;
-    const read = await this.readLinks(source, listing);
+    const read = await this.readLinks(context, listing);
 
     if (source.source_fetch_mode !== SourceFetchModeEnum.HTML || read.positions.length > 0 || (await context.isSwitchedOff())) {
       return read;
     }
 
-    return (await this.readRendered(source)) ?? read;
+    const rendered = await this.readRendered(context);
+
+    if (!rendered) {
+      return read;
+    }
+
+    return rendered.positions.length > 0 ? rendered : withLinksOf(read, rendered);
   }
 
   /**
@@ -97,20 +103,22 @@ export class CareerPageListingReader implements IListingReader<IListingLinks> {
    * failure keeps the source as it is — the plain HTML reading stands —, except a refusal of the LLM for money: the scan
    * fails and waits for the top-up
    *
-   * @param {SourceRowType} source
+   * @param {IListingReadContext} context
    *
    * @throws {Error} `LLM_OUT_OF_FUNDS` if the Anthropic API refused for money
    *
    * @returns {Promise<IListingExtraction | undefined>}
    */
-  private async readRendered(source: SourceRowType): Promise<IListingExtraction | undefined> {
+  private async readRendered(context: IListingReadContext): Promise<IListingExtraction | undefined> {
+    const { source } = context;
+
     try {
-      const read = await this.readLinks(source, await this.listingPagesService.read(source.source_url, SourceFetchModeEnum.RENDERED));
+      const read = await this.readLinks(context, await this.listingPagesService.read(source.source_url, SourceFetchModeEnum.RENDERED));
 
       if (read.positions.length === 0) {
         this.logger.debug({ message: 'Rendered page has no positions either', source_id: source.source_id });
 
-        return undefined;
+        return read;
       }
 
       await this.sourceRepository.setFetchMode(source.source_id, SourceFetchModeEnum.RENDERED);
@@ -137,19 +145,42 @@ export class CareerPageListingReader implements IListingReader<IListingLinks> {
   /**
    * Let the LLM pick the postings among the links of a listing, with what earlier scans read of them
    *
-   * @param {SourceRowType} source
+   * @param {IListingReadContext} context
    * @param {IListingLinks} listing
    *
    * @returns {Promise<IListingExtraction>}
    */
-  private async readLinks(source: SourceRowType, listing: IListingLinks): Promise<IListingExtraction> {
+  private async readLinks(context: IListingReadContext, listing: IListingLinks): Promise<IListingExtraction> {
+    const { source } = context;
+
     return this.listingExtractionService.extract(
       listing,
       source.source_name,
       await this.listingMemoryService.findOne(
         source.source_id,
         listing.candidates.map(candidate => candidate.url)
-      )
+      ),
+      context.hasOpenVacancies
     );
   }
+}
+
+/**
+ * The plain HTML reading of a page with no positions, with the links of its reading in the browser that found none
+ * either — so the links of both are remembered and kept, and a gap of either keeps the stored ones from being forgotten
+ *
+ * @param {IListingExtraction} read
+ * @param {IListingExtraction} rendered
+ *
+ * @returns {IListingExtraction}
+ */
+function withLinksOf(read: IListingExtraction, rendered: IListingExtraction): IListingExtraction {
+  const renderedURLs = new Set(rendered.notPostings.map(link => link.url));
+
+  return {
+    ...read,
+    ignoredURLs: [...new Set([...read.ignoredURLs, ...rendered.ignoredURLs])],
+    notPostings: [...read.notPostings.filter(link => !renderedURLs.has(link.url)), ...rendered.notPostings],
+    gaps: [...new Set([...read.gaps, ...rendered.gaps])]
+  };
 }

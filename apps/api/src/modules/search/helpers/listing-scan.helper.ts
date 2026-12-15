@@ -130,7 +130,8 @@ function isPlanned(countries: ReadonlySet<string> | undefined, country: string):
  * are closed, extracted ones due for a recheck are named. A page with no positions closes nothing — an empty answer is
  * more likely a broken page than a company with no vacancies. A listing with a gap closes nothing either: an open
  * vacancy not on it may be on the part the scan did not see, so an extracted one due for a recheck has its own page
- * read instead — the page decides whether it is closed
+ * read instead — the page decides whether it is closed. A position that is not a vacancy of the source by its own URL
+ * is named a duplicate
  *
  * @param {IListingScanRequest} request
  *
@@ -147,11 +148,17 @@ export function planListingScan(request: IListingScanRequest): IListingScanPlan 
   const seenIds = new Set<number>();
   const plannedKeys = new Map<string, Set<string>>();
   const recheckIds: number[] = [];
+  const duplicateURLs: string[] = [];
 
   for (const position of request.positions) {
     const dedupKey = vacancyDedupKey(position.company, position.title);
     const country = position.country ?? UNKNOWN_COUNTRY;
-    const known = byURL.get(position.url) ?? sameVacancy(byKey.get(dedupKey), country);
+    const sameURL = byURL.get(position.url);
+    const known = sameURL ?? sameVacancy(byKey.get(dedupKey), country);
+
+    if (known && sameURL?.source_id !== request.sourceId) {
+      duplicateURLs.push(position.url);
+    }
 
     if (known) {
       if (!seenIds.has(known.vacancy_id)) {
@@ -167,6 +174,8 @@ export function planListingScan(request: IListingScanRequest): IListingScanPlan 
     }
 
     if (isPlanned(plannedKeys.get(dedupKey), country)) {
+      duplicateURLs.push(position.url);
+
       continue;
     }
 
@@ -191,10 +200,10 @@ export function planListingScan(request: IListingScanRequest): IListingScanPlan 
   if (request.gaps.length > 0) {
     recheckIds.push(...unseen.filter(row => isDueForRecheck(row, request.recheckBefore)).map(row => row.vacancy_id));
 
-    return { inserts, updates, closeIds: [], recheckIds };
+    return { inserts, updates, closeIds: [], recheckIds, duplicateURLs };
   }
 
   const closeIds = request.positions.length === 0 ? [] : unseen.map(row => row.vacancy_id);
 
-  return { inserts, updates, closeIds, recheckIds };
+  return { inserts, updates, closeIds, recheckIds, duplicateURLs };
 }

@@ -80,6 +80,13 @@ const SITE_REFUSED_SKIP_REASON = 'the site of the vacancy refused the crawler (4
 const NO_TEXT_FAILURE = 'the page gave no text';
 
 /**
+ * Why a vacancy whose page says the position is closed is closed
+ *
+ * @type {string}
+ */
+const CLOSED_PAGE_REASON = 'the page says the position is closed';
+
+/**
  * Crawl refusals that drop a vacancy for good, with the reason the report shows
  *
  * @type {ReadonlyMap<CrawlErrorCodeEnum, string>}
@@ -418,6 +425,13 @@ export class VacancyExtractionOrchestrator {
       return { vacancyId, outcome: VacancyExtractionOutcomeEnum.UNCHANGED };
     }
 
+    if (!wasExtracted && hash === vacancy.vacancy_text_hash) {
+      this.logger.debug({ message: 'Closed page unchanged', vacancy_id: vacancyId });
+      await this.closeAsRead(vacancyId, hash);
+
+      return { vacancyId, outcome: VacancyExtractionOutcomeEnum.CLOSED };
+    }
+
     if (await this.isSwitchedOff(vacancy, origin)) {
       return { vacancyId, outcome: VacancyExtractionOutcomeEnum.SKIPPED };
     }
@@ -443,7 +457,11 @@ export class VacancyExtractionOrchestrator {
     const { data, model } = extraction;
 
     if (!data.is_open) {
-      await this.close(vacancyId, 'the page says the position is closed');
+      if (wasExtracted) {
+        await this.close(vacancyId, CLOSED_PAGE_REASON);
+      } else {
+        await this.closeAsRead(vacancyId, hash);
+      }
 
       return { vacancyId, outcome: VacancyExtractionOutcomeEnum.CLOSED };
     }
@@ -518,6 +536,21 @@ export class VacancyExtractionOrchestrator {
     this.logger.log({ message: 'Vacancy skipped: no usable posting', vacancy_id: vacancyId, failures, reason });
 
     return { vacancyId, outcome: VacancyExtractionOutcomeEnum.SKIPPED };
+  }
+
+  /**
+   * Close a vacancy never extracted whose page says the position is closed, and keep the hash of the page: while the
+   * listing still shows the position, the next scans close it again without the LLM. An extracted vacancy keeps the hash
+   * of its extraction — the same hash would take a reopened page for unchanged
+   *
+   * @param {number} vacancyId
+   * @param {string} hash Hash of the text of the page
+   *
+   * @returns {Promise<void>}
+   */
+  private async closeAsRead(vacancyId: number, hash: string): Promise<void> {
+    await this.vacancyRepository.update(vacancyId, { vacancy_text_hash: hash, vacancy_checked_at: new Date() });
+    await this.close(vacancyId, CLOSED_PAGE_REASON);
   }
 
   /**

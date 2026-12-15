@@ -51,6 +51,14 @@ export interface IListingScanPlan {
    * @var {readonly number[]}
    */
   readonly recheckIds: readonly number[];
+
+  /**
+   * URLs of the positions that are not vacancies of the source by their own URL — duplicates of another vacancy by the
+   * company + title key, of a position of this scan, or the URL of a vacancy of another source
+   *
+   * @var {readonly string[]}
+   */
+  readonly duplicateURLs: readonly string[];
 }
 
 /**

@@ -1,4 +1,5 @@
 import type { ILinkCandidate } from './link-candidate.interface.js';
+import type { IListedPosition } from './listed-position.interface.js';
 import type { IListingLink } from './listing-link.interface.js';
 
 /**
@@ -11,6 +12,13 @@ export interface ILinkCandidatesSplit {
    * @var {readonly IListingLink[]}
    */
   readonly ignored: readonly IListingLink[];
+
+  /**
+   * Positions of duplicates read on an earlier scan whose links have not changed — not given to the LLM
+   *
+   * @var {readonly IListedPosition[]}
+   */
+  readonly remembered: readonly IListedPosition[];
 
   /**
    * Links the LLM reads

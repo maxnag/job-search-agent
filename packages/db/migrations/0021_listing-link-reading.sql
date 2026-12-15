@@ -1,0 +1,1 @@
+ALTER TABLE "listing_links" ADD COLUMN "listing_link_reading" jsonb;
