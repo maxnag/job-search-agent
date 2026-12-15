@@ -1,8 +1,6 @@
 import type { NextConfig } from 'next';
 import createNextIntlPlugin from 'next-intl/plugin';
 
-import { routing } from './src/i18n/routing';
-
 /**
  * Addresses of the machine itself, always allowed — with `WEB_HOST=0.0.0.0` Next no longer takes them for its own
  *
@@ -49,11 +47,8 @@ const nextConfig: NextConfig = {
   },
   agentRules: false,
   allowedDevOrigins,
-  async redirects() {
-    return [{ source: `/:locale(${routing.locales.join('|')})`, destination: '/:locale/vacancies', permanent: false }];
-  },
   experimental: {
-    optimizePackageImports: ['@mantine/core', '@mantine/hooks', '@tabler/icons-react'],
+    optimizePackageImports: ['@mantine/charts', '@mantine/core', '@mantine/hooks', '@tabler/icons-react'],
     serverActions: { bodySizeLimit: SERVER_ACTION_BODY_LIMIT },
     proxyClientMaxBodySize: SERVER_ACTION_BODY_LIMIT
   }

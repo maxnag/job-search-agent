@@ -3,10 +3,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import nextConfig from './next.config';
 
 describe('next.config', () => {
-  it('sends the bare language to its vacancies, without the browser remembering it', async () => {
-    await expect(nextConfig.redirects?.()).resolves.toEqual([
-      { source: '/:locale(en|uk)', destination: '/:locale/vacancies', permanent: false }
-    ]);
+  it('leaves the bare language to the home page — no redirect', () => {
+    expect(nextConfig.redirects).toBeUndefined();
   });
 
   it('hides the framework from the headers and writes no agent rules', () => {

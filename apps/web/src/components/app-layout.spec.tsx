@@ -45,6 +45,7 @@ describe('AppLayout', () => {
     expect(screen.getByRole('radiogroup', { name: 'Theme' })).toBeDefined();
     expect(screen.getAllByRole('link').map(link => link.textContent)).toEqual([
       'Job Search Agent',
+      'Overview',
       'Vacancies',
       'Applications',
       'Companies',
@@ -89,13 +90,13 @@ describe('AppLayout', () => {
       expect(burger.querySelector('[data-opened]')).toBeNull();
     });
 
-    it('opens the vacancies by the title and closes the menu', async () => {
+    it('opens the home page by the title and closes the menu', async () => {
       renderLayout({ phone: true });
 
       const title = screen.getByRole('link', { name: 'Job Agent' });
       const burger = screen.getByLabelText('Toggle the menu');
 
-      expect(title.getAttribute('href')).toBe('/en/vacancies');
+      expect(title.getAttribute('href')).toBe('/en');
       await userEvent.click(burger);
       window.addEventListener('click', event => event.preventDefault(), { once: true });
       await userEvent.click(title);
