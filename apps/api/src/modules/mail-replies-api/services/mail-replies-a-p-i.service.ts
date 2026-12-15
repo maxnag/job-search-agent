@@ -16,7 +16,7 @@ const MESSAGE_ID_PATTERN = /^<[^<>\s]+>$/;
 
 /**
  * What the web UI reads and decides about the replies tied to no single application: the list, a tie to the
- * application of a vacancy, setting one aside, untying one
+ * application of a vacancy by its id or by its link, setting one aside, untying one
  */
 @Injectable()
 export class MailRepliesAPIService {
@@ -59,6 +59,21 @@ export class MailRepliesAPIService {
    */
   async bind(jobMailMessageId: number, vacancyId: number): Promise<void> {
     this.check(await this.mailReplyDecisionService.bind(jobMailMessageId, vacancyId), jobMailMessageId, vacancyId);
+  }
+
+  /**
+   * Tie a reply to the application of the vacancy at a link: the vacancy is found or added, its application opened
+   *
+   * @param {number} jobMailMessageId
+   * @param {string} url
+   *
+   * @throws {NotFoundException} `MAIL_REPLY_NOT_FOUND` if there is no such reply
+   * @throws {ConflictException} `MAIL_REPLY_DECIDED` if the reply does not wait for a decision
+   *
+   * @returns {Promise<void>}
+   */
+  async bindByURL(jobMailMessageId: number, url: string): Promise<void> {
+    this.check(await this.mailReplyDecisionService.bindByURL(jobMailMessageId, url), jobMailMessageId);
   }
 
   /**

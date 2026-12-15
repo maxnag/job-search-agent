@@ -17,6 +17,13 @@ export interface IApplicationOpenOptions {
    * @var {number}
    */
   readonly profileId?: number;
+
+  /**
+   * When it was sent — a reply that came before today is about an application sent by then; without one — now
+   *
+   * @var {Date}
+   */
+  readonly appliedAt?: Date;
 }
 
 /**
@@ -45,7 +52,14 @@ export interface IApplicationCreate {
   readonly channel: ApplicationChannelEnum | null;
 
   /**
-   * Today on the owner's machine, `YYYY-MM-DD` — the day of its first status
+   * When it was sent; without one — now
+   *
+   * @var {Date | undefined}
+   */
+  readonly appliedAt?: Date;
+
+  /**
+   * The day it was sent on the owner's machine, `YYYY-MM-DD` — the day of its first status
    *
    * @var {string}
    */

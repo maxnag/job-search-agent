@@ -4,12 +4,32 @@ import { MailReplyDecisionEnum } from './mail-reply-decision.enum';
 import { validateMailReplyForm } from './mail-reply-form.validator';
 
 describe('validateMailReplyForm', () => {
-  it('takes a tie with the vacancy as a number, from text or a number', () => {
-    expect(validateMailReplyForm({ job_mail_message_id: '9', decision: MailReplyDecisionEnum.BIND, vacancy_id: '40' })).toEqual({
+  it.each([
+    ['digits', '40'],
+    ['a number', 40],
+    ['digits after the # of the buttons', '#40'],
+    ['digits with spaces around', ' 40 ']
+  ])('takes a tie with the vacancy ID given as %s', (_case, vacancy) => {
+    expect(validateMailReplyForm({ job_mail_message_id: '9', decision: MailReplyDecisionEnum.BIND, vacancy })).toEqual({
       ok: true,
-      fields: { job_mail_message_id: 9, decision: 'bind', vacancy_id: 40 }
+      fields: { job_mail_message_id: 9, decision: 'bind', vacancy: { vacancy_id: 40 } }
     });
-    expect(validateMailReplyForm({ job_mail_message_id: 9, decision: MailReplyDecisionEnum.BIND, vacancy_id: 40 })).toMatchObject({
+  });
+
+  it.each([
+    ['https', 'https://jobs.board.example/northwind/8'],
+    ['http', 'http://jobs.board.example/northwind/8']
+  ])('takes a tie with the link of the vacancy over %s', (_case, url) => {
+    expect(validateMailReplyForm({ job_mail_message_id: '9', decision: MailReplyDecisionEnum.BIND, vacancy: ` ${url} ` })).toEqual({
+      ok: true,
+      fields: { job_mail_message_id: 9, decision: 'bind', vacancy: { url } }
+    });
+  });
+
+  it('takes a link of 2000 characters', () => {
+    const url = `https://jobs.board.example/${'a'.repeat(2000 - 'https://jobs.board.example/'.length)}`;
+
+    expect(validateMailReplyForm({ job_mail_message_id: '9', decision: MailReplyDecisionEnum.BIND, vacancy: url })).toMatchObject({
       ok: true
     });
   });
@@ -26,11 +46,14 @@ describe('validateMailReplyForm', () => {
     ['none', undefined],
     ['zero', '0'],
     ['a fraction', '4.5'],
-    ['a word', 'forty']
-  ])('asks for the vacancy ID of a tie when it is %s', (_case, vacancyId) => {
-    expect(validateMailReplyForm({ job_mail_message_id: '9', decision: MailReplyDecisionEnum.BIND, vacancy_id: vacancyId })).toEqual({
+    ['a word', 'forty'],
+    ['a link of another scheme', 'ftp://jobs.board.example/northwind/8'],
+    ['a link without a scheme', 'jobs.board.example/northwind/8'],
+    ['a link of 2001 characters', `https://jobs.board.example/${'a'.repeat(2001 - 'https://jobs.board.example/'.length)}`]
+  ])('asks for the vacancy ID or link of a tie when it is %s', (_case, vacancy) => {
+    expect(validateMailReplyForm({ job_mail_message_id: '9', decision: MailReplyDecisionEnum.BIND, vacancy })).toEqual({
       ok: false,
-      error: 'vacancyIdInvalid'
+      error: 'vacancyInvalid'
     });
   });
 

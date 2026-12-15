@@ -9,8 +9,8 @@ import {
   type SourceCandidateDecisionEnum,
   type SourceCandidateSortEnum,
   type SourceCandidateStatusEnum,
-  SourceFetchModeEnum,
-  type SourceSortEnum
+  type SourceSortEnum,
+  isUnlistedFetchMode
 } from '@job-agent/shared';
 
 import type { ISortRequest } from '../../../common/interfaces/sort-request.interface.js';
@@ -191,7 +191,8 @@ export class SourcesAPIService {
 
   /**
    * Switch a source on or off. A source switched on is scanned by the schedule, which queues its waiting vacancies
-   * again; a sender of job alerts has no scan, so its waiting vacancies are queued here
+   * again; a source without a listing — a sender of job alerts, the vacancies added by hand — has no scan, so its
+   * waiting vacancies are queued here
    *
    * @param {number} sourceId
    * @param {SourceUpdateBodyType} body
@@ -207,7 +208,7 @@ export class SourcesAPIService {
       throw new NotFoundException({ code: SourcesAPIErrorCodeEnum.SOURCE_NOT_FOUND, message: `There is no source ${sourceId}` });
     }
 
-    if (source.source_is_active && source.source_fetch_mode === SourceFetchModeEnum.JOB_MAIL) {
+    if (source.source_is_active && isUnlistedFetchMode(source.source_fetch_mode)) {
       await this.pipelineEventsService.queueExtraction(await this.vacancyRepository.findListedIds(sourceId));
     }
 

@@ -99,6 +99,23 @@ export class NotificationRepository {
   }
 
   /**
+   * Whether the owner applied to the vacancy — a card that offers it is then of no use
+   *
+   * @param {number} vacancyId
+   *
+   * @returns {Promise<boolean>}
+   */
+  async isApplied(vacancyId: number): Promise<boolean> {
+    const [row] = await this.databaseService.db
+      .select({ applicationId: applications.application_id })
+      .from(applications)
+      .where(eq(applications.vacancy_id, vacancyId))
+      .limit(1);
+
+    return row !== undefined;
+  }
+
+  /**
    * A vacancy with its latest verdict against a current resume version, if any
    *
    * @param {number} vacancyId

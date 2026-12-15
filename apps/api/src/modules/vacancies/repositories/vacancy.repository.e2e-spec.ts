@@ -64,6 +64,47 @@ describe('VacancyRepository (e2e)', () => {
     await expect(repository.findKnown([], [])).resolves.toEqual([]);
   });
 
+  it('finds a vacancy by its URL', async () => {
+    const vacancy = await insertVacancy(database, sourceId);
+
+    await expect(repository.findByURL(vacancy.vacancy_url)).resolves.toMatchObject({ vacancy_id: vacancy.vacancy_id });
+    await expect(repository.findByURL('https://careers.example.com/jobs/unknown')).resolves.toBeUndefined();
+  });
+
+  it('finds a vacancy by its dedup key within the country given only', async () => {
+    const noCountry = await insertVacancy(database, sourceId, { vacancy_dedup_key: 'northwind|data engineer' });
+
+    await insertVacancy(database, sourceId, { vacancy_dedup_key: 'contoso|data engineer', vacancy_dedup_country: 'IL' });
+
+    await expect(repository.findByDedupKey('northwind|data engineer', '')).resolves.toMatchObject({ vacancy_id: noCountry.vacancy_id });
+    await expect(repository.findByDedupKey('northwind|data engineer', 'IL')).resolves.toBeUndefined();
+    await expect(repository.findByDedupKey('contoso|data engineer', '')).resolves.toBeUndefined();
+  });
+
+  describe('create', () => {
+    const values = {
+      vacancy_url: 'https://jobs.board.example/northwind/8',
+      vacancy_title: 'Data Engineer',
+      vacancy_company: 'Northwind',
+      vacancy_dedup_key: 'northwind|data engineer'
+    };
+
+    it('adds a vacancy listed, with no known country', async () => {
+      const created = await repository.create({ source_id: sourceId, ...values });
+
+      expect(created).toMatchObject({ ...values, source_id: sourceId, vacancy_stage: 'listed', vacancy_dedup_country: '' });
+    });
+
+    it.each([
+      ['the URL', { vacancy_dedup_key: 'northwind|another title' }],
+      ['the dedup key with no known country', { vacancy_url: 'https://jobs.board.example/northwind/9' }]
+    ])('adds nothing when a vacancy has %s already', async (_case, changes) => {
+      await repository.create({ source_id: sourceId, ...values });
+
+      await expect(repository.create({ source_id: sourceId, ...values, ...changes })).resolves.toBeUndefined();
+    });
+  });
+
   it('finds the vacancies of a source listed and not extracted yet', async () => {
     const listed = await insertVacancy(database, sourceId, { vacancy_stage: VacancyStageEnum.LISTED });
 

@@ -17,12 +17,14 @@ import type { IMailReplyMatchInput, IUnmatchedMailReplies, IUnmatchedMailReply }
 import type { IMailReplyCandidate, IMailReplyMatch } from '../interfaces/mail-reply-match.interface.js';
 import type { IMailReplyRow } from '../interfaces/mail-reply-row.interface.js';
 import { JobMailMessageRepository } from '../repositories/job-mail-message.repository.js';
+import { ManualVacancyService } from './manual-vacancy.service.js';
 
 /**
  * Ties a reply about an application to its application: by code — when the reply is read, and again on every reading
- * of the mailbox for the replies left in the inbox — or by the owner in the web, who may also set a reply aside or untie
- * one. A tie by the owner teaches the company of the sender domain; a reply decided after it was left in the inbox is
- * archived by the next reading of the mailbox
+ * of the mailbox for the replies left in the inbox — or by the owner in the web, by the vacancy id or by the link of a
+ * vacancy the system may not know yet; the owner may also set a reply aside or untie one. A tie by the owner teaches
+ * the company of the sender domain; a reply decided after it was left in the inbox is archived by the next reading of
+ * the mailbox
  */
 @Injectable()
 export class MailReplyDecisionService {
@@ -36,6 +38,7 @@ export class MailReplyDecisionService {
   /**
    * @param {ApplicationService} applicationService
    * @param {PipelineEventsService} pipelineEventsService
+   * @param {ManualVacancyService} manualVacancyService
    * @param {ApplicationRepository} applicationRepository
    * @param {JobMailMessageRepository} jobMailMessageRepository
    * @param {ConfigService<IEnv, true>} configService
@@ -43,6 +46,7 @@ export class MailReplyDecisionService {
   constructor(
     private readonly applicationService: ApplicationService,
     private readonly pipelineEventsService: PipelineEventsService,
+    private readonly manualVacancyService: ManualVacancyService,
     private readonly applicationRepository: ApplicationRepository,
     private readonly jobMailMessageRepository: JobMailMessageRepository,
     private readonly configService: ConfigService<IEnv, true>
@@ -124,6 +128,43 @@ export class MailReplyDecisionService {
     });
 
     return MailReplyDecisionResultEnum.DONE;
+  }
+
+  /**
+   * Tie a reply to the application of the vacancy at a link, as the owner chose: the vacancy is found by the link or
+   * added with the company and the position the e-mail names, its application is opened on the day the e-mail came
+   * unless it has one, and the reply is tied as by its id. A vacancy added now is queued for extraction, the owner's
+   * choice reads it even when its source is switched off
+   *
+   * @param {number} jobMailMessageId
+   * @param {string} url
+   *
+   * @returns {Promise<MailReplyDecisionResultEnum>}
+   */
+  async bindByURL(jobMailMessageId: number, url: string): Promise<MailReplyDecisionResultEnum> {
+    const reply = await this.jobMailMessageRepository.findReply(jobMailMessageId);
+
+    if (!reply) {
+      return MailReplyDecisionResultEnum.NOT_FOUND;
+    }
+
+    if (reply.status !== JobMailMessageStatusEnum.UNMATCHED) {
+      return MailReplyDecisionResultEnum.DECIDED;
+    }
+
+    const vacancy = await this.manualVacancyService.findOrCreate({
+      url,
+      title: reply.position ?? url,
+      company: reply.company ?? reply.senderDomain
+    });
+
+    await this.applicationService.open(vacancy.vacancyId, { appliedAt: reply.receivedAt });
+
+    if (vacancy.created) {
+      await this.pipelineEventsService.queueExtraction([vacancy.vacancyId], { force: true });
+    }
+
+    return this.bind(jobMailMessageId, vacancy.vacancyId);
   }
 
   /**

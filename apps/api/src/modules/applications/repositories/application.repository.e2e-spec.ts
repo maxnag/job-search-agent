@@ -148,6 +148,15 @@ describe('ApplicationRepository (e2e)', () => {
       ]);
     });
 
+    it('opens the application at the moment given — the day a reply about it came', async () => {
+      const vacancyId = (await insertVacancy(database, sourceId)).vacancy_id;
+      const appliedAt = new Date('2026-11-18T12:00:00Z');
+
+      const opened = await repository.create({ vacancyId, resumeId: null, channel: null, appliedAt, today: '2026-11-18' });
+
+      await expect(repository.findOne(opened.applicationId)).resolves.toMatchObject({ appliedAt, statusAt: '2026-11-18' });
+    });
+
     it('opens one application per vacancy: a second applied answers the first, unchanged, without an event', async () => {
       const { vacancyId, applicationId } = await applied({}, ApplicationChannelEnum.FORM);
 

@@ -37,14 +37,15 @@ export class MailRepliesController {
   }
 
   /**
-   * Tie a reply to the application of a vacancy
+   * Tie a reply to the application of a vacancy, given by its id or by its link — a vacancy at a link is found or
+   * added and its application opened
    *
    * @param {number} jobMailMessageId
    * @param {MailReplyBindBodyType} body
    *
-   * @throws {BadRequestException} `REQUEST_INVALID` for a wrong vacancy id
+   * @throws {BadRequestException} `REQUEST_INVALID` for a wrong vacancy id or link, or both
    * @throws {NotFoundException} `MAIL_REPLY_NOT_FOUND` if there is no such reply
-   * @throws {ConflictException} `MAIL_REPLY_DECIDED` or `VACANCY_NOT_APPLIED`
+   * @throws {ConflictException} `MAIL_REPLY_DECIDED`, or `VACANCY_NOT_APPLIED` for a vacancy id
    *
    * @returns {Promise<IMailReplyCount>} The replies left
    */
@@ -54,7 +55,11 @@ export class MailRepliesController {
     @Param('id', ParseIntPipe) jobMailMessageId: number,
     @Body(new ZodValidationPipe(mailReplyBindBodySchema)) body: MailReplyBindBodyType
   ): Promise<IMailReplyCount> {
-    await this.mailRepliesAPIService.bind(jobMailMessageId, body.vacancyId);
+    if ('url' in body) {
+      await this.mailRepliesAPIService.bindByURL(jobMailMessageId, body.url);
+    } else {
+      await this.mailRepliesAPIService.bind(jobMailMessageId, body.vacancyId);
+    }
 
     return this.mailRepliesAPIService.count();
   }

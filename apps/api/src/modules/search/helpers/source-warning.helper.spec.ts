@@ -32,7 +32,8 @@ describe('similarSources', () => {
   it.each([
     ['the source itself', source(1, 'North Wind', 'https://northwind.example/careers')],
     ['another company', source(2, 'Contoso', 'https://contoso.example/careers')],
-    ['a sender of job alerts', source(2, 'North Wind', 'mailto:@northwind.example', SourceFetchModeEnum.JOB_MAIL)]
+    ['a sender of job alerts', source(2, 'North Wind', 'mailto:@northwind.example', SourceFetchModeEnum.JOB_MAIL)],
+    ['the source of the vacancies added by hand', source(2, 'North Wind', 'manual:', SourceFetchModeEnum.MANUAL)]
   ])('leaves out %s', (_case, other) => {
     expect(similarSources(source(1, 'North Wind', 'https://northwind.example/careers'), [other])).toEqual([]);
   });

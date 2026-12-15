@@ -329,12 +329,11 @@ describe('SourceScanOrchestrator (unit)', () => {
       await expect(subjectUnderTest.scan({ sourceId: 1, force: true })).resolves.toMatchObject({ outcome: SourceScanOutcomeEnum.SCANNED });
     });
 
-    it('never scans the source of a mailing, even when forced — its vacancies come from the e-mails', async () => {
-      sources.findOne.mockResolvedValue({
-        ...SOURCE,
-        source_url: 'mailto:@jobs.example.com',
-        source_fetch_mode: SourceFetchModeEnum.JOB_MAIL
-      });
+    it.each([
+      ['of a mailing — its vacancies come from the e-mails', 'mailto:@jobs.example.com', SourceFetchModeEnum.JOB_MAIL],
+      ['of the vacancies added by hand — each comes by its link', 'manual:', SourceFetchModeEnum.MANUAL]
+    ])('never scans the source %s, even when forced', async (_case, url, mode) => {
+      sources.findOne.mockResolvedValue({ ...SOURCE, source_url: url, source_fetch_mode: mode });
 
       await expect(subjectUnderTest.scan({ sourceId: 1, force: true })).resolves.toMatchObject({
         outcome: SourceScanOutcomeEnum.SKIPPED,

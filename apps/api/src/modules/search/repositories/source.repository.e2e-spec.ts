@@ -43,6 +43,7 @@ describe('SourceRepository (e2e)', () => {
     await insertSource(database, { source_status: SourceStatusEnum.BLOCKED });
     await insertSource(database, { source_status: SourceStatusEnum.BLOCKED_BY_ROBOTS });
     await insertSource(database, { source_url: 'mailto:@jobs.example.com', source_fetch_mode: SourceFetchModeEnum.JOB_MAIL });
+    await insertSource(database, { source_url: 'manual:', source_fetch_mode: SourceFetchModeEnum.MANUAL });
 
     expect((await repository.findScannable()).map(source => source.source_id)).toEqual([first.source_id, second.source_id]);
   });
@@ -53,6 +54,7 @@ describe('SourceRepository (e2e)', () => {
 
     await insertSource(database, { source_is_active: false });
     await insertSource(database, { source_url: 'mailto:@jobs.example.com', source_fetch_mode: SourceFetchModeEnum.JOB_MAIL });
+    await insertSource(database, { source_url: 'manual:', source_fetch_mode: SourceFetchModeEnum.MANUAL });
 
     expect((await repository.findActive()).map(source => source.source_id)).toEqual([ok.source_id, blocked.source_id]);
   });

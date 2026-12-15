@@ -134,10 +134,17 @@ describe('applications actions', () => {
 
   describe('decideMailReplyAction', () => {
     it('ties a reply to the vacancy and renders the applications and the vacancies anew', async () => {
-      await expect(decideMailReplyAction({}, form({ job_mail_message_id: '9', decision: 'bind', vacancy_id: '40' }))).resolves.toEqual({});
+      await expect(decideMailReplyAction({}, form({ job_mail_message_id: '9', decision: 'bind', vacancy: '40' }))).resolves.toEqual({});
       expect(mailRepliesAPI.bind).toHaveBeenCalledWith(9, { vacancy_id: 40 });
       expect(revalidatePath).toHaveBeenCalledWith('/[locale]/applications', 'layout');
       expect(revalidatePath).toHaveBeenCalledWith('/[locale]/vacancies', 'layout');
+    });
+
+    it('ties a reply by the link of the vacancy', async () => {
+      await expect(
+        decideMailReplyAction({}, form({ job_mail_message_id: '9', decision: 'bind', vacancy: 'https://jobs.board.example/northwind/8' }))
+      ).resolves.toEqual({});
+      expect(mailRepliesAPI.bind).toHaveBeenCalledWith(9, { url: 'https://jobs.board.example/northwind/8' });
     });
 
     it('sets a reply aside and unties one', async () => {
@@ -148,9 +155,9 @@ describe('applications actions', () => {
       expect(mailRepliesAPI.unbind).toHaveBeenCalledWith(8);
     });
 
-    it('sends nothing for a tie without a vacancy ID', async () => {
+    it('sends nothing for a tie without a vacancy', async () => {
       await expect(decideMailReplyAction({}, form({ job_mail_message_id: '9', decision: 'bind' }))).resolves.toEqual({
-        error: 'vacancyIdInvalid'
+        error: 'vacancyInvalid'
       });
       expect(mailRepliesAPI.bind).not.toHaveBeenCalled();
     });
@@ -162,7 +169,7 @@ describe('applications actions', () => {
     ])('turns the refusal %s into %s, with the request id', async (apiCode, error) => {
       vi.mocked(mailRepliesAPI.bind).mockRejectedValue(new APIClientError(APIErrorCodeEnum.API_ERROR, 'refused', undefined, apiCode));
 
-      await expect(decideMailReplyAction({}, form({ job_mail_message_id: '9', decision: 'bind', vacancy_id: '41' }))).resolves.toEqual({
+      await expect(decideMailReplyAction({}, form({ job_mail_message_id: '9', decision: 'bind', vacancy: '41' }))).resolves.toEqual({
         error,
         requestId: TEST_REQUEST_ID
       });

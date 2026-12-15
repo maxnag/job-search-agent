@@ -1013,6 +1013,20 @@ neither find it nor fix a wrong tie. Now:
 Rejected: setting aside every reply code could not tie (the owner loses the ones about a real application); asking the
 LLM to pick the application (ADR-002 — the model reports, code decides).
 
+**Amended with a tie by the link of the vacancy (2026-12-15):** a reply about a position the owner applied to outside
+the agent had nothing to tie to — the vacancy was never added. Now the one field of a tie takes a vacancy ID or the
+link of the vacancy, told apart by its shape, and `POST /api/mail-replies/:id/bind` takes `{ vacancy_id }` or
+`{ url }`:
+- A link of a known vacancy ties to it; a new one is added under one source `manual:` of mode `manual` — never
+  scanned, never stopped by a refusing site (the vacancy is skipped) —, named by the position and the company of the
+  reply, its page queued for extraction with `force`
+- Its application opens with the moment of the reply, so the status the reply names is the latest of its history
+- A match card or a card without a description is not sent for a vacancy that has an application
+
+Rejected: an `html` source of the link (it would be scanned as a listing, close the vacancy unseen, and switching it
+off would stop the extraction); `sources:add` with the link of a vacancy (it reads any link as a listing); a second
+endpoint for the link.
+
 **Consequences:**
 - (+) The history of an application fills itself from the replies; the inbox keeps only what the owner has to read
 - (+) A reply the code cannot tie waits in the inbox and in the web, with the applications it may be about

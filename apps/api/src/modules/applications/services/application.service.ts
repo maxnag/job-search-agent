@@ -26,9 +26,9 @@ export class ApplicationService {
   constructor(private readonly applicationRepository: ApplicationRepository) {}
 
   /**
-   * Open the application of a vacancy with the status `applied`. It goes with the current resume of the profile named,
-   * or else of the best fitting profile — none when no profile fits. A vacancy that has an application keeps it as it
-   * is: one application per vacancy
+   * Open the application of a vacancy with the status `applied`, sent now or at the moment given. It goes with the
+   * current resume of the profile named, or else of the best fitting profile — none when no profile fits. A vacancy
+   * that has an application keeps it as it is: one application per vacancy
    *
    * @param {number} vacancyId
    * @param {IApplicationOpenOptions} [options]
@@ -41,7 +41,8 @@ export class ApplicationService {
       vacancyId,
       resumeId,
       channel: options.channel ?? null,
-      today: localDay()
+      appliedAt: options.appliedAt,
+      today: localDay(options.appliedAt)
     });
 
     if (opened.created) {

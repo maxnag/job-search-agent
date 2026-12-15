@@ -5,7 +5,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Queue } from 'bullmq';
 
-import { JobNameEnum, SourceFetchModeEnum, SourceStatusEnum, VacancyStageEnum } from '@job-agent/shared';
+import { JobNameEnum, SourceStatusEnum, VacancyStageEnum, isUnlistedFetchMode } from '@job-agent/shared';
 
 import type { IEnv } from '../../../config/env.schema.js';
 import { CrawlErrorCodeEnum } from '../../crawler/enums/crawl-error-code.enum.js';
@@ -153,8 +153,8 @@ export class SourceScanOrchestrator {
       throw new Error(`SOURCE_NOT_FOUND: ${request.sourceId}`);
     }
 
-    if (source.source_fetch_mode === SourceFetchModeEnum.JOB_MAIL) {
-      this.logger.debug({ message: 'Job mail source not scanned', source_id: source.source_id });
+    if (isUnlistedFetchMode(source.source_fetch_mode)) {
+      this.logger.debug({ message: 'Source without a listing not scanned', source_id: source.source_id });
 
       return this.summary(source.source_id, SourceScanOutcomeEnum.SKIPPED);
     }
