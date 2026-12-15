@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.44.0](https://github.com/maxnag/job-search-agent/compare/v0.43.3...v0.44.0) (2026-12-15)
+
+
+### Features
+
+* **web:** add a home page with charts of applications and vacancies ([#177](https://github.com/maxnag/job-search-agent/issues/177)) ([f46c377](https://github.com/maxnag/job-search-agent/commit/f46c377198a602520f836474038a1eddeaec54a7))
+
 ## [0.43.3](https://github.com/maxnag/job-search-agent/compare/v0.43.2...v0.43.3) (2026-12-15)
 
 
