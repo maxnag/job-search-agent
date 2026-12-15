@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.43.3](https://github.com/maxnag/job-search-agent/compare/v0.43.2...v0.43.3) (2026-12-15)
+
+
+### Bug Fixes
+
+* **search:** stop sending already read listing links to the LLM ([#175](https://github.com/maxnag/job-search-agent/issues/175)) ([022dbed](https://github.com/maxnag/job-search-agent/commit/022dbed05aa168ca15c591842719bc0f75a0ae4d))
+
 ## [0.43.2](https://github.com/maxnag/job-search-agent/compare/v0.43.1...v0.43.2) (2026-12-15)
 
 
