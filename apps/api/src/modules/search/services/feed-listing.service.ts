@@ -10,7 +10,7 @@ import { CrawlerService } from '../../crawler/services/crawler.service.js';
 import { jobPostingJSONLD } from '../../extraction/helpers/job-posting-json-ld.helper.js';
 import { parseFeed } from '../helpers/feed.helper.js';
 import { jobPostingPosition } from '../helpers/job-posting-position.helper.js';
-import { listingLink, storedPosition } from '../helpers/listing-memory.helper.js';
+import { listingLink, rememberedDuplicate, storedPosition } from '../helpers/listing-memory.helper.js';
 import type { IFeedEntry } from '../interfaces/feed-entry.interface.js';
 import type { IFeedListing } from '../interfaces/feed-listing.interface.js';
 import type { IListedPosition } from '../interfaces/listed-position.interface.js';
@@ -73,7 +73,8 @@ export class FeedListingService {
   }
 
   /**
-   * The positions of the entries of a feed: a known entry from the database, a new one from the JSON-LD of its page —
+   * The positions of the entries of a feed: a known entry or a duplicate whose entry has not changed from the database,
+   * a new one from the JSON-LD of its page —
    * at most `FEED_PAGE_READS_PER_SCAN` pages, one at a time. An entry whose page described no posting with a company on
    * an earlier scan is not opened while it is remembered; a page that does so now is remembered, one that fails or is
    * disallowed is left for the next scan; a refusal of the site stops the reading
@@ -89,15 +90,20 @@ export class FeedListingService {
    */
   async readPages(source: SourceRowType, entries: readonly IFeedEntry[], memory: IListingMemory): Promise<IFeedListing> {
     const known: IListedPosition[] = [];
+    const rememberedURLs: string[] = [];
     const ignoredURLs: string[] = [];
     const fresh: IFeedEntry[] = [];
 
     for (const entry of entries) {
       const vacancy = memory.vacancies.get(entry.url);
       const link = feedLink(entry);
+      const duplicate = vacancy ? undefined : rememberedDuplicate(link, memory.duplicates);
 
       if (vacancy) {
         known.push(storedPosition(vacancy));
+      } else if (duplicate) {
+        known.push(duplicate);
+        rememberedURLs.push(link.url);
       } else if (memory.notPostings.get(link.url) === link.hash) {
         ignoredURLs.push(link.url);
       } else {
@@ -107,6 +113,7 @@ export class FeedListingService {
 
     const toRead = fresh.slice(0, this.configService.get('FEED_PAGE_READS_PER_SCAN', { infer: true }));
     const read: IListedPosition[] = [];
+    const readLinks: IListingLink[] = [];
     const notPostings: IListingLink[] = [];
     let failed = 0;
 
@@ -119,6 +126,7 @@ export class FeedListingService {
         notPostings.push(feedLink(entry));
       } else {
         read.push(page);
+        readLinks.push(feedLink(entry));
       }
     }
 
@@ -131,6 +139,8 @@ export class FeedListingService {
       pagesRead: toRead.length,
       known,
       read,
+      readLinks,
+      rememberedURLs,
       unread: fresh.length - read.length - notPostings.length,
       notPostings,
       ignoredURLs
@@ -188,6 +198,8 @@ export class FeedListingService {
       reused: listing.known.length,
       ignoredURLs: listing.ignoredURLs,
       notPostings: listing.notPostings,
+      readLinks: listing.readLinks,
+      rememberedURLs: listing.rememberedURLs,
       gaps: [],
       unread: listing.unread
     };

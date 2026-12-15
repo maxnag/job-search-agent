@@ -56,8 +56,10 @@ with a random pause, a regular browser User-Agent; 403, 429 or a captcha stops t
 
 1. **Listing:** cheerio reduces the page to numbered links with the text around them; the LLM (`listing` step) picks the
    vacancies by number and reads title, place, role family and level from the title. Only new links reach it: a
-   vacancy of the source read before comes from the database, a link it did not take for a posting is left out while
-   its text stays the same, for at most `LISTING_LINK_FORGET_MS` (ADR-018 amendment)
+   vacancy of the source read before comes from the database, a link it did not take for a posting is left out and a
+   duplicate of another vacancy is taken from its stored reading while its text stays the same, for at most
+   `LISTING_LINK_FORGET_MS`. An answer naming no posting is remembered only when the source has no open vacancy
+   (ADR-018 amendments)
 2. **Screening by code** against the preferences of every profile: role family, lowest level, country, work mode,
    excluded cities and companies. A position nobody wants is kept as `skipped` with the reason (ADR-018)
 3. **Extraction** of the rest, then matching and a Telegram card on each event (ADR-019)
@@ -98,7 +100,8 @@ reads each entry's link, title and date; a link to another host is left out. A f
 opens the page of each new entry — one at a time with the crawl pause, at most `FEED_PAGE_READS_PER_SCAN` a scan, the
 rest on the next one — and takes the company, the country and the first city from its JSON-LD `JobPosting`; the
 `listing` step reads only the titles for role family and level, then the usual screening follows. An entry known
-from an earlier scan comes from the database; a page with no posting or no company (an anonymous vacancy) is
+from an earlier scan comes from the database, so does a duplicate of another vacancy while its title stays the same;
+a page with no posting or no company (an anonymous vacancy) is
 remembered like a link that is not a posting and not opened again for `LISTING_LINK_FORGET_MS`. A refusal of the
 site on any page stops the source. A feed shows only its latest entries, so a scan of it closes nothing; the page of
 a vacancy is read for the extraction as plain HTML.

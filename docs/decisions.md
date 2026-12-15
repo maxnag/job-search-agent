@@ -375,6 +375,23 @@ change of the preferences sends it to the LLM. Screening by code still runs on e
 - (−) A "General application" of a board now goes to extraction; a lone new link of a page that is not a posting goes
   to the LLM on every scan
 
+**Amendment (2026-12-15):** most `listing` calls repeated readings the memory did not keep. A position that does not
+become a vacancy of its source by its own URL — the same company + title in the country as another vacancy, a second
+position of one title on the same listing, or the URL of a vacancy of another source — is a duplicate: it is stored in
+`listing_links` with its hash and the reading of the LLM (`listing_link_reading`), and the next scans take it from
+there while the hash is the same, for at most `LISTING_LINK_FORGET_MS`; the scan then matches it with the same
+vacancy as before. An answer that names no posting is stored like any other when the source has no open vacancy —
+nothing can be closed by mistake, and the page is read whole again after `LISTING_LINK_FORGET_MS`; with open
+vacancies it stays a possible failure of the model, and its new links are not stored. The links of the browser reading
+of a plain HTML page with no posting are stored too. At the extraction, the page of a vacancy never extracted that says
+the position is closed keeps its hash (`vacancy_text_hash`): while the listing still shows the position and the page
+stays the same, the vacancy is closed again without the LLM. An extracted vacancy keeps the hash of its extraction, so
+a page that reopens is never taken for unchanged.
+- (+) A listing whose positions are all known, duplicates included, costs no LLM call; so does a career page with no
+  vacancies, until a new link appears
+- (−) A duplicate the LLM misread keeps its reading for up to `LISTING_LINK_FORGET_MS`, like a link it did not take for
+  a posting
+
 ---
 
 ## ADR-019: Notifications on events, not a digest

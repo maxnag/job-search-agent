@@ -270,6 +270,46 @@ describe('VacancyExtractionOrchestrator (unit)', () => {
     expect(matching.matchVacancy).not.toHaveBeenCalled();
   });
 
+  it('keeps the hash of the closed page of a vacancy never extracted, and closes it again without the LLM while it is the same', async () => {
+    extraction.extract.mockResolvedValue({ data: { ...EXTRACTION, is_open: false }, model: 'm' });
+
+    await subjectUnderTest.extract(7);
+
+    expect(vacancies.update).toHaveBeenCalledWith(7, {
+      vacancy_text_hash: textHash(PAGE_TEXT),
+      vacancy_checked_at: expect.any(Date) as Date
+    });
+
+    extraction.extract.mockClear();
+    vacancies.close.mockClear();
+    vacancies.findOne.mockResolvedValue({ ...VACANCY, vacancy_text_hash: textHash(PAGE_TEXT) });
+
+    await expect(subjectUnderTest.extract(7)).resolves.toMatchObject({ outcome: 'closed' });
+    expect(extraction.extract).not.toHaveBeenCalled();
+    expect(vacancies.close).toHaveBeenCalledWith(7);
+  });
+
+  it('lets the LLM read the closed page of a vacancy never extracted again once its text changed', async () => {
+    vacancies.findOne.mockResolvedValue({ ...VACANCY, vacancy_text_hash: 'closed page before' });
+
+    await expect(subjectUnderTest.extract(7)).resolves.toMatchObject({ outcome: 'extracted' });
+    expect(extraction.extract).toHaveBeenCalledTimes(1);
+  });
+
+  it('closes an extracted vacancy the page says is closed, keeping the hash of its extraction', async () => {
+    vacancies.findOne.mockResolvedValue({
+      ...VACANCY,
+      vacancy_stage: VacancyStageEnum.EXTRACTED,
+      vacancy_data: { title: 'x' },
+      vacancy_text_hash: 'old'
+    });
+    extraction.extract.mockResolvedValue({ data: { ...EXTRACTION, is_open: false }, model: 'm' });
+
+    await expect(subjectUnderTest.extract(7)).resolves.toMatchObject({ outcome: 'closed' });
+    expect(vacancies.close).toHaveBeenCalledWith(7);
+    expect(vacancies.update).not.toHaveBeenCalledWith(7, expect.objectContaining({ vacancy_text_hash: expect.anything() as string }));
+  });
+
   it('closes a vacancy whose page is gone', async () => {
     crawler.fetchPage.mockRejectedValue(new CrawlError(CrawlErrorCodeEnum.FETCH_HTTP_ERROR, 'careers.example.com/jobs/7: HTTP 404'));
 

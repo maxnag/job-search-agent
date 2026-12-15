@@ -35,9 +35,25 @@ const BOARD: IATSListing = {
   ]
 };
 
-const MEMORY: IListingMemory = { vacancies: new Map(), notPostings: new Map(), staleNotPostings: new Map() };
+const MEMORY: IListingMemory = {
+  vacancies: new Map(),
+  notPostings: new Map(),
+  staleNotPostings: new Map(),
+  duplicates: new Map(),
+  storedHashes: new Map()
+};
 
-const EXTRACTION: IListingExtraction = { pages: 1, links: 1, positions: [], reused: 0, ignoredURLs: [], notPostings: [], gaps: [] };
+const EXTRACTION: IListingExtraction = {
+  pages: 1,
+  links: 1,
+  positions: [],
+  reused: 0,
+  ignoredURLs: [],
+  notPostings: [],
+  readLinks: [],
+  rememberedURLs: [],
+  gaps: []
+};
 
 const PROFILES = [{ name: 'developer', preferences: { role_families: [], places: [], excluded_companies: [] } }];
 
@@ -94,7 +110,13 @@ describe('ATSListingReader (unit)', () => {
     it('classifies the board with the profiles and what earlier scans read of its positions', async () => {
       atsListing.classify.mockResolvedValue(EXTRACTION);
 
-      const context = { source: SOURCE, request: { sourceId: 3 }, profiles: PROFILES, isSwitchedOff: () => Promise.resolve(false) };
+      const context = {
+        source: SOURCE,
+        request: { sourceId: 3 },
+        profiles: PROFILES,
+        hasOpenVacancies: false,
+        isSwitchedOff: () => Promise.resolve(false)
+      };
 
       await expect(subjectUnderTest.read(context, BOARD)).resolves.toBe(EXTRACTION);
       expect(memory.findOne).toHaveBeenCalledWith(3, ['https://job-boards.greenhouse.io/northwind/jobs/7']);

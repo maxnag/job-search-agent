@@ -16,6 +16,7 @@ import { listingLink } from '../helpers/listing-memory.helper.js';
 import type { IFeedEntry } from '../interfaces/feed-entry.interface.js';
 import type { IFeedListing } from '../interfaces/feed-listing.interface.js';
 import type { IListedPosition } from '../interfaces/listed-position.interface.js';
+import type { IListingLink } from '../interfaces/listing-link.interface.js';
 import type { IListingMemory } from '../interfaces/listing-memory.interface.js';
 import type { SourceRowType } from '../interfaces/source-row.interface.js';
 import { FeedListingService } from './feed-listing.service.js';
@@ -30,7 +31,13 @@ const SOURCE = {
   source_fetch_mode: SourceFetchModeEnum.FEED
 } as SourceRowType;
 
-const NO_MEMORY: IListingMemory = { vacancies: new Map(), notPostings: new Map(), staleNotPostings: new Map() };
+const NO_MEMORY: IListingMemory = {
+  vacancies: new Map(),
+  notPostings: new Map(),
+  staleNotPostings: new Map(),
+  duplicates: new Map(),
+  storedHashes: new Map()
+};
 
 const READ_AT = new Date('2026-12-01T10:00:00Z');
 
@@ -54,6 +61,17 @@ function jobURL(id: number): string {
  */
 function entry(id: number): IFeedEntry {
   return { url: jobURL(id), title: `Developer ${id}`, publishedAt: null };
+}
+
+/**
+ * The link of a feed entry as the memory hashes it — its title is the text
+ *
+ * @param {IFeedEntry} feedEntry
+ *
+ * @returns {IListingLink}
+ */
+function feedLink(feedEntry: IFeedEntry): IListingLink {
+  return listingLink({ url: feedEntry.url, text: feedEntry.title, context: '' });
 }
 
 /**
@@ -200,10 +218,28 @@ describe('FeedListingService (unit)', () => {
         pagesRead: 1,
         known: [{ ...storedVacancy(1) }],
         read: [readPosition(2)],
+        readLinks: [feedLink(entry(2))],
+        rememberedURLs: [],
         unread: 0,
         notPostings: [],
         ignoredURLs: []
       });
+    });
+
+    it('takes a duplicate read before from its reading without opening its page, while its entry is the same', async () => {
+      const duplicate = { ...readPosition(1), company: 'Contoso' };
+      const memory = { ...NO_MEMORY, duplicates: new Map([[jobURL(1), { hash: feedLink(entry(1)).hash, position: duplicate }]]) };
+
+      const listing = await subjectUnderTest.readPages(SOURCE, [entry(1)], memory);
+
+      expect(crawler.fetchPage).not.toHaveBeenCalled();
+      expect(listing).toMatchObject({ known: [duplicate], rememberedURLs: [jobURL(1)], pagesRead: 0, read: [] });
+
+      crawler.fetchPage.mockResolvedValue(page(jobURL(1), postingPage('Northwind')));
+
+      const renamed = await subjectUnderTest.readPages(SOURCE, [{ ...entry(1), title: 'Developer One' }], memory);
+
+      expect(renamed).toMatchObject({ known: [], rememberedURLs: [], pagesRead: 1 });
     });
 
     it('opens at most FEED_PAGE_READS_PER_SCAN pages, the rest wait for the next scan', async () => {
@@ -289,7 +325,9 @@ describe('FeedListingService (unit)', () => {
       read: [readPosition(2), readPosition(3)],
       unread: 1,
       notPostings: [listingLink({ url: jobURL(4), text: 'Developer 4', context: '' })],
-      ignoredURLs: [jobURL(5)]
+      ignoredURLs: [jobURL(5)],
+      readLinks: [],
+      rememberedURLs: []
     };
 
     it('lets the LLM read the titles of the new positions, keeps their company and place', async () => {

@@ -108,7 +108,7 @@ flowchart TD
   memATS -->|no| llmTitles["LLM step listing: role and level of the titles"]
 
   mode -->|feed| feed["Fetch the feed: RSS 2.0 or Atom<br/>entries on the host of the feed"]
-  feed --> memFeed{"Entry known?<br/>vacancy / page without a posting"}
+  feed --> memFeed{"Entry known?<br/>vacancy / duplicate / page without a posting"}
   memFeed -->|known| reuseFeed["position from the database,<br/>or left out"]
   memFeed -->|new| feedPage["Open its page, one at a time<br/>at most FEED_PAGE_READS_PER_SCAN, the rest next scan"]
   feedPage --> jsonLD["Code: company, country, first city<br/>from the JSON-LD JobPosting"]
@@ -120,7 +120,7 @@ flowchart TD
   html --> pages["Next pages of a numbered list<br/>up to LISTING_MAX_PAGES"]
   rendered --> pages
   pages --> links["Links, numbered; hidden elements dropped<br/>up to LISTING_MAX_LINKS"]
-  links --> memory{"Link known?<br/>vacancy / not a posting<br/>(listing_links, LISTING_LINK_FORGET_MS)"}
+  links --> memory{"Link known?<br/>vacancy / duplicate / not a posting<br/>(listing_links, LISTING_LINK_FORGET_MS)"}
   memory -->|known| reuseLinks["reused without the LLM"]
   memory -->|new| llmLinks["LLM step listing:<br/>which numbers are postings,<br/>title · role · level · place"]
 
@@ -128,7 +128,7 @@ flowchart TD
   reuseLinks --> zero
   zero -->|yes| probe["Open the same page once in Chromium"]
   probe -->|"postings found"| switch["source switched to rendered<br/>(log: Source fetch mode switched)"]
-  probe -->|"none / failure"| stay["stays html,<br/>tried again at the next empty scan"]
+  probe -->|"none / failure"| stay["stays html, its links remembered,<br/>tried again at the next empty scan"]
   zero -->|no| screen
 
   switch --> screen
@@ -249,7 +249,7 @@ flowchart LR
 | A step that reads web text has no tools | every step — one request, one JSON answer |
 | Hidden elements are dropped, fields are clipped | crawler, `VACANCY_FIELD_LIMITS` |
 | The answer is parsed and checked against a Zod schema | `parseSchemaAnswer` → `LLM_OUTPUT_SCHEMA_INVALID` |
-| Known links and positions are not sent again | `listing_links`, the vacancies of the source |
+| Known links and positions are not sent again | `listing_links` (not postings, duplicates), the vacancies of the source |
 
 **Never the LLM:** whether a vacancy fits (ADR-002) — that is the rules in `matching/helpers/rules` and the owner; which
 page to fetch; whether to send anything. The step `navigation` is reserved for the browser agent of sites whose list
@@ -273,6 +273,7 @@ flowchart TD
   posting --> changed{"Text changed?<br/>(vacancy_text_hash)"}
   fetch -->|"404 / gone"| closed["closed → card if the owner saw it,<br/>none if skipped last"]
   changed -->|no| done(["nothing to do"])
+  changed -->|"no, a page never extracted<br/>that said the position is closed"| closedAgain["closed again without the LLM"]
   changed -->|"yes, empty"| failed["failed read: VACANCY_TEXT_EMPTY"]
   changed -->|yes| llm["LLM step extract → JSON"]
   llm -->|"answer fails the schema"| failed

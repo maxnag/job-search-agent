@@ -35,6 +35,20 @@ export interface IFeedListing {
   readonly read: readonly IListedPosition[];
 
   /**
+   * Links of the entries whose pages were read — one per position of `read`
+   *
+   * @var {readonly IListingLink[]}
+   */
+  readonly readLinks: readonly IListingLink[];
+
+  /**
+   * URLs of the positions of `known` taken from the stored readings of duplicates
+   *
+   * @var {readonly string[]}
+   */
+  readonly rememberedURLs: readonly string[];
+
+  /**
    * New entries not read this scan: beyond the page limit, or their page failed
    *
    * @var {number}

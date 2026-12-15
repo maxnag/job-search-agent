@@ -30,7 +30,13 @@ const LISTING: IListingLinks = {
   gaps: []
 };
 
-const NO_MEMORY: IListingMemory = { vacancies: new Map(), notPostings: new Map(), staleNotPostings: new Map() };
+const NO_MEMORY: IListingMemory = {
+  vacancies: new Map(),
+  notPostings: new Map(),
+  staleNotPostings: new Map(),
+  duplicates: new Map(),
+  storedHashes: new Map()
+};
 
 /**
  * A position of the LLM answer
@@ -82,7 +88,7 @@ describe('ListingExtractionService (unit)', () => {
   it('asks the listing step with the numbered links fenced as data and maps the numbers back to URLs', async () => {
     llm.generateBySchema.mockResolvedValue({ data: { positions: [listed()] }, model: 'claude-haiku-5-5' });
 
-    const result = await subjectUnderTest.extract(LISTING, 'Northwind', NO_MEMORY);
+    const result = await subjectUnderTest.extract(LISTING, 'Northwind', NO_MEMORY, true);
 
     expect(result).toEqual({
       pages: 2,
@@ -106,6 +112,8 @@ describe('ListingExtractionService (unit)', () => {
         { url: 'https://careers.example.com/jobs/2', hash: expect.any(String) as string },
         { url: 'https://careers.example.com/about', hash: expect.any(String) as string }
       ],
+      readLinks: [listingLink(LISTING.candidates[0] as ILinkCandidate)],
+      rememberedURLs: [],
       gaps: []
     });
 
@@ -118,7 +126,7 @@ describe('ListingExtractionService (unit)', () => {
 
   it('costs no LLM call for a listing without links and keeps its gaps', async () => {
     await expect(
-      subjectUnderTest.extract({ ...LISTING, pages: 1, candidates: [], gaps: [ListingGapEnum.PAGINATION] }, 'Northwind', NO_MEMORY)
+      subjectUnderTest.extract({ ...LISTING, pages: 1, candidates: [], gaps: [ListingGapEnum.PAGINATION] }, 'Northwind', NO_MEMORY, true)
     ).resolves.toEqual({
       pages: 1,
       links: 0,
@@ -126,6 +134,8 @@ describe('ListingExtractionService (unit)', () => {
       reused: 0,
       ignoredURLs: [],
       notPostings: [],
+      readLinks: [],
+      rememberedURLs: [],
       gaps: [ListingGapEnum.PAGINATION]
     });
     expect(llm.generateBySchema).not.toHaveBeenCalled();
@@ -135,14 +145,14 @@ describe('ListingExtractionService (unit)', () => {
     llm.generateBySchema.mockResolvedValue({ data: { positions: [listed()] }, model: 'm' });
 
     await expect(
-      subjectUnderTest.extract({ ...LISTING, gaps: [ListingGapEnum.LINK_LIMIT, ListingGapEnum.SCROLL_LIMIT] }, 'Northwind', NO_MEMORY)
+      subjectUnderTest.extract({ ...LISTING, gaps: [ListingGapEnum.LINK_LIMIT, ListingGapEnum.SCROLL_LIMIT] }, 'Northwind', NO_MEMORY, true)
     ).resolves.toMatchObject({ links: 3, gaps: [ListingGapEnum.LINK_LIMIT, ListingGapEnum.SCROLL_LIMIT] });
   });
 
   it('keeps the company the page names for a posting', async () => {
     llm.generateBySchema.mockResolvedValue({ data: { positions: [listed({ company: ' Contoso ' })] }, model: 'm' });
 
-    const { positions } = await subjectUnderTest.extract(LISTING, 'Job Board', NO_MEMORY);
+    const { positions } = await subjectUnderTest.extract(LISTING, 'Job Board', NO_MEMORY, true);
 
     expect(positions[0]?.company).toBe('Contoso');
   });
@@ -168,7 +178,7 @@ describe('ListingExtractionService (unit)', () => {
       model: 'm'
     });
 
-    const { positions } = await subjectUnderTest.extract(LISTING, 'Northwind', NO_MEMORY);
+    const { positions } = await subjectUnderTest.extract(LISTING, 'Northwind', NO_MEMORY, true);
 
     expect(positions.map(position => position.title)).toEqual(['QA Engineer']);
   });
@@ -179,7 +189,7 @@ describe('ListingExtractionService (unit)', () => {
       model: 'm'
     });
 
-    const [position] = (await subjectUnderTest.extract(LISTING, 'Northwind', NO_MEMORY)).positions;
+    const [position] = (await subjectUnderTest.extract(LISTING, 'Northwind', NO_MEMORY, true)).positions;
 
     expect([position?.title.length, position?.company.length, position?.city?.length]).toEqual([200, 120, 80]);
   });
@@ -187,7 +197,7 @@ describe('ListingExtractionService (unit)', () => {
   it('passes an invalid answer of the LLM on', async () => {
     llm.generateBySchema.mockRejectedValue(new Error('LLM_OUTPUT_SCHEMA_INVALID: positions'));
 
-    await expect(subjectUnderTest.extract(LISTING, 'Northwind', NO_MEMORY)).rejects.toThrow('LLM_OUTPUT_SCHEMA_INVALID');
+    await expect(subjectUnderTest.extract(LISTING, 'Northwind', NO_MEMORY, true)).rejects.toThrow('LLM_OUTPUT_SCHEMA_INVALID');
   });
 
   describe('extract — readings of earlier scans', () => {
@@ -208,7 +218,12 @@ describe('ListingExtractionService (unit)', () => {
     it('takes a vacancy read before from the database and numbers only the rest for the LLM', async () => {
       llm.generateBySchema.mockResolvedValue({ data: { positions: [listed({ link: 0, title: 'QA Engineer' })] }, model: 'm' });
 
-      const result = await subjectUnderTest.extract(LISTING, 'Northwind', { ...NO_MEMORY, vacancies: new Map([[JOB.url, STORED_JOB]]) });
+      const result = await subjectUnderTest.extract(
+        LISTING,
+        'Northwind',
+        { ...NO_MEMORY, vacancies: new Map([[JOB.url, STORED_JOB]]) },
+        true
+      );
       const prompt = llm.generateBySchema.mock.calls[0]?.[0].prompt ?? '';
 
       expect(prompt).not.toContain('Senior Backend Developer');
@@ -226,13 +241,18 @@ describe('ListingExtractionService (unit)', () => {
     it('leaves out a link known not to be a posting while its text stays the same, and reads a changed one', async () => {
       llm.generateBySchema.mockResolvedValue({ data: { positions: [listed()] }, model: 'm' });
 
-      const result = await subjectUnderTest.extract(LISTING, 'Northwind', {
-        ...NO_MEMORY,
-        notPostings: new Map([
-          [ABOUT.url, listingLink(ABOUT).hash],
-          [QA_JOB.url, listingLink({ ...QA_JOB, text: 'QA' }).hash]
-        ])
-      });
+      const result = await subjectUnderTest.extract(
+        LISTING,
+        'Northwind',
+        {
+          ...NO_MEMORY,
+          notPostings: new Map([
+            [ABOUT.url, listingLink(ABOUT).hash],
+            [QA_JOB.url, listingLink({ ...QA_JOB, text: 'QA' }).hash]
+          ])
+        },
+        true
+      );
       const prompt = llm.generateBySchema.mock.calls[0]?.[0].prompt ?? '';
 
       expect(prompt).not.toContain('About');
@@ -242,11 +262,16 @@ describe('ListingExtractionService (unit)', () => {
     });
 
     it('costs no LLM call when every link is known', async () => {
-      const result = await subjectUnderTest.extract(LISTING, 'Northwind', {
-        vacancies: new Map([[JOB.url, STORED_JOB]]),
-        notPostings: new Map([QA_JOB, ABOUT].map(link => [link.url, listingLink(link).hash])),
-        staleNotPostings: new Map()
-      });
+      const result = await subjectUnderTest.extract(
+        LISTING,
+        'Northwind',
+        {
+          ...NO_MEMORY,
+          vacancies: new Map([[JOB.url, STORED_JOB]]),
+          notPostings: new Map([QA_JOB, ABOUT].map(link => [link.url, listingLink(link).hash]))
+        },
+        true
+      );
 
       expect(llm.generateBySchema).not.toHaveBeenCalled();
       expect(result).toMatchObject({ links: 3, reused: 1, ignoredURLs: [QA_JOB.url, ABOUT.url], notPostings: [] });
@@ -255,17 +280,51 @@ describe('ListingExtractionService (unit)', () => {
     it('stores no new link of an answer that named no posting, only the stale ones it confirms', async () => {
       llm.generateBySchema.mockResolvedValue({ data: { positions: [] }, model: 'm' });
 
-      const result = await subjectUnderTest.extract(LISTING, 'Northwind', {
-        ...NO_MEMORY,
-        staleNotPostings: new Map([
-          [ABOUT.url, listingLink(ABOUT).hash],
-          [QA_JOB.url, listingLink({ ...QA_JOB, context: 'Haifa' }).hash]
-        ])
-      });
+      const result = await subjectUnderTest.extract(
+        LISTING,
+        'Northwind',
+        {
+          ...NO_MEMORY,
+          staleNotPostings: new Map([
+            [ABOUT.url, listingLink(ABOUT).hash],
+            [QA_JOB.url, listingLink({ ...QA_JOB, context: 'Haifa' }).hash]
+          ])
+        },
+        true
+      );
 
       expect(llm.generateBySchema).toHaveBeenCalledTimes(1);
       expect(result.positions).toEqual([]);
       expect(result.notPostings).toEqual([listingLink(ABOUT)]);
+    });
+
+    it('stores every link of an answer that named no posting when the source has no open vacancy', async () => {
+      llm.generateBySchema.mockResolvedValue({ data: { positions: [] }, model: 'm' });
+
+      const result = await subjectUnderTest.extract(LISTING, 'Northwind', NO_MEMORY, false);
+
+      expect(result.notPostings).toEqual(LISTING.candidates.map(listingLink));
+    });
+
+    it('takes a duplicate read before from its reading while its link is the same, and reads it again once changed', async () => {
+      const duplicate = { ...STORED_JOB, company: 'Contoso' };
+      const memory = { ...NO_MEMORY, duplicates: new Map([[JOB.url, { hash: listingLink(JOB).hash, position: duplicate }]]) };
+
+      llm.generateBySchema.mockResolvedValue({ data: { positions: [listed({ title: 'QA Engineer' })] }, model: 'm' });
+
+      const result = await subjectUnderTest.extract(LISTING, 'Northwind', memory, true);
+      const prompt = llm.generateBySchema.mock.calls[0]?.[0].prompt ?? '';
+
+      expect(prompt).not.toContain('Senior Backend Developer');
+      expect(result).toMatchObject({ reused: 1, rememberedURLs: [JOB.url], readLinks: [listingLink(QA_JOB)] });
+      expect(result.positions[0]).toBe(duplicate);
+
+      const changed = { ...LISTING, candidates: [{ ...JOB, context: 'Tel Aviv' }] };
+
+      llm.generateBySchema.mockClear();
+      await subjectUnderTest.extract(changed, 'Northwind', memory, true);
+
+      expect(llm.generateBySchema).toHaveBeenCalledTimes(1);
     });
 
     it('stores the links of every batch once one batch of the call named a posting', async () => {
@@ -274,7 +333,7 @@ describe('ListingExtractionService (unit)', () => {
         .mockResolvedValueOnce({ data: { positions: [] }, model: 'm' });
       const batched = new ListingExtractionService(llm, createConfigMock({ LISTING_BATCH_SIZE: 2 }));
 
-      const result = await batched.extract(LISTING, 'Northwind', NO_MEMORY);
+      const result = await batched.extract(LISTING, 'Northwind', NO_MEMORY, true);
 
       expect(llm.generateBySchema).toHaveBeenCalledTimes(2);
       expect(result.notPostings).toEqual([listingLink(QA_JOB), listingLink(ABOUT)]);

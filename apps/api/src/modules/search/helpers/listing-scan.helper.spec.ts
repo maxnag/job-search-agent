@@ -273,6 +273,39 @@ describe('planListingScan', () => {
       expect(plan.inserts).toHaveLength(1);
     });
   });
+  describe('duplicates', () => {
+    it('names no duplicate for a new position or a vacancy of the source found by its URL', () => {
+      expect(planListingScan(request([position()])).duplicateURLs).toEqual([]);
+      expect(planListingScan(request([position()], [row()])).duplicateURLs).toEqual([]);
+    });
+
+    it('names a position found by its dedup key under another URL, of this source or another', () => {
+      const moved = position({ url: 'https://careers.example.com/jobs/1-haifa' });
+
+      expect(planListingScan(request([moved], [row()])).duplicateURLs).toEqual([moved.url]);
+      expect(planListingScan(request([moved], [row({ source_id: 2 })])).duplicateURLs).toEqual([moved.url]);
+    });
+
+    it('names a position whose URL is a vacancy of another source', () => {
+      expect(planListingScan(request([position()], [row({ source_id: 2 })], [])).duplicateURLs).toEqual([position().url]);
+    });
+
+    it('names the second position of one title in the same country, and none in another country', () => {
+      const second = position({ url: 'https://careers.example.com/jobs/2', city: 'Tel Aviv' });
+      const abroad = position({ url: 'https://careers.example.com/jobs/3', country: 'UA', city: 'Kyiv' });
+      const plan = planListingScan(request([position(), second, abroad]));
+
+      expect(plan.inserts.map(insert => insert.vacancy_url)).toEqual([position().url, abroad.url]);
+      expect(plan.duplicateURLs).toEqual([second.url]);
+    });
+
+    it('names duplicates on an incomplete listing too', () => {
+      const moved = position({ url: 'https://careers.example.com/jobs/1-haifa' });
+
+      expect(planListingScan({ ...request([moved], [row()]), gaps: [ListingGapEnum.PAGINATION] }).duplicateURLs).toEqual([moved.url]);
+    });
+  });
+
   describe('the time of the LLM reading', () => {
     const READ_AT = new Date('2026-11-23T09:59:00Z');
     const EARLIER = new Date('2026-11-20T10:00:00Z');

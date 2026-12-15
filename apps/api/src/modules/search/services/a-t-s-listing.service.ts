@@ -6,7 +6,7 @@ import type { IATSListing, IATSPosition } from '../../ats/interfaces/a-t-s-clien
 import { ATSClientRegistry } from '../../ats/services/a-t-s-client.registry.js';
 import { VACANCY_FIELD_LIMITS, clipText } from '../../vacancies/helpers/vacancy-fields.helper.js';
 import { listingSkipReason } from '../helpers/listing-filter.helper.js';
-import { storedPosition } from '../helpers/listing-memory.helper.js';
+import { askedLinks, listingLink, rememberedDuplicate, storedPosition } from '../helpers/listing-memory.helper.js';
 import type { ILinkCandidate } from '../interfaces/link-candidate.interface.js';
 import type { IListedPosition } from '../interfaces/listed-position.interface.js';
 import type { IListingExtraction } from '../interfaces/listing-extraction.interface.js';
@@ -145,9 +145,10 @@ export class ATSListingService {
 
   /**
    * Positions of a fetched board: the ones dropped by company and place as they are; a vacancy of the source the LLM
-   * has read under the same title takes its role family and level from the database; only the rest is classified by
-   * the LLM. The board lists only postings, so a position the LLM did not return is kept unclassified and counted as
-   * read — an unknown field never drops a position, its page is read in full. A board answers with the whole list, so
+   * has read under the same title takes its role family and level from the database, a duplicate of another vacancy
+   * whose position has not changed from its stored reading; only the rest is classified by the LLM. The board lists
+   * only postings, so a position the LLM did not return is kept unclassified and counted as read — an unknown field
+   * never drops a position, its page is read in full. A board answers with the whole list, so
    * it has no gaps
    *
    * @param {SourceRowType} source
@@ -175,7 +176,17 @@ export class ATSListingService {
       return vacancy && isSameTitle(vacancy.title, item.listed.title) ? [mergeReading(item.listed, storedPosition(vacancy))] : [];
     });
     const reusedURLs = new Set(reused.map(position => position.url));
-    const unread = kept.filter(item => !reusedURLs.has(item.listed.url));
+    const remembered = kept.flatMap(item => {
+      const duplicate = reusedURLs.has(item.listed.url)
+        ? undefined
+        : rememberedDuplicate(listingLink(linkCandidate(item.board)), memory.duplicates);
+
+      return duplicate ? [mergeReading(item.listed, duplicate)] : [];
+    });
+    const rememberedURLs = new Set(remembered.map(position => position.url));
+    const unread = kept.filter(item => !reusedURLs.has(item.listed.url) && !rememberedURLs.has(item.listed.url));
+    const asked = unread.map(item => listingLink(linkCandidate(item.board)));
+    const { askedNew, askedChanged } = askedLinks(asked, memory.storedHashes);
     const classification = await this.listingExtractionService.classify(
       boardURL(this.board(source)),
       unread.map(item => linkCandidate(item.board)),
@@ -205,6 +216,9 @@ export class ATSListingService {
       positions: listed.length,
       dropped_before_llm: dropped.length,
       reused: reused.length,
+      remembered: remembered.length,
+      asked_new: askedNew,
+      asked_changed: askedChanged,
       classified: byURL.size,
       unclassified
     });
@@ -212,10 +226,12 @@ export class ATSListingService {
     return {
       pages: 1,
       links: listed.length,
-      positions: [...dropped, ...reused, ...read],
-      reused: reused.length,
+      positions: [...dropped, ...reused, ...remembered, ...read],
+      reused: reused.length + remembered.length,
       ignoredURLs: [],
       notPostings: [],
+      readLinks: asked,
+      rememberedURLs: [...rememberedURLs],
       gaps: []
     };
   }

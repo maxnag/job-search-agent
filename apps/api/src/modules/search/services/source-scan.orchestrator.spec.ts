@@ -22,11 +22,13 @@ import { createRequestContextMock } from '../../../../test/request-context.mock.
 import { CrawlErrorCodeEnum } from '../../crawler/enums/crawl-error-code.enum.js';
 import { CrawlError } from '../../crawler/errors/crawl.error.js';
 import { RequestContextService } from '../../logging/services/request-context.service.js';
+import { vacancyDedupKey } from '../../vacancies/helpers/vacancy-key.helper.js';
 import type { VacancyRowType } from '../../vacancies/interfaces/vacancy-row.interface.js';
 import { VacancyRepository } from '../../vacancies/repositories/vacancy.repository.js';
 import { PipelineEventsService } from '../../vacancies/services/pipeline-events.service.js';
 import { ListingGapEnum } from '../enums/listing-gap.enum.js';
 import { SourceScanOutcomeEnum } from '../enums/source-scan-outcome.enum.js';
+import { listingReading } from '../helpers/listing-memory.helper.js';
 import type { IListedPosition } from '../interfaces/listed-position.interface.js';
 import type { IListingExtraction } from '../interfaces/listing-extraction.interface.js';
 import type { IListingReadContext } from '../interfaces/listing-read-context.interface.js';
@@ -72,6 +74,8 @@ const EXTRACTION: IListingExtraction = {
   reused: 0,
   ignoredURLs: [],
   notPostings: [],
+  readLinks: [],
+  rememberedURLs: [],
   gaps: []
 };
 
@@ -204,6 +208,7 @@ describe('SourceScanOrchestrator (unit)', () => {
           source: SOURCE,
           request: { sourceId: 1 },
           profiles: [expect.objectContaining({ name: 'developer' })],
+          hasOpenVacancies: false,
           isSwitchedOff: expect.any(Function) as () => Promise<boolean>
         },
         FETCHED
@@ -405,7 +410,17 @@ describe('SourceScanOrchestrator (unit)', () => {
     });
 
     it('closes nothing when the page yielded no position although vacancies are open', async () => {
-      reader.read.mockResolvedValue({ pages: 1, links: 40, positions: [], reused: 0, ignoredURLs: [], notPostings: [], gaps: [] });
+      reader.read.mockResolvedValue({
+        pages: 1,
+        links: 40,
+        positions: [],
+        reused: 0,
+        ignoredURLs: [],
+        notPostings: [],
+        readLinks: [],
+        rememberedURLs: [],
+        gaps: []
+      });
       vacancies.findOpenBySource.mockResolvedValue([{ vacancy_id: 5 } as VacancyRowType]);
       vacancies.applyScan.mockResolvedValue({ created: [], updated: [], closedIds: [] });
 
@@ -446,6 +461,8 @@ describe('SourceScanOrchestrator (unit)', () => {
         reused: 0,
         ignoredURLs: [],
         notPostings: [],
+        readLinks: [],
+        rememberedURLs: [],
         gaps: [ListingGapEnum.PAGINATION]
       });
       vacancies.findOpenBySource.mockResolvedValue([unseen]);
@@ -474,6 +491,8 @@ describe('SourceScanOrchestrator (unit)', () => {
         reused: 0,
         ignoredURLs: [],
         notPostings: [],
+        readLinks: [],
+        rememberedURLs: [],
         gaps: [ListingGapEnum.SCROLL_LIMIT]
       });
       vacancies.findOpenBySource.mockResolvedValue([{ vacancy_id: 5 } as VacancyRowType]);
@@ -498,12 +517,20 @@ describe('SourceScanOrchestrator (unit)', () => {
         reused: 1,
         ignoredURLs: [ABOUT.url],
         notPostings: [BLOG],
+        readLinks: [],
+        rememberedURLs: [],
         gaps: []
       });
 
       const summary = await subjectUnderTest.scan({ sourceId: 1 });
 
-      expect(listingLinks.replaceForSource).toHaveBeenCalledWith(1, [BLOG], [ABOUT.url], true);
+      expect(listingLinks.replaceForSource).toHaveBeenCalledWith({
+        sourceId: 1,
+        notPostings: [BLOG],
+        duplicates: [],
+        keptURLs: [ABOUT.url],
+        forget: true
+      });
       expect(summary).toMatchObject({ reused: 1, ignored: 1 });
     });
 
@@ -511,11 +538,82 @@ describe('SourceScanOrchestrator (unit)', () => {
       ['an incomplete listing', { links: 3, gaps: [ListingGapEnum.PAGINATION] }],
       ['a listing without links', { links: 0, gaps: [] }]
     ])('forgets nothing on %s', async (_case, changes) => {
-      reader.read.mockResolvedValue({ pages: 1, positions: [], reused: 0, ignoredURLs: [], notPostings: [], ...changes });
+      reader.read.mockResolvedValue({
+        pages: 1,
+        positions: [],
+        reused: 0,
+        ignoredURLs: [],
+        notPostings: [],
+        readLinks: [],
+        rememberedURLs: [],
+        ...changes
+      });
 
       await subjectUnderTest.scan({ sourceId: 1 });
 
-      expect(listingLinks.replaceForSource).toHaveBeenCalledWith(1, [], [], false);
+      expect(listingLinks.replaceForSource).toHaveBeenCalledWith({
+        sourceId: 1,
+        notPostings: [],
+        duplicates: [],
+        keptURLs: [],
+        forget: false
+      });
+    });
+
+    it('stores a position read on this scan that is a duplicate with its reading, keeps a remembered one, drops one now its own', async () => {
+      const remembered = { ...QA, url: 'https://careers.example.com/jobs/3' };
+      const ownNow = { ...QA, url: 'https://careers.example.com/jobs/4', title: 'Data Engineer' };
+
+      reader.read.mockResolvedValue({
+        pages: 1,
+        links: 4,
+        positions: [BACKEND, QA, remembered, ownNow],
+        reused: 2,
+        ignoredURLs: [],
+        notPostings: [],
+        readLinks: [
+          { url: BACKEND.url, hash: 'b'.repeat(64) },
+          { url: QA.url, hash: 'q'.repeat(64) }
+        ],
+        rememberedURLs: [remembered.url, ownNow.url],
+        gaps: []
+      });
+      vacancies.findKnown.mockResolvedValue([
+        {
+          vacancy_id: 30,
+          source_id: 2,
+          vacancy_url: 'https://other.example.com/jobs/30',
+          vacancy_dedup_key: vacancyDedupKey(QA.company, QA.title),
+          vacancy_dedup_country: 'IL',
+          vacancy_data: null
+        } as unknown as VacancyRowType,
+        {
+          vacancy_id: 31,
+          source_id: 2,
+          vacancy_url: remembered.url,
+          vacancy_dedup_key: 'contoso|qa engineer',
+          vacancy_dedup_country: 'IL',
+          vacancy_data: null
+        } as unknown as VacancyRowType
+      ]);
+
+      await subjectUnderTest.scan({ sourceId: 1 });
+
+      expect(listingLinks.replaceForSource).toHaveBeenCalledWith({
+        sourceId: 1,
+        notPostings: [],
+        duplicates: [{ url: QA.url, hash: 'q'.repeat(64), reading: listingReading(QA) }],
+        keptURLs: [remembered.url],
+        forget: true
+      });
+    });
+
+    it('tells the reader whether the source has open vacancies, read before the listing', async () => {
+      vacancies.findOpenBySource.mockResolvedValue([{ vacancy_id: 5 } as VacancyRowType]);
+
+      await subjectUnderTest.scan({ sourceId: 1 });
+
+      expect(reader.read.mock.calls[0]?.[0]).toMatchObject({ hasOpenVacancies: true });
     });
 
     it('warns and finishes the scan when the links not postings could not be stored', async () => {
@@ -524,7 +622,7 @@ describe('SourceScanOrchestrator (unit)', () => {
       listingLinks.replaceForSource.mockRejectedValue(new Error('connection lost'));
 
       await expect(subjectUnderTest.scan({ sourceId: 1 })).resolves.toMatchObject({ outcome: SourceScanOutcomeEnum.SCANNED });
-      expect(warn).toHaveBeenCalledWith({ message: 'Links that are not postings not stored', source_id: 1, reason: 'connection lost' });
+      expect(warn).toHaveBeenCalledWith({ message: 'Links that are not vacancies not stored', source_id: 1, reason: 'connection lost' });
       expect(events.queueExtraction).toHaveBeenCalled();
       expect(sources.markScanned).toHaveBeenCalledWith(1);
     });

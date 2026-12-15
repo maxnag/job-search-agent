@@ -8,7 +8,9 @@ import { ATSKindEnum, ATSRegionEnum, RoleFamilyEnum, SeniorityLevelEnum, SourceF
 import type { IATSClient, IATSListing, IATSPosition } from '../../ats/interfaces/a-t-s-client.interface.js';
 import { ATSClientRegistry } from '../../ats/services/a-t-s-client.registry.js';
 import type { IListedVacancy } from '../../vacancies/interfaces/listed-vacancy.interface.js';
+import { listingLink } from '../helpers/listing-memory.helper.js';
 import type { IListedPosition } from '../interfaces/listed-position.interface.js';
+import type { IListingLink } from '../interfaces/listing-link.interface.js';
 import type { IListingMemory } from '../interfaces/listing-memory.interface.js';
 import type { IProfilePreferencesEntry } from '../interfaces/profile-preferences-entry.interface.js';
 import type { SourceRowType } from '../interfaces/source-row.interface.js';
@@ -31,7 +33,13 @@ const PROFILE: IProfilePreferencesEntry = {
   }
 };
 
-const NO_MEMORY: IListingMemory = { vacancies: new Map(), notPostings: new Map(), staleNotPostings: new Map() };
+const NO_MEMORY: IListingMemory = {
+  vacancies: new Map(),
+  notPostings: new Map(),
+  staleNotPostings: new Map(),
+  duplicates: new Map(),
+  storedHashes: new Map()
+};
 
 const READ_AT = new Date('2026-11-28T10:00:00Z');
 
@@ -89,6 +97,21 @@ function position(externalId: string, changes: Partial<IATSPosition> = {}): IATS
     department: 'R&D',
     ...changes
   };
+}
+
+/**
+ * The link the LLM reads for a position of the board, as the memory hashes it
+ *
+ * @param {IATSPosition} board
+ *
+ * @returns {IListingLink}
+ */
+function boardLink(board: IATSPosition): IListingLink {
+  return listingLink({
+    url: board.url,
+    text: board.title,
+    context: [board.location, board.department, board.workMode].filter(value => !!value).join(' · ')
+  });
 }
 
 describe('ATSListingService (unit)', () => {
@@ -350,8 +373,36 @@ describe('ATSListingService (unit)', () => {
         reused: 0,
         ignoredURLs: [],
         notPostings: [],
+        readLinks: [boardLink(position('1'))],
+        rememberedURLs: [],
         gaps: []
       });
+    });
+
+    it('takes a duplicate read before from its reading while the position is the same, and reads a changed one', async () => {
+      const duplicate = { ...readVacancy('1'), company: 'Contoso', roleFamily: RoleFamilyEnum.QA };
+      const memory = {
+        ...NO_MEMORY,
+        duplicates: new Map([[position('1').url, { hash: boardLink(position('1')).hash, position: duplicate }]])
+      };
+
+      listingExtraction.classify.mockResolvedValue({ positions: [], notPostings: [] });
+
+      const result = await subjectUnderTest.classify(
+        SOURCE,
+        { company: null, positions: [position('1'), position('2')] },
+        [PROFILE],
+        memory
+      );
+
+      expect(listingExtraction.classify.mock.calls[0]?.[1].map(candidate => candidate.url)).toEqual([position('2').url]);
+      expect(result).toMatchObject({ reused: 1, rememberedURLs: [position('1').url], readLinks: [boardLink(position('2'))] });
+      expect(result.positions[0]).toMatchObject({ url: position('1').url, roleFamily: 'qa', listingReadAt: READ_AT });
+
+      listingExtraction.classify.mockClear();
+      await subjectUnderTest.classify(SOURCE, { company: null, positions: [position('1', { department: 'QA' })] }, [PROFILE], memory);
+
+      expect(listingExtraction.classify.mock.calls[0]?.[1].map(candidate => candidate.url)).toEqual([position('1').url]);
     });
 
     it('asks the LLM nothing new for a board where every position is dropped', async () => {

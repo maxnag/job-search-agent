@@ -44,12 +44,27 @@ export interface IListingExtraction {
 
   /**
    * Links the LLM read on this scan and did not take for job postings — stored, so the next scans leave them out. An
-   * answer that named no posting at all may be a failure of the model: of its links only the ones already stored as
-   * not postings, with the same text, are among them
+   * answer that named no posting at all for a source with open vacancies may be a failure of the model: of its links
+   * only the ones already stored as not postings, with the same text, are among them
    *
    * @var {readonly IListingLink[]}
    */
   readonly notPostings: readonly IListingLink[];
+
+  /**
+   * Links whose positions the LLM read on this scan — the ones that turn out duplicates of other vacancies are stored
+   * with their reading
+   *
+   * @var {readonly IListingLink[]}
+   */
+  readonly readLinks: readonly IListingLink[];
+
+  /**
+   * URLs of the positions taken from the stored readings of duplicates — not given to the LLM
+   *
+   * @var {readonly string[]}
+   */
+  readonly rememberedURLs: readonly string[];
 
   /**
    * Why the scan did not see the whole listing; empty when it did

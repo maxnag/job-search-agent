@@ -177,7 +177,8 @@ describe('VacancyRepository (e2e)', () => {
           { vacancyId: 999, values: { vacancy_city: 'x' } }
         ],
         closeIds: [gone.vacancy_id],
-        recheckIds: []
+        recheckIds: [],
+        duplicateURLs: []
       });
 
       expect(result.created).toEqual([{ vacancyId: expect.any(Number) as number, stage: VacancyStageEnum.SKIPPED }]);
@@ -200,14 +201,15 @@ describe('VacancyRepository (e2e)', () => {
         ],
         updates: [],
         closeIds: [],
-        recheckIds: []
+        recheckIds: [],
+        duplicateURLs: []
       });
 
       expect(result.created).toEqual([]);
     });
 
     it('writes nothing for an empty plan', async () => {
-      await expect(repository.applyScan({ inserts: [], updates: [], closeIds: [], recheckIds: [] })).resolves.toEqual({
+      await expect(repository.applyScan({ inserts: [], updates: [], closeIds: [], recheckIds: [], duplicateURLs: [] })).resolves.toEqual({
         created: [],
         updated: [],
         closedIds: []
@@ -222,7 +224,8 @@ describe('VacancyRepository (e2e)', () => {
           inserts: [],
           updates: [{ vacancyId: known.vacancy_id, values: { vacancy_city: 'Haifa', vacancy_title: null as unknown as string } }],
           closeIds: [known.vacancy_id],
-          recheckIds: []
+          recheckIds: [],
+          duplicateURLs: []
         })
       ).rejects.toThrow();
       await expect(repository.findOne(known.vacancy_id)).resolves.toMatchObject({
