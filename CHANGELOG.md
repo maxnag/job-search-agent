@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.43.2](https://github.com/maxnag/job-search-agent/compare/v0.43.1...v0.43.2) (2026-12-15)
+
+
+### Bug Fixes
+
+* **web:** put the summary next to the apply panel on a vacancy card ([#173](https://github.com/maxnag/job-search-agent/issues/173)) ([8d68fb3](https://github.com/maxnag/job-search-agent/commit/8d68fb32f22de68d9315b7e58f38149e6bdde9d1))
+
 ## [0.43.1](https://github.com/maxnag/job-search-agent/compare/v0.43.0...v0.43.1) (2026-12-15)
 
 
