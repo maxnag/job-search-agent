@@ -36,8 +36,8 @@ ranges, the lockfile holds the versions below. Peer compatibility was checked by
 | Git hooks | husky: pre-commit → gitleaks, then lint-staged, commit-msg → commitlint, post-checkout / post-merge / post-rewrite → `pnpm install` when the manifests changed | 9.1.7 | host |
 | Secret scan | gitleaks: the staged files in pre-commit (blocks the commit when gitleaks is missing), the whole history in CI; `.gitleaksignore` lists reviewed false positives by fingerprint | 8.30.1 | host, CI |
 | Database | PostgreSQL + pgvector | `pgvector/pgvector:0.8.7-pg18` | Docker |
-| Redis | official image, AOF on | `redis:8.12.0` | Docker |
-| Log store / UI | Loki / Grafana | `grafana/loki:3.7.11` / `grafana/grafana:13.3.2` | Docker |
+| Redis | official image, AOF on | `redis:8.12.1` | Docker |
+| Log store / UI | Loki / Grafana | `grafana/loki:3.7.11` / `grafana/grafana:13.3.3` | Docker |
 
 ## Notes
 

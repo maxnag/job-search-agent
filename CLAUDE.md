@@ -2,8 +2,8 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-> **Last synced commit:** `86c6214` (chore(main): release 0.43.3)
-> Run `git log faa47be..HEAD --stat` to see what changed since this doc was last updated.
+> **Last synced commit:** `00fe041` (chore(lint): require a type in every JSDoc @param)
+> Run `git log 86c6214..HEAD --stat` to see what changed since this doc was last updated.
 > Plus run `git status --short` and also include these changes when docs update.
 > Keep this file under 200 lines — detail belongs in `docs/`, `.claude/rules/` (path-scoped) or a skill.
 
