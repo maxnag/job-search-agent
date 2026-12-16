@@ -48,9 +48,9 @@ const LIST: ApplicationListType = {
  * Render the list for an address
  *
  * @param {{ query?: Record<string, string>, filtersOpened?: boolean, countries?: string[] }} [options]
- * @param options.query
- * @param options.filtersOpened
- * @param options.countries
+ * @param {Record<string, string>} [options.query]
+ * @param {boolean} [options.filtersOpened]
+ * @param {string[]} [options.countries]
  *
  * @returns {void}
  */

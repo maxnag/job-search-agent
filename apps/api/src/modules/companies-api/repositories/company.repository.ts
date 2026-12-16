@@ -101,10 +101,10 @@ export class CompanyRepository {
    *
    * @param {CompanySortEnum} sort
    * @param {{ vacancies: SQL, fit: SQL, almost: SQL, lastSeenAt: SQL }} counts
-   * @param counts.vacancies
-   * @param counts.fit
-   * @param counts.almost
-   * @param counts.lastSeenAt
+   * @param {SQL} counts.vacancies
+   * @param {SQL} counts.fit
+   * @param {SQL} counts.almost
+   * @param {SQL} counts.lastSeenAt
    * @param {SQL} name
    *
    * @returns {SQL}

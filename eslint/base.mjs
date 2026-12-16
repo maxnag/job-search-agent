@@ -135,7 +135,7 @@ export default function base({ rootDir, ignores = [] }) {
           }
         ],
         'jsdoc/require-returns-type': 'off',
-        'jsdoc/require-param-type': 'off',
+        'jsdoc/require-param-type': 'error',
         'jsdoc/no-types': 'off',
         'jsdoc/check-tag-names': ['error', { definedTags: ['var'] }],
         'jsdoc/tag-lines': ['error', 'any', { startLines: 1 }],

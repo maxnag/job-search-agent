@@ -13,9 +13,9 @@ vi.mock('@/ui-state/ui-state.actions', () => ({ rememberFiltersOpenAction: vi.fn
  * Render the fold with one field inside
  *
  * @param {{ phone?: boolean, opened?: boolean, aside?: React.ReactNode }} [options]
- * @param options.phone
- * @param options.opened
- * @param options.aside
+ * @param {boolean} [options.phone]
+ * @param {boolean} [options.opened]
+ * @param {React.ReactNode} [options.aside]
  *
  * @returns {void}
  */

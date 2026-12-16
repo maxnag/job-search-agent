@@ -57,8 +57,8 @@ interface ISkillDraft {
  *
  * @param {Map<string, ISkillDraft>} drafts
  * @param {{ name: string; kind: SkillKindEnum }} skill
- * @param skill.name
- * @param skill.kind
+ * @param {string} skill.name
+ * @param {SkillKindEnum} skill.kind
  *
  * @returns {ISkillDraft | undefined} Undefined for a name that normalizes to nothing
  */

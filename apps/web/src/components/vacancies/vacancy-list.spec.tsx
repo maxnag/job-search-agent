@@ -62,9 +62,9 @@ const OPTIONS = {
  * Render the list with the defaults of an empty address
  *
  * @param {{ phone?: boolean, filtersOpened?: boolean, query?: Record<string, string | string[]> }} [options]
- * @param options.phone
- * @param options.filtersOpened
- * @param options.query
+ * @param {boolean} [options.phone]
+ * @param {boolean} [options.filtersOpened]
+ * @param {Record<string, string | string[]>} [options.query]
  *
  * @returns {void}
  */

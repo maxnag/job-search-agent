@@ -112,7 +112,7 @@ function headers(uid: number, changes: Partial<IJobMailHeaders> = {}): IJobMailH
  *
  * @param {IJobMailHeaders} jobMail
  * @param {string | null} html
- * @param text
+ * @param {string | null} [text]
  *
  * @returns {IJobMailMessage}
  */
