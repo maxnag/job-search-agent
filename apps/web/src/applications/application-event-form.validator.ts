@@ -64,9 +64,9 @@ type ApplicationEventCheckType =
  * day not after today, a note not too long
  *
  * @param {{ status: unknown, at: unknown, note: unknown }} values
- * @param values.status
- * @param values.at
- * @param values.note
+ * @param {unknown} values.status
+ * @param {unknown} values.at
+ * @param {unknown} values.note
  * @param {string} today
  *
  * @returns {ApplicationEventCheckType}

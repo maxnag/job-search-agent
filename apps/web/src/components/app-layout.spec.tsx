@@ -9,8 +9,8 @@ import { AppLayout } from './app-layout';
  * Render the frame with a stand-in status and page
  *
  * @param {{ phone?: boolean, collapsed?: boolean }} [options]
- * @param options.phone
- * @param options.collapsed
+ * @param {boolean} [options.phone]
+ * @param {boolean} [options.collapsed]
  *
  * @returns {void}
  */

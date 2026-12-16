@@ -31,7 +31,7 @@ export class ShutdownLogService implements OnApplicationBootstrap, OnApplication
    * Listener of the stop signals: notes the first one, stops listening and leaves the signal to the shutdown hooks of
    * Nest
    *
-   * @param signal
+   * @param {NodeJS.Signals} signal
    *
    * @var {(signal: NodeJS.Signals) => void}
    */

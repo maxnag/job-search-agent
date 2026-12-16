@@ -96,8 +96,8 @@ export function VacancyActions({
    * Store *Applied* with the channel and the profile chosen in its window
    *
    * @param {{ channel: string | null, profileId: number | null }} choice
-   * @param choice.channel
-   * @param choice.profileId
+   * @param {string | null} choice.channel
+   * @param {number | null} choice.profileId
    *
    * @returns {void}
    */
