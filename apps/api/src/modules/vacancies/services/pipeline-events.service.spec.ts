@@ -6,9 +6,11 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { ApplicationStatusEnum, JobMailMessageStatusEnum, JobNameEnum, MailReplyKindEnum, QueueNameEnum } from '@job-agent/shared';
 
+import { createQueueAddLimitMock, passQueueAddLimit } from '../../../../test/queue-add-limit.mock.js';
 import { createRequestContextMock } from '../../../../test/request-context.mock.js';
 import { ApplicationService } from '../../applications/services/application.service.js';
 import { RequestContextService } from '../../logging/services/request-context.service.js';
+import { QueueAddLimitService } from '../../redis/services/queue-add-limit.service.js';
 import { VacancyRepository } from '../repositories/vacancy.repository.js';
 import { PipelineEventsService } from './pipeline-events.service.js';
 
@@ -19,12 +21,14 @@ describe('PipelineEventsService (unit)', () => {
   let vacancies: DeepMocked<VacancyRepository>;
   let extractQueue: DeepMocked<Queue>;
   let notifyQueue: DeepMocked<Queue>;
+  let queueAddLimit: DeepMocked<QueueAddLimitService>;
 
   beforeEach(async () => {
     applications = createMock<ApplicationService>();
     vacancies = createMock<VacancyRepository>();
     extractQueue = createMock<Queue>();
     notifyQueue = createMock<Queue>();
+    queueAddLimit = createQueueAddLimitMock();
     moduleFixture = await Test.createTestingModule({
       providers: [
         { provide: RequestContextService, useValue: createRequestContextMock() },
@@ -32,7 +36,8 @@ describe('PipelineEventsService (unit)', () => {
         { provide: ApplicationService, useValue: applications },
         { provide: VacancyRepository, useValue: vacancies },
         { provide: getQueueToken(QueueNameEnum.EXTRACT), useValue: extractQueue },
-        { provide: getQueueToken(QueueNameEnum.NOTIFY), useValue: notifyQueue }
+        { provide: getQueueToken(QueueNameEnum.NOTIFY), useValue: notifyQueue },
+        { provide: QueueAddLimitService, useValue: queueAddLimit }
       ]
     }).compile();
 
@@ -108,6 +113,16 @@ describe('PipelineEventsService (unit)', () => {
         deduplication: { id: `${JobNameEnum.VACANCY_ACTION_SYNC}:7` }
       }
     );
+  });
+
+  it('does not hold up the choice of the owner while Redis is gone', async () => {
+    passQueueAddLimit(queueAddLimit);
+    notifyQueue.add.mockImplementation(async () => new Promise<never>(() => undefined));
+
+    await expect(subjectUnderTest.vacancyActionRecorded(7)).resolves.toBeUndefined();
+
+    expect(notifyQueue.add).toHaveBeenCalledTimes(1);
+    expect(queueAddLimit.run).toHaveBeenCalledWith(expect.any(Function), { vacancy_id: 7 });
   });
 
   it('queues the card of a vacancy with no description once while it waits', async () => {

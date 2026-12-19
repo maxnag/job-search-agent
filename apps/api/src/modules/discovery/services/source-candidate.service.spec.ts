@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { ATSKindEnum, SourceCandidateDecisionEnum, SourceCandidateStatusEnum, SourceFetchModeEnum } from '@job-agent/shared';
 
+import { createQueueAddLimitMock, passQueueAddLimit } from '../../../../test/queue-add-limit.mock.js';
+import { QueueAddLimitService } from '../../redis/services/queue-add-limit.service.js';
 import type { SourceRowType } from '../../search/interfaces/source-row.interface.js';
 import { SourceRepository } from '../../search/repositories/source.repository.js';
 import { SourceScanOrchestrator } from '../../search/services/source-scan.orchestrator.js';
@@ -30,6 +32,7 @@ describe('SourceCandidateService (unit)', () => {
   let scans: DeepMocked<SourceScanOrchestrator>;
   let candidates: DeepMocked<SourceCandidateRepository>;
   let sources: DeepMocked<SourceRepository>;
+  let queueAddLimit: DeepMocked<QueueAddLimitService>;
 
   beforeEach(async () => {
     scans = createMock<SourceScanOrchestrator>();
@@ -37,12 +40,14 @@ describe('SourceCandidateService (unit)', () => {
     sources = createMock<SourceRepository>();
     candidates.findOne.mockResolvedValue(CANDIDATE);
     sources.create.mockResolvedValue(SOURCE);
+    queueAddLimit = createQueueAddLimitMock();
     moduleFixture = await Test.createTestingModule({
       providers: [
         SourceCandidateService,
         { provide: SourceScanOrchestrator, useValue: scans },
         { provide: SourceCandidateRepository, useValue: candidates },
-        { provide: SourceRepository, useValue: sources }
+        { provide: SourceRepository, useValue: sources },
+        { provide: QueueAddLimitService, useValue: queueAddLimit }
       ]
     }).compile();
 
@@ -67,6 +72,15 @@ describe('SourceCandidateService (unit)', () => {
         source_fetch_mode: SourceFetchModeEnum.ATS
       });
       expect(candidates.markDecided).toHaveBeenCalledWith(5, SourceCandidateStatusEnum.ADDED, 31);
+      expect(scans.queueScan).toHaveBeenCalledWith(31);
+    });
+
+    it('adds the board while Redis is gone', async () => {
+      passQueueAddLimit(queueAddLimit);
+      scans.queueScan.mockImplementation(async () => new Promise<never>(() => undefined));
+
+      await expect(subjectUnderTest.decide(5, SourceCandidateDecisionEnum.ADD)).resolves.toBe('added');
+
       expect(scans.queueScan).toHaveBeenCalledWith(31);
     });
 

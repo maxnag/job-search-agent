@@ -3,6 +3,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { SourceCandidateDecisionEnum, SourceCandidateStatusEnum, SourceFetchModeEnum } from '@job-agent/shared';
 
 import { boardURL } from '../../ats/helpers/a-t-s-board.helper.js';
+import { QueueAddLimitService } from '../../redis/services/queue-add-limit.service.js';
 import { SourceRepository } from '../../search/repositories/source.repository.js';
 import { SourceScanOrchestrator } from '../../search/services/source-scan.orchestrator.js';
 import { sourceCandidateBoard } from '../helpers/source-candidate-board.helper.js';
@@ -26,11 +27,13 @@ export class SourceCandidateService {
    * @param {SourceScanOrchestrator} sourceScanOrchestrator
    * @param {SourceCandidateRepository} sourceCandidateRepository
    * @param {SourceRepository} sourceRepository
+   * @param {QueueAddLimitService} queueAddLimit
    */
   constructor(
     private readonly sourceScanOrchestrator: SourceScanOrchestrator,
     private readonly sourceCandidateRepository: SourceCandidateRepository,
-    private readonly sourceRepository: SourceRepository
+    private readonly sourceRepository: SourceRepository,
+    private readonly queueAddLimit: QueueAddLimitService
   ) {}
 
   /**
@@ -64,7 +67,7 @@ export class SourceCandidateService {
     const sourceId = await this.addSource(candidate);
 
     await this.sourceCandidateRepository.markDecided(sourceCandidateId, SourceCandidateStatusEnum.ADDED, sourceId);
-    await this.sourceScanOrchestrator.queueScan(sourceId);
+    await this.queueAddLimit.run(async () => this.sourceScanOrchestrator.queueScan(sourceId), { source_id: sourceId });
     this.logger.log({ message: 'Source candidate added', source_candidate_id: sourceCandidateId, source_id: sourceId });
 
     return SourceCandidateStatusEnum.ADDED;

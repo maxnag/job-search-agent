@@ -121,6 +121,8 @@ export const envSchema = z
     JOB_ATTEMPTS: positiveInt().default(3),
     /** 1 minute */
     JOB_BACKOFF_MS: positiveInt().default(60_000),
+    /** 2 seconds */
+    QUEUE_ADD_TIMEOUT_MS: positiveInt().default(2000),
     /** 10 seconds */
     SHUTDOWN_JOB_WAIT_MS: positiveInt().default(10_000),
 

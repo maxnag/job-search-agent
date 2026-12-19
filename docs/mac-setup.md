@@ -94,6 +94,33 @@ pnpm db:migrate
 pnpm mac:start     # builds anew
 ```
 
+## Redis: after a crash and from a snapshot
+
+Redis keeps the queues in `DOCKER_DATA_DIRECTORY/redis`: the append-only file in `appendonlydir/` and the last snapshot,
+`dump.rdb` (ADR-039).
+
+- **After a restart or a crash** — nothing to do: Redis reads the append-only file and cuts off a torn end by itself
+- **Redis does not start, its log names a bad append-only file** — copy the `redis` folder aside, then cut off
+  the broken end:
+
+  ```bash
+  docker compose run --rm redis redis-check-aof --fix /data/appendonlydir/appendonly.aof.manifest
+  ```
+
+- **`appendonlydir/` is gone or Redis came up empty** — stop the API and Redis at once, before a new snapshot
+  overwrites the old one, and restore. With the append-only file on, Redis never reads `dump.rdb` by itself:
+
+  ```bash
+  pnpm mac:stop && docker compose stop redis
+  # copy the redis folder aside; in the original leave only the right dump.rdb, without appendonlydir/
+  docker compose run -d --name redis-restore redis redis-server /usr/local/etc/redis/redis.conf --appendonly no
+  docker exec redis-restore redis-cli DBSIZE                       # the keys are back
+  docker exec redis-restore redis-cli CONFIG SET appendonly yes    # writes a new appendonlydir/
+  docker exec redis-restore redis-cli INFO persistence             # wait for aof_rewrite_in_progress:0
+  docker stop redis-restore && docker rm redis-restore
+  docker compose up -d redis && pnpm mac:start                     # the API creates the schedules again
+  ```
+
 ## Check
 
 - `pnpm mac:status` shows both services running on `127.0.0.1`
