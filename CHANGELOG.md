@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.45.0](https://github.com/maxnag/job-search-agent/compare/v0.44.0...v0.45.0) (2026-12-19)
+
+
+### Features
+
+* **redis:** keep the queues safe and stop presses waiting for Redis ([#181](https://github.com/maxnag/job-search-agent/issues/181)) ([8f91809](https://github.com/maxnag/job-search-agent/commit/8f918095ae2801fc7d07580336568bd7f286c608))
+
 ## [0.44.0](https://github.com/maxnag/job-search-agent/compare/v0.43.3...v0.44.0) (2026-12-15)
 
 
