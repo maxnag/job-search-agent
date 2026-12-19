@@ -17,6 +17,7 @@ import type { ISortRequest } from '../../../common/interfaces/sort-request.inter
 import { boardURL } from '../../ats/helpers/a-t-s-board.helper.js';
 import { SourceCandidateRepository } from '../../discovery/repositories/source-candidate.repository.js';
 import { SourceCandidateService } from '../../discovery/services/source-candidate.service.js';
+import { QueueAddLimitService } from '../../redis/services/queue-add-limit.service.js';
 import { SourceRegistrationErrorCodeEnum } from '../../search/enums/source-registration-error-code.enum.js';
 import { SourceRegistrationError } from '../../search/errors/source-registration.error.js';
 import type { ISourceRegistrationResult } from '../../search/interfaces/source-registration.interface.js';
@@ -53,6 +54,7 @@ export class SourcesAPIService {
    * @param {SourceCandidateRepository} sourceCandidateRepository
    * @param {SourceRepository} sourceRepository
    * @param {VacancyRepository} vacancyRepository
+   * @param {QueueAddLimitService} queueAddLimit
    */
   constructor(
     private readonly sourceRegistrationService: SourceRegistrationService,
@@ -62,7 +64,8 @@ export class SourcesAPIService {
     private readonly sourceListRepository: SourceListRepository,
     private readonly sourceCandidateRepository: SourceCandidateRepository,
     private readonly sourceRepository: SourceRepository,
-    private readonly vacancyRepository: VacancyRepository
+    private readonly vacancyRepository: VacancyRepository,
+    private readonly queueAddLimit: QueueAddLimitService
   ) {}
 
   /**
@@ -153,7 +156,8 @@ export class SourcesAPIService {
   }
 
   /**
-   * Add a source by its link, as `sources:add` does, and queue the first scan of a new one
+   * Add a source by its link, as `sources:add` does, and queue the first scan of a new one; when Redis
+   * does not take the scan in time, the answer says it is not queued — the schedule scans the source anyway
    *
    * @param {SourceAddBodyType} body
    *
@@ -165,16 +169,16 @@ export class SourcesAPIService {
    */
   async create(body: SourceAddBodyType): Promise<ISourceAddAnswer> {
     const result = await this.register(body);
-
-    if (result.created) {
-      await this.sourceScanOrchestrator.queueScan(result.source.source_id);
-    }
+    const sourceId = result.source.source_id;
+    const scanQueued =
+      result.created &&
+      (await this.queueAddLimit.run(async () => this.sourceScanOrchestrator.queueScan(sourceId), { source_id: sourceId }));
 
     return {
       created: result.created,
-      scan_queued: result.created,
+      scan_queued: scanQueued,
       source: {
-        source_id: result.source.source_id,
+        source_id: sourceId,
         name: result.source.source_name,
         url: result.source.source_url,
         fetch_mode: result.source.source_fetch_mode
@@ -209,7 +213,9 @@ export class SourcesAPIService {
     }
 
     if (source.source_is_active && isUnlistedFetchMode(source.source_fetch_mode)) {
-      await this.pipelineEventsService.queueExtraction(await this.vacancyRepository.findListedIds(sourceId));
+      const listedIds = await this.vacancyRepository.findListedIds(sourceId);
+
+      await this.queueAddLimit.run(async () => this.pipelineEventsService.queueExtraction(listedIds), { source_id: sourceId });
     }
 
     this.logger.log({ message: 'Source switched', source_id: sourceId, is_active: source.source_is_active });

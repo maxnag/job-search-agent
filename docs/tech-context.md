@@ -36,7 +36,7 @@ ranges, the lockfile holds the versions below. Peer compatibility was checked by
 | Git hooks | husky: pre-commit → gitleaks, then lint-staged, commit-msg → commitlint, post-checkout / post-merge / post-rewrite → `pnpm install` when the manifests changed | 9.1.7 | host |
 | Secret scan | gitleaks: the staged files in pre-commit (blocks the commit when gitleaks is missing), the whole history in CI; `.gitleaksignore` lists reviewed false positives by fingerprint | 8.30.1 | host, CI |
 | Database | PostgreSQL + pgvector | `pgvector/pgvector:0.8.7-pg18` | Docker |
-| Redis | official image, AOF on | `redis:8.12.1` | Docker |
+| Redis | official image, `docker/redis/redis.conf`: AOF and snapshots, 512 MB, `noeviction` (ADR-039) | `redis:8.12.1` | Docker |
 | Log store / UI | Loki / Grafana | `grafana/loki:3.7.11` / `grafana/grafana:13.3.3` | Docker |
 
 ## Notes
@@ -132,6 +132,7 @@ Secrets live in `.env` (gitignored); every key is listed in `.env.example`. The 
 | `STORAGE_DIR` | resume files (`profiles/<profile_id>/resumes/<sha256>.<ext>`), a relative path is read from the repository root (the API and the commands share it) |
 | `RESUME_UPLOAD_MAX_BYTES` | largest resume the web may upload (10 MB); the web refuses a larger file before sending it |
 | `JOB_ATTEMPTS`, `JOB_BACKOFF_MS` | attempts of a failed job and the first pause of its exponential backoff |
+| `QUEUE_ADD_TIMEOUT_MS` | how long an action of the owner in the web or Telegram waits for its job to be queued; past it the action is answered and the job is added once Redis is back (ADR-039) |
 | `SHUTDOWN_JOB_WAIT_MS` | how long a stopping API waits for its running jobs — one deadline for every worker — before it closes them; a job left running is taken up by the stalled check of the next start |
 | `HTTP_USER_AGENT`, `HTTP_TIMEOUT_MS` | User-Agent of a regular browser for every crawler request; timeout of an `html` request |
 | `CRAWL_DELAY_MIN_MS`, `CRAWL_DELAY_MAX_MS` | random pause after each request to a site; the minimum must not exceed the maximum |

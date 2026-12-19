@@ -1339,3 +1339,37 @@ Rejected: the text of the entry instead of the page — no company, and the owne
 read; the LLM for the company — code reads it from the JSON-LD; the source name as the company — the dedup would merge
 different companies' vacancies of one title; the Djinni MCP connector — it belongs to the owner's Claude account, the
 API cannot call it; a branch per mode in the orchestrator — it grew with every source.
+
+---
+
+## ADR-039: Redis is a store: nothing evicted, a memory ceiling, no Sentinel
+
+**Status:** Accepted
+
+**Context:** Redis holds the BullMQ queues with their schedules, the state of the web UI and the flags of paid APIs out
+of funds — no cache and no sessions. Part of it exists nowhere else: one-time notices and the extraction of vacancies
+from e-mails. Without a memory ceiling a runaway queue takes the memory of the whole Docker machine. BullMQ holds a job
+it cannot add until Redis is back, so a press of the owner, already stored in Postgres, waited with it.
+
+**Decision:**
+- **The settings are written down** in `docker/redis/redis.conf`: AOF synced every second, snapshots next to it,
+  `maxmemory 512mb` with `noeviction` — at the ceiling new writes are refused, queued jobs stay
+- **An action of the owner waits at most `QUEUE_ADD_TIMEOUT_MS`** (`QueueAddLimitService`): then it is answered with a
+  warning in the log, and the API adds the job once Redis is back. Workers keep waiting without a limit: they write to
+  Postgres first, and a job refused at once would lose its notice
+- **A cache, when one is needed, is a Redis of its own**: the eviction policy is one for the whole server, the numbered
+  databases share it
+
+**Consequences:**
+- (+) A crash loses about the last second of writes; a full memory never loses a queued job
+- (+) The web and the bot answer while Redis is down
+- (−) An API restarted while Redis is down forgets the jobs it held: the sweep brings back a choice, the schedule scans
+  a new source; the vacancies of a source without a listing wait until it is switched off and on, a vacancy added by a
+  link of a reply until it is queued again
+- (−) With AOF on, Redis does not read a lone `dump.rdb`: restoring a snapshot has its own order of steps
+  ([mac-setup.md](mac-setup.md))
+
+Rejected: Sentinel — it promotes a replica on another machine and needs three independent ones, here one Mac takes every
+copy down with it; `appendfsync always` — a disk sync per command for the sake of one second;
+`enableOfflineQueue: false` on the queues — the workers add jobs through the same ones; a password — the port listens
+on `127.0.0.1` only.

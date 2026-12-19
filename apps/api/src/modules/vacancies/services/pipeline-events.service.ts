@@ -6,6 +6,7 @@ import { JobNameEnum } from '@job-agent/shared';
 
 import { ApplicationService } from '../../applications/services/application.service.js';
 import { RequestContextService } from '../../logging/services/request-context.service.js';
+import { QueueAddLimitService } from '../../redis/services/queue-add-limit.service.js';
 import type { IExtractVacancyJob } from '../interfaces/extract-vacancy-job.interface.js';
 import type { IExtractionOrigin } from '../interfaces/extraction-origin.interface.js';
 import type { IMailReplaySummaryJob } from '../interfaces/mail-replay-summary-job.interface.js';
@@ -28,13 +29,15 @@ export class PipelineEventsService {
    * @param {Queue} extractQueue
    * @param {Queue} notifyQueue
    * @param {RequestContextService} requestContext
+   * @param {QueueAddLimitService} queueAddLimit
    */
   constructor(
     private readonly applicationService: ApplicationService,
     private readonly vacancyRepository: VacancyRepository,
     @InjectQueue('extract') private readonly extractQueue: Queue,
     @InjectQueue('notify') private readonly notifyQueue: Queue,
-    private readonly requestContext: RequestContextService
+    private readonly requestContext: RequestContextService,
+    private readonly queueAddLimit: QueueAddLimitService
   ) {}
 
   /**
@@ -136,19 +139,23 @@ export class PipelineEventsService {
 
   /**
    * Show the owner's latest choice about a vacancy under its Telegram messages; a sync already waiting is not queued
-   * twice — it reads the latest choice when it runs
+   * twice — it reads the latest choice when it runs. The owner waits for this one, so a Redis that is gone does not hold
+   * it up; the sweep of `NOTIFY_PENDING` syncs a choice whose job was lost
    *
    * @param {number} vacancyId
    *
    * @returns {Promise<void>}
    */
   async vacancyActionRecorded(vacancyId: number): Promise<void> {
-    await this.notifyQueue.add(
-      JobNameEnum.VACANCY_ACTION_SYNC,
-      this.requestContext.jobData({ vacancy_id: vacancyId } satisfies IVacancyJob),
-      {
-        deduplication: { id: `${JobNameEnum.VACANCY_ACTION_SYNC}:${vacancyId}` }
-      }
+    await this.queueAddLimit.run(
+      async () => {
+        await this.notifyQueue.add(
+          JobNameEnum.VACANCY_ACTION_SYNC,
+          this.requestContext.jobData({ vacancy_id: vacancyId } satisfies IVacancyJob),
+          { deduplication: { id: `${JobNameEnum.VACANCY_ACTION_SYNC}:${vacancyId}` } }
+        );
+      },
+      { vacancy_id: vacancyId }
     );
   }
 

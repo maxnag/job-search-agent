@@ -35,13 +35,16 @@ services:
   redis:
     image: redis:8.12.1-alpine
     restart: unless-stopped
-    command: ['redis-server', '--appendonly', 'yes', '--appendfsync', 'everysec']
+    command: ['redis-server', '/usr/local/etc/redis/redis.conf']
+    # Time to write the last snapshot before Docker kills the server
+    stop_grace_period: 30s
     environment:
       TZ: ${TZ:-Asia/Jerusalem}
     ports:
       - '127.0.0.1:${REDIS_PORT:-6380}:6379'
     volumes:
       - ${DOCKER_DATA_DIRECTORY:-./.data}/redis:/data
+      - ./docker/redis/redis.conf:/usr/local/etc/redis/redis.conf:ro
     healthcheck:
       test: ['CMD', 'redis-cli', 'ping']
       interval: 10s

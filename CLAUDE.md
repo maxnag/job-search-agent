@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-> **Last synced commit:** `00fe041` (chore(lint): require a type in every JSDoc @param)
+> **Last synced commit:** `fc5275a` (chore(docker): update Grafana to 13.3.3)
 > Run `git log 86c6214..HEAD --stat` to see what changed since this doc was last updated.
 > Plus run `git status --short` and also include these changes when docs update.
 > Keep this file under 200 lines — detail belongs in `docs/`, `.claude/rules/` (path-scoped) or a skill.
@@ -98,7 +98,7 @@ packages/db/         Drizzle schema, SQL migrations, seeds, client
 packages/mcp/        MCP wiring: the stdio server factory, server names, tool answer helpers
 eslint/              shared ESLint rules, copied unchanged; the project's own rules go to eslint.config.mjs
 prettier/            shared Prettier options; the project's import groups go to prettier.config.mjs
-docker/              Postgres init, Loki config, Grafana provisioning and the shared log dashboards
+docker/              Postgres init, Redis and Loki config, Grafana provisioning and the shared log dashboards
 docker-compose.yml   postgres, redis, loki, grafana
 .github/             CI, release-please, dependabot
 pnpm-workspace.yaml  workspaces + minimumReleaseAge

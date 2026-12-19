@@ -6,9 +6,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { JobMailMessageStatusEnum, MailReplyKindEnum, SourceFetchModeEnum } from '@job-agent/shared';
 
 import { createConfigMock } from '../../../../test/config-service.mock.js';
+import { createQueueAddLimitMock, passQueueAddLimit } from '../../../../test/queue-add-limit.mock.js';
 import type { IApplicationRow } from '../../applications/interfaces/application-filter.interface.js';
 import { ApplicationRepository } from '../../applications/repositories/application.repository.js';
 import { ApplicationService } from '../../applications/services/application.service.js';
+import { QueueAddLimitService } from '../../redis/services/queue-add-limit.service.js';
 import { PipelineEventsService } from '../../vacancies/services/pipeline-events.service.js';
 import type { IJobMailHeaders } from '../interfaces/job-mail-message.interface.js';
 import type { IMailReplyCandidate } from '../interfaces/mail-reply-match.interface.js';
@@ -98,6 +100,7 @@ describe('MailReplyDecisionService (unit)', () => {
   let applications: DeepMocked<ApplicationRepository>;
   let jobMailMessages: DeepMocked<JobMailMessageRepository>;
   let manualVacancies: DeepMocked<ManualVacancyService>;
+  let queueAddLimit: DeepMocked<QueueAddLimitService>;
 
   beforeEach(async () => {
     applicationService = createMock<ApplicationService>();
@@ -115,6 +118,7 @@ describe('MailReplyDecisionService (unit)', () => {
     jobMailMessages.findUnmatched.mockResolvedValue({ total: 1, replies: [stored()] });
     applications.findByVacancy.mockResolvedValue({ applicationId: 4, companyKey: 'northwind' } as IApplicationRow);
     applications.findOne.mockResolvedValue({ applicationId: 4, companyKey: 'northwind' } as IApplicationRow);
+    queueAddLimit = createQueueAddLimitMock();
     moduleFixture = await Test.createTestingModule({
       providers: [
         MailReplyDecisionService,
@@ -123,7 +127,8 @@ describe('MailReplyDecisionService (unit)', () => {
         { provide: ApplicationRepository, useValue: applications },
         { provide: JobMailMessageRepository, useValue: jobMailMessages },
         { provide: ManualVacancyService, useValue: manualVacancies },
-        { provide: ConfigService, useValue: createConfigMock({ MAIL_REPLY_MATCH_WINDOW_MS: 1_209_600_000 }) }
+        { provide: ConfigService, useValue: createConfigMock({ MAIL_REPLY_MATCH_WINDOW_MS: 1_209_600_000 }) },
+        { provide: QueueAddLimitService, useValue: queueAddLimit }
       ]
     }).compile();
 
@@ -357,6 +362,15 @@ describe('MailReplyDecisionService (unit)', () => {
 
   describe('bindByURL', () => {
     const url = 'https://jobs.board.example/northwind/8';
+
+    it('ties the reply while Redis is gone', async () => {
+      passQueueAddLimit(queueAddLimit);
+      events.queueExtraction.mockImplementation(async () => new Promise<never>(() => undefined));
+
+      await expect(subjectUnderTest.bindByURL(9, 'https://jobs.board.example/northwind/7')).resolves.toBe('done');
+
+      expect(events.queueExtraction).toHaveBeenCalledWith([40], { force: true });
+    });
 
     it('adds the vacancy of the link, opens its application on the day of the reply, reads its page and ties the reply', async () => {
       await expect(subjectUnderTest.bindByURL(9, url)).resolves.toBe('done');

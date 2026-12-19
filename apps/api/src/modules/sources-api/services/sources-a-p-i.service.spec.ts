@@ -15,9 +15,11 @@ import {
   SourceStatusEnum
 } from '@job-agent/shared';
 
+import { createQueueAddLimitMock, passQueueAddLimit } from '../../../../test/queue-add-limit.mock.js';
 import type { SourceCandidateRowType } from '../../discovery/interfaces/source-candidate-row.interface.js';
 import { SourceCandidateRepository } from '../../discovery/repositories/source-candidate.repository.js';
 import { SourceCandidateService } from '../../discovery/services/source-candidate.service.js';
+import { QueueAddLimitService } from '../../redis/services/queue-add-limit.service.js';
 import { SourceRegistrationErrorCodeEnum } from '../../search/enums/source-registration-error-code.enum.js';
 import { SourceRegistrationError } from '../../search/errors/source-registration.error.js';
 import type { SourceRowType } from '../../search/interfaces/source-row.interface.js';
@@ -47,6 +49,7 @@ describe('SourcesAPIService (unit)', () => {
   let events: DeepMocked<PipelineEventsService>;
   let sources: DeepMocked<SourceRepository>;
   let vacancies: DeepMocked<VacancyRepository>;
+  let queueAddLimit: DeepMocked<QueueAddLimitService>;
 
   beforeEach(async () => {
     registration = createMock<SourceRegistrationService>();
@@ -57,6 +60,7 @@ describe('SourcesAPIService (unit)', () => {
     events = createMock<PipelineEventsService>();
     sources = createMock<SourceRepository>();
     vacancies = createMock<VacancyRepository>();
+    queueAddLimit = createQueueAddLimitMock();
     moduleFixture = await Test.createTestingModule({
       providers: [
         SourcesAPIService,
@@ -67,7 +71,8 @@ describe('SourcesAPIService (unit)', () => {
         { provide: SourceCandidateRepository, useValue: candidates },
         { provide: PipelineEventsService, useValue: events },
         { provide: SourceRepository, useValue: sources },
-        { provide: VacancyRepository, useValue: vacancies }
+        { provide: VacancyRepository, useValue: vacancies },
+        { provide: QueueAddLimitService, useValue: queueAddLimit }
       ]
     }).compile();
 
@@ -227,6 +232,16 @@ describe('SourcesAPIService (unit)', () => {
       });
     });
 
+    it('says the first scan is not queued while Redis is gone, the source added', async () => {
+      passQueueAddLimit(queueAddLimit);
+      scans.queueScan.mockImplementation(async () => new Promise<never>(() => undefined));
+      registration.add.mockResolvedValue({ source: SOURCE, created: true });
+
+      await expect(subjectUnderTest.create({ url: SOURCE.source_url })).resolves.toMatchObject({ created: true, scan_queued: false });
+
+      expect(scans.queueScan).toHaveBeenCalledWith(29);
+    });
+
     it('answers the entries of a new feed', async () => {
       registration.add.mockResolvedValue({
         source: { ...SOURCE, source_fetch_mode: SourceFetchModeEnum.FEED },
@@ -298,6 +313,17 @@ describe('SourcesAPIService (unit)', () => {
   });
 
   describe('update', () => {
+    it('answers while Redis is gone, the waiting vacancies handed over', async () => {
+      passQueueAddLimit(queueAddLimit);
+      events.queueExtraction.mockImplementation(async () => new Promise<never>(() => undefined));
+      sources.setActive.mockResolvedValue({ ...SOURCE, source_fetch_mode: SourceFetchModeEnum.JOB_MAIL, source_is_active: true });
+      vacancies.findListedIds.mockResolvedValue([7, 8]);
+
+      await expect(subjectUnderTest.update(29, { isActive: true })).resolves.toEqual({ source_id: 29, is_active: true });
+
+      expect(events.queueExtraction).toHaveBeenCalledWith([7, 8]);
+    });
+
     it('switches a source off and queues nothing', async () => {
       sources.setActive.mockResolvedValue({ ...SOURCE, source_is_active: false });
 

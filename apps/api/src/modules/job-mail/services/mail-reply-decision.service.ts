@@ -6,6 +6,7 @@ import { type ApplicationStatusEnum, JobMailMessageStatusEnum } from '@job-agent
 import type { IEnv } from '../../../config/env.schema.js';
 import { ApplicationRepository } from '../../applications/repositories/application.repository.js';
 import { ApplicationService } from '../../applications/services/application.service.js';
+import { QueueAddLimitService } from '../../redis/services/queue-add-limit.service.js';
 import { PipelineEventsService } from '../../vacancies/services/pipeline-events.service.js';
 import { APPLICATION_RECORD_GRACE_MS } from '../constants/mail-reply.constants.js';
 import { MailReplyDecisionResultEnum } from '../enums/mail-reply-decision-result.enum.js';
@@ -54,6 +55,7 @@ export class MailReplyDecisionService {
    * @param {ApplicationRepository} applicationRepository
    * @param {JobMailMessageRepository} jobMailMessageRepository
    * @param {ConfigService<IEnv, true>} configService
+   * @param {QueueAddLimitService} queueAddLimit
    */
   constructor(
     private readonly applicationService: ApplicationService,
@@ -61,7 +63,8 @@ export class MailReplyDecisionService {
     private readonly manualVacancyService: ManualVacancyService,
     private readonly applicationRepository: ApplicationRepository,
     private readonly jobMailMessageRepository: JobMailMessageRepository,
-    private readonly configService: ConfigService<IEnv, true>
+    private readonly configService: ConfigService<IEnv, true>,
+    private readonly queueAddLimit: QueueAddLimitService
   ) {}
 
   /**
@@ -173,7 +176,9 @@ export class MailReplyDecisionService {
     await this.applicationService.open(vacancy.vacancyId, { appliedAt: reply.receivedAt });
 
     if (vacancy.created) {
-      await this.pipelineEventsService.queueExtraction([vacancy.vacancyId], { force: true });
+      await this.queueAddLimit.run(async () => this.pipelineEventsService.queueExtraction([vacancy.vacancyId], { force: true }), {
+        vacancy_id: vacancy.vacancyId
+      });
     }
 
     return this.bind(jobMailMessageId, vacancy.vacancyId);
