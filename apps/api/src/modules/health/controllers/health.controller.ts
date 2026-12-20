@@ -14,7 +14,7 @@ export class HealthController {
   constructor(private readonly healthService: HealthService) {}
 
   /**
-   * Status and version (production) or every dependency (development, test); 503 when Postgres or Redis is down
+   * Status, version, Postgres and Redis; development and test add the LLM provider; 503 when Postgres or Redis is down
    *
    * @throws {ServiceUnavailableException} If Postgres or Redis is down
    *

@@ -2,8 +2,8 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-> **Last synced commit:** `409135c` (chore(docker): limit Grafana and name the containers)
-> Run `git log 409135c..HEAD --stat` to see what changed since this doc was last updated.
+> **Last synced commit:** `7697be5` (feat(metrics): measure Postgres and Redis with the shared templates)
+> Run `git log 7697be5..HEAD --stat` to see what changed since this doc was last updated.
 > Plus run `git status --short` and also include these changes when docs update.
 > Keep this file under 200 lines — detail belongs in `docs/`, `.claude/rules/` (path-scoped) or a skill.
 

@@ -28,10 +28,14 @@ async function tooltipOf(text: string): Promise<string> {
 describe('APIStatus', () => {
   it.each([
     [APIHealthStatusEnum.OK, 'API: running', 'teal'],
-    [APIHealthStatusEnum.DEGRADED, 'API: running, but a database, Redis or the LLM is not', 'yellow'],
+    [APIHealthStatusEnum.DEGRADED, 'API: running, not answering: Postgres and Redis', 'yellow'],
     [APIHealthStatusEnum.DOWN, 'API: not reachable', 'red']
   ])('shows %s as its text in its colour', async (status, text, color) => {
-    vi.mocked(healthAPI.status).mockResolvedValue({ status, outOfFunds: [] });
+    vi.mocked(healthAPI.status).mockResolvedValue({
+      status,
+      outOfFunds: [],
+      downParts: status === APIHealthStatusEnum.DEGRADED ? ['postgres', 'redis'] : []
+    });
 
     renderWithProviders(await APIStatus({}));
 
@@ -45,7 +49,8 @@ describe('APIStatus', () => {
       status: APIHealthStatusEnum.OK,
       version: '1.0.0',
       uptimeSeconds: 177600,
-      outOfFunds: []
+      outOfFunds: [],
+      downParts: []
     });
 
     renderWithProviders(await APIStatus({}));
@@ -55,7 +60,7 @@ describe('APIStatus', () => {
   });
 
   it('shows only the version of the UI when the API is not reachable', async () => {
-    vi.mocked(healthAPI.status).mockResolvedValue({ status: APIHealthStatusEnum.DOWN, outOfFunds: [] });
+    vi.mocked(healthAPI.status).mockResolvedValue({ status: APIHealthStatusEnum.DOWN, outOfFunds: [], downParts: [] });
 
     renderWithProviders(await APIStatus({}));
 
@@ -75,7 +80,7 @@ describe('APIStatusFallback', () => {
 
 describe('APIStatus on a phone', () => {
   it('shows only the word API, the state in its colour and first in the tooltip', async () => {
-    vi.mocked(healthAPI.status).mockResolvedValue({ status: APIHealthStatusEnum.DOWN, outOfFunds: [] });
+    vi.mocked(healthAPI.status).mockResolvedValue({ status: APIHealthStatusEnum.DOWN, outOfFunds: [], downParts: [] });
 
     renderWithProviders(await APIStatus({ compact: true }));
 

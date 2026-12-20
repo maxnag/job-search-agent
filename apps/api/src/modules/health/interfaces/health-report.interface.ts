@@ -3,7 +3,7 @@ import type { IOutOfFundsEntry, LLMProviderEnum, LLMStepEnum } from '@job-agent/
 import type { HealthStateType } from './health-state.interface.js';
 
 /**
- * What `GET /health` shows in production: no details of the dependencies leave the process
+ * What `GET /health` shows in production: which of our own services is down, never why
  */
 export interface IHealthStatus {
   /**
@@ -33,22 +33,28 @@ export interface IHealthStatus {
    * @var {readonly IOutOfFundsEntry[]}
    */
   readonly out_of_funds: readonly IOutOfFundsEntry[];
-}
 
-/**
- * What `GET /health` shows in development and test: the state of every dependency
- */
-export interface IHealthReport extends IHealthStatus {
   /**
-   * State of every dependency
+   * State of the services of our own the API cannot work without
    *
    * @var {object}
    */
   readonly checks: {
     readonly postgres: HealthStateType;
     readonly redis: HealthStateType;
-    readonly llm: HealthStateType;
   };
+}
+
+/**
+ * What `GET /health` shows in development and test: the LLM provider too
+ */
+export interface IHealthReport extends IHealthStatus {
+  /**
+   * State of every dependency, the LLM provider included
+   *
+   * @var {object}
+   */
+  readonly checks: IHealthStatus['checks'] & { readonly llm: HealthStateType };
 
   /**
    * LLM provider, the configured models it lacks and the steps without settings
