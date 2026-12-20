@@ -10,6 +10,7 @@ published less than a week ago, and fails the install when no matching version i
 - [ ] Workspace packages (`workspace:*`) are not delayed
 - [ ] Never add a package without checking its peer dependencies against NestJS 12 by an actual install
 - [ ] The same rule applies to Docker images: no image tag younger than a week (PostgreSQL stays on 18 until 19 is proven)
+- [ ] A new version of an image changes its `container_name` in `docker-compose.yml` too — Dependabot changes only the image
 
 ## Pinned choices
 

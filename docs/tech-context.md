@@ -89,6 +89,11 @@ Ollama runs on the host because Docker on macOS has no access to Metal; NestJS r
 Every container port is bound to `127.0.0.1` only; Loki, Prometheus and Grafana run without authentication for that
 reason.
 
+A container is named `jsa-<service>-<version of its image>` (`jsa-redis-8.12`); the commands of `docker compose` take the
+name of the service (`redis`). Grafana may take 512 MB. It runs each data source with a backend as a process of its own, so
+the ones the project has no use for are off (`GF_PLUGINS_DISABLE_PLUGINS`); a new data source of Grafana is taken out of that
+list first.
+
 The Grafana dashboards of the folder *Logs* (`docker/grafana/dashboards/`) are copies of the shared `logging-setup`
 templates (ADR-037), never edited here:
 
