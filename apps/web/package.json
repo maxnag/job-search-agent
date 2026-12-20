@@ -10,6 +10,7 @@
     "typegen": "next typegen"
   },
   "dependencies": {
+    "@job-agent/metrics": "workspace:*",
     "@job-agent/shared": "workspace:*",
     "@mantine/charts": "^9.8.2",
     "@mantine/core": "^9.8.2",

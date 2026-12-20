@@ -25,7 +25,10 @@ const envSchema = z.object({
   /** 3 minutes */
   WEB_API_SLOW_TIMEOUT_MS: z.coerce.number().int().positive().default(180_000),
   LOG_LEVEL: z.enum(LogLevelEnum).default(LogLevelEnum.INFO),
-  OTEL_EXPORTER_OTLP_ENDPOINT: z.preprocess(emptyToUndefined, z.url().optional())
+  OTEL_EXPORTER_OTLP_ENDPOINT: z.preprocess(emptyToUndefined, z.url().optional()),
+  OTEL_EXPORTER_OTLP_METRICS_ENDPOINT: z.preprocess(emptyToUndefined, z.url().optional()),
+  /** 15 seconds */
+  METRICS_EXPORT_INTERVAL_MS: z.coerce.number().int().positive().default(15_000)
 });
 
 /**

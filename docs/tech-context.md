@@ -30,6 +30,7 @@ ranges, the lockfile holds the versions below. Peer compatibility was checked by
 | Web table | `mantine-datatable` (pagination, sorting) | 9.8.4 | host |
 | Web languages | `next-intl` (language in the address) | 4.15.3 | host |
 | Logs | `nestjs-pino`, `pino-http`, `pino`, `pino-opentelemetry-transport`, `pino-pretty` (the web: `pino`, the transport and `pino-pretty`) | 5.3.2, 11.0.0, 10.4.0, 5.0.0, 13.2.0 | host |
+| Metrics | OpenTelemetry (`sdk-metrics`, `exporter-metrics-otlp-proto`, `instrumentation-runtime-node`, `instrumentation-host-metrics`), `systeminformation` (memory of the Mac) | 3.1.2, 0.302.0, 0.39.1, 0.9.1, 5.33.34 | host |
 | Tests | Vitest + `unplugin-swc` (`@swc/core`) | 5.1.1, 2.0.0 (1.16.22) | host |
 | Web tests | Testing Library (`react`, `dom`, `user-event`) + `jsdom`, the Vitest project `web` | 16.3.3, 10.4.2, 14.6.13 + 31.0.1 | host |
 | Lint / format | ESLint, `typescript-eslint`, Prettier | 10.15.0, 8.73.0, 3.10.1 | host |
@@ -38,6 +39,7 @@ ranges, the lockfile holds the versions below. Peer compatibility was checked by
 | Database | PostgreSQL + pgvector | `pgvector/pgvector:0.8.7-pg18` | Docker |
 | Redis | official image, `docker/redis/redis.conf`: AOF and snapshots, 512 MB, `noeviction` (ADR-039) | `redis:8.12.1` | Docker |
 | Log store / UI | Loki / Grafana | `grafana/loki:3.7.11` / `grafana/grafana:13.3.3` | Docker |
+| Metrics store | Prometheus with its OTLP receiver, 30 days or 1 GB (ADR-040) | `prom/prometheus:v3.17.0` | Docker |
 
 ## Notes
 
@@ -57,7 +59,7 @@ ranges, the lockfile holds the versions below. Peer compatibility was checked by
   (`docs/claude-desktop-config.example.json`); they read `.env` through `--env-file` and log to stderr only (ADR-023).
   Try one by hand: `npx @modelcontextprotocol/inspector node --env-file=.env apps/api/dist/mcp/jobs-db.server.js`
 - **Web UI:** `apps/web` is built by Next (Turbopack), not by `tsc -b`; `pnpm web:dev` builds `@job-agent/shared`
-  first. Its TypeScript resolves modules as a bundler (`@/` alias, no `.js` extension); `pnpm typecheck` runs
+  and `@job-agent/metrics` first. Its TypeScript resolves modules as a bundler (`@/` alias, no `.js` extension); `pnpm typecheck` runs
   `next typegen` before `tsc --noEmit`, so the route types exist. It reads `.env` through `--env-file-if-exists` and
   never exposes a variable to the browser (ADR-025)
 - **CI:** the pull request workflow has one required check `checks`, which collects `changes`, `build` (install,
@@ -78,10 +80,11 @@ ranges, the lockfile holds the versions below. Peer compatibility was checked by
 
 | On the host (Mac; Linux for now) | In Docker (`docker compose up -d`) |
 |---|---|
-| NestJS, the Next.js web UI, MCP servers, Playwright (`npx playwright install chromium` — the unit tests of the form fillers need it too; on a Linux Playwright has no build for — the system Chrome through `RENDER_BROWSER_CHANNEL=chrome`), the visible browser of the forms (Mac), Ollama (Mac) | PostgreSQL + pgvector, Redis, Loki, Grafana |
+| NestJS, the Next.js web UI, MCP servers, Playwright (`npx playwright install chromium` — the unit tests of the form fillers need it too; on a Linux Playwright has no build for — the system Chrome through `RENDER_BROWSER_CHANNEL=chrome`), the visible browser of the forms (Mac), Ollama (Mac) | PostgreSQL + pgvector, Redis, Loki, Prometheus, Grafana |
 
 Ollama runs on the host because Docker on macOS has no access to Metal; NestJS reaches it at `OLLAMA_URL`.
-Every container port is bound to `127.0.0.1` only; Loki and Grafana run without authentication for that reason.
+Every container port is bound to `127.0.0.1` only; Loki, Prometheus and Grafana run without authentication for that
+reason.
 
 The Grafana dashboards of the folder *Logs* (`docker/grafana/dashboards/`) are copies of the shared `logging-setup`
 templates (ADR-037), never edited here:
@@ -97,6 +100,17 @@ the dashboard by it. The `request_id` of a line opens with *Follow this chain* �
 (`docker/grafana/provisioning/datasources/loki.yaml`, read when Grafana starts) — and shows the chain from the web
 through the API to its last job. Loki makes labels of `service_namespace`, `service_name` and
 `deployment_environment_name` only (`docker/loki/config.yaml`).
+
+The folder *Metrics* (`docker/grafana/dashboards-metrics/`) holds the dashboards of this project (ADR-040):
+
+- *Metrics: system*: CPU, memory, disk and network of the Mac; CPU, memory, heap, event loop and garbage collection of
+  the API and the web; how long ago each process sent its last values
+- *Metrics: queues*: jobs ready to run, running, delayed and failed per queue, the wait of the oldest ready job, ended
+  attempts by outcome, p50 and p95 of the duration per job
+
+The menus *Logs* and *Metrics* lead from one folder to the other and keep the period, the project, the environment and
+the process. A gap in a chart of the queues means Redis did not answer.
+
 Nothing of the project runs in an image of its own (ADR-024). Postgres creates the `job_agent_test` database on the first start of an empty volume
 (`docker/postgres/init`); an existing volume needs `CREATE DATABASE job_agent_test` by hand.
 
@@ -116,7 +130,9 @@ Secrets live in `.env` (gitignored); every key is listed in `.env.example`. The 
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | OTLP endpoint of Loki (`http://localhost:3100/otlp`; its port follows `LOKI_PORT`) — the API, the MCP servers, the commands and the web ship there, each under its own `service_name`; empty — the terminal only |
 | `OTEL_RESOURCE_ATTRIBUTES` | the project and the environment of every line: `service.namespace=job-agent,deployment.environment.name=local` — development and the commands; the services of `pnpm mac:start` get `production` from `scripts/launchd.mjs` |
 | `OTEL_NODE_RESOURCE_DETECTORS` | `env` — only the attributes above; without it every line carries the host, the OS and the process |
-| `LOKI_PORT`, `GRAFANA_PORT` | host ports of Loki and Grafana |
+| `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT` | the OTLP receiver of Prometheus, the whole path (`http://localhost:9091/api/v1/otlp/v1/metrics`; its port follows `PROMETHEUS_PORT`) — the API and the web send their metrics there; empty — nothing is measured |
+| `METRICS_EXPORT_INTERVAL_MS` | interval between two sendings of the metrics, 15 seconds by default; the Prometheus data source of Grafana (`timeInterval`) names the same one |
+| `LOKI_PORT`, `PROMETHEUS_PORT`, `GRAFANA_PORT` | host ports of Loki, Prometheus and Grafana |
 | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `POSTGRES_PORT` | Postgres container |
 | `DATABASE_URL`, `DATABASE_URL_TEST` | dev and test databases |
 | `DATABASE_CONNECTION_TIMEOUT_MS` | wait for a pooled connection |

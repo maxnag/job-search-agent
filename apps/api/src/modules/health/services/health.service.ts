@@ -3,12 +3,12 @@ import { ConfigService } from '@nestjs/config';
 
 import type { IOutOfFundsEntry } from '@job-agent/shared';
 
+import { withTimeout } from '../../../common/helpers/with-timeout.helper.js';
 import type { IEnv } from '../../../config/env.schema.js';
 import { OutOfFundsService } from '../../billing/services/out-of-funds.service.js';
 import { DatabaseService } from '../../database/services/database.service.js';
 import { LLMClient } from '../../llm/clients/l-l-m.client.js';
 import { RedisService } from '../../redis/services/redis.service.js';
-import { withTimeout } from '../helpers/with-timeout.helper.js';
 import type { IHealthReport, IHealthStatus } from '../interfaces/health-report.interface.js';
 import type { HealthStateType } from '../interfaces/health-state.interface.js';
 

@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-> **Last synced commit:** `fc5275a` (chore(docker): update Grafana to 13.3.3)
+> **Last synced commit:** `4f5ae21` (chore(main): release 0.45.0)
 > Run `git log 86c6214..HEAD --stat` to see what changed since this doc was last updated.
 > Plus run `git status --short` and also include these changes when docs update.
 > Keep this file under 200 lines — detail belongs in `docs/`, `.claude/rules/` (path-scoped) or a skill.
@@ -13,16 +13,16 @@ Job Search Agent collects vacancies from career pages and from job-alert e-mails
 
 **Target market:** Israel (priority — whole country, full-time / hybrid) and Ukraine (remote). Working language English; vacancies requiring Hebrew are filtered out.
 
-**Tech Stack:** Node.js 24 LTS, NestJS 12, TypeScript, pnpm workspaces monorepo, BullMQ 6 + Redis 8.12, PostgreSQL 18 + pgvector (JSONB), Ollama (Qwen3 27B), Playwright + cheerio, IMAP (`imapflow`; the only write marks and moves a handled e-mail), Telegram bot (grammY), MCP servers over stdio, Drizzle ORM, Zod 4, Vitest, pino → Loki + Grafana; web UI — Next.js 16 (React 19) + Mantine + next-intl. LLM: Ollama on the Mac or Claude Haiku 5.5 in the cloud — chosen by `LLM_PROVIDER`, never by code.
+**Tech Stack:** Node.js 24 LTS, NestJS 12, TypeScript, pnpm workspaces monorepo, BullMQ 6 + Redis 8.12, PostgreSQL 18 + pgvector (JSONB), Ollama (Qwen3 27B), Playwright + cheerio, IMAP (`imapflow`; the only write marks and moves a handled e-mail), Telegram bot (grammY), MCP servers over stdio, Drizzle ORM, Zod 4, Vitest, pino → Loki, OpenTelemetry metrics → Prometheus, both in Grafana; web UI — Next.js 16 (React 19) + Mantine + next-intl. LLM: Ollama on the Mac or Claude Haiku 5.5 in the cloud — chosen by `LLM_PROVIDER`, never by code.
 
-**Runs on:** the owner's Mac (Apple Silicon), on `127.0.0.1` only. NestJS, the web UI, MCP servers, Playwright and Ollama run on the host; Postgres, Redis, Loki and Grafana run in Docker. The Mac and development on Linux both run `LLM_PROVIDER=anthropic` (Claude Haiku); Ollama stays an option.
+**Runs on:** the owner's Mac (Apple Silicon), on `127.0.0.1` only. NestJS, the web UI, MCP servers, Playwright and Ollama run on the host; Postgres, Redis, Loki, Prometheus and Grafana run in Docker. The Mac and development on Linux both run `LLM_PROVIDER=anthropic` (Claude Haiku); Ollama stays an option.
 
 **Phases, progress and open questions** live in the master plan in `.claude/plans/` — never in this file or in `docs/`.
 
 ## Commands
 
 ```bash
-docker compose up -d                   # postgres, redis, loki, grafana (http://localhost:3003)
+docker compose up -d                   # postgres, redis, loki, prometheus, grafana (http://localhost:3003)
 pnpm install                           # respects minimumReleaseAge (7 days); git hooks rerun it when a switch, pull or rebase changes the manifests
 pnpm db:migrate && pnpm db:migrate:test  # apply migrations to the dev and the test database
 pnpm db:seed                           # reference data and default llm_settings, idempotent; db:seed:dev — demo data
@@ -85,6 +85,7 @@ job alerts   ─► email queue  ─► (LLM tells the kind by headers) ─► L
 - **MCP servers** (ADR-023) are entry points of the API over a Nest context without queues; `jobs-db` answers the owner's questions in Claude Code / Claude Desktop — six read tools, `record_action`, the same choice a card button stores (`applied` opens the application), `add_source` and `set_source_active` (ADR-029). Logs go to stderr — stdout is the protocol. `browser`, `gmail`, `notify` come with the agents that need them
 - **Web UI** (ADR-025): Next.js is the only door to the API (`/api/dashboard`, `/api/vacancies`, `/api/applications`, `/api/companies`, `/api/sources`, `/api/resumes`, `/api/viewed`, `/api/ui-state`, `/api/mail-replies`, the stream `/api/events`) — server components read it through one server-only client, the browser never knows its address; language in the address (`/en`, `/uk` — the home page: applications and their answers, the vacancies of the owner's countries, charts of `@mantine/charts`), filters in the query string, Mantine; a phone is told by `User-Agent`; the query of each list, the theme and the fold of the filters are remembered in Redis (`/api/ui-state`), the language and the menu fold in `jsa-` cookies. What the owner opened is kept in `viewed_records` and shown in every list, the opened vacancies and applications hidden by default (a reply that is news takes the mark off its application); an open page refreshes itself when a Postgres trigger tells its topic changed, over one stream per browser (ADR-033, one user only); no link prefetches — a page and its requests to the API come only with a click (ADR-036); each row of a list of vacancies has *Interested / Skip*. A source and a resume are added from the web by the same code as the commands, a source is switched on and off there (a switched-off one is neither scanned nor extracted, ADR-029); a company is the normalized name of the dedup key; *Applied* opens an application (ADR-027), its status is set by the owner only in the web — or by code from a reply in the mailbox (ADR-031); *Fill in the form* fills a Greenhouse / Lever / Comeet form in a visible browser on the Mac by code, never sends it (ADR-028)
 - **Telegram cards on events** (ADR-019): a `fit` / `almost` vacancy at once (none once it has an application), a LinkedIn / Glassdoor vacancy without a description (once, no verdict), a closed or changed one the owner saw (nothing about a vacancy skipped last), a stopped source, a company board from discovery (*Add as a source / Ignore*), a reply about an application (no buttons); buttons *Interested / Skip / Applied* are stored, and a choice from any channel is ticked under every card of the vacancy (ADR-026). The owner sends the CV themselves
+- **Metrics** (ADR-040): the API and the web send them over OTLP to Prometheus — off without `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT`; commands and MCP servers send none. The folder *Metrics* of Grafana shows the Mac, the processes, the queues and their jobs
 
 Details: [docs/project-brief.md](docs/project-brief.md), decisions: [docs/decisions.md](docs/decisions.md).
 
@@ -96,10 +97,11 @@ apps/web/            Next.js web UI: server components call the API, the browser
 packages/shared/     shared enums and registries: queue, job and scheduler names, log constants
 packages/db/         Drizzle schema, SQL migrations, seeds, client
 packages/mcp/        MCP wiring: the stdio server factory, server names, tool answer helpers
+packages/metrics/    starts the metrics of a process (API, web): runtime, CPU, memory, sending to Prometheus
 eslint/              shared ESLint rules, copied unchanged; the project's own rules go to eslint.config.mjs
 prettier/            shared Prettier options; the project's import groups go to prettier.config.mjs
-docker/              Postgres init, Redis and Loki config, Grafana provisioning and the shared log dashboards
-docker-compose.yml   postgres, redis, loki, grafana
+docker/              Postgres init, Redis, Loki and Prometheus config, Grafana provisioning, the shared log dashboards and our metrics ones
+docker-compose.yml   postgres, redis, loki, prometheus, grafana
 .github/             CI, release-please, dependabot
 pnpm-workspace.yaml  workspaces + minimumReleaseAge
 ```

@@ -1373,3 +1373,40 @@ Rejected: Sentinel — it promotes a replica on another machine and needs three 
 copy down with it; `appendfsync always` — a disk sync per command for the sake of one second;
 `enableOfflineQueue: false` on the queues — the workers add jobs through the same ones; a password — the port listens
 on `127.0.0.1` only.
+
+---
+
+## ADR-040: Metrics go to Prometheus over OTLP, sent by the processes themselves
+
+**Status:** Accepted
+
+**Context:** the logs tell what happened, not how the system feels: the memory of a process, the delay of its event loop,
+the depth of a queue and the wait of its oldest job are in no line. The API and the web run on the host and listen on
+`127.0.0.1`, the stores run in Docker.
+
+**Decision:**
+- **Prometheus keeps, Grafana shows**: one more container, 30 days or 1 GB, next to Loki; the dashboards are in a
+  folder of their own, the menus between logs and metrics keep the period and the filters
+- **A process sends its metrics** to the OTLP receiver of Prometheus, as it sends its lines to Loki. The address is a
+  variable of its own, `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT`: without it nothing starts, the exporter would otherwise
+  take the address of Loki
+- **Only the API and the web send**: a command or an MCP server lives for seconds, its counters would start from zero
+  under the same labels on every run. The machine is measured by the API alone
+- **One package starts the metrics**, `@job-agent/metrics`: `@job-agent/shared` is imported by the code of the browser,
+  and the SDK must not get there
+- **A value that cannot be read is `NaN`**, a gap in the chart: the SDK repeats the last value, and a queue nobody can
+  read would look healthy
+- **`created-timestamp-zero-ingestion` is on in Prometheus**: most jobs are rare, and the first one after a start would
+  not be seen as growth
+
+**Consequences:**
+- (+) A leak, a stuck queue or a full disk is seen before something fails; no port of the API is opened for it
+- (+) Prometheus down costs its charts only: one warning, and one line when the sending works again
+- (−) One more container and one more variable; the feature of Prometheus is experimental
+- (−) While the API is stopped, the machine and the queues are not measured
+
+Rejected: a `/metrics` endpoint read by Prometheus — a container would have to reach the loopback of the host;
+snapshots in Postgres drawn by the web — storage, aggregation and cleaning of our own, and nothing to see when the API is
+down; `bullmq-otel` for the jobs — it writes tracing data into every job, the events of the workers are enough;
+`os.freemem()` for the memory — macOS fills the free memory with the file cache, and it looks full at all times; traces
+and a collector — one user on one machine follows a chain by its `request_id`.

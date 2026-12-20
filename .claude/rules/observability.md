@@ -64,6 +64,20 @@
 - [ ] A stopping process sends its last lines first: `LogFlushService` of `LoggingModule` ends the transport on
       shutdown
 
+## Metrics (ADR-040)
+
+- [ ] Only a long-lived process sends metrics: the API and the web, through `startMetrics` of `@job-agent/metrics`. A
+      command or an MCP server sends none — its counters would start from zero under the same labels on every run
+- [ ] An instrument of the API is created from `MetricsService.meter` in `apps/api/src/modules/metrics`; its name is
+      `job_agent.<object>.<what>`, or the OpenTelemetry name where there is one. A duration is in seconds, the unit of
+      Prometheus, turned from milliseconds where it is recorded
+- [ ] A label has a handful of values known in advance: a queue, a job name, an outcome, a state — never a vacancy id, a
+      request id, a site or an address; those are fields of a log line
+- [ ] A counter by outcome starts with `add(0)` for every outcome; a value that could not be read is observed as `NaN` —
+      the SDK would otherwise send the last one again and again
+- [ ] A dashboard of metrics lives in `docker/grafana/dashboards-metrics/`, has the tag `metrics` and names its data
+      source variable `metrics_datasource` — the menus between the logs and the metrics pass the variables on by name
+
 ## Personal data
 
 - [ ] A mail is identified by its `provider_id`, a vacancy, a source or an application by its id — never an e-mail

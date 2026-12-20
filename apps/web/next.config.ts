@@ -47,6 +47,7 @@ const nextConfig: NextConfig = {
   },
   agentRules: false,
   allowedDevOrigins,
+  serverExternalPackages: ['@job-agent/metrics'],
   experimental: {
     optimizePackageImports: ['@mantine/charts', '@mantine/core', '@mantine/hooks', '@tabler/icons-react'],
     serverActions: { bodySizeLimit: SERVER_ACTION_BODY_LIMIT },

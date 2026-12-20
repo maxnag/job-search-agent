@@ -20,6 +20,7 @@ import { logSettings } from './modules/logging/helpers/log-settings.helper.js';
 import { serverLoggerParams } from './modules/logging/helpers/logger-params.helper.js';
 import { LoggingModule } from './modules/logging/logging.module.js';
 import { MailRepliesAPIModule } from './modules/mail-replies-api/mail-replies-a-p-i.module.js';
+import { MetricsModule } from './modules/metrics/metrics.module.js';
 import { NotifyModule } from './modules/notify/notify.module.js';
 import { QueuesModule } from './modules/queues/queues.module.js';
 import { RedisModule } from './modules/redis/redis.module.js';
@@ -64,6 +65,7 @@ function apiLoggerParams(configService: ConfigService<IEnv, true>): Params {
     DatabaseModule,
     RedisModule,
     QueuesModule.forRoot(),
+    MetricsModule,
     BillingModule,
     LLMModule,
     HealthModule,

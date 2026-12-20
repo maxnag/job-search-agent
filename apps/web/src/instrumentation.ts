@@ -10,12 +10,23 @@ import { REQUEST_ID_HEADER, requestIdFrom } from '@job-agent/shared';
 const NEXT_ERROR_CONTEXT = 'NextRequest';
 
 /**
- * Nothing to set up at start: the logger of the server starts with its first line
+ * `NEXT_RUNTIME` of the server itself; Next also calls `register` in its edge runtime, which has no Node API
  *
- * @returns {void}
+ * @type {string}
  */
-export function register(): void {
-  /** The hook Next requires; `onRequestError` is what this file is for */
+const NODE_RUNTIME = 'nodejs';
+
+/**
+ * Start the metrics of the server; the logger starts by itself with its first line
+ *
+ * @returns {Promise<void> | undefined}
+ */
+export function register(): Promise<void> | undefined {
+  if (process.env.NEXT_RUNTIME === NODE_RUNTIME) {
+    return import('./server/metrics').then(async ({ startWebMetrics }) => startWebMetrics());
+  }
+
+  return undefined;
 }
 
 /**

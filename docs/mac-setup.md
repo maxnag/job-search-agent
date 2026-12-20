@@ -1,7 +1,7 @@
 # The owner's Mac: the mini-production
 
-The project runs only on the owner's Mac (ADR-024): the API and the web UI on the host, Postgres, Redis, Loki and
-Grafana in Docker. This page is the order of things to set up once, and how to start, stop and update the
+The project runs only on the owner's Mac (ADR-024): the API and the web UI on the host, Postgres, Redis, Loki,
+Prometheus and Grafana in Docker. This page is the order of things to set up once, and how to start, stop and update the
 mini-production. Why it looks like this: ADR-025 in [decisions.md](decisions.md).
 
 ## Once
@@ -67,7 +67,8 @@ pnpm mac:status    # running or not, PID, the last exit code, the address and th
   `~/Library/LaunchAgents`, which macOS loads at login. They run the Node.js of the shell that ran `mac:start` by its
   absolute path, so a new Node.js version is picked up by the next start
 - Logs: `~/Library/Logs/job-search-agent/{api,web}.log`; each start keeps the previous one as `*.log.1`. The lines
-  of the API and the web are in Grafana too
+  of the API and the web are in Grafana too, their metrics in its folder *Metrics* once
+  `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT` is set in `.env`
 
 ### `.env` stays the one of development
 
@@ -81,9 +82,9 @@ variable the process already has:
 | `WEB_ALLOWED_DEV_ORIGINS` | empty |
 | `OTEL_RESOURCE_ATTRIBUTES` | `service.namespace=job-agent,deployment.environment.name=production` |
 
-Everything else — the ports, the keys, `WEB_API_URL` — comes from `.env`. The log lines of the services carry
-`deployment_environment_name="production"` in Loki, those of `pnpm api:dev`, `pnpm web:dev` and the commands `local`
-from `.env`; the dashboards choose the environment.
+Everything else — the ports, the keys, `WEB_API_URL` — comes from `.env`. The log lines and the metrics of the services
+carry `deployment_environment_name="production"` in Loki and Prometheus, those of `pnpm api:dev` and `pnpm web:dev`, and
+the lines of the commands, `local` from `.env`; the dashboards choose the environment.
 
 ## Update
 
