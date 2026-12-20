@@ -6,7 +6,8 @@ datasources:
     type: prometheus
     access: proxy
     url: http://prometheus:9090
+    isDefault: false
     jsonData:
       httpMethod: POST
-      # The interval the processes send at (METRICS_EXPORT_INTERVAL_MS): $__rate_interval is counted from it
+      # The interval the collector and the processes send at: $__rate_interval is counted from it
       timeInterval: 15s

@@ -99,6 +99,16 @@ describe('SystemChartsService (unit)', () => {
     expect(prometheus.queryRange.mock.calls[0]?.[0]).toContain('service_namespace="job-agent",deployment_environment_name="production"');
   });
 
+  it('asks for the Mac by the process that measures it, as the collector sends the same names for Docker', async () => {
+    await subjectUnderTest.find(SystemChartPeriodEnum.HOUR);
+
+    const queries = prometheus.queryRange.mock.calls.map(([query]) => query);
+    const selectors = queries.flatMap(query => query.match(/system_(?:cpu_utilization|memory_usage_bytes)\{[^}]*\}/g) ?? []);
+
+    expect(selectors).toHaveLength(3);
+    expect(selectors.every(selector => selector.includes('service_name="api"'))).toBe(true);
+  });
+
   it('gives the memory and the disk of the Docker machine against its limits', async () => {
     prometheus.query.mockResolvedValue([
       series({ __name__: 'system_memory_limit_bytes' }, 17),

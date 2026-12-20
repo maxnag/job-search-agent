@@ -1,5 +1,6 @@
 apiVersion: 1
 
+# A path of its own: the provider of the log dashboards reads its folder with every subfolder.
 providers:
   - name: metrics
     folder: Metrics

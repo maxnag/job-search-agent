@@ -1,16 +1,18 @@
-# Local Prometheus: the API, the web and the collector send their metrics over OTLP; how long they are kept is set by the
-# flags in docker-compose.yml.
+# Local Prometheus: the processes of the project and the collector send their metrics over OTLP; how long they are
+# kept is set by the flags in compose.
 global:
   scrape_interval: 30s
 
 otlp:
-  # Labels are the project, the process and the environment, as in Loki; every other attribute stays in target_info.
+  # Labels are the project, the process and the environment, as in Loki; every other attribute stays in target_info
   promote_resource_attributes:
     - service.namespace
     - service.name
     - deployment.environment.name
-    # What the collector measures: a container, a database, a table
+    # What the collector measures: a container and its compose service
     - container.name
+    - container.label.com.docker.compose.service
+    # A database and a table of Postgres
     - postgresql.database.name
     - postgresql.table.name
 

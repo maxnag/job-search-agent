@@ -101,7 +101,7 @@ packages/mcp/        MCP wiring: the stdio server factory, server names, tool an
 packages/metrics/    starts the metrics of a process (API, web): runtime, CPU, memory, sending to Prometheus
 eslint/              shared ESLint rules, copied unchanged; the project's own rules go to eslint.config.mjs
 prettier/            shared Prettier options; the project's import groups go to prettier.config.mjs
-docker/              Postgres init, Redis, Loki, Prometheus and collector config, Grafana provisioning, the shared log dashboards and our metrics ones
+docker/              Postgres init, Redis, Loki, Prometheus and collector config, Grafana provisioning, the shared dashboards of logs and Docker, our metrics ones
 docker-compose.yml   postgres, redis, loki, prometheus, otel-collector, grafana
 .github/             CI, release-please, dependabot
 pnpm-workspace.yaml  workspaces + minimumReleaseAge

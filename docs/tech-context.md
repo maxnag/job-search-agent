@@ -105,17 +105,22 @@ through the API to its last job. Loki makes labels of `service_namespace`, `serv
 `deployment_environment_name` only (`docker/loki/config.yaml`).
 
 The collector (`docker/otel-collector/config.yaml`) publishes no port and runs as root: it reads the Docker socket,
-which is root on the Docker machine.
+which is root on the Docker machine. It names what it measures `service_name="docker"`. Its environment follows the mode:
+compose gives `local`, `pnpm mac:start` recreates it with `production` and `pnpm mac:stop` gives `local` back. It lists the
+containers once at its start and then follows the events of Docker: a container started in the same second is not measured
+until `docker compose restart otel-collector`.
 
-The folder *Metrics* (`docker/grafana/dashboards-metrics/`) holds the dashboards of this project (ADR-040):
+The folder *Metrics* (`docker/grafana/dashboards-metrics/`) holds the dashboards (ADR-040). *Docker machine and containers* is a
+copy of the shared template, as the dashboards of the logs are, the others belong to this project:
 
 - *Metrics: system*: CPU, memory, disk and network of the Mac; CPU, memory, heap, event loop and garbage collection of
   the API and the web; how long ago each process sent its last values
 - *Metrics: LLM and collecting*: spend, calls, tokens and duration per step and model, requests over 100,000 tokens
   (Haiku 5.5 charges five times more for them); pages of the crawler by outcome, e-mails by kind, Telegram messages. The
   spend is an estimate from the counters of the API — the exact one, the commands included, is in `llm_calls`
-- *Metrics: storage and containers*: Postgres, Redis, the containers of this project and the Docker machine with its
-  limits of memory and disk. The files of Postgres and Redis lie on the disk of the Mac (*Metrics: system*)
+- *Metrics: Docker machine and containers*: CPU, memory, disk and load of the Docker machine with its limits; CPU, memory
+  against the limit and restarts of each container of this project
+- *Metrics: storage*: Postgres and Redis. Their files lie on the disk of the Mac (*Metrics: system*)
 - *Metrics: queues*: jobs ready to run, running, delayed and failed per queue, the wait of the oldest ready job, ended
   attempts by outcome, p50 and p95 of the duration per job
 

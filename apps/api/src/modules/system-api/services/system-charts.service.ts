@@ -60,7 +60,7 @@ export class SystemChartsService {
   private readonly logger = new Logger(SystemChartsService.name);
 
   /**
-   * Labels of the project — what the collector sends has no environment
+   * Labels of the project — the containers are the same for every environment of it
    *
    * @var {string}
    */
@@ -156,9 +156,10 @@ export class SystemChartsService {
     const range = chartRange(period, new Date());
     const ask = async (query: string): Promise<PrometheusSeriesType[]> => this.prometheusClient.queryRange(query, range);
     const ready = `job_agent_queue_jobs{${this.processes},state=~"waiting|prioritized"}`;
-    const memory = `system_memory_usage_bytes{${this.processes}}`;
+    const mac = `${this.processes},service_name=${JSON.stringify(LogServiceNameEnum.API)}`;
+    const memory = `system_memory_usage_bytes{${mac}}`;
     const [cpu, macMemory, dockerMemory, processMemory, queues] = await Promise.all([
-      ask(`1 - avg(system_cpu_utilization{${this.processes},cpu_mode="idle"})`),
+      ask(`1 - avg(system_cpu_utilization{${mac},cpu_mode="idle"})`),
       ask(`sum(${memory.replace('}', ',system_memory_state="used"}')}) / sum(${memory})`),
       ask(
         `1 - max(system_linux_memory_available_bytes{service_name="docker",${this.project}}) / max(system_memory_limit_bytes{service_name="docker",${this.project}})`

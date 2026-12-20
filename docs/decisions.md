@@ -1417,6 +1417,16 @@ the Docker socket and runs as root, which is root on the Docker machine; none of
 containers of this project are kept. The Mac and the Docker machine are shown apart: the API, the web and the files of
 the databases live on the Mac, the limits of Docker Desktop hold for the containers.
 
+**Amendment (2026-12-20): the collector follows the shared template.** Its config, the one of Prometheus and the dashboard
+*Docker machine and containers* are copies, with the receivers of Postgres and Redis added. Everything it measures is
+`service_name="docker"` with an environment, as the menus between logs and metrics pass one on. The containers are the same
+for the mini-production and for development, so the environment is the mode that runs: `pnpm mac:start` and
+`pnpm mac:stop` set it. The names of its metrics are those of the Mac too, so a query about the Mac names
+`service_name="api"`.
+
+Rejected: a variable in `.env` — that file is the one of development and would be edited at every switch; `NODE_ENV` —
+compose reads it from `.env`, not from the services; `production` written in compose — wrong while developing.
+
 ---
 
 ## ADR-041: Every LLM call is a row with its tokens and price; the prices are data

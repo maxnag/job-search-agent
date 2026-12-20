@@ -60,7 +60,7 @@ async function SystemView(): Promise<React.JSX.Element> {
         <Section title={t('macTitle')} hint={t('macHint')} aside={<GrafanaLink dashboard="metrics-system" />}>
           <MachineUsage machine={system.mac} />
         </Section>
-        <Section title={t('dockerTitle')} hint={t('dockerHint')} aside={<GrafanaLink dashboard="metrics-storage" />}>
+        <Section title={t('dockerTitle')} hint={t('dockerHint')} aside={<GrafanaLink dashboard="metrics-docker" />}>
           {system.docker === null ? <Text c="dimmed">{t('dockerUnknown')}</Text> : <MachineUsage machine={system.docker} />}
         </Section>
       </SimpleGrid>
