@@ -1,5 +1,5 @@
 import '@mantine/charts/styles.css';
-import { Group, Paper, SimpleGrid, Skeleton, Stack, Title } from '@mantine/core';
+import { Group, SimpleGrid, Skeleton, Stack, Title } from '@mantine/core';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { Suspense } from 'react';
@@ -12,6 +12,7 @@ import { AttentionList } from '@/components/dashboard/attention-list';
 import { FunnelChart } from '@/components/dashboard/funnel-chart';
 import { PeriodSwitch } from '@/components/dashboard/period-switch';
 import { StatTile } from '@/components/dashboard/stat-tile';
+import { Section } from '@/components/section';
 import { parseDashboardDays } from '@/dashboard/dashboard-search.helper';
 import { DEFAULT_COUNTRIES } from '@/search/default-countries.constants';
 import { dashboardAPI } from '@/server/api/dashboard.a-p-i';
@@ -30,43 +31,6 @@ export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('pages.home');
 
   return { title: t('title') };
-}
-
-/**
- * Props of a block of the page
- */
-interface ISectionProps {
-  /**
-   * Title
-   *
-   * @var {string}
-   */
-  readonly title: string;
-
-  /**
-   * Content
-   *
-   * @var {React.ReactNode}
-   */
-  readonly children: React.ReactNode;
-}
-
-/**
- * A titled block of the page
- *
- * @param {ISectionProps} props
- *
- * @returns {React.JSX.Element}
- */
-function Section({ title, children }: Readonly<ISectionProps>): React.JSX.Element {
-  return (
-    <Paper withBorder p="md" radius="md">
-      <Stack gap="sm">
-        <Title order={4}>{title}</Title>
-        {children}
-      </Stack>
-    </Paper>
-  );
 }
 
 /**

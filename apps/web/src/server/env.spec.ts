@@ -29,6 +29,7 @@ describe('webEnv', () => {
       WEB_API_TIMEOUT_MS: undefined,
       WEB_API_SLOW_TIMEOUT_MS: undefined,
       LOG_LEVEL: undefined,
+      GRAFANA_PORT: undefined,
       OTEL_EXPORTER_OTLP_ENDPOINT: undefined,
       OTEL_EXPORTER_OTLP_METRICS_ENDPOINT: undefined,
       METRICS_EXPORT_INTERVAL_MS: undefined
@@ -40,6 +41,7 @@ describe('webEnv', () => {
       WEB_API_TIMEOUT_MS: 5000,
       WEB_API_SLOW_TIMEOUT_MS: 180000,
       LOG_LEVEL: 'info',
+      GRAFANA_PORT: 3003,
       METRICS_EXPORT_INTERVAL_MS: 15000
     });
   });
@@ -51,6 +53,7 @@ describe('webEnv', () => {
       WEB_API_TIMEOUT_MS: '2500',
       WEB_API_SLOW_TIMEOUT_MS: '60000',
       LOG_LEVEL: 'debug',
+      GRAFANA_PORT: '3503',
       OTEL_EXPORTER_OTLP_ENDPOINT: 'http://localhost:3100/otlp',
       OTEL_EXPORTER_OTLP_METRICS_ENDPOINT: 'http://localhost:9091/api/v1/otlp/v1/metrics',
       METRICS_EXPORT_INTERVAL_MS: '5000'
@@ -62,6 +65,7 @@ describe('webEnv', () => {
       WEB_API_TIMEOUT_MS: 2500,
       WEB_API_SLOW_TIMEOUT_MS: 60000,
       LOG_LEVEL: 'debug',
+      GRAFANA_PORT: 3503,
       OTEL_EXPORTER_OTLP_ENDPOINT: 'http://localhost:3100/otlp',
       OTEL_EXPORTER_OTLP_METRICS_ENDPOINT: 'http://localhost:9091/api/v1/otlp/v1/metrics',
       METRICS_EXPORT_INTERVAL_MS: 5000

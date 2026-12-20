@@ -20,6 +20,20 @@ interface IStatTileProps {
   readonly value: number;
 
   /**
+   * The value as it is shown — a price, a size; the plain count unless given
+   *
+   * @var {string | undefined}
+   */
+  readonly text?: string;
+
+  /**
+   * A remark under the value
+   *
+   * @var {string | undefined}
+   */
+  readonly note?: string;
+
+  /**
    * The count of the period before, none for a state that has no period
    *
    * @var {number | undefined}
@@ -41,7 +55,7 @@ interface IStatTileProps {
  *
  * @returns {React.JSX.Element}
  */
-export function StatTile({ label, value, previous, riseIsBad = false }: Readonly<IStatTileProps>): React.JSX.Element {
+export function StatTile({ label, value, text, note, previous, riseIsBad = false }: Readonly<IStatTileProps>): React.JSX.Element {
   const change = previous === undefined ? 0 : value - previous;
   const good = riseIsBad ? change < 0 : change > 0;
   const Arrow = change > 0 ? IconArrowUpRight : IconArrowDownRight;
@@ -54,7 +68,7 @@ export function StatTile({ label, value, previous, riseIsBad = false }: Readonly
         </Text>
         <Group gap="xs" align="flex-end">
           <Text fz={28} fw={700} lh={1}>
-            {value}
+            {text ?? value}
           </Text>
           {previous !== undefined && change !== 0 && (
             <Group gap={2} c={good ? 'teal' : 'red'}>
@@ -65,6 +79,11 @@ export function StatTile({ label, value, previous, riseIsBad = false }: Readonly
             </Group>
           )}
         </Group>
+        {note !== undefined && (
+          <Text size="xs" c="dimmed">
+            {note}
+          </Text>
+        )}
       </Stack>
     </Paper>
   );

@@ -50,7 +50,8 @@ describe('AppLayout', () => {
       'Applications',
       'Companies',
       'Sources',
-      'Resumes'
+      'Resumes',
+      'System'
     ]);
     expect(screen.getByText('content of the page')).toBeDefined();
   });

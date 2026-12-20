@@ -94,4 +94,19 @@ describe('LLMSettingsService (unit)', () => {
       });
     });
   });
+
+  describe('findModels', () => {
+    it('gives each model its steps in the order of the pipeline', async () => {
+      repository.findAll.mockResolvedValue([
+        row(LLMStepEnum.EXTRACT, {}),
+        row(LLMStepEnum.MAIL, {}, 'claude-sonnet-5-5'),
+        row(LLMStepEnum.RESUME, {})
+      ]);
+
+      await expect(subjectUnderTest.findModels()).resolves.toEqual([
+        { model: 'claude-haiku-5-5', steps: [LLMStepEnum.RESUME, LLMStepEnum.EXTRACT] },
+        { model: 'claude-sonnet-5-5', steps: [LLMStepEnum.MAIL] }
+      ]);
+    });
+  });
 });

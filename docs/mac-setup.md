@@ -68,7 +68,8 @@ pnpm mac:status    # running or not, PID, the last exit code, the address and th
   absolute path, so a new Node.js version is picked up by the next start
 - Logs: `~/Library/Logs/job-search-agent/{api,web}.log`; each start keeps the previous one as `*.log.1`. The lines
   of the API and the web are in Grafana too, their metrics in its folder *Metrics* once
-  `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT` is set in `.env`
+  `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT` is set in `.env`. The page *System* of the web UI tells at a glance whether
+  everything runs
 
 ### `.env` stays the one of development
 

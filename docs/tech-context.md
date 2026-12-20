@@ -122,6 +122,10 @@ The folder *Metrics* (`docker/grafana/dashboards-metrics/`) holds the dashboards
 The menus *Logs* and *Metrics* lead from one folder to the other and keep the period, the project, the environment and
 the process. A gap in a chart of the queues means Redis did not answer.
 
+The page *System* of the web (`/en/system`) shows the state at a glance and links to these dashboards; a phone gets no
+links — Grafana listens on the loopback. Its list of the slowest queries comes from `pg_stat_statements`, counted since
+the last reset: `select pg_stat_statements_reset()` starts it anew.
+
 Nothing of the project runs in an image of its own (ADR-024). Postgres creates the `job_agent_test` database on the first start of an empty volume
 (`docker/postgres/init`); an existing volume needs `CREATE DATABASE job_agent_test` by hand.
 
@@ -143,7 +147,8 @@ Secrets live in `.env` (gitignored); every key is listed in `.env.example`. The 
 | `OTEL_NODE_RESOURCE_DETECTORS` | `env` — only the attributes above; without it every line carries the host, the OS and the process |
 | `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT` | the OTLP receiver of Prometheus, the whole path (`http://localhost:9091/api/v1/otlp/v1/metrics`; its port follows `PROMETHEUS_PORT`) — the API and the web send their metrics there; empty — nothing is measured |
 | `METRICS_EXPORT_INTERVAL_MS` | interval between two sendings of the metrics, 15 seconds by default; the Prometheus data source of Grafana (`timeInterval`) names the same one |
-| `LOKI_PORT`, `PROMETHEUS_PORT`, `GRAFANA_PORT` | host ports of Loki, Prometheus and Grafana |
+| `PROMETHEUS_TIMEOUT_MS` | how long the page *System* waits for Prometheus — the server of `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT`, asked by the API |
+| `LOKI_PORT`, `PROMETHEUS_PORT`, `GRAFANA_PORT` | host ports of Loki, Prometheus and Grafana; the page *System* links to Grafana by its port |
 | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `POSTGRES_PORT` | Postgres container |
 | `DATABASE_URL`, `DATABASE_URL_TEST` | dev and test databases |
 | `DATABASE_CONNECTION_TIMEOUT_MS` | wait for a pooled connection |

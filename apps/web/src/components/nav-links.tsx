@@ -1,7 +1,15 @@
 'use client';
 
 import { NavLink, Tooltip } from '@mantine/core';
-import { IconBriefcase, IconBuildingSkyscraper, IconChartBar, IconFileCv, IconSend, IconWorldWww } from '@tabler/icons-react';
+import {
+  IconBriefcase,
+  IconBuildingSkyscraper,
+  IconChartBar,
+  IconFileCv,
+  IconHeartbeat,
+  IconSend,
+  IconWorldWww
+} from '@tabler/icons-react';
 import { useTranslations } from 'next-intl';
 
 import { Link, usePathname } from '@/i18n/navigation';
@@ -17,7 +25,8 @@ const SECTIONS = [
   { href: '/applications', key: 'applications', icon: IconSend },
   { href: '/companies', key: 'companies', icon: IconBuildingSkyscraper },
   { href: '/sources', key: 'sources', icon: IconWorldWww },
-  { href: '/resumes', key: 'resumes', icon: IconFileCv }
+  { href: '/resumes', key: 'resumes', icon: IconFileCv },
+  { href: '/system', key: 'system', icon: IconHeartbeat }
 ] as const;
 
 /**

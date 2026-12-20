@@ -8,9 +8,18 @@ import type { IEnv } from '../../../config/env.schema.js';
 import { OutOfFundsService } from '../../billing/services/out-of-funds.service.js';
 import { DatabaseService } from '../../database/services/database.service.js';
 import { LLMClient } from '../../llm/clients/l-l-m.client.js';
+import type { ILLMHealth } from '../../llm/interfaces/l-l-m-client.interface.js';
 import { RedisService } from '../../redis/services/redis.service.js';
 import type { IHealthReport, IHealthStatus } from '../interfaces/health-report.interface.js';
 import type { HealthStateType } from '../interfaces/health-state.interface.js';
+
+/**
+ * How long the answer about the LLM provider is kept — 1 minute: it is a request to the provider, and an open page asks
+ * for the health twice a minute
+ *
+ * @type {number}
+ */
+const LLM_HEALTH_KEPT_MS = 60_000;
 
 /**
  * Checks Postgres, Redis and the LLM provider, each within the health-check timeout
@@ -23,6 +32,13 @@ export class HealthService {
    * @var {Logger}
    */
   private readonly logger = new Logger(HealthService.name);
+
+  /**
+   * The last check of the LLM provider and when it began
+   *
+   * @var {{ readonly startedAt: number, readonly health: Promise<ILLMHealth> } | undefined}
+   */
+  private llmCheck?: { readonly startedAt: number; readonly health: Promise<ILLMHealth> };
 
   /**
    * @param {DatabaseService} databaseService
@@ -46,7 +62,7 @@ export class HealthService {
    * @returns {Promise<IHealthStatus | IHealthReport>}
    */
   async check(): Promise<IHealthStatus | IHealthReport> {
-    const report = await this.collect();
+    const report = await this.report();
 
     if (this.configService.get('NODE_ENV', { infer: true }) === 'production') {
       return { status: report.status, version: report.version, uptime_seconds: report.uptime_seconds, out_of_funds: report.out_of_funds };
@@ -56,16 +72,16 @@ export class HealthService {
   }
 
   /**
-   * Check every dependency in parallel
+   * Check every dependency in parallel, whatever the mode — for the API itself, never for `/health` in production
    *
    * @returns {Promise<IHealthReport>}
    */
-  private async collect(): Promise<IHealthReport> {
+  async report(): Promise<IHealthReport> {
     const timeoutMs = this.configService.get('HEALTH_CHECK_TIMEOUT_MS', { infer: true });
     const [postgres, redis, llm, outOfFunds] = await Promise.all([
       this.probe('postgres', async () => this.databaseService.ping(), timeoutMs),
       this.probe('redis', async () => this.redisService.ping(), timeoutMs),
-      this.llmClient.checkHealth(timeoutMs),
+      this.llmHealth(timeoutMs),
       this.outOfFunds(timeoutMs)
     ]);
 
@@ -88,6 +104,23 @@ export class HealthService {
       checks: { postgres, redis, llm: llm.up ? 'up' : 'down' },
       llm: { provider: llm.provider, missing_models: llm.missingModels, missing_settings: llm.missingSettings }
     };
+  }
+
+  /**
+   * Availability of the LLM provider, asked at most once per `LLM_HEALTH_KEPT_MS`
+   *
+   * @param {number} timeoutMs
+   *
+   * @returns {Promise<ILLMHealth>}
+   */
+  private async llmHealth(timeoutMs: number): Promise<ILLMHealth> {
+    const now = Date.now();
+
+    if (this.llmCheck === undefined || now - this.llmCheck.startedAt >= LLM_HEALTH_KEPT_MS) {
+      this.llmCheck = { startedAt: now, health: this.llmClient.checkHealth(timeoutMs) };
+    }
+
+    return this.llmCheck.health;
   }
 
   /**

@@ -66,6 +66,30 @@ describe('HealthService (unit)', () => {
     });
   });
 
+  it('asks the LLM provider at most once a minute, the databases every time', async () => {
+    vi.useFakeTimers({ now: 0, toFake: ['Date'] });
+    const service = await create('production');
+
+    await Promise.all([service.check(), service.report()]);
+    vi.setSystemTime(59_999);
+    await service.check();
+
+    expect(llm.checkHealth).toHaveBeenCalledOnce();
+    expect(database.ping).toHaveBeenCalledTimes(3);
+
+    vi.setSystemTime(60_000);
+    await service.check();
+
+    expect(llm.checkHealth).toHaveBeenCalledTimes(2);
+    vi.useRealTimers();
+  });
+
+  it('gives the API itself every dependency in production too', async () => {
+    const service = await create('production');
+
+    await expect(service.report()).resolves.toMatchObject({ checks: { postgres: 'up', redis: 'up', llm: 'up' } });
+  });
+
   it('shows only the status, the version and the whole seconds of uptime in production', async () => {
     const service = await create('production');
 

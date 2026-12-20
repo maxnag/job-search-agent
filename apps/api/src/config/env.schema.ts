@@ -111,6 +111,9 @@ export const envSchema = z
     LOG_LEVEL: z.enum(LogLevelEnum).default(LogLevelEnum.INFO),
     OTEL_EXPORTER_OTLP_ENDPOINT: z.preprocess(emptyToUndefined, z.url().optional()),
     OTEL_EXPORTER_OTLP_METRICS_ENDPOINT: z.preprocess(emptyToUndefined, z.url().optional()),
+    OTEL_RESOURCE_ATTRIBUTES: z.preprocess(emptyToUndefined, z.string().optional()),
+    /** 3 seconds */
+    PROMETHEUS_TIMEOUT_MS: positiveInt().default(3000),
     /** 15 seconds */
     METRICS_EXPORT_INTERVAL_MS: positiveInt().default(15_000),
     DOCKER_DATA_DIRECTORY: z.preprocess(emptyToUndefined, z.string().optional()),

@@ -10,6 +10,7 @@ import { HealthService } from './services/health.service.js';
 @Module({
   imports: [LLMModule],
   controllers: [HealthController],
-  providers: [HealthService]
+  providers: [HealthService],
+  exports: [HealthService]
 })
 export class HealthModule {}
