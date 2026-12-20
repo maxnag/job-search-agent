@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.51.0](https://github.com/maxnag/job-search-agent/compare/v0.50.0...v0.51.0) (2026-12-20)
+
+
+### Features
+
+* **health:** name the service that is down ([#194](https://github.com/maxnag/job-search-agent/issues/194)) ([d06c532](https://github.com/maxnag/job-search-agent/commit/d06c53236f4d88114ee203ced3821ea1fe6b9547))
+
 ## [0.50.0](https://github.com/maxnag/job-search-agent/compare/v0.49.0...v0.50.0) (2026-12-20)
 
 
