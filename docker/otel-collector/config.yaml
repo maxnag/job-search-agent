@@ -1,34 +1,6 @@
 # Measures what runs in Docker: the containers of this project and the machine they run on. The processes of the
 # project send their own metrics over OTLP, as they send their logs.
 receivers:
-  postgresql:
-    endpoint: postgres:5432
-    username: ${env:POSTGRES_USER}
-    password: ${env:POSTGRES_PASSWORD}
-    databases:
-      - ${env:POSTGRES_DB}
-    collection_interval: 15s
-    tls:
-      insecure: true
-    metrics:
-      postgresql.blks_hit:
-        enabled: true
-      postgresql.blks_read:
-        enabled: true
-      postgresql.deadlocks:
-        enabled: true
-      postgresql.temp_files:
-        enabled: true
-      postgresql.sequential_scans:
-        enabled: true
-
-  redis:
-    endpoint: redis:6379
-    collection_interval: 15s
-    metrics:
-      redis.maxmemory:
-        enabled: true
-
   docker_stats:
     endpoint: unix:///var/run/docker.sock
     collection_interval: 15s
@@ -105,15 +77,6 @@ service:
     metrics:
       level: none
   pipelines:
-    # Postgres counts since its own start, as Docker does; Redis names its real start
-    metrics/postgres:
-      receivers: [postgresql]
-      processors: [transform/no-start, resource/docker, resource/project]
-      exporters: [otlp_http]
-    metrics/redis:
-      receivers: [redis]
-      processors: [resource/docker, resource/project]
-      exporters: [otlp_http]
     metrics/containers:
       receivers: [docker_stats]
       processors: [filter/project, transform/no-start, resource/docker, resource/project]

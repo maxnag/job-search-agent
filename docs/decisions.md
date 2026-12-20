@@ -1424,7 +1424,12 @@ for the mini-production and for development, so the environment is the mode that
 `pnpm mac:stop` set it. The names of its metrics are those of the Mac too, so a query about the Mac names
 `service_name="api"`.
 
-Rejected: a variable in `.env` — that file is the one of development and would be edited at every switch; `NODE_ENV` —
+**Amendment (2026-12-20): the stores follow the shared template too.** Postgres and Redis are parts of the collector and
+dashboards of their own, copies of the template, under `service_name="postgresql"` and `"redis"`. The collector is root on
+the Docker machine, so it holds no password of the owner of the database: it reads Postgres as `metrics`, an account without
+any right. The index of a table is a label — otherwise all indexes of one table write into one series.
+
+Rejected for the environment: a variable in `.env` — that file is the one of development and would be edited at every switch; `NODE_ENV` —
 compose reads it from `.env`, not from the services; `production` written in compose — wrong while developing.
 
 ---

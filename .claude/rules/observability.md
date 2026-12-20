@@ -75,9 +75,11 @@
 - [ ] What runs in Docker is measured by the collector (`docker/otel-collector`), never by the API; its receivers of
       Postgres and Docker name their own start as the start of the counters, so `transform/no-start` drops it
 - [ ] The collector sends the same names as the API does for the Mac (`system_memory_usage_bytes`): a query about the Mac
-      names `service_name="api"`, one about the Docker machine `service_name="docker"`
+      names `service_name="api"`, one about the Docker machine `service_name="docker"`,
+      one about a store `postgresql` or `redis`
 - [ ] `metrics-docker.json` and the provisioning of the metrics are copies of the shared `metrics-setup` templates and are
-      never edited; the configs of the collector and of Prometheus are the templates with Postgres and Redis added
+      never edited; so are `metrics-postgresql.json`, `metrics-redis.json` and the configs of
+      the collector and of Prometheus
 - [ ] A label has a handful of values known in advance: a queue, a job name, an outcome, a state — never a vacancy id, a
       request id, a site or an address; those are fields of a log line
 - [ ] A counter by outcome starts with `add(0)` for every outcome; a value that could not be read is observed as `NaN` —

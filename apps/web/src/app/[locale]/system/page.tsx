@@ -64,7 +64,7 @@ async function SystemView(): Promise<React.JSX.Element> {
           {system.docker === null ? <Text c="dimmed">{t('dockerUnknown')}</Text> : <MachineUsage machine={system.docker} />}
         </Section>
       </SimpleGrid>
-      <Section title={t('slowQueriesTitle')} aside={<GrafanaLink dashboard="metrics-storage" />}>
+      <Section title={t('slowQueriesTitle')} aside={<GrafanaLink dashboard="metrics-postgresql" />}>
         {system.slowQueries === null ? (
           <Text c="dimmed">{t('slowQueriesUnknown')}</Text>
         ) : (

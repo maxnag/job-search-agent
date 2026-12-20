@@ -20,6 +20,8 @@ services:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_DB: ${POSTGRES_DB}
+      # Read by docker/postgres/init/02-create-metrics-account.sql
+      POSTGRES_METRICS_PASSWORD: ${POSTGRES_METRICS_PASSWORD:?the password of the metrics account}
       TZ: ${TZ:-Asia/Jerusalem}
     ports:
       - '127.0.0.1:${POSTGRES_PORT:-5433}:5432'
@@ -120,7 +122,13 @@ services:
     container_name: jsa-otel-collector-0.167
     restart: unless-stopped
     mem_limit: 256m
-    command: ['--config=/etc/otelcol/config.yaml']
+    # The parts are merged in order: the base, then one file per store
+    command:
+      - --config=/etc/otelcol/config.yaml
+      - --config=/etc/otelcol/postgresql.yaml
+      - --config=/etc/otelcol/redis.yaml
+      # The schema of a table is a label of its own
+      - --feature-gates=receiver.postgresql.separateSchemaAttr
     # Root reads the Docker socket, which is root on the Docker machine: no port of this container is published
     user: '0:0'
     environment:
@@ -129,12 +137,19 @@ services:
       # Not a setting of .env: scripts/launchd.mjs gives it `production` while the mini-production runs
       DEPLOYMENT_ENVIRONMENT: ${DEPLOYMENT_ENVIRONMENT:-local}
       OTLP_METRICS_ENDPOINT: http://prometheus:9090/api/v1/otlp
-      POSTGRES_USER: ${POSTGRES_USER}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-      POSTGRES_DB: ${POSTGRES_DB}
+      # An account without rights: docker/postgres/init/02-create-metrics-account.sql
+      POSTGRESQL_ENDPOINT: postgres:5432
+      POSTGRESQL_USERNAME: metrics
+      POSTGRESQL_PASSWORD: ${POSTGRES_METRICS_PASSWORD:?the password of the metrics account}
+      POSTGRESQL_DATABASE: ${POSTGRES_DB}
+      REDIS_ENDPOINT: redis:6379
+      # Redis has no password
+      REDIS_PASSWORD: ''
       TZ: ${TZ:-Asia/Jerusalem}
     volumes:
       - ./docker/otel-collector/config.yaml:/etc/otelcol/config.yaml:ro
+      - ./docker/otel-collector/postgresql.yaml:/etc/otelcol/postgresql.yaml:ro
+      - ./docker/otel-collector/redis.yaml:/etc/otelcol/redis.yaml:ro
       - /var/run/docker.sock:/var/run/docker.sock:ro
     depends_on:
       - postgres

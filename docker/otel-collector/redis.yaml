@@ -1,0 +1,23 @@
+# Redis, merged over config.yaml (a second --config).
+receivers:
+  redis:
+    endpoint: ${env:REDIS_ENDPOINT}
+    password: ${env:REDIS_PASSWORD}
+    collection_interval: 15s
+    metrics:
+      redis.maxmemory:
+        enabled: true
+
+processors:
+  resource/redis:
+    attributes:
+      - key: service.name
+        value: redis
+        action: upsert
+
+service:
+  pipelines:
+    metrics/redis:
+      receivers: [redis]
+      processors: [resource/redis, resource/project]
+      exporters: [otlp_http]

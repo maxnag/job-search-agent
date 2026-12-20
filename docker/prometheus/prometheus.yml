@@ -12,9 +12,11 @@ otlp:
     # What the collector measures: a container and its compose service
     - container.name
     - container.label.com.docker.compose.service
-    # A database and a table of Postgres
+    # A database, a schema, a table and an index of PostgreSQL: names known in advance, a series per table and index
     - postgresql.database.name
+    - postgresql.schema.name
     - postgresql.table.name
+    - postgresql.index.name
 
 scrape_configs:
   - job_name: prometheus
