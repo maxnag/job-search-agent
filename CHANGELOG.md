@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.47.0](https://github.com/maxnag/job-search-agent/compare/v0.46.0...v0.47.0) (2026-12-20)
+
+
+### Features
+
+* **metrics:** account every LLM call and measure the crawler and Docker ([#185](https://github.com/maxnag/job-search-agent/issues/185)) ([87fbba3](https://github.com/maxnag/job-search-agent/commit/87fbba3d37c45d3cf5e2ab17ea69fa6456bec307))
+
 ## [0.46.0](https://github.com/maxnag/job-search-agent/compare/v0.45.0...v0.46.0) (2026-12-20)
 
 
