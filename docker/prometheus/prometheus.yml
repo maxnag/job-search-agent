@@ -1,0 +1,16 @@
+# Local Prometheus: the API and the web send their metrics themselves over OTLP; how long they are kept is set by the
+# flags in docker-compose.yml.
+global:
+  scrape_interval: 30s
+
+otlp:
+  # Labels are the project, the process and the environment, as in Loki; every other attribute stays in target_info.
+  promote_resource_attributes:
+    - service.namespace
+    - service.name
+    - deployment.environment.name
+
+scrape_configs:
+  - job_name: prometheus
+    static_configs:
+      - targets: ['localhost:9090']

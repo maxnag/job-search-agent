@@ -8,7 +8,8 @@ process.loadEnvFile(resolve(import.meta.dirname, '.env.example'));
 const env = {
   NODE_ENV: 'test',
   ANTHROPIC_API_KEY: 'test-key-never-sent',
-  OTEL_EXPORTER_OTLP_ENDPOINT: ''
+  OTEL_EXPORTER_OTLP_ENDPOINT: '',
+  OTEL_EXPORTER_OTLP_METRICS_ENDPOINT: ''
 };
 
 export default defineConfig({

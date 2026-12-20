@@ -1,7 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { requestLogger, testLogger } from '../test/server-logger.mock';
 import { onRequestError, register } from './instrumentation';
+
+const { startWebMetrics } = vi.hoisted(() => ({ startWebMetrics: vi.fn(async () => Promise.resolve()) }));
+
+vi.mock('./server/metrics', () => ({ startWebMetrics }));
 
 /**
  * What Next says about the place an error came from
@@ -18,8 +22,24 @@ const CONTEXT = {
 } as ContextType;
 
 describe('instrumentation', () => {
-  it('sets nothing up at start', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    startWebMetrics.mockClear();
+  });
+
+  it('starts the metrics in the Node runtime of the server', async () => {
+    vi.stubEnv('NEXT_RUNTIME', 'nodejs');
+
+    await register();
+
+    expect(startWebMetrics).toHaveBeenCalledOnce();
+  });
+
+  it('sets nothing up in the edge runtime', () => {
+    vi.stubEnv('NEXT_RUNTIME', 'edge');
+
     expect(register()).toBeUndefined();
+    expect(startWebMetrics).not.toHaveBeenCalled();
   });
 
   it('logs an error Next caught once, under the request id of its request, with the route template, never the path', async () => {

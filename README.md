@@ -11,7 +11,7 @@ Needs Node.js 24, pnpm and Docker. Once:
 ```bash
 pnpm install
 cp .env.example .env              # works as is for a local run — add only the keys below
-docker compose up -d              # Postgres, Redis, Loki, Grafana
+docker compose up -d              # Postgres, Redis, Loki, Prometheus, Grafana
 pnpm db:migrate && pnpm db:seed
 npx playwright install chromium
 ```

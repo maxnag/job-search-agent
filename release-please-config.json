@@ -11,7 +11,8 @@
         { "type": "json", "path": "apps/web/package.json", "jsonpath": "$.version" },
         { "type": "json", "path": "packages/shared/package.json", "jsonpath": "$.version" },
         { "type": "json", "path": "packages/db/package.json", "jsonpath": "$.version" },
-        { "type": "json", "path": "packages/mcp/package.json", "jsonpath": "$.version" }
+        { "type": "json", "path": "packages/mcp/package.json", "jsonpath": "$.version" },
+        { "type": "json", "path": "packages/metrics/package.json", "jsonpath": "$.version" }
       ]
     }
   },

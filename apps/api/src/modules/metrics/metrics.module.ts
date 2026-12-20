@@ -1,0 +1,17 @@
+import { Module } from '@nestjs/common';
+import { DiscoveryModule } from '@nestjs/core';
+
+import { HostResourceMetrics } from './services/host-resource.metrics.js';
+import { JobMetrics } from './services/job.metrics.js';
+import { MetricsService } from './services/metrics.service.js';
+import { QueueMetrics } from './services/queue.metrics.js';
+
+/**
+ * Metrics of the API process, the machine, the queues and their jobs, sent to Prometheus. Only the API imports it: a
+ * command or an MCP server lives too briefly — its counters would start from zero under the same labels every time
+ */
+@Module({
+  imports: [DiscoveryModule],
+  providers: [MetricsService, HostResourceMetrics, QueueMetrics, JobMetrics]
+})
+export class MetricsModule {}

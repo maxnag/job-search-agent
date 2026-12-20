@@ -6,14 +6,14 @@ import { setTimeout as delay } from 'node:timers/promises';
  * @param {number} timeoutMs
  * @param {AbortSignal} signal
  *
- * @throws {Error} `HEALTH_CHECK_TIMEOUT` when the delay ends
+ * @throws {Error} `OPERATION_TIMEOUT` when the delay ends
  *
  * @returns {Promise<never>}
  */
 async function rejectAfter(timeoutMs: number, signal: AbortSignal): Promise<never> {
   await delay(timeoutMs, undefined, { signal });
 
-  throw new Error(`HEALTH_CHECK_TIMEOUT: no answer in ${timeoutMs} ms`);
+  throw new Error(`OPERATION_TIMEOUT: no answer in ${timeoutMs} ms`);
 }
 
 /**
@@ -24,7 +24,7 @@ async function rejectAfter(timeoutMs: number, signal: AbortSignal): Promise<neve
  *
  * @template T
  *
- * @throws {Error} `HEALTH_CHECK_TIMEOUT` if the operation is slower than the limit
+ * @throws {Error} `OPERATION_TIMEOUT` if the operation is slower than the limit
  *
  * @returns {Promise<T>}
  */

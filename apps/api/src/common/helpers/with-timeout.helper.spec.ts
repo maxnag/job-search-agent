@@ -20,7 +20,7 @@ describe('withTimeout', () => {
 
     await vi.advanceTimersByTimeAsync(1000);
 
-    expect(await caught).toEqual(new Error('HEALTH_CHECK_TIMEOUT: no answer in 1000 ms'));
+    expect(await caught).toEqual(new Error('OPERATION_TIMEOUT: no answer in 1000 ms'));
   });
 
   it('passes on the error of a failing operation', async () => {
