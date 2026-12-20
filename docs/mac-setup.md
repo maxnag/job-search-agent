@@ -66,6 +66,11 @@ pnpm mac:status    # running or not, PID, the last exit code, the address and th
 - The plist files are written on every start to `~/Library/Application Support/job-search-agent/`, not to
   `~/Library/LaunchAgents`, which macOS loads at login. They run the Node.js of the shell that ran `mac:start` by its
   absolute path, so a new Node.js version is picked up by the next start
+- The containers serve the mini-production and development alike, so both commands also give `otel-collector` the
+  environment of the metrics of Docker: `mac:start` — `production`, `mac:stop` — `local`. Only that container is
+  recreated, and only when the environment changes; without Docker there is a warning, the services do not depend on it.
+  A `docker compose up -d` by hand while the services run gives `local` back: run `pnpm mac:start` again, it does not
+  touch the running services
 - Logs: `~/Library/Logs/job-search-agent/{api,web}.log`; each start keeps the previous one as `*.log.1`. The lines
   of the API and the web are in Grafana too, their metrics in its folder *Metrics* once
   `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT` is set in `.env`. The page *System* of the web UI tells at a glance whether

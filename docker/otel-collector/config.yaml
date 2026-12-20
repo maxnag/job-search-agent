@@ -1,5 +1,5 @@
-# Measures what runs in Docker: Postgres, Redis, the containers of this project and the machine they run on. The API and the web send their own
-# metrics straight to Prometheus.
+# Measures what runs in Docker: the containers of this project and the machine they run on. The processes of the
+# project send their own metrics over OTLP, as they send their logs.
 receivers:
   postgresql:
     endpoint: postgres:5432
@@ -32,17 +32,23 @@ receivers:
   docker_stats:
     endpoint: unix:///var/run/docker.sock
     collection_interval: 15s
+    # The receiver lists the containers once and then follows the events of Docker: a container started in the same
+    # second as the collector falls between the two and is not measured until the collector restarts
     container_labels_to_resource_attributes:
       - strict: com.docker.compose.project
+      - strict: com.docker.compose.service
     metrics:
+      container.restarts:
+        enabled: true
       container.uptime:
         enabled: true
 
-  # Run in a container, it sees the Linux machine of Docker Desktop with its limits, not the Mac: the API measures that
+  # Run in a container, it sees the Linux machine of Docker: the VM of Docker Desktop, or the server
   host_metrics:
     collection_interval: 15s
     scrapers:
       cpu:
+      load:
       memory:
         metrics:
           system.memory.limit:
@@ -57,39 +63,40 @@ receivers:
           match_type: strict
 
 processors:
-  # The machine runs containers of other projects too
+  # The machine may run containers of other projects too
   filter/project:
     error_mode: propagate
     metrics:
       metric:
-        - resource.attributes["container.label.com.docker.compose.project"] != "job-search-agent"
+        - resource.attributes["container.label.com.docker.compose.project"] != "${env:COMPOSE_PROJECT}"
 
-  # Postgres and Docker count since their own start, but the receivers name the start of the collector: Prometheus would
+  # Docker counts since the start of a container, but the receiver names the start of the collector: Prometheus would
   # take everything counted before it for growth at every restart of the collector. Without a start it compares the
-  # values only. Redis names its real start
+  # values only
   transform/no-start:
     error_mode: propagate
     metric_statements:
       - set(datapoint.start_time_unix_nano, 0)
 
-  # The same names of metrics as those of the Mac: the process tells them apart
+  # The machine and the containers are one process for the labels: the processes of the project have their own names
   resource/docker:
     attributes:
       - key: service.name
         value: docker
         action: upsert
 
-  resource/namespace:
+  resource/project:
     attributes:
       - key: service.namespace
-        value: job-agent
+        value: ${env:SERVICE_NAMESPACE}
+        action: upsert
+      - key: deployment.environment.name
+        value: ${env:DEPLOYMENT_ENVIRONMENT}
         action: upsert
 
 exporters:
   otlp_http:
-    endpoint: http://prometheus:9090/api/v1/otlp
-    tls:
-      insecure: true
+    endpoint: ${env:OTLP_METRICS_ENDPOINT}
 
 service:
   telemetry:
@@ -98,19 +105,20 @@ service:
     metrics:
       level: none
   pipelines:
+    # Postgres counts since its own start, as Docker does; Redis names its real start
     metrics/postgres:
       receivers: [postgresql]
-      processors: [transform/no-start, resource/namespace]
+      processors: [transform/no-start, resource/docker, resource/project]
       exporters: [otlp_http]
     metrics/redis:
       receivers: [redis]
-      processors: [resource/namespace]
+      processors: [resource/docker, resource/project]
       exporters: [otlp_http]
     metrics/containers:
       receivers: [docker_stats]
-      processors: [filter/project, transform/no-start, resource/namespace]
+      processors: [filter/project, transform/no-start, resource/docker, resource/project]
       exporters: [otlp_http]
     metrics/machine:
       receivers: [host_metrics]
-      processors: [transform/no-start, resource/docker, resource/namespace]
+      processors: [transform/no-start, resource/docker, resource/project]
       exporters: [otlp_http]

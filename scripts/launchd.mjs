@@ -11,6 +11,8 @@ import { fileURLToPath } from 'node:url';
  * command, never at login: the plist files live outside ~/Library/LaunchAgents and are loaded by `start`, unloaded
  * by `stop`. A running service does not depend on a terminal and launchd brings it back after a crash. `stop` returns
  * once each process has ended and its port is free, the web UI first: it holds the event stream of the API.
+ * The containers serve the mini-production and development alike, so `start` and `stop` also give the collector the
+ * environment its metrics carry.
  *
  * Usage: node --env-file-if-exists=.env scripts/launchd.mjs start | stop | status
  */
@@ -119,6 +121,28 @@ const PRODUCTION_ENV = Object.freeze({
 });
 
 /**
+ * Service of docker-compose.yml that measures the containers
+ *
+ * @type {string}
+ */
+const COLLECTOR = 'otel-collector';
+
+/**
+ * The docker command of Docker Desktop by its absolute path — never looked up in PATH: in the home folder when it is
+ * installed for the user, in the system one otherwise
+ *
+ * @type {string}
+ */
+const DOCKER = [join(homedir(), '.docker', 'bin', 'docker'), '/usr/local/bin/docker'].find(existsSync) ?? '/usr/local/bin/docker';
+
+/**
+ * Milliseconds a command of Docker may take — one minute
+ *
+ * @type {number}
+ */
+const DOCKER_TIMEOUT_MS = 60_000;
+
+/**
  * Builds run before the services start: the API with its packages, then the web UI
  *
  * @type {string[][]}
@@ -200,6 +224,54 @@ function launchctl(args) {
   const result = spawnSync(LAUNCHCTL, args, { encoding: 'utf8' });
 
   return { code: result.status ?? 1, output: `${result.stdout ?? ''}${result.stderr ?? ''}` };
+}
+
+/**
+ * Run docker compose in the project and return its exit code and output
+ *
+ * @param {string[]} args
+ * @param {Record<string, string>} [env] Variables over those of this process
+ *
+ * @returns {{ code: number, output: string }}
+ */
+function compose(args, env = {}) {
+  const result = spawnSync(DOCKER, ['compose', ...args], {
+    cwd: ROOT,
+    encoding: 'utf8',
+    env: { ...process.env, ...env },
+    timeout: DOCKER_TIMEOUT_MS
+  });
+
+  return { code: result.status ?? 1, output: result.error?.message ?? `${result.stdout}${result.stderr}` };
+}
+
+/**
+ * Give the metrics of the containers an environment: compose recreates the running collector when it has another one.
+ * A collector that does not run is left alone, and a failure is only a warning — the services do not depend on it
+ *
+ * @param {'production' | 'local'} environment
+ *
+ * @returns {void}
+ */
+function labelContainers(environment) {
+  const running = compose(['ps', '--quiet', '--status', 'running', COLLECTOR]);
+
+  if (running.code === 0 && running.output.trim() === '') {
+    console.warn(`${COLLECTOR}: not running — the containers are not measured`);
+
+    return;
+  }
+
+  const result =
+    running.code === 0 ? compose(['up', '--detach', '--no-deps', COLLECTOR], { DEPLOYMENT_ENVIRONMENT: environment }) : running;
+
+  if (result.code !== 0) {
+    console.warn(`${COLLECTOR}: environment ${environment} not set — ${result.output.trim()}`);
+
+    return;
+  }
+
+  console.log(`${COLLECTOR}: the metrics of the containers carry the environment ${environment}`);
 }
 
 /**
@@ -414,7 +486,8 @@ function rotateLog(service) {
 }
 
 /**
- * Build the project, then load the services that are not running yet; a service still stopping is waited for first
+ * Build the project, then load the services that are not running yet; a service still stopping is waited for first. The
+ * metrics of the containers become those of `production`, also when everything runs already
  *
  * @returns {Promise<void>}
  */
@@ -433,6 +506,8 @@ async function start() {
   }
 
   if (pending.length === 0) {
+    labelContainers('production');
+
     return;
   }
 
@@ -471,11 +546,15 @@ async function start() {
 
     console.log(`${service.name}: started, log ${logPath(service)}`);
   }
+
+  if (!process.exitCode) {
+    labelContainers('production');
+  }
 }
 
 /**
  * Unload the running services, the web UI first, and wait for each to end: launchd stops them and no longer brings
- * them back
+ * them back. Once all have ended, the metrics of the containers become those of `local`
  *
  * @returns {Promise<void>}
  */
@@ -511,6 +590,10 @@ async function stop() {
     }
 
     console.log(`${service.name}: stopped in ${toSeconds(tookMs)} s`);
+  }
+
+  if (!process.exitCode) {
+    labelContainers('local');
   }
 }
 

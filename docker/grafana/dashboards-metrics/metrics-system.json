@@ -119,7 +119,7 @@
             "type": "prometheus",
             "uid": "${metrics_datasource}"
           },
-          "expr": "1 - avg(max by (cpu_logical_number) (system_cpu_utilization{service_namespace=\"$namespace\", deployment_environment_name=~\"$environment\", cpu_mode=\"idle\"}))",
+          "expr": "1 - avg(max by (cpu_logical_number) (system_cpu_utilization{service_namespace=\"$namespace\", deployment_environment_name=~\"$environment\", service_name=\"api\", cpu_mode=\"idle\"}))",
           "legendFormat": "CPU"
         }
       ],
@@ -182,7 +182,7 @@
             "type": "prometheus",
             "uid": "${metrics_datasource}"
           },
-          "expr": "max(system_memory_usage_bytes{service_namespace=\"$namespace\", deployment_environment_name=~\"$environment\", system_memory_state=\"used\"}) / sum(max by (system_memory_state) (system_memory_usage_bytes{service_namespace=\"$namespace\", deployment_environment_name=~\"$environment\"}))",
+          "expr": "max(system_memory_usage_bytes{service_namespace=\"$namespace\", deployment_environment_name=~\"$environment\", service_name=\"api\", system_memory_state=\"used\"}) / sum(max by (system_memory_state) (system_memory_usage_bytes{service_namespace=\"$namespace\", deployment_environment_name=~\"$environment\", service_name=\"api\"}))",
           "legendFormat": "Memory"
         }
       ],
@@ -245,7 +245,7 @@
             "type": "prometheus",
             "uid": "${metrics_datasource}"
           },
-          "expr": "max(system_filesystem_usage_bytes{service_namespace=\"$namespace\", deployment_environment_name=~\"$environment\", system_filesystem_state=\"used\"}) / sum(max by (system_filesystem_state) (system_filesystem_usage_bytes{service_namespace=\"$namespace\", deployment_environment_name=~\"$environment\"}))",
+          "expr": "max(system_filesystem_usage_bytes{service_namespace=\"$namespace\", deployment_environment_name=~\"$environment\", service_name=\"api\", system_filesystem_state=\"used\"}) / sum(max by (system_filesystem_state) (system_filesystem_usage_bytes{service_namespace=\"$namespace\", deployment_environment_name=~\"$environment\", service_name=\"api\"}))",
           "legendFormat": "Disk"
         }
       ],
@@ -385,7 +385,7 @@
             "type": "prometheus",
             "uid": "${metrics_datasource}"
           },
-          "expr": "sum by (cpu_mode) (max by (cpu_mode, cpu_logical_number) (system_cpu_utilization{service_namespace=\"$namespace\", deployment_environment_name=~\"$environment\", cpu_mode!=\"idle\"})) / scalar(count(count by (cpu_logical_number) (system_cpu_utilization{service_namespace=\"$namespace\", deployment_environment_name=~\"$environment\"})))",
+          "expr": "sum by (cpu_mode) (max by (cpu_mode, cpu_logical_number) (system_cpu_utilization{service_namespace=\"$namespace\", deployment_environment_name=~\"$environment\", service_name=\"api\", cpu_mode!=\"idle\"})) / scalar(count(count by (cpu_logical_number) (system_cpu_utilization{service_namespace=\"$namespace\", deployment_environment_name=~\"$environment\", service_name=\"api\"})))",
           "legendFormat": "{{cpu_mode}}"
         }
       ],
@@ -441,7 +441,7 @@
             "type": "prometheus",
             "uid": "${metrics_datasource}"
           },
-          "expr": "max by (system_memory_state) (system_memory_usage_bytes{service_namespace=\"$namespace\", deployment_environment_name=~\"$environment\"})",
+          "expr": "max by (system_memory_state) (system_memory_usage_bytes{service_namespace=\"$namespace\", deployment_environment_name=~\"$environment\", service_name=\"api\"})",
           "legendFormat": "{{system_memory_state}}"
         }
       ],
@@ -496,7 +496,7 @@
             "type": "prometheus",
             "uid": "${metrics_datasource}"
           },
-          "expr": "max(system_filesystem_usage_bytes{service_namespace=\"$namespace\", deployment_environment_name=~\"$environment\", system_filesystem_state=\"available\"})",
+          "expr": "max(system_filesystem_usage_bytes{service_namespace=\"$namespace\", deployment_environment_name=~\"$environment\", service_name=\"api\", system_filesystem_state=\"available\"})",
           "legendFormat": "available"
         }
       ],
@@ -547,7 +547,7 @@
             "type": "prometheus",
             "uid": "${metrics_datasource}"
           },
-          "expr": "max by (network_io_direction) (rate(system_network_io_total{service_namespace=\"$namespace\", deployment_environment_name=~\"$environment\"}[$__rate_interval]))",
+          "expr": "max by (network_io_direction) (rate(system_network_io_total{service_namespace=\"$namespace\", deployment_environment_name=~\"$environment\", service_name=\"api\"}[$__rate_interval]))",
           "legendFormat": "{{network_io_direction}}"
         }
       ],

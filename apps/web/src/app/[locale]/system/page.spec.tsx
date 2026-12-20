@@ -190,7 +190,11 @@ describe('SystemPage', () => {
 
     const links = screen.getAllByRole<HTMLAnchorElement>('link', { name: 'Open in Grafana' });
 
-    expect(links[0]?.href).toBe('http://localhost:3003/d/metrics-queues');
+    expect(links.map(({ href }) => href)).toEqual(
+      ['metrics-queues', 'metrics-pipeline', 'metrics-system', 'metrics-docker', 'metrics-storage'].map(
+        uid => `http://localhost:3003/d/${uid}`
+      )
+    );
   });
 
   it('gives a phone no links to Grafana', async () => {

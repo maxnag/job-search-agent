@@ -88,6 +88,7 @@ services:
   prometheus:
     image: prom/prometheus:v3.17.0
     restart: unless-stopped
+    mem_limit: 512m
     command:
       - --config.file=/etc/prometheus/prometheus.yml
       - --storage.tsdb.path=/prometheus
@@ -107,17 +108,23 @@ services:
   otel-collector:
     image: otel/opentelemetry-collector-contrib:0.167.0
     restart: unless-stopped
+    mem_limit: 256m
     command: ['--config=/etc/otelcol/config.yaml']
     # Root reads the Docker socket, which is root on the Docker machine: no port of this container is published
     user: '0:0'
     environment:
+      COMPOSE_PROJECT: job-search-agent
+      SERVICE_NAMESPACE: job-agent
+      # Not a setting of .env: scripts/launchd.mjs gives it `production` while the mini-production runs
+      DEPLOYMENT_ENVIRONMENT: ${DEPLOYMENT_ENVIRONMENT:-local}
+      OTLP_METRICS_ENDPOINT: http://prometheus:9090/api/v1/otlp
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_DB: ${POSTGRES_DB}
       TZ: ${TZ:-Asia/Jerusalem}
     volumes:
       - ./docker/otel-collector/config.yaml:/etc/otelcol/config.yaml:ro
-      - /var/run/docker.sock:/var/run/docker.sock
+      - /var/run/docker.sock:/var/run/docker.sock:ro
     depends_on:
       - postgres
       - redis
