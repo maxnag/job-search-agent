@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.48.0](https://github.com/maxnag/job-search-agent/compare/v0.47.0...v0.48.0) (2026-12-20)
+
+
+### Features
+
+* **web:** add the page System ([#187](https://github.com/maxnag/job-search-agent/issues/187)) ([66c5074](https://github.com/maxnag/job-search-agent/commit/66c50744342f7cf92951bf2b3ecea7bd0dbda4b9))
+
 ## [0.47.0](https://github.com/maxnag/job-search-agent/compare/v0.46.0...v0.47.0) (2026-12-20)
 
 
