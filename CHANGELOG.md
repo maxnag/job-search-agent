@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.49.0](https://github.com/maxnag/job-search-agent/compare/v0.48.0...v0.49.0) (2026-12-20)
+
+
+### Features
+
+* **metrics:** measure Docker with the shared collector and dashboard ([#189](https://github.com/maxnag/job-search-agent/issues/189)) ([8e7cca7](https://github.com/maxnag/job-search-agent/commit/8e7cca73387682dd3bf20fa642b8804f0dcfa554))
+
 ## [0.48.0](https://github.com/maxnag/job-search-agent/compare/v0.47.0...v0.48.0) (2026-12-20)
 
 
