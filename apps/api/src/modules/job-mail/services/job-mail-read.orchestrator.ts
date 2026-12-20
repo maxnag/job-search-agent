@@ -1,10 +1,11 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { UnrecoverableError } from 'bullmq';
 
 import { JobMailKindEnum, JobMailMessageStatusEnum, SourceFetchModeEnum, VacancyStageEnum } from '@job-agent/shared';
 
 import type { IEnv } from '../../../config/env.schema.js';
+import { PipelineMetrics } from '../../metrics/services/pipeline.metrics.js';
 import { toJobError } from '../../queues/helpers/job-error.helper.js';
 import { listingSkipReason } from '../../search/helpers/listing-filter.helper.js';
 import { extractLinkCandidates } from '../../search/helpers/listing-page.helper.js';
@@ -193,6 +194,7 @@ export class JobMailReadOrchestrator {
    * @param {VacancyRepository} vacancyRepository
    * @param {JobMailProviderRegistry} jobMailProviderRegistry
    * @param {ConfigService<IEnv, true>} configService
+   * @param {PipelineMetrics} [pipelineMetrics] Absent in a command
    */
   constructor(
     private readonly jobMailTriageService: JobMailTriageService,
@@ -205,7 +207,8 @@ export class JobMailReadOrchestrator {
     private readonly sourceRepository: SourceRepository,
     private readonly vacancyRepository: VacancyRepository,
     private readonly jobMailProviderRegistry: JobMailProviderRegistry,
-    private readonly configService: ConfigService<IEnv, true>
+    private readonly configService: ConfigService<IEnv, true>,
+    @Optional() private readonly pipelineMetrics?: PipelineMetrics
   ) {}
 
   /**
@@ -400,6 +403,8 @@ export class JobMailReadOrchestrator {
 
     for (const [index, headers] of fresh.entries()) {
       const kind = kinds[index] ?? JobMailKindEnum.JOB_ALERT;
+
+      this.pipelineMetrics?.recordMail(kind);
 
       if (kind === JobMailKindEnum.RECRUITER) {
         replies.push(headers);

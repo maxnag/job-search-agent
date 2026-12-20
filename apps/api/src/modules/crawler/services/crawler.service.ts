@@ -1,7 +1,8 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 
 import type { SourceFetchModeEnum } from '@job-agent/shared';
 
+import { PipelineMetrics } from '../../metrics/services/pipeline.metrics.js';
 import { CrawlErrorCodeEnum } from '../enums/crawl-error-code.enum.js';
 import { CrawlError } from '../errors/crawl.error.js';
 import { detectBlock } from '../helpers/block-detection.helper.js';
@@ -52,6 +53,40 @@ function firstLine(message: string): string {
 }
 
 /**
+ * Who wants to know how long the request itself took
+ */
+interface IRequestTiming {
+  /**
+   * Called when the request has ended, whatever its outcome
+   *
+   * @param {number} elapsedMs
+   *
+   * @returns {void}
+   */
+  onRequestEnd(elapsedMs: number): void;
+}
+
+/**
+ * Run a request and tell how long it took
+ *
+ * @param {() => Promise<T>} request
+ * @param {(elapsedMs: number) => void} onEnd
+ *
+ * @template T
+ *
+ * @returns {Promise<T>}
+ */
+async function timed<T>(request: () => Promise<T>, onEnd: (elapsedMs: number) => void): Promise<T> {
+  const started = performance.now();
+
+  try {
+    return await request();
+  } finally {
+    onEnd(performance.now() - started);
+  }
+}
+
+/**
  * The polite way to fetch any page: robots.txt first, one request at a time per site with a random pause, the
  * site's refusal recognized and reported — for every fetch mode alike
  */
@@ -69,12 +104,14 @@ export class CrawlerService {
    * @param {RobotsService} robotsService
    * @param {HostThrottleService} hostThrottleService
    * @param {PageFetcherRegistry} pageFetcherRegistry
+   * @param {PipelineMetrics} [pipelineMetrics] Absent in a command and an MCP server
    */
   constructor(
     private readonly addressGuardService: AddressGuardService,
     private readonly robotsService: RobotsService,
     private readonly hostThrottleService: HostThrottleService,
-    private readonly pageFetcherRegistry: PageFetcherRegistry
+    private readonly pageFetcherRegistry: PageFetcherRegistry,
+    @Optional() private readonly pipelineMetrics?: PipelineMetrics
   ) {}
 
   /**
@@ -95,6 +132,43 @@ export class CrawlerService {
    * @returns {Promise<IFetchedPage>}
    */
   async fetchPage(url: string, mode: SourceFetchModeEnum, options: IFetchPageOptions = {}): Promise<IFetchedPage> {
+    let durationMs: number | undefined;
+
+    try {
+      const page = await this.fetchServed(url, mode, {
+        ...options,
+        onRequestEnd: elapsedMs => {
+          durationMs = elapsedMs;
+        }
+      });
+
+      this.pipelineMetrics?.recordPage({ mode, failed: false, durationMs });
+
+      return page;
+    } catch (error) {
+      this.pipelineMetrics?.recordPage({
+        mode,
+        failed: true,
+        errorCode: error instanceof CrawlError ? error.code : undefined,
+        durationMs
+      });
+
+      throw error;
+    }
+  }
+
+  /**
+   * Check the address, make the request in its turn and check what the site answered
+   *
+   * @param {string} url
+   * @param {SourceFetchModeEnum} mode
+   * @param {IFetchPageOptions & IRequestTiming} options
+   *
+   * @throws {CrawlError} See `fetchPage`
+   *
+   * @returns {Promise<IFetchedPage>}
+   */
+  private async fetchServed(url: string, mode: SourceFetchModeEnum, options: IFetchPageOptions & IRequestTiming): Promise<IFetchedPage> {
     const target = this.parseURL(url);
 
     await this.addressGuardService.assertPublic(target);
@@ -104,7 +178,17 @@ export class CrawlerService {
     let page: IFetchedPage;
 
     try {
-      page = await this.hostThrottleService.run(target.host, async () => fetcher.fetch(target, options.timeoutMs), options.pace);
+      page = await this.hostThrottleService.run(
+        target.host,
+        async () =>
+          timed(
+            async () => fetcher.fetch(target, options.timeoutMs),
+            elapsedMs => {
+              options.onRequestEnd(elapsedMs);
+            }
+          ),
+        options.pace
+      );
     } catch (error) {
       if (error instanceof CrawlError) {
         throw error;

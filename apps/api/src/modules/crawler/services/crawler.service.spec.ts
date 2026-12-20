@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { SourceFetchModeEnum } from '@job-agent/shared';
 
+import { PipelineMetrics } from '../../metrics/services/pipeline.metrics.js';
 import { CrawlErrorCodeEnum } from '../enums/crawl-error-code.enum.js';
 import { CrawlPaceEnum } from '../enums/crawl-pace.enum.js';
 import { CrawlError } from '../errors/crawl.error.js';
@@ -35,8 +36,10 @@ describe('CrawlerService (unit)', () => {
   let robots: DeepMocked<RobotsService>;
   let throttle: DeepMocked<HostThrottleService>;
   let fetcher: DeepMocked<IPageFetcher>;
+  let metrics: DeepMocked<PipelineMetrics>;
 
   beforeEach(async () => {
+    metrics = createMock<PipelineMetrics>();
     guard = createMock<AddressGuardService>();
     robots = createMock<RobotsService>();
     throttle = createMock<HostThrottleService>();
@@ -51,6 +54,7 @@ describe('CrawlerService (unit)', () => {
         { provide: AddressGuardService, useValue: guard },
         { provide: RobotsService, useValue: robots },
         { provide: HostThrottleService, useValue: throttle },
+        { provide: PipelineMetrics, useValue: metrics },
         { provide: PageFetcherRegistry, useValue: new PageFetcherRegistry([fetcher]) }
       ]
     }).compile();
@@ -64,6 +68,42 @@ describe('CrawlerService (unit)', () => {
 
   it('should be defined', () => {
     expect(subjectUnderTest).toBeDefined();
+  });
+
+  it('counts a served page with the duration of its request', async () => {
+    await subjectUnderTest.fetchPage(URL_JOBS, SourceFetchModeEnum.HTML);
+
+    expect(metrics.recordPage).toHaveBeenCalledExactlyOnceWith({
+      mode: SourceFetchModeEnum.HTML,
+      failed: false,
+      durationMs: expect.any(Number) as number
+    });
+  });
+
+  it('counts a page refused before any request by its code, without a duration', async () => {
+    robots.isAllowed.mockResolvedValue(false);
+
+    await expect(subjectUnderTest.fetchPage(URL_JOBS, SourceFetchModeEnum.HTML)).rejects.toThrow();
+
+    expect(metrics.recordPage).toHaveBeenCalledExactlyOnceWith({
+      mode: SourceFetchModeEnum.HTML,
+      failed: true,
+      errorCode: CrawlErrorCodeEnum.ROBOTS_DISALLOWED,
+      durationMs: undefined
+    });
+  });
+
+  it('counts a failed request with its duration, and an error without a code', async () => {
+    fetcher.fetch.mockRejectedValueOnce(new Error('socket hang up'));
+    await expect(subjectUnderTest.fetchPage(URL_JOBS, SourceFetchModeEnum.HTML)).rejects.toThrow();
+
+    robots.isAllowed.mockRejectedValueOnce(new Error('unexpected'));
+    await expect(subjectUnderTest.fetchPage(URL_JOBS, SourceFetchModeEnum.HTML)).rejects.toThrow();
+
+    expect(metrics.recordPage.mock.calls.map(([page]) => [page.errorCode, typeof page.durationMs])).toEqual([
+      [CrawlErrorCodeEnum.FETCH_FAILED, 'number'],
+      [undefined, 'undefined']
+    ]);
   });
 
   it('checks the address, then robots.txt, then fetches through the host queue', async () => {

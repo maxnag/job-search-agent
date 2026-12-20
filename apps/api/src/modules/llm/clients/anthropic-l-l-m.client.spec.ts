@@ -4,6 +4,7 @@ import { z } from 'zod';
 
 import { LLMProviderEnum, LLMStepEnum } from '@job-agent/shared';
 
+import { createLLMCallRecorderMock } from '../../../../test/llm-call-recorder.mock.js';
 import { LLMSettingsService } from '../services/l-l-m-settings.service.js';
 import { AnthropicLLMClient } from './anthropic-l-l-m.client.js';
 
@@ -40,12 +41,17 @@ const answer = (text: string, stopReason = 'end_turn') => ({
 
 describe('AnthropicLLMClient (unit)', () => {
   let settings: DeepMocked<LLMSettingsService>;
+  const report = vi.fn();
   let subjectUnderTest: AnthropicLLMClient;
 
   beforeEach(() => {
     vi.clearAllMocks();
     settings = createMock<LLMSettingsService>();
-    subjectUnderTest = new AnthropicLLMClient({ apiKey: 'test-key-never-sent', timeoutMs: 5000 }, settings);
+    subjectUnderTest = new AnthropicLLMClient(
+      { apiKey: 'test-key-never-sent', timeoutMs: 5000 },
+      settings,
+      createLLMCallRecorderMock(report)
+    );
   });
 
   it('should be defined', () => {
@@ -54,6 +60,18 @@ describe('AnthropicLLMClient (unit)', () => {
   });
 
   describe('generateBySchema', () => {
+    it('reports the tokens of an answer, the cut one too, before it refuses it', async () => {
+      settings.findOne.mockResolvedValue({ step: LLMStepEnum.RESUME, model: 'm', params: { max_tokens: 50, thinking: 'disabled' } });
+      sdk.create.mockResolvedValue({
+        ...answer('{"title":"Dev', 'max_tokens'),
+        usage: { input_tokens: 10, output_tokens: 5, cache_read_input_tokens: 3, cache_creation_input_tokens: null }
+      });
+
+      await expect(subjectUnderTest.generateBySchema({ step: LLMStepEnum.RESUME, prompt: 'resume', schema })).rejects.toThrow();
+
+      expect(report).toHaveBeenCalledExactlyOnceWith({ inputTokens: 10, outputTokens: 5, cacheReadTokens: 3, cacheWriteTokens: 0 });
+    });
+
     it('sends the step settings and returns the validated answer with the model', async () => {
       settings.findOne.mockResolvedValue({
         step: LLMStepEnum.RESUME,

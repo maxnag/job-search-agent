@@ -1,0 +1,116 @@
+# Measures what runs in Docker: Postgres, Redis, the containers of this project and the machine they run on. The API and the web send their own
+# metrics straight to Prometheus.
+receivers:
+  postgresql:
+    endpoint: postgres:5432
+    username: ${env:POSTGRES_USER}
+    password: ${env:POSTGRES_PASSWORD}
+    databases:
+      - ${env:POSTGRES_DB}
+    collection_interval: 15s
+    tls:
+      insecure: true
+    metrics:
+      postgresql.blks_hit:
+        enabled: true
+      postgresql.blks_read:
+        enabled: true
+      postgresql.deadlocks:
+        enabled: true
+      postgresql.temp_files:
+        enabled: true
+      postgresql.sequential_scans:
+        enabled: true
+
+  redis:
+    endpoint: redis:6379
+    collection_interval: 15s
+    metrics:
+      redis.maxmemory:
+        enabled: true
+
+  docker_stats:
+    endpoint: unix:///var/run/docker.sock
+    collection_interval: 15s
+    container_labels_to_resource_attributes:
+      - strict: com.docker.compose.project
+    metrics:
+      container.uptime:
+        enabled: true
+
+  # Run in a container, it sees the Linux machine of Docker Desktop with its limits, not the Mac: the API measures that
+  host_metrics:
+    collection_interval: 15s
+    scrapers:
+      cpu:
+      memory:
+        metrics:
+          system.memory.limit:
+            enabled: true
+          system.linux.memory.available:
+            enabled: true
+      # The root of the container lies on the disk of that machine
+      filesystem:
+        include_virtual_filesystems: true
+        include_mount_points:
+          mount_points: [/]
+          match_type: strict
+
+processors:
+  # The machine runs containers of other projects too
+  filter/project:
+    error_mode: propagate
+    metrics:
+      metric:
+        - resource.attributes["container.label.com.docker.compose.project"] != "job-search-agent"
+
+  # Postgres and Docker count since their own start, but the receivers name the start of the collector: Prometheus would
+  # take everything counted before it for growth at every restart of the collector. Without a start it compares the
+  # values only. Redis names its real start
+  transform/no-start:
+    error_mode: propagate
+    metric_statements:
+      - set(datapoint.start_time_unix_nano, 0)
+
+  # The same names of metrics as those of the Mac: the process tells them apart
+  resource/docker:
+    attributes:
+      - key: service.name
+        value: docker
+        action: upsert
+
+  resource/namespace:
+    attributes:
+      - key: service.namespace
+        value: job-agent
+        action: upsert
+
+exporters:
+  otlp_http:
+    endpoint: http://prometheus:9090/api/v1/otlp
+    tls:
+      insecure: true
+
+service:
+  telemetry:
+    logs:
+      level: warn
+    metrics:
+      level: none
+  pipelines:
+    metrics/postgres:
+      receivers: [postgresql]
+      processors: [transform/no-start, resource/namespace]
+      exporters: [otlp_http]
+    metrics/redis:
+      receivers: [redis]
+      processors: [resource/namespace]
+      exporters: [otlp_http]
+    metrics/containers:
+      receivers: [docker_stats]
+      processors: [filter/project, transform/no-start, resource/namespace]
+      exporters: [otlp_http]
+    metrics/machine:
+      receivers: [host_metrics]
+      processors: [transform/no-start, resource/docker, resource/namespace]
+      exporters: [otlp_http]

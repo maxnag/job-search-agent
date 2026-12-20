@@ -1,4 +1,4 @@
-# Local Prometheus: the API and the web send their metrics themselves over OTLP; how long they are kept is set by the
+# Local Prometheus: the API, the web and the collector send their metrics over OTLP; how long they are kept is set by the
 # flags in docker-compose.yml.
 global:
   scrape_interval: 30s
@@ -9,6 +9,10 @@ otlp:
     - service.namespace
     - service.name
     - deployment.environment.name
+    # What the collector measures: a container, a database, a table
+    - container.name
+    - postgresql.database.name
+    - postgresql.table.name
 
 scrape_configs:
   - job_name: prometheus
