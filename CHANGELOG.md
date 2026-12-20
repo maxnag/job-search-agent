@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.50.0](https://github.com/maxnag/job-search-agent/compare/v0.49.0...v0.50.0) (2026-12-20)
+
+
+### Features
+
+* **metrics:** measure Postgres and Redis with the shared templates ([#192](https://github.com/maxnag/job-search-agent/issues/192)) ([7697be5](https://github.com/maxnag/job-search-agent/commit/7697be50d0ad82c6672b18239a3617230532dd5f))
+
 ## [0.49.0](https://github.com/maxnag/job-search-agent/compare/v0.48.0...v0.49.0) (2026-12-20)
 
 
