@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.46.0](https://github.com/maxnag/job-search-agent/compare/v0.45.0...v0.46.0) (2026-12-20)
+
+
+### Features
+
+* **metrics:** send system metrics to Prometheus and show them in Grafana ([#183](https://github.com/maxnag/job-search-agent/issues/183)) ([e8c9571](https://github.com/maxnag/job-search-agent/commit/e8c9571633a6fed38ca3d7541d1c8abdaaeb07a8))
+
 ## [0.45.0](https://github.com/maxnag/job-search-agent/compare/v0.44.0...v0.45.0) (2026-12-19)
 
 
