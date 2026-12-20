@@ -5,7 +5,7 @@ import type { z } from 'zod';
 import { LLMStepEnum } from '@job-agent/shared';
 
 import type { IEnv } from '../../../config/env.schema.js';
-import type { ILLMSettingsOverview, ILLMStepSettings } from '../interfaces/l-l-m-step-settings.interface.js';
+import type { ILLMModelSteps, ILLMSettingsOverview, ILLMStepSettings } from '../interfaces/l-l-m-step-settings.interface.js';
 import { LLMSettingsRepository } from '../repositories/l-l-m-settings.repository.js';
 
 /**
@@ -52,6 +52,19 @@ export class LLMSettingsService {
     }
 
     return { step, model: row.llm_setting_model, params: params.data };
+  }
+
+  /**
+   * Models of the provider in use, each with the steps that run on it, in the order of the pipeline steps
+   *
+   * @returns {Promise<ILLMModelSteps[]>}
+   */
+  async findModels(): Promise<ILLMModelSteps[]> {
+    const rows = await this.llmSettingsRepository.findAll(this.configService.get('LLM_PROVIDER', { infer: true }));
+    const modelOf = new Map(rows.map(row => [row.llm_setting_step, row.llm_setting_model]));
+    const steps = Object.values(LLMStepEnum).filter(step => modelOf.has(step));
+
+    return [...Map.groupBy(steps, step => modelOf.get(step) ?? '')].map(([model, modelSteps]) => ({ model, steps: modelSteps }));
   }
 
   /**

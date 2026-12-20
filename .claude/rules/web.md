@@ -29,6 +29,10 @@ installed version live in `node_modules/next/dist/docs` — read them before wri
       (`src/live-updates/page-topics.helper.ts`); a new table a page shows gets the statement trigger
       `notify_ui_change('<topic>')` in its migration, the topic in `UIChangeTopicEnum`. The page of a record
       (`isRecordPage`) ignores `viewed`; the mark of an opened record leaves every refresh to the stream
+- [ ] The page *System* refreshes itself by time (`SystemRefresh`): its numbers come from Redis, Prometheus and the
+      machine, which have no trigger. No other page polls
+- [ ] A part of the page *System* that the API gives as `null` is a text in its place, never an error of the page; a
+      failure of the API itself is an answer too (`systemAPI` gives `undefined`)
 - [ ] Every request of a page or a Server Action gets a new `x-request-id` in `proxy.ts`; the server reads it with
       `currentRequestId()` and `requestRaw` sends it on to the API — a browser never chooses it. The error page shows
       it (`RequestIdProvider` in the layout)

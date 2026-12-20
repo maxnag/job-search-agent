@@ -13,7 +13,8 @@
     "collapse": "Згорнути меню",
     "expand": "Розгорнути меню",
     "resumes": "Резюме",
-    "unmatchedMail": "{total, plural, one {# відповідь чекає} few {# відповіді чекають} many {# відповідей чекають} other {# відповіді чекають}} на вас"
+    "unmatchedMail": "{total, plural, one {# відповідь чекає} few {# відповіді чекають} many {# відповідей чекають} other {# відповіді чекають}} на вас",
+    "system": "Система"
   },
   "pages": {
     "home": {
@@ -47,6 +48,9 @@
     "mailReplies": {
       "title": "Нерозібрані листи",
       "total": "{total, plural, =0 {Жодна відповідь не чекає} one {# відповідь чекає на вас} few {# відповіді чекають на вас} many {# відповідей чекають на вас} other {# відповіді чекають на вас}}"
+    },
+    "system": {
+      "title": "Система"
     }
   },
   "home": {
@@ -645,5 +649,112 @@
         "failed": "Не збережено — спробуйте ще раз"
       }
     }
+  },
+  "system": {
+    "apiDown": "API недоступний, тому про стан системи нічого не відомо. На Mac: pnpm mac:status, потім pnpm mac:start.",
+    "servicesTitle": "Сервіси",
+    "services": {
+      "api": "API",
+      "postgres": "Postgres",
+      "redis": "Redis",
+      "llm": "LLM",
+      "prometheus": "Prometheus"
+    },
+    "states": {
+      "up": "працює",
+      "down": "не відповідає",
+      "off": "вимкнено"
+    },
+    "version": "Версія {version}, працює {uptime}",
+    "queuesTitle": "Черги",
+    "queuesDown": "Redis не відповідає: стан черг невідомий.",
+    "queueNames": {
+      "search": "Джерела",
+      "email": "Пошта",
+      "extract": "Розбір вакансій",
+      "notify": "Telegram"
+    },
+    "queueColumns": {
+      "queue": "Черга",
+      "ready": "Готові",
+      "active": "Виконуються",
+      "delayed": "За розкладом",
+      "failed": "Невдалі, збережені",
+      "oldest": "Найстаріша чекає"
+    },
+    "spendTitle": "Витрати на LLM",
+    "spendDown": "Postgres не відповідає: витрати невідомі.",
+    "spend": {
+      "today": "Сьогодні",
+      "week": "7 днів",
+      "month": "30 днів",
+      "calls": "{calls, plural, one {# виклик} few {# виклики} many {# викликів} other {# виклику}}",
+      "failed": "{calls, plural, one {# виклик} few {# виклики} many {# викликів} other {# виклику}}, без придатної відповіді: {failed}",
+      "unpriced": "{count, plural, one {# виклик не має} few {# виклики не мають} many {# викликів не мають} other {# виклику не мають}} ціни в llm_prices: справжня сума більша.",
+      "empty": "За останні 30 днів викликів не було",
+      "chart": "Витрати за днями"
+    },
+    "stepColumns": {
+      "step": "Крок",
+      "model": "Модель",
+      "calls": "Виклики",
+      "input": "Вхідні токени",
+      "output": "Вихідні токени",
+      "cost": "Витрати"
+    },
+    "steps": {
+      "resume": "Резюме",
+      "listing": "Список вакансій",
+      "mail": "Вид листа",
+      "mail_reply": "Відповідь",
+      "extract": "Вакансія",
+      "navigation": "Навігація"
+    },
+    "macTitle": "Mac",
+    "macHint": "API, вебінтерфейс і файли Postgres та Redis",
+    "dockerTitle": "Машина Docker",
+    "dockerHint": "Контейнери всіх проєктів у межах лімітів Docker Desktop",
+    "dockerUnknown": "Відомо лише через Prometheus, а він зараз нічого не дає.",
+    "memory": "Памʼять",
+    "disk": "Диск",
+    "usage": "{used} з {total}",
+    "unknown": "невідомо",
+    "chartsTitle": "Графіки",
+    "periodLabel": "Період графіків",
+    "periods": {
+      "1h": "1 година",
+      "6h": "6 годин",
+      "24h": "24 години",
+      "7d": "7 днів"
+    },
+    "chartsOff": "Метрики вимкнено: OTEL_EXPORTER_OTLP_METRICS_ENDPOINT не задано.",
+    "chartsDown": "Prometheus не відповідає, тому графіків немає. Усе вище читається без нього.",
+    "loadTitle": "Навантаження",
+    "processTitle": "Памʼять процесів",
+    "readyTitle": "Готові завдання",
+    "series": {
+      "mac_cpu": "Mac: CPU",
+      "mac_memory": "Mac: памʼять",
+      "docker_memory": "Docker: памʼять",
+      "api_memory": "API",
+      "web_memory": "Веб"
+    },
+    "grafana": "Відкрити в Grafana",
+    "slowQueriesTitle": "Найповільніші запити Postgres",
+    "slowQueriesSince": "За середнім часом, рахунок від {since}. Значення в текстах замінено на $1, $2 …",
+    "slowQueriesUnknown": "Postgres не відповідає або не веде статистику (pg_stat_statements).",
+    "slowQueryColumns": {
+      "query": "Запит",
+      "mean": "У середньому",
+      "max": "Найдовше",
+      "calls": "Запусків",
+      "total": "Разом"
+    },
+    "showQuery": "Показати все",
+    "hideQuery": "Згорнути",
+    "llm": "LLM: {provider}",
+    "llmOneModel": "LLM: {provider}, {model}",
+    "llmModel": "{model}: {steps}",
+    "modelMissing": "провайдер не має такої моделі"
   }
 }

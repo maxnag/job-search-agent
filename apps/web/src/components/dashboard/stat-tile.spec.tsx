@@ -13,6 +13,13 @@ describe('StatTile', () => {
     expect(screen.getByText('+7')).toBeDefined();
   });
 
+  it('shows a price instead of the plain number, with a remark under it', () => {
+    renderWithProviders(<StatTile label="Today" value={0.0078} text="$0.0078" note="12 calls" />);
+
+    expect(screen.getByText('$0.0078')).toBeDefined();
+    expect(screen.getByText('12 calls')).toBeDefined();
+  });
+
   it('shows a fall with its sign', () => {
     renderWithProviders(<StatTile label="CVs sent" value={47} previous={84} />);
 

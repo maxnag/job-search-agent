@@ -1444,3 +1444,33 @@ nothing showed. The model of a step is a row of `llm_settings`, changed without 
 
 Rejected: prices in code — changing a model in the database would silently lose its cost; the counters of Prometheus as
 the account — they are estimates, live 30 days and miss the commands; the tokens in the logs — Loki keeps them 7 days.
+
+---
+
+## ADR-042: The page "System": every part read on its own, polled by time
+
+**Status:** Accepted
+
+**Context:** whether the agent runs, whether a queue is stuck and what the LLM costs was spread over Grafana, Bull Board
+and the database. Grafana answers only on the Mac itself, the web UI is open on the phone too. The page is needed most
+when something is broken.
+
+**Decision:**
+- **One page with the short of it**, the dashboards of Grafana stay for the rest. The API gathers it under `/api/system`:
+  the dependencies, the models of the LLM from `llm_settings`, the queues from Redis, the spend from `llm_calls`, the
+  machines, the slowest queries from `pg_stat_statements`; the charts come apart, `/api/system/charts`
+- **A part that cannot be read is null**, with a limit of time of its own: without Prometheus, Redis or Postgres the rest
+  of the page stays, and the page opens even without the API
+- **The expressions of Prometheus are written in the code**; a request names a period from a list. The server is the one
+  the metrics are sent to, so it has no address of its own in the settings
+- **The page polls**, every 30 seconds while it is visible: Redis, Prometheus and the machine tell the stream of ADR-033
+  nothing. The check of the LLM provider is kept for a minute, for `/health` too — it is a request to the provider
+- **The Mac and the Docker machine are shown apart**, each with what lives on it
+
+**Consequences:**
+- (+) The state is seen from any device of the owner in one look, a broken dependency included
+- (−) `/health` may tell the state of the LLM provider up to a minute late
+- (−) The slowest queries are averages since the last reset: a query that got slow today drowns in its history
+
+Rejected: Grafana panels inside the page — it is not reachable from the phone and has no languages; the charts from
+snapshots in Postgres — a second store of the same numbers; alerts here — a separate service of the owner watches.

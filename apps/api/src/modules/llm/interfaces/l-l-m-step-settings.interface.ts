@@ -46,3 +46,22 @@ export interface ILLMSettingsOverview {
    */
   readonly missingSteps: readonly LLMStepEnum[];
 }
+
+/**
+ * A model and the steps that run on it
+ */
+export interface ILLMModelSteps {
+  /**
+   * Model
+   *
+   * @var {string}
+   */
+  readonly model: string;
+
+  /**
+   * Steps
+   *
+   * @var {LLMStepEnum[]}
+   */
+  readonly steps: LLMStepEnum[];
+}

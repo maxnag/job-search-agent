@@ -13,7 +13,8 @@
     "collapse": "Collapse the menu",
     "expand": "Expand the menu",
     "resumes": "Resumes",
-    "unmatchedMail": "{total, plural, one {# reply waits} other {# replies wait}} for you"
+    "unmatchedMail": "{total, plural, one {# reply waits} other {# replies wait}} for you",
+    "system": "System"
   },
   "pages": {
     "home": {
@@ -47,6 +48,9 @@
     "mailReplies": {
       "title": "Unmatched mail",
       "total": "{total, plural, =0 {No replies wait} one {# reply waits for you} other {# replies wait for you}}"
+    },
+    "system": {
+      "title": "System"
     }
   },
   "home": {
@@ -645,5 +649,112 @@
         "failed": "Not saved — try again"
       }
     }
+  },
+  "system": {
+    "apiDown": "The API is not reachable, so nothing about the system is known. On the Mac: pnpm mac:status, then pnpm mac:start.",
+    "servicesTitle": "Services",
+    "services": {
+      "api": "API",
+      "postgres": "Postgres",
+      "redis": "Redis",
+      "llm": "LLM",
+      "prometheus": "Prometheus"
+    },
+    "states": {
+      "up": "running",
+      "down": "not answering",
+      "off": "switched off"
+    },
+    "version": "Version {version}, running for {uptime}",
+    "queuesTitle": "Queues",
+    "queuesDown": "Redis does not answer: the state of the queues is not known.",
+    "queueNames": {
+      "search": "Sources",
+      "email": "Mail",
+      "extract": "Extraction",
+      "notify": "Telegram"
+    },
+    "queueColumns": {
+      "queue": "Queue",
+      "ready": "Ready to run",
+      "active": "Running",
+      "delayed": "Scheduled",
+      "failed": "Failed, kept",
+      "oldest": "Oldest waits"
+    },
+    "spendTitle": "Spend on the LLM",
+    "spendDown": "Postgres does not answer: the spend is not known.",
+    "spend": {
+      "today": "Today",
+      "week": "7 days",
+      "month": "30 days",
+      "calls": "{calls, plural, one {# call} other {# calls}}",
+      "failed": "{calls, plural, one {# call} other {# calls}}, {failed} without a usable answer",
+      "unpriced": "{count, plural, one {# call has} other {# calls have}} no price in llm_prices: the real sum is higher.",
+      "empty": "No calls in the last 30 days",
+      "chart": "Spend by day"
+    },
+    "stepColumns": {
+      "step": "Step",
+      "model": "Model",
+      "calls": "Calls",
+      "input": "Input tokens",
+      "output": "Output tokens",
+      "cost": "Spend"
+    },
+    "steps": {
+      "resume": "Resume",
+      "listing": "Listing",
+      "mail": "Kind of an e-mail",
+      "mail_reply": "Reply",
+      "extract": "Vacancy",
+      "navigation": "Navigation"
+    },
+    "macTitle": "Mac",
+    "macHint": "The API, the web UI and the files of Postgres and Redis",
+    "dockerTitle": "Docker machine",
+    "dockerHint": "The containers of every project, within the limits of Docker Desktop",
+    "dockerUnknown": "Known only through Prometheus, which gives nothing now.",
+    "memory": "Memory",
+    "disk": "Disk",
+    "usage": "{used} of {total}",
+    "unknown": "not known",
+    "chartsTitle": "Charts",
+    "periodLabel": "Period of the charts",
+    "periods": {
+      "1h": "1 hour",
+      "6h": "6 hours",
+      "24h": "24 hours",
+      "7d": "7 days"
+    },
+    "chartsOff": "The metrics are switched off: OTEL_EXPORTER_OTLP_METRICS_ENDPOINT is not set.",
+    "chartsDown": "Prometheus does not answer, so there are no charts. Everything above is read without it.",
+    "loadTitle": "Load",
+    "processTitle": "Memory of the processes",
+    "readyTitle": "Jobs ready to run",
+    "series": {
+      "mac_cpu": "Mac: CPU",
+      "mac_memory": "Mac: memory",
+      "docker_memory": "Docker: memory",
+      "api_memory": "API",
+      "web_memory": "Web"
+    },
+    "grafana": "Open in Grafana",
+    "slowQueriesTitle": "Slowest queries of Postgres",
+    "slowQueriesSince": "By average time, counted since {since}. The values in the texts are replaced by $1, $2 …",
+    "slowQueriesUnknown": "Postgres does not answer or keeps no statistics (pg_stat_statements).",
+    "slowQueryColumns": {
+      "query": "Query",
+      "mean": "Average",
+      "max": "Longest",
+      "calls": "Runs",
+      "total": "Total"
+    },
+    "showQuery": "Show all",
+    "hideQuery": "Fold",
+    "llm": "LLM: {provider}",
+    "llmOneModel": "LLM: {provider}, {model}",
+    "llmModel": "{model}: {steps}",
+    "modelMissing": "the provider has no such model"
   }
 }

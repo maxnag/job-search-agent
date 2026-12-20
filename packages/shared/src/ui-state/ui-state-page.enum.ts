@@ -1,5 +1,6 @@
 /**
- * Pages of the web UI — the home page and the lists — whose query the owner's last choice is remembered for — the path without the language
+ * Pages of the web UI whose query the owner's last choice is remembered for — the home page, the lists and the page of
+ * the system: the path without the language
  */
 export enum UIStatePageEnum {
   HOME = '/',
@@ -7,5 +8,6 @@ export enum UIStatePageEnum {
   APPLICATIONS = '/applications',
   COMPANIES = '/companies',
   SOURCES = '/sources',
-  RESUMES = '/resumes'
+  RESUMES = '/resumes',
+  SYSTEM = '/system'
 }
