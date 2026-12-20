@@ -109,14 +109,15 @@ the dashboard by it. The `request_id` of a line opens with *Follow this chain* �
 through the API to its last job. Loki makes labels of `service_namespace`, `service_name` and
 `deployment_environment_name` only (`docker/loki/config.yaml`).
 
-The collector (`docker/otel-collector/config.yaml`) publishes no port and runs as root: it reads the Docker socket,
-which is root on the Docker machine. It names what it measures `service_name="docker"`. Its environment follows the mode:
+The collector (`docker/otel-collector/`: `config.yaml`, then `postgresql.yaml` and `redis.yaml` merged over it) publishes no port and runs as root: it reads the Docker socket,
+which is root on the Docker machine. It names what it measures `service_name="docker"`,
+the stores `postgresql` and `redis`. It reads Postgres as `metrics`, an account that may only log in. Its environment follows the mode:
 compose gives `local`, `pnpm mac:start` recreates it with `production` and `pnpm mac:stop` gives `local` back. It lists the
 containers once at its start and then follows the events of Docker: a container started in the same second is not measured
 until `docker compose restart otel-collector`.
 
-The folder *Metrics* (`docker/grafana/dashboards-metrics/`) holds the dashboards (ADR-040). *Docker machine and containers* is a
-copy of the shared template, as the dashboards of the logs are, the others belong to this project:
+The folder *Metrics* (`docker/grafana/dashboards-metrics/`) holds the dashboards (ADR-040). *Docker machine and containers*,
+*PostgreSQL* and *Redis* are copies of the shared templates, as the dashboards of the logs are, the others belong to this project:
 
 - *Metrics: system*: CPU, memory, disk and network of the Mac; CPU, memory, heap, event loop and garbage collection of
   the API and the web; how long ago each process sent its last values
@@ -125,7 +126,10 @@ copy of the shared template, as the dashboards of the logs are, the others belon
   spend is an estimate from the counters of the API — the exact one, the commands included, is in `llm_calls`
 - *Metrics: Docker machine and containers*: CPU, memory, disk and load of the Docker machine with its limits; CPU, memory
   against the limit and restarts of each container of this project
-- *Metrics: storage*: Postgres and Redis. Their files lie on the disk of the Mac (*Metrics: system*)
+- *Metrics: PostgreSQL*: connections, transactions, cache hits, deadlocks and temporary files; size, sequential scans and dead
+  rows of the tables
+- *Metrics: Redis*: memory against `maxmemory`, keys, commands, clients, changes not in a snapshot. The files of both stores lie
+  on the disk of the Mac (*Metrics: system*)
 - *Metrics: queues*: jobs ready to run, running, delayed and failed per queue, the wait of the oldest ready job, ended
   attempts by outcome, p50 and p95 of the duration per job
 
@@ -138,6 +142,12 @@ the last reset: `select pg_stat_statements_reset()` starts it anew.
 
 Nothing of the project runs in an image of its own (ADR-024). Postgres creates the `job_agent_test` database on the first start of an empty volume
 (`docker/postgres/init`); an existing volume needs `CREATE DATABASE job_agent_test` by hand.
+The account `metrics` of the collector is created there too; on an existing volume, or after its password changes, recreate
+`postgres` and `otel-collector` and run the script by hand:
+
+```bash
+docker compose exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f /docker-entrypoint-initdb.d/02-create-metrics-account.sql'
+```
 
 ## Environment variables
 
@@ -160,6 +170,7 @@ Secrets live in `.env` (gitignored); every key is listed in `.env.example`. The 
 | `PROMETHEUS_TIMEOUT_MS` | how long the page *System* waits for Prometheus — the server of `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT`, asked by the API |
 | `LOKI_PORT`, `PROMETHEUS_PORT`, `GRAFANA_PORT` | host ports of Loki, Prometheus and Grafana; the page *System* links to Grafana by its port |
 | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `POSTGRES_PORT` | Postgres container |
+| `POSTGRES_METRICS_PASSWORD` | password of the account `metrics` the collector reads Postgres with, letters and digits; without it every `docker compose` command stops |
 | `DATABASE_URL`, `DATABASE_URL_TEST` | dev and test databases |
 | `DATABASE_CONNECTION_TIMEOUT_MS` | wait for a pooled connection |
 | `REDIS_HOST`, `REDIS_PORT` | Redis of BullMQ and the app — the app keeps the remembered state of the web UI there (`jsa:ui-state`) |

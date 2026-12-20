@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -6,7 +7,7 @@ import { createConfigMock } from '../../../../test/config-service.mock.js';
 import { DatabaseService } from './database.service.js';
 
 const connection = vi.hoisted(() => ({ db: { execute: vi.fn() }, pool: { end: vi.fn() } }));
-const createDatabaseConnection = vi.hoisted(() => vi.fn(() => connection));
+const createDatabaseConnection = vi.hoisted(() => vi.fn((_options: unknown, _onLost: (error: Error) => void) => connection));
 
 vi.mock('@job-agent/db', () => ({ createDatabaseConnection }));
 
@@ -38,7 +39,20 @@ describe('DatabaseService (unit)', () => {
   });
 
   it('opens one pool from the configuration', () => {
-    expect(createDatabaseConnection).toHaveBeenCalledWith({ url: 'postgres://localhost/db', connectionTimeoutMs: 5000 });
+    expect(createDatabaseConnection).toHaveBeenCalledWith(
+      { url: 'postgres://localhost/db', connectionTimeoutMs: 5000 },
+      expect.any(Function)
+    );
+  });
+
+  it('warns of a lost connection', () => {
+    const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    const error = new Error('terminating connection');
+
+    createDatabaseConnection.mock.calls[0]?.[1](error);
+
+    expect(warn).toHaveBeenCalledWith(expect.objectContaining({ err: error }));
+    warn.mockRestore();
   });
 
   it('pings with one query', async () => {

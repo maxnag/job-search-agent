@@ -1,0 +1,40 @@
+# PostgreSQL, merged over config.yaml (a second --config). The account needs no right, only a login and CONNECT on the
+# database (PUBLIC has it by default): pg_stat_database, pg_stat_user_tables and the sizes are open to every account.
+# Run the collector with --feature-gates=receiver.postgresql.separateSchemaAttr: the schema becomes a label of its
+# own instead of a prefix of the table name.
+receivers:
+  postgresql:
+    endpoint: ${env:POSTGRESQL_ENDPOINT}
+    username: ${env:POSTGRESQL_USERNAME}
+    password: ${env:POSTGRESQL_PASSWORD}
+    databases:
+      - ${env:POSTGRESQL_DATABASE}
+    collection_interval: 15s
+    tls:
+      insecure: true
+    # Off by default: cache hits and reads, deadlocks, temporary files, sequential scans
+    metrics:
+      postgresql.blks_hit:
+        enabled: true
+      postgresql.blks_read:
+        enabled: true
+      postgresql.deadlocks:
+        enabled: true
+      postgresql.temp_files:
+        enabled: true
+      postgresql.sequential_scans:
+        enabled: true
+
+processors:
+  resource/postgresql:
+    attributes:
+      - key: service.name
+        value: postgresql
+        action: upsert
+
+service:
+  pipelines:
+    metrics/postgresql:
+      receivers: [postgresql]
+      processors: [transform/no-start, resource/postgresql, resource/project]
+      exporters: [otlp_http]

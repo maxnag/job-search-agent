@@ -1,4 +1,4 @@
-import { Injectable, OnApplicationShutdown } from '@nestjs/common';
+import { Injectable, Logger, OnApplicationShutdown } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { sql } from 'drizzle-orm';
 
@@ -11,6 +11,13 @@ import type { IEnv } from '../../../config/env.schema.js';
  */
 @Injectable()
 export class DatabaseService implements OnApplicationShutdown {
+  /**
+   * Logger of the lost connections
+   *
+   * @var {Logger}
+   */
+  private readonly logger = new Logger(DatabaseService.name);
+
   /**
    * Drizzle client the repositories use
    *
@@ -29,10 +36,13 @@ export class DatabaseService implements OnApplicationShutdown {
    * @param {ConfigService<IEnv, true>} configService
    */
   constructor(private readonly configService: ConfigService<IEnv, true>) {
-    this.connection = createDatabaseConnection({
-      url: this.configService.get('DATABASE_URL', { infer: true }),
-      connectionTimeoutMs: this.configService.get('DATABASE_CONNECTION_TIMEOUT_MS', { infer: true })
-    });
+    this.connection = createDatabaseConnection(
+      {
+        url: this.configService.get('DATABASE_URL', { infer: true }),
+        connectionTimeoutMs: this.configService.get('DATABASE_CONNECTION_TIMEOUT_MS', { infer: true })
+      },
+      (error: Error) => this.logger.warn({ message: 'Postgres connection lost, the next query opens a new one', err: error })
+    );
     this.db = this.connection.db;
   }
 

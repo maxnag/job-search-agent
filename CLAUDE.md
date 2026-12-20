@@ -2,8 +2,8 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-> **Last synced commit:** `87fbba3` (feat(metrics): account every LLM call and measure the crawler and Docker)
-> Run `git log 86c6214..HEAD --stat` to see what changed since this doc was last updated.
+> **Last synced commit:** `409135c` (chore(docker): limit Grafana and name the containers)
+> Run `git log 409135c..HEAD --stat` to see what changed since this doc was last updated.
 > Plus run `git status --short` and also include these changes when docs update.
 > Keep this file under 200 lines — detail belongs in `docs/`, `.claude/rules/` (path-scoped) or a skill.
 
@@ -101,7 +101,7 @@ packages/mcp/        MCP wiring: the stdio server factory, server names, tool an
 packages/metrics/    starts the metrics of a process (API, web): runtime, CPU, memory, sending to Prometheus
 eslint/              shared ESLint rules, copied unchanged; the project's own rules go to eslint.config.mjs
 prettier/            shared Prettier options; the project's import groups go to prettier.config.mjs
-docker/              Postgres init, Redis, Loki, Prometheus and collector config, Grafana provisioning, the shared dashboards of logs and Docker, our metrics ones
+docker/              Postgres init, Redis, Loki, Prometheus and collector config, Grafana provisioning, the shared dashboards of logs, Docker and the stores, our metrics ones
 docker-compose.yml   postgres, redis, loki, prometheus, otel-collector, grafana
 .github/             CI, release-please, dependabot
 pnpm-workspace.yaml  workspaces + minimumReleaseAge
