@@ -126,7 +126,7 @@
   },
   "apiStatus": {
     "ok": "API: працює",
-    "degraded": "API: працює, але база, Redis або LLM — ні",
+    "degraded": "API: працює, не відповідає: {parts}",
     "down": "API: недоступний",
     "checking": "API: перевірка…",
     "short": "API",

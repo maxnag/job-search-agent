@@ -126,7 +126,7 @@
   },
   "apiStatus": {
     "ok": "API: running",
-    "degraded": "API: running, but a database, Redis or the LLM is not",
+    "degraded": "API: running, not answering: {parts}",
     "down": "API: not reachable",
     "checking": "API: checking…",
     "short": "API",

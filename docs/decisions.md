@@ -1479,13 +1479,38 @@ when something is broken.
 - **The expressions of Prometheus are written in the code**; a request names a period from a list. The server is the one
   the metrics are sent to, so it has no address of its own in the settings
 - **The page polls**, every 30 seconds while it is visible: Redis, Prometheus and the machine tell the stream of ADR-033
-  nothing. The check of the LLM provider is kept for a minute, for `/health` too — it is a request to the provider
+  nothing. The check of the LLM provider is kept for a minute — it is a request to the provider
 - **The Mac and the Docker machine are shown apart**, each with what lives on it
 
 **Consequences:**
 - (+) The state is seen from any device of the owner in one look, a broken dependency included
-- (−) `/health` may tell the state of the LLM provider up to a minute late
+- (−) The page may tell the state of the LLM provider up to a minute late
 - (−) The slowest queries are averages since the last reset: a query that got slow today drowns in its history
 
 Rejected: Grafana panels inside the page — it is not reachable from the phone and has no languages; the charts from
 snapshots in Postgres — a second store of the same numbers; alerts here — a separate service of the owner watches.
+
+---
+
+## ADR-043: `/health` names our own services, not the APIs of others
+
+**Status:** Accepted
+
+**Context:** A separate service of the owner watches `/health` and tells what is down. A bare 503 does not say which
+service to start. A third-party API that fails is nothing the owner can repair.
+
+**Decision:**
+- **In production `/health` checks Postgres and Redis and names each** in `checks`: `up` or `down`, never the reason —
+  that is in the logs. The badge of the web names the same two
+- **The LLM provider and the search API are not part of it**: their errors are in the logs, a lack of money has a card
+  of its own. The page *System* shows the LLM provider, development and test too
+- **The containers and the web are watched from outside**, by Docker Compose and `pnpm mac:status`: the API tells only
+  about what it cannot work without
+
+**Consequences:**
+- (+) The message about an outage names the service to start
+- (+) The watcher's checks send no request to the LLM provider
+- (−) An outage of the LLM provider is seen on the page *System* and in the logs only
+
+Rejected: the LLM provider and the search API in `checks` — an alert the owner can do nothing about; alerts sent by
+the API itself — its notices go through Redis, and a stopped API sends none.

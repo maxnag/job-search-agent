@@ -56,19 +56,14 @@ export class HealthService {
   ) {}
 
   /**
-   * Check every dependency; production shows only the status, the version and the uptime, development and test — the full report.
-   * A failed check is logged in every mode, so the details stay in the logs
+   * Production checks Postgres and Redis only: whoever watches the API learns which of our own services is down, and no
+   * request leaves for the LLM provider. Development and test give the full report. A failed check is logged in every
+   * mode, so the details stay in the logs
    *
    * @returns {Promise<IHealthStatus | IHealthReport>}
    */
   async check(): Promise<IHealthStatus | IHealthReport> {
-    const report = await this.report();
-
-    if (this.configService.get('NODE_ENV', { infer: true }) === 'production') {
-      return { status: report.status, version: report.version, uptime_seconds: report.uptime_seconds, out_of_funds: report.out_of_funds };
-    }
-
-    return report;
+    return this.configService.get('NODE_ENV', { infer: true }) === 'production' ? this.status() : this.report();
   }
 
   /**
@@ -78,12 +73,7 @@ export class HealthService {
    */
   async report(): Promise<IHealthReport> {
     const timeoutMs = this.configService.get('HEALTH_CHECK_TIMEOUT_MS', { infer: true });
-    const [postgres, redis, llm, outOfFunds] = await Promise.all([
-      this.probe('postgres', async () => this.databaseService.ping(), timeoutMs),
-      this.probe('redis', async () => this.redisService.ping(), timeoutMs),
-      this.llmHealth(timeoutMs),
-      this.outOfFunds(timeoutMs)
-    ]);
+    const [status, llm] = await Promise.all([this.status(), this.llmHealth(timeoutMs)]);
 
     if (!llm.up) {
       this.logger.warn({
@@ -97,17 +87,37 @@ export class HealthService {
     }
 
     return {
-      status: postgres === 'up' && redis === 'up' ? 'ok' : 'error',
-      version: this.configService.get('APP_VERSION', { infer: true }),
-      uptime_seconds: Math.floor(process.uptime()),
-      out_of_funds: outOfFunds,
-      checks: { postgres, redis, llm: llm.up ? 'up' : 'down' },
+      ...status,
+      checks: { ...status.checks, llm: llm.up ? 'up' : 'down' },
       llm: { provider: llm.provider, missing_models: llm.missingModels, missing_settings: llm.missingSettings }
     };
   }
 
   /**
-   * Availability of the LLM provider, asked at most once per `LLM_HEALTH_KEPT_MS`
+   * Check Postgres and Redis in parallel
+   *
+   * @returns {Promise<IHealthStatus>}
+   */
+  private async status(): Promise<IHealthStatus> {
+    const timeoutMs = this.configService.get('HEALTH_CHECK_TIMEOUT_MS', { infer: true });
+    const [postgres, redis, outOfFunds] = await Promise.all([
+      this.probe('postgres', async () => this.databaseService.ping(), timeoutMs),
+      this.probe('redis', async () => this.redisService.ping(), timeoutMs),
+      this.outOfFunds(timeoutMs)
+    ]);
+
+    return {
+      status: postgres === 'up' && redis === 'up' ? 'ok' : 'error',
+      version: this.configService.get('APP_VERSION', { infer: true }),
+      uptime_seconds: Math.floor(process.uptime()),
+      out_of_funds: outOfFunds,
+      checks: { postgres, redis }
+    };
+  }
+
+  /**
+   * Availability of the LLM provider, asked at most once per `LLM_HEALTH_KEPT_MS`. A check that could not be made — the
+   * models are read from Postgres — is an answer too, and the next call asks again
    *
    * @param {number} timeoutMs
    *
@@ -117,10 +127,26 @@ export class HealthService {
     const now = Date.now();
 
     if (this.llmCheck === undefined || now - this.llmCheck.startedAt >= LLM_HEALTH_KEPT_MS) {
-      this.llmCheck = { startedAt: now, health: this.llmClient.checkHealth(timeoutMs) };
+      this.llmCheck = { startedAt: now, health: withTimeout(async () => this.llmClient.checkHealth(timeoutMs), timeoutMs) };
     }
 
-    return this.llmCheck.health;
+    const check = this.llmCheck;
+
+    try {
+      return await check.health;
+    } catch (error) {
+      if (this.llmCheck === check) {
+        this.llmCheck = undefined;
+      }
+
+      return {
+        provider: this.configService.get('LLM_PROVIDER', { infer: true }),
+        up: false,
+        missingModels: [],
+        missingSettings: [],
+        reason: error instanceof Error ? error.message : 'unknown'
+      };
+    }
   }
 
   /**

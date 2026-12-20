@@ -3,6 +3,7 @@ import { ServiceUnavailableException } from '@nestjs/common';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import type { IHealthStatus } from '../interfaces/health-report.interface.js';
 import { HealthService } from '../services/health.service.js';
 import { HealthController } from './health.controller.js';
 
@@ -30,22 +31,33 @@ describe('HealthController (unit)', () => {
   });
 
   it('answers the report when the application is healthy', async () => {
-    health.check.mockResolvedValue({ status: 'ok', version: '1.2.3', uptime_seconds: 60, out_of_funds: [] });
+    const report: IHealthStatus = {
+      status: 'ok',
+      version: '1.2.3',
+      uptime_seconds: 60,
+      out_of_funds: [],
+      checks: { postgres: 'up', redis: 'up' }
+    };
 
-    await expect(subjectUnderTest.check()).resolves.toEqual({ status: 'ok', version: '1.2.3', uptime_seconds: 60, out_of_funds: [] });
+    health.check.mockResolvedValue(report);
+
+    await expect(subjectUnderTest.check()).resolves.toEqual(report);
   });
 
   it('answers 503 with the same report when it is not', async () => {
-    health.check.mockResolvedValue({ status: 'error', version: '1.2.3', uptime_seconds: 60, out_of_funds: [] });
+    const report: IHealthStatus = {
+      status: 'error',
+      version: '1.2.3',
+      uptime_seconds: 60,
+      out_of_funds: [],
+      checks: { postgres: 'up', redis: 'down' }
+    };
+
+    health.check.mockResolvedValue(report);
 
     const error = await subjectUnderTest.check().catch((reason: unknown) => reason);
 
     expect(error).toBeInstanceOf(ServiceUnavailableException);
-    expect((error as ServiceUnavailableException).getResponse()).toEqual({
-      status: 'error',
-      version: '1.2.3',
-      uptime_seconds: 60,
-      out_of_funds: []
-    });
+    expect((error as ServiceUnavailableException).getResponse()).toEqual(report);
   });
 });

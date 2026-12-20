@@ -7,11 +7,12 @@ import { OutOfFundsProviderEnum, OutOfFundsReasonEnum } from '@job-agent/shared'
 import { APIClientError } from '../a-p-i-client.error';
 import { APIHealthStatusEnum } from '../a-p-i-health-status.enum';
 import type { IAPIHealth } from '../a-p-i-health.interface';
+import { HEALTH_PARTS } from '../health-part.type';
 import { serverLogger } from '../logger';
 import { requestJSON } from './request';
 
 /**
- * Status code of an answer the API gives when it runs but a dependency (database, Redis, LLM) does not
+ * Status code of an answer the API gives when it runs but Postgres or Redis does not
  *
  * @type {number}
  */
@@ -27,12 +28,14 @@ const healthSchema = z
     uptime_seconds: z.number().int().nonnegative(),
     out_of_funds: z
       .array(z.object({ provider: z.enum(OutOfFundsProviderEnum), reason: z.enum(OutOfFundsReasonEnum), since: z.iso.datetime() }))
-      .default([])
+      .default([]),
+    checks: z.object({ postgres: z.enum(['up', 'down']), redis: z.enum(['up', 'down']) })
   })
-  .transform(({ uptime_seconds, out_of_funds, ...health }) => ({
+  .transform(({ uptime_seconds, out_of_funds, checks, ...health }) => ({
     ...health,
     uptimeSeconds: uptime_seconds,
-    outOfFunds: out_of_funds.map(entry => ({ ...entry, since: new Date(entry.since) }))
+    outOfFunds: out_of_funds.map(entry => ({ ...entry, since: new Date(entry.since) })),
+    downParts: HEALTH_PARTS.filter(part => checks[part] === 'down')
   }));
 
 /**
@@ -57,13 +60,14 @@ export const healthAPI = {
         status: health.status === 'ok' ? APIHealthStatusEnum.OK : APIHealthStatusEnum.DEGRADED,
         version: health.version,
         uptimeSeconds: health.uptimeSeconds,
-        outOfFunds: health.outOfFunds
+        outOfFunds: health.outOfFunds,
+        downParts: health.downParts
       };
     } catch (error) {
       if (error instanceof APIClientError) {
         (await serverLogger('HealthAPI')).warn({ message: 'API health check failed', code: error.code });
 
-        return { status: APIHealthStatusEnum.DOWN, outOfFunds: [] };
+        return { status: APIHealthStatusEnum.DOWN, outOfFunds: [], downParts: [] };
       }
 
       throw error;

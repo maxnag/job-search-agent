@@ -54,10 +54,11 @@ interface IAPIStatusProps {
  * @returns {Promise<React.JSX.Element>}
  */
 export async function APIStatus({ compact = false }: Readonly<IAPIStatusProps>): Promise<React.JSX.Element> {
-  const [{ status, version, uptimeSeconds, outOfFunds }, t, tFunds, format] = await Promise.all([
+  const [{ status, version, uptimeSeconds, outOfFunds, downParts }, t, tFunds, tServices, format] = await Promise.all([
     healthAPI.status(),
     getTranslations('apiStatus'),
     getTranslations('outOfFunds'),
+    getTranslations('system.services'),
     getFormatter()
   ]);
   const badges = outOfFunds.map(entry => ({
@@ -65,8 +66,9 @@ export async function APIStatus({ compact = false }: Readonly<IAPIStatusProps>):
     label: compact ? tFunds(`short.${entry.provider}`) : tFunds(`badge.${entry.provider}`),
     lines: [tFunds(`reasons.${entry.reason}`), tFunds('since', { since: format.dateTime(entry.since, 'dateTime') }), tFunds('hint')]
   }));
+  const label = t(LABELS[status], { parts: format.list(downParts.map(part => tServices(part))) });
   const lines = [
-    compact ? t(LABELS[status]) : undefined,
+    compact ? label : undefined,
     version === undefined ? undefined : t('apiVersion', { version }),
     t('uiVersion', { version: WEB_VERSION }),
     uptimeSeconds === undefined ? undefined : t('uptime', { uptime: formatUptime(uptimeSeconds) })
@@ -77,7 +79,7 @@ export async function APIStatus({ compact = false }: Readonly<IAPIStatusProps>):
       <APIStatusLive compact={compact} webVersion={WEB_VERSION}>
         <APIStatusTooltip lines={lines}>
           <Badge color={COLORS[status]} variant="light">
-            {compact ? t('short') : t(LABELS[status])}
+            {compact ? t('short') : label}
           </Badge>
         </APIStatusTooltip>
       </APIStatusLive>

@@ -70,15 +70,15 @@ describe('HealthService (unit)', () => {
     vi.useFakeTimers({ now: 0, toFake: ['Date'] });
     const service = await create('production');
 
-    await Promise.all([service.check(), service.report()]);
+    await Promise.all([service.report(), service.report()]);
     vi.setSystemTime(59_999);
-    await service.check();
+    await service.report();
 
     expect(llm.checkHealth).toHaveBeenCalledOnce();
     expect(database.ping).toHaveBeenCalledTimes(3);
 
     vi.setSystemTime(60_000);
-    await service.check();
+    await service.report();
 
     expect(llm.checkHealth).toHaveBeenCalledTimes(2);
     vi.useRealTimers();
@@ -90,10 +90,17 @@ describe('HealthService (unit)', () => {
     await expect(service.report()).resolves.toMatchObject({ checks: { postgres: 'up', redis: 'up', llm: 'up' } });
   });
 
-  it('shows only the status, the version and the whole seconds of uptime in production', async () => {
+  it('names Postgres and Redis in production and leaves the LLM provider alone', async () => {
     const service = await create('production');
 
-    await expect(service.check()).resolves.toEqual({ status: 'ok', version: '1.2.3', uptime_seconds: 125, out_of_funds: [] });
+    await expect(service.check()).resolves.toEqual({
+      status: 'ok',
+      version: '1.2.3',
+      uptime_seconds: 125,
+      out_of_funds: [],
+      checks: { postgres: 'up', redis: 'up' }
+    });
+    expect(llm.checkHealth).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -105,6 +112,23 @@ describe('HealthService (unit)', () => {
     breakIt();
 
     await expect(service.check()).resolves.toMatchObject({ status: 'error', checks: { [name]: 'down' } });
+  });
+
+  it('names Postgres in production when it is down', async () => {
+    const service = await create('production');
+
+    database.ping.mockRejectedValue(new Error('ECONNREFUSED'));
+
+    await expect(service.check()).resolves.toMatchObject({ status: 'error', checks: { postgres: 'down', redis: 'up' } });
+  });
+
+  it('gives the rest of the report when the LLM cannot be checked, and asks again the next time', async () => {
+    const service = await create('production');
+
+    llm.checkHealth.mockRejectedValueOnce(new Error('ECONNREFUSED'));
+
+    await expect(service.report()).resolves.toMatchObject({ status: 'ok', checks: { postgres: 'up', redis: 'up', llm: 'down' } });
+    await expect(service.report()).resolves.toMatchObject({ checks: { llm: 'up' } });
   });
 
   it('stays ok when only the LLM is down', async () => {
