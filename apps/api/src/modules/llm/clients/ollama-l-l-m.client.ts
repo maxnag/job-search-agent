@@ -5,9 +5,12 @@ import { z } from 'zod';
 import { LLMProviderEnum } from '@job-agent/shared';
 
 import { parseSchemaAnswer } from '../helpers/schema-answer.helper.js';
+import type { ILLMUsage } from '../interfaces/l-l-m-call.interface.js';
 import type { IOllamaLLMClientOptions } from '../interfaces/l-l-m-client-options.interface.js';
 import type { ILLMHealth, ISchemaRequest, ISchemaResult } from '../interfaces/l-l-m-client.interface.js';
-import { ollamaParamsSchema } from '../schemas/ollama-params.schema.js';
+import type { ILLMStepSettings } from '../interfaces/l-l-m-step-settings.interface.js';
+import { type OllamaParamsType, ollamaParamsSchema } from '../schemas/ollama-params.schema.js';
+import type { LLMCallRecorderService } from '../services/l-l-m-call-recorder.service.js';
 import type { LLMSettingsService } from '../services/l-l-m-settings.service.js';
 import { LLMClient } from './l-l-m.client.js';
 
@@ -67,10 +70,12 @@ export class OllamaLLMClient extends LLMClient {
   /**
    * @param {IOllamaLLMClientOptions} options
    * @param {LLMSettingsService} llmSettingsService
+   * @param {LLMCallRecorderService} llmCallRecorder
    */
   constructor(
     options: IOllamaLLMClientOptions,
-    private readonly llmSettingsService: LLMSettingsService
+    private readonly llmSettingsService: LLMSettingsService,
+    private readonly llmCallRecorder: LLMCallRecorderService
   ) {
     super();
     this.url = options.url;
@@ -91,6 +96,29 @@ export class OllamaLLMClient extends LLMClient {
    */
   async generateBySchema<TOutput>(request: ISchemaRequest<TOutput>): Promise<ISchemaResult<TOutput>> {
     const settings = await this.llmSettingsService.findOne(request.step, ollamaParamsSchema);
+    const target = { provider: LLMProviderEnum.OLLAMA, model: settings.model, step: request.step };
+
+    return this.llmCallRecorder.measure(target, async report => this.ask(request, settings, report));
+  }
+
+  /**
+   * Send the request, report its tokens and validate the answer
+   *
+   * @param {ISchemaRequest<TOutput>} request
+   * @param {ILLMStepSettings<OllamaParamsType>} settings
+   * @param {(usage: ILLMUsage) => void} report
+   *
+   * @template TOutput
+   *
+   * @throws {Error} See `generateBySchema`
+   *
+   * @returns {Promise<ISchemaResult<TOutput>>}
+   */
+  private async ask<TOutput>(
+    request: ISchemaRequest<TOutput>,
+    settings: ILLMStepSettings<OllamaParamsType>,
+    report: (usage: ILLMUsage) => void
+  ): Promise<ISchemaResult<TOutput>> {
     const { think, keep_alive, ...options } = settings.params;
     const messages = request.system ? [{ role: 'system', content: request.system }] : [];
     const response = await this.createClient(this.timeoutMs).chat({
@@ -101,6 +129,14 @@ export class OllamaLLMClient extends LLMClient {
       keep_alive,
       options,
       stream: false
+    });
+
+    /** The server may leave a count out, whatever the type says */
+    report({
+      inputTokens: response.prompt_eval_count ?? 0,
+      outputTokens: response.eval_count ?? 0,
+      cacheReadTokens: 0,
+      cacheWriteTokens: 0
     });
 
     if (response.done_reason === DONE_REASON_LENGTH) {

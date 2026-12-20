@@ -1,4 +1,4 @@
-import { Injectable, Logger, OnApplicationBootstrap, OnApplicationShutdown } from '@nestjs/common';
+import { Injectable, Logger, OnApplicationBootstrap, OnApplicationShutdown, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Bot, type CallbackQueryContext, type Context, GrammyError, type InlineKeyboard } from 'grammy';
 
@@ -16,6 +16,7 @@ import { ApplicationService } from '../../applications/services/application.serv
 import { OutOfFundsService } from '../../billing/services/out-of-funds.service.js';
 import { SourceCandidateService } from '../../discovery/services/source-candidate.service.js';
 import { RequestContextService } from '../../logging/services/request-context.service.js';
+import { PipelineMetrics } from '../../metrics/services/pipeline.metrics.js';
 import { PipelineEventsService } from '../../vacancies/services/pipeline-events.service.js';
 import { FUNDS_DATA, outOfFundsKeyboard } from '../helpers/out-of-funds-notice.helper.js';
 import { CANDIDATE_DATA, candidateKeyboard } from '../helpers/source-candidate-card.helper.js';
@@ -109,6 +110,7 @@ export class TelegramService implements OnApplicationBootstrap, OnApplicationShu
    * @param {OutOfFundsService} outOfFundsService
    * @param {ConfigService<IEnv, true>} configService
    * @param {RequestContextService} requestContext
+   * @param {PipelineMetrics} [pipelineMetrics] Absent in a command and an MCP server
    */
   constructor(
     private readonly vacancyActionService: VacancyActionService,
@@ -117,7 +119,8 @@ export class TelegramService implements OnApplicationBootstrap, OnApplicationShu
     private readonly pipelineEventsService: PipelineEventsService,
     private readonly outOfFundsService: OutOfFundsService,
     private readonly configService: ConfigService<IEnv, true>,
-    private readonly requestContext: RequestContextService
+    private readonly requestContext: RequestContextService,
+    @Optional() private readonly pipelineMetrics?: PipelineMetrics
   ) {
     const token = this.configService.get('TELEGRAM_BOT_TOKEN', { infer: true });
 
@@ -187,13 +190,21 @@ export class TelegramService implements OnApplicationBootstrap, OnApplicationShu
       throw new Error('TELEGRAM_NOT_CONFIGURED: TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID are not set');
     }
 
-    const message = await this.bot.api.sendMessage(this.chatId, html, {
-      parse_mode: 'HTML',
-      link_preview_options: { is_disabled: true },
-      ...(keyboard ? { reply_markup: keyboard } : {})
-    });
+    try {
+      const message = await this.bot.api.sendMessage(this.chatId, html, {
+        parse_mode: 'HTML',
+        link_preview_options: { is_disabled: true },
+        ...(keyboard ? { reply_markup: keyboard } : {})
+      });
 
-    return message.message_id;
+      this.pipelineMetrics?.recordTelegramMessage(true);
+
+      return message.message_id;
+    } catch (error) {
+      this.pipelineMetrics?.recordTelegramMessage(false);
+
+      throw error;
+    }
   }
 
   /**

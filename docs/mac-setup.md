@@ -1,7 +1,7 @@
 # The owner's Mac: the mini-production
 
 The project runs only on the owner's Mac (ADR-024): the API and the web UI on the host, Postgres, Redis, Loki,
-Prometheus and Grafana in Docker. This page is the order of things to set up once, and how to start, stop and update the
+Prometheus, the OpenTelemetry collector and Grafana in Docker. This page is the order of things to set up once, and how to start, stop and update the
 mini-production. Why it looks like this: ADR-025 in [decisions.md](decisions.md).
 
 ## Once

@@ -107,7 +107,7 @@
   "panels": [
     {
       "type": "stat",
-      "title": "Machine CPU",
+      "title": "Mac: CPU",
       "datasource": {
         "type": "prometheus",
         "uid": "${metrics_datasource}"
@@ -165,11 +165,12 @@
         "w": 6,
         "h": 4
       },
+      "description": "The Mac itself, not the Docker machine: the API, the web and the browser run on it",
       "id": 1
     },
     {
       "type": "stat",
-      "title": "Machine memory",
+      "title": "Mac: memory",
       "datasource": {
         "type": "prometheus",
         "uid": "${metrics_datasource}"
@@ -227,12 +228,12 @@
         "w": 6,
         "h": 4
       },
-      "description": "Taken memory; the file cache macOS can give back counts as available",
+      "description": "The Mac itself, not the Docker machine: the API, the web and the browser run on it. The file cache macOS can give back counts as available",
       "id": 2
     },
     {
       "type": "stat",
-      "title": "Disk",
+      "title": "Mac: disk",
       "datasource": {
         "type": "prometheus",
         "uid": "${metrics_datasource}"
@@ -290,7 +291,7 @@
         "w": 6,
         "h": 4
       },
-      "description": "The disk of the databases",
+      "description": "The files of Postgres and Redis lie on the disk of the Mac, outside the disk limit of Docker",
       "id": 3
     },
     {
@@ -359,7 +360,7 @@
     },
     {
       "type": "row",
-      "title": "Machine",
+      "title": "Mac",
       "collapsed": false,
       "panels": [],
       "gridPos": {
@@ -478,6 +479,7 @@
         "w": 12,
         "h": 8
       },
+      "description": "Everything that runs on the Mac, the memory given to Docker included",
       "id": 7
     },
     {
@@ -528,6 +530,7 @@
         "w": 12,
         "h": 8
       },
+      "description": "On the disk of the Mac, where the files of Postgres and Redis lie",
       "id": 8
     },
     {

@@ -71,6 +71,9 @@
 - [ ] An instrument of the API is created from `MetricsService.meter` in `apps/api/src/modules/metrics`; its name is
       `job_agent.<object>.<what>`, or the OpenTelemetry name where there is one. A duration is in seconds, the unit of
       Prometheus, turned from milliseconds where it is recorded
+- [ ] A service of the pipeline counts through `PipelineMetrics`, an `@Optional()` dependency: only the API has it
+- [ ] What runs in Docker is measured by the collector (`docker/otel-collector`), never by the API; its receivers of
+      Postgres and Docker name their own start as the start of the counters, so `transform/no-start` drops it
 - [ ] A label has a handful of values known in advance: a queue, a job name, an outcome, a state — never a vacancy id, a
       request id, a site or an address; those are fields of a log line
 - [ ] A counter by outcome starts with `add(0)` for every outcome; a value that could not be read is observed as `NaN` —

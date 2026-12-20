@@ -4,6 +4,7 @@ import { z } from 'zod';
 
 import { LLMProviderEnum, LLMStepEnum } from '@job-agent/shared';
 
+import { createLLMCallRecorderMock } from '../../../../test/llm-call-recorder.mock.js';
 import { LLMSettingsService } from '../services/l-l-m-settings.service.js';
 import { OllamaLLMClient } from './ollama-l-l-m.client.js';
 
@@ -31,12 +32,13 @@ const schema = z.object({ title: z.string() });
 
 describe('OllamaLLMClient (unit)', () => {
   let settings: DeepMocked<LLMSettingsService>;
+  const report = vi.fn();
   let subjectUnderTest: OllamaLLMClient;
 
   beforeEach(() => {
     vi.clearAllMocks();
     settings = createMock<LLMSettingsService>();
-    subjectUnderTest = new OllamaLLMClient({ url: 'http://localhost:11434', timeoutMs: 5000 }, settings);
+    subjectUnderTest = new OllamaLLMClient({ url: 'http://localhost:11434', timeoutMs: 5000 }, settings, createLLMCallRecorderMock(report));
   });
 
   it('should be defined', () => {
@@ -44,6 +46,21 @@ describe('OllamaLLMClient (unit)', () => {
   });
 
   describe('generateBySchema', () => {
+    it('reports the tokens of an answer, zero for a count the server left out', async () => {
+      settings.findOne.mockResolvedValue({ step: LLMStepEnum.MAIL, model: 'qwen3.8:27b-mlx', params: {} });
+      ollama.chat.mockResolvedValueOnce({ prompt_eval_count: 40, eval_count: 7, message: { content: '{"title":"Developer"}' } });
+      ollama.chat.mockResolvedValueOnce({ eval_count: 7, message: { content: '{"title":"Developer"}' } });
+      report.mockClear();
+
+      await subjectUnderTest.generateBySchema({ step: LLMStepEnum.MAIL, prompt: 'mail', schema });
+      await subjectUnderTest.generateBySchema({ step: LLMStepEnum.MAIL, prompt: 'mail', schema });
+
+      expect(report.mock.calls).toEqual([
+        [{ inputTokens: 40, outputTokens: 7, cacheReadTokens: 0, cacheWriteTokens: 0 }],
+        [{ inputTokens: 0, outputTokens: 7, cacheReadTokens: 0, cacheWriteTokens: 0 }]
+      ]);
+    });
+
     it('sends the schema as format, the params as options, and validates the answer', async () => {
       settings.findOne.mockResolvedValue({
         step: LLMStepEnum.MAIL,

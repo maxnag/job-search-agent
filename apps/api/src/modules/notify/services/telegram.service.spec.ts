@@ -13,6 +13,7 @@ import { ApplicationService } from '../../applications/services/application.serv
 import { OutOfFundsService } from '../../billing/services/out-of-funds.service.js';
 import { SourceCandidateService } from '../../discovery/services/source-candidate.service.js';
 import { RequestContextService } from '../../logging/services/request-context.service.js';
+import { PipelineMetrics } from '../../metrics/services/pipeline.metrics.js';
 import { PipelineEventsService } from '../../vacancies/services/pipeline-events.service.js';
 import { candidateKeyboard } from '../helpers/source-candidate-card.helper.js';
 import { actionKeyboard } from '../helpers/vacancy-card.helper.js';
@@ -78,6 +79,7 @@ describe('TelegramService (unit)', () => {
   let applications: DeepMocked<ApplicationService>;
   let candidates: DeepMocked<SourceCandidateService>;
   let events: DeepMocked<PipelineEventsService>;
+  const metrics = createMock<PipelineMetrics>();
 
   /**
    * Build the service with the given Telegram settings
@@ -95,6 +97,7 @@ describe('TelegramService (unit)', () => {
         { provide: ApplicationService, useValue: applications },
         { provide: SourceCandidateService, useValue: candidates },
         { provide: PipelineEventsService, useValue: events },
+        { provide: PipelineMetrics, useValue: metrics },
         { provide: OutOfFundsService, useValue: createMock<OutOfFundsService>() },
         { provide: ConfigService, useValue: createConfigMock(env) }
       ]
@@ -124,6 +127,17 @@ describe('TelegramService (unit)', () => {
   afterEach(async () => {
     vi.restoreAllMocks();
     await moduleFixture.close();
+  });
+
+  it('counts a message sent and one Telegram refused', async () => {
+    await compile({ TELEGRAM_BOT_TOKEN: 'test-token', TELEGRAM_CHAT_ID: CHAT_ID });
+    metrics.recordTelegramMessage.mockClear();
+
+    await subjectUnderTest.send('<b>card</b>');
+    bot().api.sendMessage.mockRejectedValueOnce(telegramError('Bad Request: chat not found'));
+    await expect(subjectUnderTest.send('<b>card</b>')).rejects.toThrow(GrammyError);
+
+    expect(metrics.recordTelegramMessage.mock.calls).toEqual([[true], [false]]);
   });
 
   it('should be defined', () => {

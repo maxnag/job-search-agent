@@ -40,6 +40,7 @@ ranges, the lockfile holds the versions below. Peer compatibility was checked by
 | Redis | official image, `docker/redis/redis.conf`: AOF and snapshots, 512 MB, `noeviction` (ADR-039) | `redis:8.12.1` | Docker |
 | Log store / UI | Loki / Grafana | `grafana/loki:3.7.11` / `grafana/grafana:13.3.3` | Docker |
 | Metrics store | Prometheus with its OTLP receiver, 30 days or 1 GB (ADR-040) | `prom/prometheus:v3.17.0` | Docker |
+| Metrics of Docker | OpenTelemetry Collector (contrib): Postgres, Redis, the containers of the project, the Docker machine (ADR-040) | `otel/opentelemetry-collector-contrib:0.167.0` | Docker |
 
 ## Notes
 
@@ -48,7 +49,9 @@ ranges, the lockfile holds the versions below. Peer compatibility was checked by
   provider parameters of each step are rows of the `llm_settings` table (ADR-012 amendment). Thinking is a required
   parameter of every step on both providers: `thinking` for Anthropic, `think` for Ollama (`false` or `low` / `medium` /
   `high`); Ollama's optional `keep_alive` sets how long the model stays loaded (the server default, 5 minutes, when absent)
-- **LLM budget:** local is $0; Haiku 5.5 costs $0.10 / $0.50 per 1M input / output tokens
+- **LLM budget:** local is $0; Haiku 5.5 costs $0.10 / $0.50 per 1M input / output tokens, and $0.50 / $2.50 when the
+  request is over 100,000 tokens. The prices are rows of `llm_prices` (`pnpm db:seed` adds the missing ones and keeps
+  the tuned ones), the spend is in `llm_calls` (ADR-041)
 - **NestJS 12:** the core is ESM; `@nestjs/config` validates env with a Standard Schema (Zod) asynchronously
 - **BullMQ 6:** legacy repeatable jobs are gone — schedules via `upsertJobScheduler`; worker connections use
   `maxRetriesPerRequest: null`. BullMQ 6 has a Postgres backend, but it is new — Redis stays
@@ -80,7 +83,7 @@ ranges, the lockfile holds the versions below. Peer compatibility was checked by
 
 | On the host (Mac; Linux for now) | In Docker (`docker compose up -d`) |
 |---|---|
-| NestJS, the Next.js web UI, MCP servers, Playwright (`npx playwright install chromium` — the unit tests of the form fillers need it too; on a Linux Playwright has no build for — the system Chrome through `RENDER_BROWSER_CHANNEL=chrome`), the visible browser of the forms (Mac), Ollama (Mac) | PostgreSQL + pgvector, Redis, Loki, Prometheus, Grafana |
+| NestJS, the Next.js web UI, MCP servers, Playwright (`npx playwright install chromium` — the unit tests of the form fillers need it too; on a Linux Playwright has no build for — the system Chrome through `RENDER_BROWSER_CHANNEL=chrome`), the visible browser of the forms (Mac), Ollama (Mac) | PostgreSQL + pgvector, Redis, Loki, Prometheus, OpenTelemetry Collector, Grafana |
 
 Ollama runs on the host because Docker on macOS has no access to Metal; NestJS reaches it at `OLLAMA_URL`.
 Every container port is bound to `127.0.0.1` only; Loki, Prometheus and Grafana run without authentication for that
@@ -101,10 +104,18 @@ the dashboard by it. The `request_id` of a line opens with *Follow this chain* �
 through the API to its last job. Loki makes labels of `service_namespace`, `service_name` and
 `deployment_environment_name` only (`docker/loki/config.yaml`).
 
+The collector (`docker/otel-collector/config.yaml`) publishes no port and runs as root: it reads the Docker socket,
+which is root on the Docker machine.
+
 The folder *Metrics* (`docker/grafana/dashboards-metrics/`) holds the dashboards of this project (ADR-040):
 
 - *Metrics: system*: CPU, memory, disk and network of the Mac; CPU, memory, heap, event loop and garbage collection of
   the API and the web; how long ago each process sent its last values
+- *Metrics: LLM and collecting*: spend, calls, tokens and duration per step and model, requests over 100,000 tokens
+  (Haiku 5.5 charges five times more for them); pages of the crawler by outcome, e-mails by kind, Telegram messages. The
+  spend is an estimate from the counters of the API — the exact one, the commands included, is in `llm_calls`
+- *Metrics: storage and containers*: Postgres, Redis, the containers of this project and the Docker machine with its
+  limits of memory and disk. The files of Postgres and Redis lie on the disk of the Mac (*Metrics: system*)
 - *Metrics: queues*: jobs ready to run, running, delayed and failed per queue, the wait of the oldest ready job, ended
   attempts by outcome, p50 and p95 of the duration per job
 

@@ -17,6 +17,7 @@ import {
 } from '@job-agent/shared';
 
 import { createConfigMock } from '../../../../test/config-service.mock.js';
+import { PipelineMetrics } from '../../metrics/services/pipeline.metrics.js';
 import type { IListedPosition } from '../../search/interfaces/listed-position.interface.js';
 import type { SourceRowType } from '../../search/interfaces/source-row.interface.js';
 import { SourceRepository } from '../../search/repositories/source.repository.js';
@@ -144,6 +145,7 @@ const LINKEDIN_TEXT = [
 ].join('\n');
 
 describe('JobMailReadOrchestrator (unit)', () => {
+  let metrics: DeepMocked<PipelineMetrics>;
   let moduleFixture: TestingModule;
   let subjectUnderTest: JobMailReadOrchestrator;
   let triage: DeepMocked<JobMailTriageService>;
@@ -201,10 +203,12 @@ describe('JobMailReadOrchestrator (unit)', () => {
       updated: [],
       closedIds: []
     });
+    metrics = createMock<PipelineMetrics>();
     moduleFixture = await Test.createTestingModule({
       providers: [
         JobMailReadOrchestrator,
         { provide: JobMailTriageService, useValue: triage },
+        { provide: PipelineMetrics, useValue: metrics },
         { provide: MailReplyOrchestrator, useValue: replies },
         { provide: MailReplyDecisionService, useValue: decisions },
         { provide: ListingExtractionService, useValue: listing },
@@ -353,6 +357,7 @@ describe('JobMailReadOrchestrator (unit)', () => {
       );
       expect(jobMailbox.archive).not.toHaveBeenCalled();
       expect(summary.archived).toBe(0);
+      expect(metrics.recordMail).toHaveBeenCalledExactlyOnceWith(JobMailKindEnum.OTHER);
     });
 
     it('reads an other e-mail as a reply when its sender writes for the company of an application', async () => {

@@ -1409,4 +1409,38 @@ Rejected: a `/metrics` endpoint read by Prometheus — a container would have to
 snapshots in Postgres drawn by the web — storage, aggregation and cleaning of our own, and nothing to see when the API is
 down; `bullmq-otel` for the jobs — it writes tracing data into every job, the events of the workers are enough;
 `os.freemem()` for the memory — macOS fills the free memory with the file cache, and it looks full at all times; traces
-and a collector — one user on one machine follows a chain by its `request_id`.
+— one user on one machine follows a chain by its `request_id`.
+
+**Amendment (2026-12-20): a collector measures what runs in Docker.** Postgres, Redis, the containers and the Docker
+machine send nothing themselves. One OpenTelemetry collector reads them all instead of an exporter for each. It mounts
+the Docker socket and runs as root, which is root on the Docker machine; none of its ports is published. Only the
+containers of this project are kept. The Mac and the Docker machine are shown apart: the API, the web and the files of
+the databases live on the Mac, the limits of Docker Desktop hold for the containers.
+
+---
+
+## ADR-041: Every LLM call is a row with its tokens and price; the prices are data
+
+**Status:** Accepted
+
+**Context:** the tokens of a call were a `debug` line of one adapter, gone with the logs after a week, and the spend was
+known only from the console of the provider. Haiku 5.5 charges five times more for a request over 100,000 tokens, which
+nothing showed. The model of a step is a row of `llm_settings`, changed without a release.
+
+**Decision:**
+- **A row of `llm_calls` per call**, in every process: provider, model, step, outcome, tokens, price, duration and the
+  request id of its chain — never the text. A cut or invalid answer keeps its tokens, they are paid for
+- **The prices are rows of `llm_prices`**, like the models of `llm_settings`: per provider, model and size of the request,
+  `*` for any model of a provider. The formula knows no provider; the first tier the request fits into prices the whole
+  call
+- **The price is fixed at the call**: a later change of the prices leaves the history as it was paid
+- **A model without a price** is recorded without a cost and named in one warning; its tokens are kept
+- **The account never breaks a call**: a row that cannot be priced or stored is a warning
+
+**Consequences:**
+- (+) The spend per step, model and day is a query; a new model is a row in two tables, without a release
+- (−) The prices are kept by hand: the API of the provider does not tell them
+- (−) Two or three short queries more per call, next to seconds of the model
+
+Rejected: prices in code — changing a model in the database would silently lose its cost; the counters of Prometheus as
+the account — they are estimates, live 30 days and miss the commands; the tokens in the logs — Loki keeps them 7 days.
