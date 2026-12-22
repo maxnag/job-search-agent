@@ -64,7 +64,7 @@ with a random pause, a regular browser User-Agent; 403, 429 or a captcha stops t
    excluded cities and companies. A position nobody wants is kept as `skipped` with the reason (ADR-018)
 3. **Extraction** of the rest, then matching and a Telegram card on each event (ADR-019)
 
-A numbered list is followed page after page by code, up to `LISTING_MAX_PAGES`; a refusal of a later page leaves a
+A list whose next page has an address is followed page after page by code, up to `LISTING_MAX_PAGES`; a refusal of a later page leaves a
 gap instead of stopping the source (ADR-017 amendment). A vacancy gone from the listing is closed only when the scan
 saw the whole list. Pagination left unread, the link limit or a scroll stopped early make it incomplete: nothing is closed, and an extracted vacancy not seen is read again on its own
 page, which decides (ADR-019 amendment). `sources:scan` names the pages read and the gaps.
