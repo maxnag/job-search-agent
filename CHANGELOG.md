@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.53.0](https://github.com/maxnag/job-search-agent/compare/v0.52.0...v0.53.0) (2026-12-22)
+
+
+### Features
+
+* **search:** follow a "Load more" link to the next page ([#203](https://github.com/maxnag/job-search-agent/issues/203)) ([a3c1e47](https://github.com/maxnag/job-search-agent/commit/a3c1e473f735175fd7f684bafc7f2e50a8e03a1d))
+
 ## [0.52.0](https://github.com/maxnag/job-search-agent/compare/v0.51.1...v0.52.0) (2026-12-22)
 
 
