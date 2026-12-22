@@ -1,7 +1,7 @@
 import { WorkModeEnum } from '@job-agent/shared';
 
 import { VACANCY_FIELD_LIMITS, clipNullable, clipText } from '../../vacancies/helpers/vacancy-fields.helper.js';
-import type { IATSPosition } from '../interfaces/a-t-s-client.interface.js';
+import type { IATSPlace, IATSPosition } from '../interfaces/a-t-s-client.interface.js';
 
 /**
  * Longest location and department kept — a board is text from the web
@@ -37,17 +37,31 @@ const WORK_MODES: ReadonlyMap<string, WorkModeEnum> = new Map([
  * @returns {IATSPosition}
  */
 export function clipATSPosition(position: IATSPosition): IATSPosition {
-  const country = position.country?.trim().toUpperCase() ?? '';
-
   return {
     externalId: position.externalId,
     url: position.url,
     title: clipText(position.title.trim(), VACANCY_FIELD_LIMITS.title),
-    country: COUNTRY_CODE.test(country) ? country : null,
-    city: clipNullable(position.city?.trim() || null, VACANCY_FIELD_LIMITS.city),
+    ...clipPlace(position),
+    ...(position.places ? { places: position.places.map(place => clipPlace(place)) } : {}),
     workMode: position.workMode,
     location: clipNullable(position.location?.trim() || null, POSITION_FIELD_LIMITS.location),
     department: clipNullable(position.department?.trim() || null, POSITION_FIELD_LIMITS.department)
+  };
+}
+
+/**
+ * A place with the country checked and the city clipped
+ *
+ * @param {IATSPlace} place
+ *
+ * @returns {IATSPlace}
+ */
+function clipPlace(place: IATSPlace): IATSPlace {
+  const country = place.country?.trim().toUpperCase() ?? '';
+
+  return {
+    country: COUNTRY_CODE.test(country) ? country : null,
+    city: clipNullable(place.city?.trim() || null, VACANCY_FIELD_LIMITS.city)
   };
 }
 

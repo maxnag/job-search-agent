@@ -4,5 +4,6 @@
 export enum ATSKindEnum {
   COMEET = 'comeet',
   GREENHOUSE = 'greenhouse',
-  LEVER = 'lever'
+  LEVER = 'lever',
+  WORKABLE = 'workable'
 }

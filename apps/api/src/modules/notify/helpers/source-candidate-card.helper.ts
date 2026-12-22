@@ -30,7 +30,8 @@ export const CANDIDATE_DATA = new RegExp(`^${CANDIDATE_PREFIX}:(\\d+):(${Object.
 const ATS_NAMES: Readonly<Record<ATSKindEnum, string>> = {
   [ATSKindEnum.COMEET]: 'Comeet',
   [ATSKindEnum.GREENHOUSE]: 'Greenhouse',
-  [ATSKindEnum.LEVER]: 'Lever'
+  [ATSKindEnum.LEVER]: 'Lever',
+  [ATSKindEnum.WORKABLE]: 'Workable'
 };
 
 /**

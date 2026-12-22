@@ -62,6 +62,21 @@ describe('parseATSBoard', () => {
     expect(parseATSBoard(url)).toBeUndefined();
   });
 
+  it.each(['https://apply.workable.com/fabrikam', 'https://apply.workable.com/fabrikam/', 'https://apply.workable.com/fabrikam/j/A1B2C3/'])(
+    'reads the Workable board of %s',
+    url => {
+      expect(parseATSBoard(url)).toEqual({ kind: ATSKindEnum.WORKABLE, board: 'fabrikam', region: 'main' });
+    }
+  );
+
+  it.each([
+    'https://apply.workable.com/',
+    'https://apply.workable.com/j/A1B2C3',
+    'https://apply.workable.com/api/v1/widget/accounts/fabrikam'
+  ])('finds no board in the Workable link %s', url => {
+    expect(parseATSBoard(url)).toBeUndefined();
+  });
+
   it.each([
     'file:///job-boards.greenhouse.io/northwind',
     'https://careers.northwind.example/jobs',
@@ -108,7 +123,8 @@ describe('boardURL', () => {
   it.each([
     [ATSKindEnum.GREENHOUSE, 'northwind', 'https://job-boards.greenhouse.io/northwind'],
     [ATSKindEnum.LEVER, 'Contoso', 'https://jobs.lever.co/Contoso'],
-    [ATSKindEnum.COMEET, 'fabrikam/A1.00B', 'https://www.comeet.com/jobs/fabrikam/A1.00B']
+    [ATSKindEnum.COMEET, 'fabrikam/A1.00B', 'https://www.comeet.com/jobs/fabrikam/A1.00B'],
+    [ATSKindEnum.WORKABLE, 'fabrikam', 'https://apply.workable.com/fabrikam']
   ])('gives the canonical %s link', (kind, board, url) => {
     expect(boardURL({ kind, board, region: ATSRegionEnum.MAIN })).toBe(url);
   });
@@ -119,7 +135,8 @@ describe('boardURL', () => {
 
   it.each([
     { kind: ATSKindEnum.COMEET, board: 'fabrikam/A1.00B', region: ATSRegionEnum.MAIN },
-    { kind: ATSKindEnum.LEVER, board: 'Contoso', region: ATSRegionEnum.EU }
+    { kind: ATSKindEnum.LEVER, board: 'Contoso', region: ATSRegionEnum.EU },
+    { kind: ATSKindEnum.WORKABLE, board: 'fabrikam', region: ATSRegionEnum.MAIN }
   ])('leads back to the same board $kind $region', board => {
     expect(parseATSBoard(boardURL(board))).toEqual(board);
   });
@@ -141,6 +158,10 @@ describe('atsAddresses', () => {
     [ATSKindEnum.COMEET, 'comeet.com/jobs']
   ])('narrows the web search for %s to the site of every region', (kind, site) => {
     expect(atsAddresses(kind).searchSite).toBe(site);
+  });
+
+  it('has no site to search for Workable — the discovery does not look for its boards', () => {
+    expect(atsAddresses(ATSKindEnum.WORKABLE).searchSite).toBeUndefined();
   });
 
   it('refuses a system with no addresses', () => {

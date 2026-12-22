@@ -74,7 +74,7 @@ filtered by source, stage, verdict, reason, place and age, or as a summary per s
 
 ### ATS boards and discovery
 
-A board on Comeet, Greenhouse or Lever is a source of mode `ats` (ADR-021). Its positions come from the system's
+A board on Comeet, Greenhouse, Lever or Workable is a source of mode `ats` (ADR-021). Its positions come from the system's
 public API in one request, through the same polite crawler with a shorter pause for an API. The `listing` step reads
 only the titles; country, city and work mode come from the system, and a position in a country no profile searches
 is dropped before the LLM. A position read before under the same title takes its role family and level from the
@@ -82,7 +82,14 @@ database; one the LLM did not return stays a vacancy without them — the board 
 
 A board is its system, region and name. Lever keeps its EU boards apart (`jobs.eu.lever.co`, read through
 `api.eu.lever.co`): one name in two regions is two boards. The EU and US hosts of Greenhouse mirror the boards of its
-one public API and stand for the main region; Comeet has one region. The region comes from the host of the link.
+one public API and stand for the main region; Comeet and Workable have one region. The region comes from the host of
+the link.
+
+Workable gives a job open in several places as a row per place; the rows are joined into one position, and code puts it
+in the first place a profile searches in, by country, work mode and city — the location text keeps all of them. It
+tells only a remote job: the mode of any other is unknown until its text is read. There is no request for one job, so
+its text is taken from the list with descriptions. Discovery does not search for Workable boards — they are added by
+hand — and their application form is opened, not filled in.
 
 Discovery finds new boards: code builds web search queries from the profiles (Brave Search API,
 `site:<domain of the system> <country> "<role>"`, so the boards of every region are found), keeps only the board each
@@ -153,8 +160,8 @@ nice to have, frameworks, years required, Hebrew (required / advantage / none), 
 the same dictionary as the resume. Stored as JSONB with the hash of the page text — an unchanged page is not read
 again. Web text is untrusted (ADR-020).
 
-**What the LLM reads** (ADR-030): a link of a career page or an e-mail to a Comeet, Greenhouse or Lever position is
-read from that board, like an `ats` source; a page with a JSON-LD `JobPosting` (Ashby and others) gives that posting;
+**What the LLM reads** (ADR-030): a link of a career page or an e-mail to a Comeet, Greenhouse, Lever or Workable
+position is read from that board, like an `ats` source; a page with a JSON-LD `JobPosting` (Ashby and others) gives that posting;
 a page read as plain HTML that gives less than `VACANCY_MIN_TEXT_CHARS` of text is read again in a browser, the source
 keeps its mode. An empty text never reaches the LLM. A vacancy that gives nothing usable — no text, or an answer that
 fails the schema — `VACANCY_EXTRACT_MAX_FAILURES` times in a row (`vacancy_extract_failures`) is `skipped` with the

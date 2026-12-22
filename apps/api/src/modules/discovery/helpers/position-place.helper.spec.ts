@@ -79,6 +79,19 @@ describe('positionPlaces', () => {
     expect(positionPlaces([position({ country: 'US' })], [HYBRID_IL]).known).toHaveLength(1);
   });
 
+  it('puts a position open in several countries in the searched one', () => {
+    const several = position({
+      country: 'FR',
+      workMode: WorkModeEnum.HYBRID,
+      places: [
+        { country: 'FR', city: 'Paris' },
+        { country: 'IL', city: 'Haifa' }
+      ]
+    });
+
+    expect(positionPlaces([several], [HYBRID_IL]).known).toEqual([expect.objectContaining({ country: 'IL', city: 'Haifa' })]);
+  });
+
   it('counts every position as unknown when no profile names a place and the board gives no country', () => {
     expect(positionPlaces([position({ location: 'Haifa' })], [])).toEqual({ known: [], unknown: 1 });
   });

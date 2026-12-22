@@ -3,6 +3,7 @@ import type { ATSKindEnum } from '@job-agent/shared';
 import { COMEET_ADDRESSES } from '../clients/comeet.client.js';
 import { GREENHOUSE_ADDRESSES } from '../clients/greenhouse.client.js';
 import { LEVER_ADDRESSES } from '../clients/lever.client.js';
+import { WORKABLE_ADDRESSES } from '../clients/workable.client.js';
 import type { IATSAddresses } from '../interfaces/a-t-s-addresses.interface.js';
 import type { IATSBoard } from '../interfaces/a-t-s-board.interface.js';
 
@@ -11,7 +12,7 @@ import type { IATSBoard } from '../interfaces/a-t-s-board.interface.js';
  *
  * @type {readonly IATSAddresses[]}
  */
-export const ATS_ADDRESSES: readonly IATSAddresses[] = [COMEET_ADDRESSES, GREENHOUSE_ADDRESSES, LEVER_ADDRESSES];
+export const ATS_ADDRESSES: readonly IATSAddresses[] = [COMEET_ADDRESSES, GREENHOUSE_ADDRESSES, LEVER_ADDRESSES, WORKABLE_ADDRESSES];
 
 /**
  * The addresses of a system

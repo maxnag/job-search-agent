@@ -189,7 +189,7 @@ Secrets live in `.env` (gitignored); every key is listed in `.env.example`. The 
 | `SHUTDOWN_JOB_WAIT_MS` | how long a stopping API waits for its running jobs — one deadline for every worker — before it closes them; a job left running is taken up by the stalled check of the next start |
 | `HTTP_USER_AGENT`, `HTTP_TIMEOUT_MS` | User-Agent of a regular browser for every crawler request; timeout of an `html` request |
 | `CRAWL_DELAY_MIN_MS`, `CRAWL_DELAY_MAX_MS` | random pause after each request to a site; the minimum must not exceed the maximum |
-| `CRAWL_API_DELAY_MIN_MS`, `CRAWL_API_DELAY_MAX_MS` | the shorter pause before a request to a public job-board API (Greenhouse, Lever); the minimum must not exceed the maximum |
+| `CRAWL_API_DELAY_MIN_MS`, `CRAWL_API_DELAY_MAX_MS` | the shorter pause before a request to a public job-board API (Greenhouse, Lever, Workable); the minimum must not exceed the maximum |
 | `ROBOTS_CACHE_TTL_MS` | how long a site's `robots.txt` is trusted before it is read again |
 | `RENDER_BROWSER_CHANNEL` | empty — Playwright's own browser; `chrome` \| `chrome-beta` \| `msedge` — one installed in the system |
 | `RENDER_MAX_SCROLLS`, `RENDER_TIMEOUT_MS`, `RENDER_SCROLL_WAIT_MS` | limits of a `rendered` page: scrolls, whole page, wait for new links after a scroll |

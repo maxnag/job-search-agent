@@ -7,6 +7,7 @@ import { ATSClientRegistry } from '../../ats/services/a-t-s-client.registry.js';
 import { VACANCY_FIELD_LIMITS, clipText } from '../../vacancies/helpers/vacancy-fields.helper.js';
 import { listingSkipReason } from '../helpers/listing-filter.helper.js';
 import { askedLinks, listingLink, rememberedDuplicate, storedPosition } from '../helpers/listing-memory.helper.js';
+import { placePosition } from '../helpers/position-place.helper.js';
 import type { ILinkCandidate } from '../interfaces/link-candidate.interface.js';
 import type { IListedPosition } from '../interfaces/listed-position.interface.js';
 import type { IListingExtraction } from '../interfaces/listing-extraction.interface.js';
@@ -89,7 +90,7 @@ export class ATSListingService {
   }
 
   /**
-   * The positions of a board some profile wants by company and place
+   * The positions of a board some profile wants by company and place, each in the place that profile searches in
    *
    * @param {IATSListing} listing
    * @param {string} company
@@ -98,7 +99,9 @@ export class ATSListingService {
    * @returns {IATSPosition[]}
    */
   passingPositions(listing: IATSListing, company: string, profiles: readonly IProfilePreferencesEntry[]): IATSPosition[] {
-    return listing.positions.filter(position => listingSkipReason(listedPosition(position, company), profiles) === undefined);
+    return listing.positions
+      .map(position => placePosition(position, profiles))
+      .filter(position => listingSkipReason(listedPosition(position, company), profiles) === undefined);
   }
 
   /**
@@ -167,7 +170,9 @@ export class ATSListingService {
     memory: IListingMemory
   ): Promise<IListingExtraction> {
     const company = clipText(listing.company?.trim() || source.source_name, VACANCY_FIELD_LIMITS.company);
-    const listed = listing.positions.map(position => ({ board: position, listed: listedPosition(position, company) }));
+    const listed = listing.positions
+      .map(position => placePosition(position, profiles))
+      .map(position => ({ board: position, listed: listedPosition(position, company) }));
     const dropped = listed.filter(item => listingSkipReason(item.listed, profiles) !== undefined).map(item => item.listed);
     const kept = listed.filter(item => !dropped.includes(item.listed));
     const reused = kept.flatMap(item => {

@@ -3,6 +3,25 @@ import type { ATSKindEnum, WorkModeEnum } from '@job-agent/shared';
 import type { IATSBoard } from './a-t-s-board.interface.js';
 
 /**
+ * One of the places a position is open in
+ */
+export interface IATSPlace {
+  /**
+   * Country as ISO 3166-1 alpha-2
+   *
+   * @var {string | null}
+   */
+  readonly country: string | null;
+
+  /**
+   * City
+   *
+   * @var {string | null}
+   */
+  readonly city: string | null;
+}
+
+/**
  * A published position of a board, in the fields every applicant tracking system can give; values are clipped
  */
 export interface IATSPosition {
@@ -40,6 +59,13 @@ export interface IATSPosition {
    * @var {string | null}
    */
   readonly city: string | null;
+
+  /**
+   * Every place it is open in, when the system gives several as fields; `country` and `city` are then the first of them
+   *
+   * @var {readonly IATSPlace[]}
+   */
+  readonly places?: readonly IATSPlace[];
 
   /**
    * Work mode, when the system gives it as a field

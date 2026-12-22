@@ -101,8 +101,8 @@ switch asked again, the screening, the writing, the queue — is one for every m
 flowchart TD
   job(["scan-source"]) --> mode{"source_fetch_mode"}
 
-  mode -->|ats| api["Board API<br/>Greenhouse · Lever · Comeet client<br/>pause CRAWL_API_DELAY_*"]
-  api --> codeATS["Code: company, place, work mode<br/>from the system's own fields"]
+  mode -->|ats| api["Board API<br/>Greenhouse · Lever · Comeet · Workable client<br/>pause CRAWL_API_DELAY_*"]
+  api --> codeATS["Code: company, place, work mode<br/>from the system's own fields; of several places<br/>the one a profile searches in (placePosition)"]
   codeATS --> memATS{"Known position,<br/>same title?"}
   memATS -->|yes| reuse["role and level from the database"]
   memATS -->|no| llmTitles["LLM step listing: role and level of the titles"]
@@ -261,7 +261,7 @@ answers a form; it has no caller yet.
 flowchart TD
   job(["extract-vacancy"]) --> how{"Source"}
   how -->|ats| posting["The posting from the board API"]
-  how -->|"html / rendered / job mail:<br/>link to a Comeet · Greenhouse · Lever position"| posting
+  how -->|"html / rendered / job mail:<br/>link to a Comeet · Greenhouse · Lever · Workable position"| posting
   how -->|"html / rendered / job mail:<br/>any other link"| fetch["The page, in the mode of its source<br/>(job mail: plain HTML)"]
   how -->|"job mail, LinkedIn or Glassdoor link"| unread["Never opened (ADR-003, ADR-032):<br/>listed, card without a description"]
   unread --> unreadCard[["notify: vacancy-unread — title, company, place,<br/>link, buttons; once, no verdict"]]
