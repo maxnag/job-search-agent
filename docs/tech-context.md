@@ -37,8 +37,8 @@ ranges, the lockfile holds the versions below. Peer compatibility was checked by
 | Git hooks | husky: pre-commit → gitleaks, then lint-staged, commit-msg → commitlint, post-checkout / post-merge / post-rewrite → `pnpm install` when the manifests changed | 9.1.7 | host |
 | Secret scan | gitleaks: the staged files in pre-commit (blocks the commit when gitleaks is missing), the whole history in CI; `.gitleaksignore` lists reviewed false positives by fingerprint | 8.30.1 | host, CI |
 | Database | PostgreSQL + pgvector | `pgvector/pgvector:0.8.7-pg18` | Docker |
-| Redis | official image, `docker/redis/redis.conf`: AOF and snapshots, 512 MB, `noeviction` (ADR-039) | `redis:8.12.1` | Docker |
-| Log store / UI | Loki / Grafana | `grafana/loki:3.7.11` / `grafana/grafana:13.3.3` | Docker |
+| Redis | official image, `docker/redis/redis.conf`: AOF and snapshots, 512 MB, `noeviction` (ADR-039) | `redis:8.12.2` | Docker |
+| Log store / UI | Loki / Grafana | `grafana/loki:3.7.11` / `grafana/grafana:13.4.0` | Docker |
 | Metrics store | Prometheus with its OTLP receiver, 30 days or 1 GB (ADR-040) | `prom/prometheus:v3.17.0` | Docker |
 | Metrics of Docker | OpenTelemetry Collector (contrib): Postgres, Redis, the containers of the project, the Docker machine (ADR-040) | `otel/opentelemetry-collector-contrib:0.167.0` | Docker |
 
