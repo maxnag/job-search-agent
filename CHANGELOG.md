@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.51.1](https://github.com/maxnag/job-search-agent/compare/v0.51.0...v0.51.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* **deps:** move cheerio to a patched parse5 ([#199](https://github.com/maxnag/job-search-agent/issues/199)) ([187ebb1](https://github.com/maxnag/job-search-agent/commit/187ebb1ce37455e8141d5611f2fd472de7bbe1b2))
+
 ## [0.51.0](https://github.com/maxnag/job-search-agent/compare/v0.50.0...v0.51.0) (2026-12-20)
 
 
