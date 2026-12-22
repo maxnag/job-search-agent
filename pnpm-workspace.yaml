@@ -12,3 +12,9 @@ allowBuilds:
 minimumReleaseAge: 10080
 minimumReleaseAgeExclude:
   - cross-spawn@7.1.2
+
+# GHSA-wp8c-jm64-5g84: cheerio 1.2.0 asks for parse5 7, the fix is only in 8.1.1. Remove once cheerio takes parse5 8
+overrides:
+  cheerio>parse5: 8.1.1
+  parse5-parser-stream@7>parse5: 8.1.1
+  parse5-htmlparser2-tree-adapter@7>parse5: 8.1.1
