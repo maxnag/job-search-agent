@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.52.0](https://github.com/maxnag/job-search-agent/compare/v0.51.1...v0.52.0) (2026-12-22)
+
+
+### Features
+
+* **ats:** read Workable boards through their public API ([#201](https://github.com/maxnag/job-search-agent/issues/201)) ([a48c3f8](https://github.com/maxnag/job-search-agent/commit/a48c3f84ffb6118c1e6d073ceb333af83007f6ff))
+
 ## [0.51.1](https://github.com/maxnag/job-search-agent/compare/v0.51.0...v0.51.1) (2026-12-22)
 
 
