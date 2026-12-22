@@ -71,7 +71,7 @@ services:
 
   grafana:
     image: grafana/grafana:13.4.0
-    container_name: jsa-grafana-13.3
+    container_name: jsa-grafana-13.4
     restart: unless-stopped
     mem_limit: 512m
     environment:
