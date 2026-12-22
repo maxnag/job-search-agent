@@ -57,7 +57,30 @@ describe('applyFormTarget', () => {
     }
   );
 
+  it('opens the page of a position on a board whose form no filler knows', () => {
+    const url = 'https://apply.workable.com/fabrikam/j/A1B2C3/';
+
+    expect(
+      applyFormTarget({
+        ...CAREER_PAGE,
+        url,
+        externalId: 'A1B2C3',
+        sourceURL: 'https://apply.workable.com/fabrikam',
+        sourceMode: SourceFetchModeEnum.ATS
+      })
+    ).toEqual({ kind: null, url });
+  });
+
   it.each([
+    [
+      'an e-mail vacancy with a copy on a board whose form no filler knows',
+      {
+        ...CAREER_PAGE,
+        url: 'https://www.linkedin.com/jobs/view/1',
+        textURL: 'https://apply.workable.com/fabrikam/j/A1B2C3/',
+        sourceMode: SourceFetchModeEnum.JOB_MAIL
+      }
+    ],
     ['a career page over plain http', { ...CAREER_PAGE, url: 'http://careers.northwind.example/jobs/backend-developer' }],
     [
       'an e-mail vacancy with no copy on a board',
@@ -81,6 +104,12 @@ describe('applyFormURL', () => {
     expect(applyFormURL({ kind: ATSKindEnum.LEVER, board: 'Contoso', region: ATSRegionEnum.EU, externalId: '1c2d3e4f' })).toBe(
       'https://jobs.eu.lever.co/Contoso/1c2d3e4f/apply'
     );
+  });
+
+  it('has no form address for a system no filler knows', () => {
+    expect(
+      applyFormURL({ kind: ATSKindEnum.WORKABLE, board: 'fabrikam', region: ATSRegionEnum.MAIN, externalId: 'A1B2C3' })
+    ).toBeUndefined();
   });
 
   it('escapes what would leave the path', () => {

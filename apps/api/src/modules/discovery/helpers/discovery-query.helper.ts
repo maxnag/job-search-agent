@@ -4,11 +4,11 @@ import { ATS_ADDRESSES } from '../../ats/helpers/a-t-s-board.helper.js';
 import type { IProfilePreferencesEntry } from '../../search/interfaces/profile-preferences-entry.interface.js';
 
 /**
- * Pages of the boards a query searches, one per applicant tracking system
+ * Pages of the boards a query searches, one per applicant tracking system the discovery searches
  *
  * @type {readonly string[]}
  */
-export const ATS_BOARD_SITES: readonly string[] = ATS_ADDRESSES.map(addresses => addresses.searchSite);
+export const ATS_BOARD_SITES: readonly string[] = ATS_ADDRESSES.flatMap(addresses => addresses.searchSite ?? []);
 
 /**
  * Words a board title of a role family is found by; null for the families a search would not find well

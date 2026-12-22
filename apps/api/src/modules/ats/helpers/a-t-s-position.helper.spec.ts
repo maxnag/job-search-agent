@@ -52,6 +52,19 @@ describe('clipATSPosition', () => {
     expect(clipped.department).toBeNull();
   });
 
+  it('checks and clips every place, and adds no list of places to a position without one', () => {
+    const places = [
+      { country: ' ua ', city: ' Kyiv ' },
+      { country: 'France', city: ' ' }
+    ];
+
+    expect(clipATSPosition(position({ places })).places).toEqual([
+      { country: 'UA', city: 'Kyiv' },
+      { country: null, city: null }
+    ]);
+    expect(clipATSPosition(position())).not.toHaveProperty('places');
+  });
+
   it('clips the long fields', () => {
     const clipped = clipATSPosition(position({ title: 'T'.repeat(500), location: 'L'.repeat(500), department: 'D'.repeat(500) }));
 

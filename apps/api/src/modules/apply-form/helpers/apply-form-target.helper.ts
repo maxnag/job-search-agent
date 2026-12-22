@@ -18,21 +18,24 @@ const CAREER_PAGE_MODES: ReadonlySet<SourceFetchModeEnum> = new Set([SourceFetch
  * Where the application form of a vacancy is: for a source read through a board — the position on that board, so a
  * link to the site of the company does not matter; otherwise — the board a link of the vacancy leads to (its copy on
  * the board first); otherwise, for a career page — the page of the vacancy itself, the embedded form is told when it
- * opens. `undefined` — a vacancy from an e-mail with no copy on a known board: its link is LinkedIn, Glassdoor or a job
- * site, never opened by the agent
+ * opens. A position of a source on a board whose form no filler knows is opened as such a page. `undefined` — a
+ * vacancy from an e-mail with no copy on a known board: its link is LinkedIn, Glassdoor or a job site, never opened by
+ * the agent
  *
  * @param {IApplyFormVacancy} vacancy
  *
  * @returns {IApplyFormTarget | undefined}
  */
 export function applyFormTarget(vacancy: IApplyFormVacancy): IApplyFormTarget | undefined {
-  const posting = sourcePosting(vacancy) ?? parseATSPosting(vacancy.textURL ?? vacancy.url);
+  const boardPosting = sourcePosting(vacancy);
+  const posting = boardPosting ?? parseATSPosting(vacancy.textURL ?? vacancy.url);
+  const formURL = posting && applyFormURL(posting);
 
-  if (posting) {
-    return { kind: posting.kind, url: applyFormURL(posting) };
+  if (posting && formURL) {
+    return { kind: posting.kind, url: formURL };
   }
 
-  if (CAREER_PAGE_MODES.has(vacancy.sourceMode) && URL.parse(vacancy.url)?.protocol === 'https:') {
+  if ((boardPosting || CAREER_PAGE_MODES.has(vacancy.sourceMode)) && URL.parse(vacancy.url)?.protocol === 'https:') {
     return { kind: null, url: vacancy.url };
   }
 
@@ -40,14 +43,14 @@ export function applyFormTarget(vacancy: IApplyFormVacancy): IApplyFormTarget | 
 }
 
 /**
- * Link to the application form of a position
+ * Link to the application form of a position; `undefined` when no filler knows the forms of its system
  *
  * @param {IATSPosting} posting
  *
- * @returns {string}
+ * @returns {string | undefined}
  */
-export function applyFormURL(posting: IATSPosting): string {
-  return atsAddresses(posting.kind).applyFormURL(posting, posting.externalId);
+export function applyFormURL(posting: IATSPosting): string | undefined {
+  return atsAddresses(posting.kind).applyFormURL?.(posting, posting.externalId);
 }
 
 /**

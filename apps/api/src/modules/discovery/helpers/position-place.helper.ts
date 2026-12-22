@@ -1,6 +1,7 @@
 import { WorkModeEnum } from '@job-agent/shared';
 
 import type { IATSPosition } from '../../ats/interfaces/a-t-s-client.interface.js';
+import { placePosition } from '../../search/helpers/position-place.helper.js';
 import type { IProfilePreferencesEntry } from '../../search/interfaces/profile-preferences-entry.interface.js';
 import type { IPositionPlaces } from '../interfaces/position-places.interface.js';
 import { countryFromLocation } from './location-country.helper.js';
@@ -28,7 +29,7 @@ export function positionPlaces(positions: readonly IATSPosition[], profiles: rea
   );
   const known: IATSPosition[] = [];
 
-  for (const position of positions) {
+  for (const position of positions.map(item => placePosition(item, profiles))) {
     const country = position.country ?? countryFromLocation(position.location, countries);
     const modeMatters = country !== null && countries.includes(country) && !anyMode.has(country);
 

@@ -534,6 +534,21 @@ board and of its application form, the API and `boardIdentity` follow the region
 dropped by `parseATSBoard`. A description link of a job alert that is not a position of a known board is read as a
 page with a warning instead of failing the extraction
 
+**Amendment (2026-12-22) — Workable:** a board `apply.workable.com/<board>` is an `ats` source, read through the
+documented public API `www.workable.com/api/accounts/<board>`. Its page shows the first vacancies of all countries and
+hides the rest behind a button, and its filter does not change the address, so the page cannot be read whole.
+- **A position may have several places** (`places` of `IATSPosition`): the API repeats a job for each of its places, the
+  rows are joined by `shortcode`. `placePosition` puts the position in the first place the place rule of some profile
+  accepts, else in the first of all; a scan, the count of a new source and the discovery call the same helper. Taking
+  the first country would drop a job open in a searched country listed later
+- **The work mode is known only for a remote job:** `telecommuting: false` is an office or a hybrid one, the text decides
+- **The text of a job comes from the whole list with descriptions** — the API has no request for one job. A job missing
+  from it is gone and closes the vacancy, unless some rows failed the schema
+- **Discovery does not search for Workable boards:** a fourth system makes more queries than the default
+  `DISCOVER_MAX_QUERIES`, and the limit cuts the last country. `searchSite` of the system turns the search on
+- **Its application form is not filled in:** the page of the position is opened as is (ADR-028)
+- Rejected: the internal API the page itself calls — not documented, and its country filter is done by our code
+
 ## ADR-022: Job-alert e-mails over IMAP, the kind told from the headers
 
 **Status:** Accepted
@@ -973,8 +988,8 @@ again at every scan. The same text is reachable without guessing: Comeet embeds 
 an API, Ashby puts a JSON-LD `JobPosting` in the HTML, HiBob draws the page in a browser.
 
 **Decision:**
-- **A link to a position of a supported board** (`parseATSPosting`: Comeet, Greenhouse, Lever) is read through that
-  board's client, whatever source listed it. A position that is gone closes the vacancy
+- **A link to a position of a supported board** (`parseATSPosting`: Comeet, Greenhouse, Lever, Workable) is read
+  through that board's client, whatever source listed it. A position that is gone closes the vacancy
 - **A page with a JSON-LD `JobPosting`** gives its title, company, place, employment type and description, built like
   a board posting. `jobLocationType` is left out: boards mark a hybrid position `TELECOMMUTE`
 - **A page read as plain HTML that gives less than `VACANCY_MIN_TEXT_CHARS` of text** is read again in a browser. The

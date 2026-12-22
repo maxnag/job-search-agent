@@ -230,7 +230,8 @@
     "atsKind": {
       "comeet": "Comeet",
       "greenhouse": "Greenhouse",
-      "lever": "Lever"
+      "lever": "Lever",
+      "workable": "Workable"
     },
     "skillKind": {
       "programming_language": "Languages",

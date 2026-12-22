@@ -1,6 +1,6 @@
 # Job Search Agent
 
-Collects vacancies from company career pages, ATS boards (Greenhouse, Lever, Comeet) and job-alert e-mails,
+Collects vacancies from company career pages, ATS boards (Greenhouse, Lever, Comeet, Workable) and job-alert e-mails,
 matches them with your resume in code and sends a Telegram card for each one that fits. You decide and you apply —
 the agent never does. How it works, step by step: [docs/flows.md](docs/flows.md).
 

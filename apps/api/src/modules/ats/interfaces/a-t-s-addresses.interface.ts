@@ -23,11 +23,11 @@ export interface IATSAddresses {
   readonly hosts: ReadonlyMap<string, ATSRegionEnum>;
 
   /**
-   * The site a web search is narrowed to (`site:`) to find its boards
+   * The site a web search is narrowed to (`site:`) to find its boards; absent for a system the discovery does not search
    *
-   * @var {string}
+   * @var {string | undefined}
    */
-  readonly searchSite: string;
+  readonly searchSite?: string;
 
   /**
    * The board a link on one of its hosts leads to: the system and the name, the region comes from the host
@@ -68,12 +68,13 @@ export interface IATSAddresses {
   boardName(board: string): string;
 
   /**
-   * Link to the application form of a position, on a host of the region of its board
+   * Link to the application form of a position, on a host of the region of its board; absent for a system whose form no
+   * filler knows
    *
    * @param {IATSBoard} board
    * @param {string} externalId
    *
    * @returns {string}
    */
-  applyFormURL(board: IATSBoard, externalId: string): string;
+  applyFormURL?(board: IATSBoard, externalId: string): string;
 }

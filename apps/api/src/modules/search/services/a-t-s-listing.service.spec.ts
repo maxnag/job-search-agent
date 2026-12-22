@@ -188,6 +188,21 @@ describe('ATSListingService (unit)', () => {
       expect(subjectUnderTest.countPassing(listing, 'Northwind', [PROFILE])).toBe(1);
     });
 
+    it('keeps a position open in several countries, put in the searched one', () => {
+      const several = position('4', {
+        country: 'FR',
+        city: 'Paris',
+        places: [
+          { country: 'FR', city: 'Paris' },
+          { country: 'IL', city: 'Haifa' }
+        ]
+      });
+
+      expect(subjectUnderTest.passingPositions({ company: 'Northwind', positions: [several] }, 'Northwind', [PROFILE])).toEqual([
+        expect.objectContaining({ externalId: '4', country: 'IL', city: 'Haifa' })
+      ]);
+    });
+
     it('drops every position of an excluded company', () => {
       expect(subjectUnderTest.countPassing(listing, 'Tailspin', [PROFILE])).toBe(0);
     });
@@ -340,6 +355,29 @@ describe('ATSListingService (unit)', () => {
           level: SeniorityLevelEnum.SENIOR
         }
       ]);
+    });
+
+    it('scans a position open in several countries as one of the searched country', async () => {
+      const several = position('1', {
+        country: 'FR',
+        city: 'Paris',
+        places: [
+          { country: 'FR', city: 'Paris' },
+          { country: 'IL', city: 'Haifa' }
+        ]
+      });
+
+      listingExtraction.classify.mockResolvedValue({ positions: [], notPostings: [] });
+
+      const result = await subjectUnderTest.classify(SOURCE, { company: 'Northwind', positions: [several] }, [PROFILE], NO_MEMORY);
+
+      expect(result.positions).toEqual([expect.objectContaining({ externalId: '1', country: 'IL', city: 'Haifa' })]);
+      expect(listingExtraction.classify).toHaveBeenCalledWith(
+        expect.any(String),
+        [expect.objectContaining({ url: several.url })],
+        'Northwind',
+        false
+      );
     });
 
     it('takes the company the board names, and keeps a position the LLM did not return, unclassified and read', async () => {

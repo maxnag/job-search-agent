@@ -102,8 +102,8 @@ const SKIPPING_ERRORS: ReadonlyMap<CrawlErrorCodeEnum, string> = new Map([
  * link when it has one, otherwise not at all and the owner gets its card), reduced to text, hashed — the same
  * text costs no LLM call — extracted, normalized onto the skill dictionary, stored and matched against every
  * profile; new `fit` and `almost` verdicts are handed to the notifications. A page that is gone or says
- * the position is closed the vacancy. A link of another source to a position on a Comeet, Greenhouse or Lever
- * board is read from that board; a page read as plain HTML that gives too little text is read again in a browser. A
+ * the position is closed the vacancy. A link of another source to a position on a Comeet, Greenhouse, Lever or
+ * Workable board is read from that board; a page read as plain HTML that gives too little text is read again in a browser. A
  * vacancy that gives nothing usable — no text, or an LLM answer that fails the schema — `VACANCY_EXTRACT_MAX_FAILURES`
  * times in a row is skipped
  */
