@@ -398,17 +398,28 @@ function nextByText($: CheerioAPI, page: URL): string | undefined {
 }
 
 /**
- * True when a link or a button loads the rest of the list ("Load more"), or a button names the next page; the hidden
- * ones are removed before
+ * A link or a button that loads the rest of the list ("Load more"), or a button that names the next page; the hidden
+ * ones are removed before. A "Load more" link gives an address when it leads to the same page with another query — the
+ * next portion of the list; one to another page may be about anything, so it is only a sign
  *
  * @param {CheerioAPI} $
+ * @param {URL} page
  *
- * @returns {boolean}
+ * @returns {IPaginationSign}
  */
-function hasMoreButton($: CheerioAPI): boolean {
-  const loadsMore = phrases($, 'a, button').some(element => LOAD_MORE_PHRASES.has(element.phrase));
+function moreControl($: CheerioAPI, page: URL): IPaginationSign {
+  const controls = phrases($, 'a, button').filter(element => LOAD_MORE_PHRASES.has(element.phrase));
 
-  return loadsMore || phrases($, 'button').some(element => NEXT_PAGE_PHRASES.includes(element.phrase));
+  for (const control of controls) {
+    const href = resolveLink(control.href, page.href);
+    const url = href ? URL.parse(href) : null;
+
+    if (url?.origin === page.origin && url.pathname === page.pathname) {
+      return { found: true, nextURL: url.href };
+    }
+  }
+
+  return { found: controls.length > 0 || phrases($, 'button').some(element => NEXT_PAGE_PHRASES.includes(element.phrase)) };
 }
 
 /**
@@ -542,12 +553,12 @@ function rowPagination($: CheerioAPI, page: URL): IPaginationSign {
  * Pagination of a listing page, or undefined when the page shows the whole list. Signs, any of them: a `rel="next"`
  * link; a link of the same origin whose text says "Next" (English, Hebrew, Ukrainian); a link of the same origin — any
  * path — with a page number or an offset past the current page, or a path ending in `/page/<N>`; a visible row of two
- * or more page numbers with one past the current page, or of numbered buttons; a visible link or button such as
- * "Load more", or a button that says "Next page". The next page is the one `rel="next"` names, else the "Next" link,
- * else the numbered link one page ahead (an offset — the closest ahead), else the number after the current one in a
- * row; a button gives no address, nor does a page number further ahead — following it would skip a page. A false sign
- * only delays a closing until the vacancy page is read, a missed one closes a vacancy that is open — so the signs are
- * wide, and the address narrow
+ * or more page numbers with one past the current page, or of numbered buttons; a visible link or button such as "Load
+ * more", or a button that says "Next page". The next page is the one `rel="next"` names, else the "Next" link, else
+ * the numbered link one page ahead (an offset — the closest ahead), else the number after the current one in a row,
+ * else a "Load more" link to the same page with another query; a button gives no address, nor does a page number
+ * further ahead — following it would skip a page. A false sign only delays a closing until the vacancy page is read, a
+ * missed one closes a vacancy that is open — so the signs are wide, and the address narrow
  *
  * @param {string} html
  * @param {string} pageURL
@@ -569,11 +580,12 @@ export function findPagination(html: string, pageURL: string): IListingPaginatio
   $(HIDDEN_CONTENT).remove();
 
   const row = rowPagination($, page);
-  const nextURL = rel.nextURL ?? byText ?? numbered.nextURL ?? row.nextURL;
+  const more = moreControl($, page);
+  const nextURL = rel.nextURL ?? byText ?? numbered.nextURL ?? row.nextURL ?? more.nextURL;
 
   if (nextURL) {
     return { nextURL };
   }
 
-  return rel.found || numbered.found || row.found || hasMoreButton($) ? {} : undefined;
+  return rel.found || numbered.found || row.found || more.found ? {} : undefined;
 }

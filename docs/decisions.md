@@ -325,9 +325,9 @@ amendment). Every request goes through one crawler:
 
 **Amendment (2026-11-24):** a listing split into pages is read page after page, by code: the next page is the one
 `rel="next"` or a "Next" link names, else a numbered link exactly one page ahead (an offset — any step ahead), else
-the number after the current one in a row of page numbers — never a page further ahead, which would skip one. Every
-page goes through the same crawler — `robots.txt`, the address guard, the pause — in the mode of the source, at most
-`LISTING_MAX_PAGES` pages, and a page already read ends the list. A refusal of a later page is a gap, not a stop:
+the number after the current one in a row of page numbers, else a "Load more" link to the same page with another
+query — never a page further ahead, which would skip one. Every page goes through the same crawler — `robots.txt`,
+the address guard, the pause — in the mode of the source, at most `LISTING_MAX_PAGES` pages, and a page already read ends the list. A refusal of a later page is a gap, not a stop:
 a path `robots.txt` forbids, a failed or missing page, a refused address leave the pages read written and the
 listing incomplete (ADR-019 amendment) — the first page was allowed and read. 403, 429 or a challenge on any page
 still stops the source
@@ -419,7 +419,7 @@ usual; only the bot keeps quiet, and the cards waiting in the queue are checked 
 
 **Amendment (2026-11-24):** a vacancy gone from its listing is closed only when the scan saw the whole listing. A
 scan reports its gaps — pagination left unread (`rel="next"`, a "Next" link in English, Hebrew or Ukrainian, a
-numbered page or offset ahead, a row of page numbers or of numbered buttons, a "Load more" button — past
+numbered page or offset ahead, a row of page numbers or of numbered buttons, a "Load more" button or link — past
 `LISTING_MAX_PAGES`, on a page not read, or with no address to follow, ADR-017 amendment), the `LISTING_MAX_LINKS` cut, a `rendered` page whose links still grew when
 the scrolling stopped. A listing with a gap closes nothing: an extracted vacancy not on it is read again on its own page
 once it is due (`VACANCY_RECHECK_MS`), and the page decides — gone or saying the position is closed. The signs are

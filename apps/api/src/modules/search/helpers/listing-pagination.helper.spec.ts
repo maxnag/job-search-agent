@@ -232,6 +232,39 @@ describe('findPagination', () => {
     });
   });
 
+  describe('a link that loads more', () => {
+    it.each([
+      ['a page number under any name', '?a106ae9b_page=2'],
+      ['a cursor', '?after=x']
+    ])('takes the address of a link to the same page with %s', (_case, href) => {
+      expect(findPagination(`${POSTINGS}<a href="${href}">Load more</a>`, PAGE)).toEqual({ nextURL: `${PAGE}${href}` });
+    });
+
+    it('takes the link to the same page past a link to another one', () => {
+      const html = '<a href="/solutions">See more</a><a href="?list_page=2">Show more</a>';
+
+      expect(findPagination(html, PAGE)?.nextURL).toBe(`${PAGE}?list_page=2`);
+    });
+
+    it('prefers the number after the current one in a row', () => {
+      const html = '<a href="?after=x">Load more</a><div><span>1</span><a href="/jobs/p2">2</a></div>';
+
+      expect(findPagination(html, PAGE)?.nextURL).toBe('https://careers.example.com/jobs/p2');
+    });
+
+    it.each([
+      ['another page of the site', '/en/solutions'],
+      ['the same path of another site', 'https://elsewhere.example.org/en/search-jobs/results?after=x'],
+      ['the page itself', '#']
+    ])('gives no address for a link to %s', (_case, href) => {
+      expect(findPagination(`<a href="${href}">See more</a>`, PAGE)).toEqual({});
+    });
+
+    it('ignores a hidden link', () => {
+      expect(findPagination('<a hidden href="?after=x">Load more</a>', PAGE)).toBeUndefined();
+    });
+  });
+
   it('sees no pagination on a page with the whole list', () => {
     expect(findPagination(`<nav><a href="/">Home</a><a href="/about">About</a></nav>${POSTINGS}`, PAGE)).toBeUndefined();
   });

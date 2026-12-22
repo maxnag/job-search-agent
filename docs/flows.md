@@ -117,7 +117,7 @@ flowchart TD
 
   mode -->|html| html["Fetch the page<br/>(undici, guarded lookup, HTTP_TIMEOUT_MS)"]
   mode -->|rendered| rendered["Headless Chromium<br/>scroll up to RENDER_MAX_SCROLLS"]
-  html --> pages["Next pages of a numbered list<br/>up to LISTING_MAX_PAGES"]
+  html --> pages["Next pages of a list, by their addresses<br/>up to LISTING_MAX_PAGES"]
   rendered --> pages
   pages --> links["Links, numbered; hidden elements dropped<br/>up to LISTING_MAX_LINKS"]
   links --> memory{"Link known?<br/>vacancy / duplicate / not a posting<br/>(listing_links, LISTING_LINK_FORGET_MS)"}
