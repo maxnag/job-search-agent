@@ -12,6 +12,7 @@ import { FilterPanel } from '@/components/filter-panel';
 import { countryOptions } from '@/search/country-options.helper';
 import { useListSearch } from '@/search/use-list-search';
 import type { ApplicationListType } from '@/server/schemas/application-list.schema';
+import type { IFilterPanelFold } from '@/ui-state/filter-panel-fold.interface';
 
 import { ApplicationTable } from './application-table';
 
@@ -63,23 +64,22 @@ interface IApplicationListProps {
   readonly phone: boolean;
 
   /**
-   * The filters start open — as the owner left them on this kind of device, open on a computer and folded on a phone
-   * before the first press
+   * The fold of the filters of the page the list is on
    *
-   * @var {boolean}
+   * @var {IFilterPanelFold}
    */
-  readonly filtersOpened: boolean;
+  readonly filtersFold: IFilterPanelFold;
 }
 
 /**
  * Filters and the table of the applications: both change the address through one transition, as the other lists. The
- * filters fold away behind a button, remembered per kind of device in the same cookie as the list of vacancies
+ * filters fold away behind a button
  *
  * @param {IApplicationListProps} props
  *
  * @returns {React.JSX.Element}
  */
-export function ApplicationList({ list, search, countries, phone, filtersOpened }: Readonly<IApplicationListProps>): React.JSX.Element {
+export function ApplicationList({ list, search, countries, phone, filtersFold }: Readonly<IApplicationListProps>): React.JSX.Element {
   const t = useTranslations('applications.filters');
   const tEnums = useTranslations('enums');
   const tCommon = useTranslations('common');
@@ -91,8 +91,7 @@ export function ApplicationList({ list, search, countries, phone, filtersOpened 
       <FilterPanel
         label={t('toggle')}
         count={countFilters(search)}
-        phone={phone}
-        initiallyOpened={filtersOpened}
+        fold={filtersFold}
         aside={
           <Switch
             size="xs"

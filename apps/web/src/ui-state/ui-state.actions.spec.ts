@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { UIColorSchemeEnum, UIDeviceEnum, UIStatePageEnum } from '@job-agent/shared';
+import { UIColorSchemeEnum, UIDeviceEnum, UIFilterPanelEnum, UIStatePageEnum } from '@job-agent/shared';
 
 import { APIClientError } from '@/server/a-p-i-client.error';
 import { APIErrorCodeEnum } from '@/server/a-p-i-error-code.enum';
@@ -33,16 +33,17 @@ describe('ui-state actions', () => {
 
   it('remembers the color scheme and the filter panel', async () => {
     await rememberColorSchemeAction(UIColorSchemeEnum.DARK);
-    await rememberFiltersOpenAction(UIDeviceEnum.DESKTOP, false);
+    await rememberFiltersOpenAction(UIFilterPanelEnum.APPLICATIONS, UIDeviceEnum.DESKTOP, false);
 
     expect(uiStateAPI.rememberColorScheme).toHaveBeenCalledWith({ color_scheme: 'dark' });
-    expect(uiStateAPI.rememberFiltersOpen).toHaveBeenCalledWith({ device: 'desktop', opened: false });
+    expect(uiStateAPI.rememberFiltersOpen).toHaveBeenCalledWith({ panel: 'applications', device: 'desktop', opened: false });
   });
 
   it('sends nothing for a wrong choice', async () => {
     await rememberSearchAction('/companies/acme' as UIStatePageEnum, '');
     await rememberColorSchemeAction('sepia' as UIColorSchemeEnum);
-    await rememberFiltersOpenAction('tablet' as UIDeviceEnum, true);
+    await rememberFiltersOpenAction(UIFilterPanelEnum.VACANCIES, 'tablet' as UIDeviceEnum, true);
+    await rememberFiltersOpenAction('resumes' as UIFilterPanelEnum, UIDeviceEnum.PHONE, true);
 
     expect(uiStateAPI.rememberSearch).not.toHaveBeenCalled();
     expect(uiStateAPI.rememberColorScheme).not.toHaveBeenCalled();

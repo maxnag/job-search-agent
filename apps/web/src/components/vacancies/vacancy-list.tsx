@@ -9,6 +9,7 @@ import { FilterPanel } from '@/components/filter-panel';
 import { useListSearch } from '@/search/use-list-search';
 import type { VacancyFilterOptionsType } from '@/server/schemas/vacancy-filter-options.schema';
 import type { VacancyListType } from '@/server/schemas/vacancy-list.schema';
+import type { IFilterPanelFold } from '@/ui-state/filter-panel-fold.interface';
 import type { IVacancySearchDefaults } from '@/vacancies/vacancy-search-defaults.interface';
 import { toVacancyQuery } from '@/vacancies/vacancy-search.helper';
 import { VACANCY_SEARCH_COMPANY, VACANCY_SEARCH_DEFAULTS, type VacancySearchType } from '@/vacancies/vacancy-search.schema';
@@ -67,12 +68,11 @@ interface IVacancyListProps {
   readonly phone: boolean;
 
   /**
-   * The filters start open — as the owner left them on this kind of device, open on a computer and folded on a phone
-   * before the first press
+   * The fold of the filters of the page the list is on
    *
-   * @var {boolean}
+   * @var {IFilterPanelFold}
    */
-  readonly filtersOpened: boolean;
+  readonly filtersFold: IFilterPanelFold;
 
   /**
    * The list of one company page — its key: the countries of the search as the only default, no company filter, the
@@ -86,15 +86,14 @@ interface IVacancyListProps {
 /**
  * Filters and the table of the list. Both change the address through one transition, so the table dims while the
  * server renders the next page — whichever of them started it. The filters fold away behind a button: open on a
- * computer, folded on a phone — told by the server from the `User-Agent`, so turning the phone changes nothing. The
- * fold is remembered per kind of device in a cookie the server reads, so the page comes folded as it was left; it is
- * a view and never enters the address
+ * computer, folded on a phone — told by the server from the `User-Agent`, so turning the phone changes nothing. Each
+ * page the list is on has its own fold
  *
  * @param {IVacancyListProps} props
  *
  * @returns {React.JSX.Element}
  */
-export function VacancyList({ list, options, search, phone, filtersOpened, companyKey }: Readonly<IVacancyListProps>): React.JSX.Element {
+export function VacancyList({ list, options, search, phone, filtersFold, companyKey }: Readonly<IVacancyListProps>): React.JSX.Element {
   const t = useTranslations('vacancies.filters');
   const defaults: IVacancySearchDefaults = companyKey === undefined ? VACANCY_SEARCH_DEFAULTS : VACANCY_SEARCH_COMPANY;
   const { isPending, update } = useListSearch(
@@ -108,8 +107,7 @@ export function VacancyList({ list, options, search, phone, filtersOpened, compa
       <FilterPanel
         label={t('toggle')}
         count={countFilters(search, defaults)}
-        phone={phone}
-        initiallyOpened={filtersOpened}
+        fold={filtersFold}
         aside={<VacancyFilterSets ofCompany={companyKey !== undefined} onChange={update} />}>
         <VacancyFilters search={search} options={options} compact={phone} ofCompany={companyKey !== undefined} onChange={update} />
       </FilterPanel>

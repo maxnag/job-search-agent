@@ -9,7 +9,7 @@ import { type UIStateSearchBodyType, uiStateSearchBodySchema } from '../schemas/
 import { UIStateAPIService } from '../services/ui-state-a-p-i.service.js';
 
 /**
- * What the web UI remembers of the owner's choices: the query of each list, the color scheme, the filter panel
+ * What the web UI remembers of the owner's choices: the query of each list, the color scheme, the filter panels
  */
 @Controller('api/ui-state')
 export class UIStateController {
@@ -59,7 +59,7 @@ export class UIStateController {
   }
 
   /**
-   * Remember whether the filter panel is open on a kind of screen
+   * Remember whether a filter panel is open on a kind of screen
    *
    * @param {UIStateFiltersOpenBodyType} body
    *

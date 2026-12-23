@@ -3,7 +3,7 @@ import { Logger } from '@nestjs/common';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { UIColorSchemeEnum, UIDeviceEnum, UIStatePageEnum } from '@job-agent/shared';
+import { UIColorSchemeEnum, UIDeviceEnum, UIFilterPanelEnum, UIStatePageEnum } from '@job-agent/shared';
 
 import { RedisService } from '../../redis/services/redis.service.js';
 import { UIStateAPIService } from './ui-state-a-p-i.service.js';
@@ -39,13 +39,14 @@ describe('UIStateAPIService (unit)', () => {
         'search:/vacancies': 'stage=listed&page=3',
         'search:/resumes': '',
         color_scheme: 'dark',
-        'filters_open:desktop': '0',
-        'filters_open:phone': '1'
+        'filters_open:vacancies:desktop': '0',
+        'filters_open:vacancies:phone': '1',
+        'filters_open:company:desktop': '1'
       });
 
       await expect(subjectUnderTest.findOne()).resolves.toEqual({
         color_scheme: 'dark',
-        filters_open: { phone: true, desktop: false },
+        filters_open: { vacancies: { phone: true, desktop: false }, company: { desktop: true } },
         searches: { '/vacancies': 'stage=listed&page=3', '/resumes': '' }
       });
       expect(redis.hashGetAll).toHaveBeenCalledWith('jsa:ui-state');
@@ -60,8 +61,10 @@ describe('UIStateAPIService (unit)', () => {
         'search:/companies/acme': 'verdict=fit',
         'search:/uk/vacancies': 'stage=listed',
         color_scheme: 'sepia',
-        'filters_open:desktop': 'yes',
-        'filters_open:tablet': '1'
+        'filters_open:desktop': '1',
+        'filters_open:vacancies:desktop': 'yes',
+        'filters_open:vacancies:tablet': '1',
+        'filters_open:resumes:phone': '1'
       });
 
       await expect(subjectUnderTest.findOne()).resolves.toEqual({ color_scheme: 'auto', filters_open: {}, searches: {} });
@@ -93,10 +96,11 @@ describe('UIStateAPIService (unit)', () => {
     });
 
     it.each([
-      [UIDeviceEnum.DESKTOP, true, 'filters_open:desktop', '1'],
-      [UIDeviceEnum.PHONE, false, 'filters_open:phone', '0']
-    ])('remembers the filter panel of a %s open: %s', async (device, opened, field, value) => {
-      await subjectUnderTest.updateFiltersOpen({ device, opened });
+      [UIFilterPanelEnum.VACANCIES, UIDeviceEnum.DESKTOP, true, 'filters_open:vacancies:desktop', '1'],
+      [UIFilterPanelEnum.APPLICATIONS, UIDeviceEnum.DESKTOP, false, 'filters_open:applications:desktop', '0'],
+      [UIFilterPanelEnum.COMPANY, UIDeviceEnum.PHONE, false, 'filters_open:company:phone', '0']
+    ])('remembers the filter panel %s of a %s open: %s', async (panel, device, opened, field, value) => {
+      await subjectUnderTest.updateFiltersOpen({ panel, device, opened });
 
       expect(redis.hashSet).toHaveBeenCalledWith('jsa:ui-state', field, value);
     });

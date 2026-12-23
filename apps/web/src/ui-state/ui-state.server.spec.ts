@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { type IUIState, UIColorSchemeEnum, UIStatePageEnum } from '@job-agent/shared';
+import { type IUIState, UIColorSchemeEnum, UIFilterPanelEnum, UIStatePageEnum } from '@job-agent/shared';
 
 import { uiStateAPI } from '@/server/api/ui-state.a-p-i';
 
-import { filtersOpened, listUIState } from './ui-state.server';
+import { filterPanelFold, listUIState } from './ui-state.server';
 
 vi.mock('@/server/api/ui-state.a-p-i', () => ({ uiStateAPI: { find: vi.fn() } }));
 
@@ -62,13 +62,26 @@ describe('listUIState', () => {
   });
 });
 
-describe('filtersOpened', () => {
+describe('filterPanelFold', () => {
+  const REMEMBERED = { [UIFilterPanelEnum.VACANCIES]: { desktop: false, phone: true } };
+
   it.each([
-    ['open on a computer with nothing remembered', {}, false, true],
-    ['folded on a phone with nothing remembered', {}, true, false],
-    ['as the computer left it', { desktop: false, phone: true }, false, false],
-    ['as the phone left it', { desktop: false, phone: true }, true, true]
+    ['open on a computer with nothing remembered', {}, false, { device: 'desktop', opened: true }],
+    ['folded on a phone with nothing remembered', {}, true, { device: 'phone', opened: false }],
+    ['as the computer left it', REMEMBERED, false, { device: 'desktop', opened: false }],
+    ['as the phone left it', REMEMBERED, true, { device: 'phone', opened: true }]
   ])('is %s', (_case, filtersOpen, phone, expected) => {
-    expect(filtersOpened({ ...NOTHING, filters_open: filtersOpen }, phone)).toBe(expected);
+    expect(filterPanelFold({ ...NOTHING, filters_open: filtersOpen }, UIFilterPanelEnum.VACANCIES, phone)).toEqual({
+      panel: 'vacancies',
+      ...expected
+    });
+  });
+
+  it('ignores the fold of another panel', () => {
+    expect(filterPanelFold({ ...NOTHING, filters_open: REMEMBERED }, UIFilterPanelEnum.APPLICATIONS, false)).toEqual({
+      panel: 'applications',
+      device: 'desktop',
+      opened: true
+    });
   });
 });

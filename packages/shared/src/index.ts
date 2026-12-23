@@ -66,6 +66,7 @@ export * from './ui-events/ui-change.interface.js';
 export * from './ui-events/ui-events.constants.js';
 export * from './ui-state/ui-color-scheme.enum.js';
 export * from './ui-state/ui-device.enum.js';
+export * from './ui-state/ui-filter-panel.enum.js';
 export * from './ui-state/ui-state-page.enum.js';
 export * from './ui-state/ui-state.constants.js';
 export * from './ui-state/ui-state.interface.js';

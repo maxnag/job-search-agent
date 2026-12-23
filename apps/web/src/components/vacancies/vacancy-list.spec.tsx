@@ -2,7 +2,14 @@ import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { VacancyActionKindEnum, VacancyMatchVerdictEnum, VacancyStageEnum, WorkModeEnum } from '@job-agent/shared';
+import {
+  UIDeviceEnum,
+  UIFilterPanelEnum,
+  VacancyActionKindEnum,
+  VacancyMatchVerdictEnum,
+  VacancyStageEnum,
+  WorkModeEnum
+} from '@job-agent/shared';
 
 import type { VacancyListType } from '@/server/schemas/vacancy-list.schema';
 import { rememberFiltersOpenAction } from '@/ui-state/ui-state.actions';
@@ -58,6 +65,8 @@ const OPTIONS = {
   ]
 };
 
+const COMPANY_FOLD = { panel: UIFilterPanelEnum.COMPANY, device: UIDeviceEnum.DESKTOP, opened: true };
+
 /**
  * Render the list with the defaults of an empty address
  *
@@ -75,7 +84,11 @@ function renderList(options: { phone?: boolean; filtersOpened?: boolean; query?:
       options={OPTIONS}
       search={parseVacancySearch(options.query ?? {})}
       phone={options.phone ?? false}
-      filtersOpened={options.filtersOpened ?? true}
+      filtersFold={{
+        panel: UIFilterPanelEnum.VACANCIES,
+        device: options.phone ? UIDeviceEnum.PHONE : UIDeviceEnum.DESKTOP,
+        opened: options.filtersOpened ?? true
+      }}
     />
   );
 }
@@ -118,7 +131,7 @@ describe('VacancyList', () => {
         options={OPTIONS}
         search={parseVacancySearch({})}
         phone={false}
-        filtersOpened={false}
+        filtersFold={{ panel: UIFilterPanelEnum.VACANCIES, device: UIDeviceEnum.DESKTOP, opened: false }}
       />
     );
 
@@ -147,7 +160,14 @@ describe('VacancyList', () => {
 
   it('leads the cards of a company page back to it and leaves its company unlinked', () => {
     renderWithProviders(
-      <VacancyList list={LIST} options={OPTIONS} search={parseVacancySearch({})} phone={false} filtersOpened companyKey="northwind" />
+      <VacancyList
+        list={LIST}
+        options={OPTIONS}
+        search={parseVacancySearch({})}
+        phone={false}
+        filtersFold={COMPANY_FOLD}
+        companyKey="northwind"
+      />
     );
 
     expect(screen.queryByRole('link', { name: 'Northwind' })).toBeNull();
@@ -164,7 +184,7 @@ describe('VacancyList', () => {
         options={OPTIONS}
         search={parseVacancySearch(query, VACANCY_SEARCH_COMPANY)}
         phone={false}
-        filtersOpened
+        filtersFold={COMPANY_FOLD}
         companyKey="northwind"
       />
     );
@@ -235,7 +255,7 @@ describe('VacancyList', () => {
     await userEvent.click(toggle);
 
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
-    expect(rememberFiltersOpenAction).toHaveBeenCalledWith('desktop', false);
+    expect(rememberFiltersOpenAction).toHaveBeenCalledWith('vacancies', 'desktop', false);
   });
 
   it('comes folded on a phone with compact fields and remembers an unfold as the phone', async () => {
@@ -248,7 +268,7 @@ describe('VacancyList', () => {
 
     await userEvent.click(toggle);
 
-    expect(rememberFiltersOpenAction).toHaveBeenCalledWith('phone', true);
+    expect(rememberFiltersOpenAction).toHaveBeenCalledWith('vacancies', 'phone', true);
   });
 
   it.each<Record<string, string | string[]>>([{}, { verdict: 'no_fit' }, { verdict: ['no_fit', 'almost'] }])(

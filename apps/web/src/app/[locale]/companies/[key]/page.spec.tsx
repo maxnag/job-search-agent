@@ -1,7 +1,7 @@
 import { Suspense } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
-import { UIColorSchemeEnum } from '@job-agent/shared';
+import { UIColorSchemeEnum, UIFilterPanelEnum } from '@job-agent/shared';
 
 import { ButtonLink } from '@/components/button-link';
 import { CompanyHeader } from '@/components/companies/company-header';
@@ -110,7 +110,11 @@ describe('CompanyPage', () => {
     vi.mocked(vacanciesAPI.list).mockClear().mockResolvedValue({ total: 0, page: 1, pageSize: 25, vacancies: [] });
     vi.mocked(vacanciesAPI.filterOptions).mockResolvedValue({ sources: [], countries: [], cities: [] });
     vi.mocked(isPhone).mockResolvedValue(false);
-    vi.mocked(uiStateAPI.find).mockResolvedValue({ color_scheme: UIColorSchemeEnum.AUTO, filters_open: { desktop: false }, searches: {} });
+    vi.mocked(uiStateAPI.find).mockResolvedValue({
+      color_scheme: UIColorSchemeEnum.AUTO,
+      filters_open: { [UIFilterPanelEnum.COMPANY]: { desktop: false } },
+      searches: {}
+    });
 
     const page = await renderPage('acme', search);
     const boundary = (page.props as { children: React.JSX.Element[] }).children.find(child => child.type === Suspense) as React.JSX.Element;
@@ -124,7 +128,7 @@ describe('CompanyPage', () => {
     const { list, query } = await streamList({ verdict: 'fit' });
 
     expect(list.type).toBe(VacancyList);
-    expect(list.props).toMatchObject({ companyKey: 'acme', filtersOpened: false });
+    expect(list.props).toMatchObject({ companyKey: 'acme', filtersFold: { panel: 'company', device: 'desktop', opened: false } });
     expect(query?.get('company_key')).toBe('acme');
     expect(query?.getAll('verdict')).toEqual(['fit']);
     expect(query?.getAll('country')).toEqual(['none', 'IL', 'UA']);

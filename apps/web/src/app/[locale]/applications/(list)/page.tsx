@@ -2,7 +2,7 @@ import { Stack } from '@mantine/core';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 
-import { UIStatePageEnum } from '@job-agent/shared';
+import { UIFilterPanelEnum, UIStatePageEnum } from '@job-agent/shared';
 
 import { parseApplicationSearch, toApplicationAPIQuery } from '@/applications/application-search.helper';
 import { ApplicationList } from '@/components/applications/application-list';
@@ -13,7 +13,7 @@ import { mailRepliesAPI } from '@/server/api/mail-replies.a-p-i';
 import { vacanciesAPI } from '@/server/api/vacancies.a-p-i';
 import { isPhone } from '@/server/device';
 import { RememberedAddress } from '@/ui-state/remembered-address';
-import { filtersOpened, listUIState } from '@/ui-state/ui-state.server';
+import { filterPanelFold, listUIState } from '@/ui-state/ui-state.server';
 
 /**
  * Title of the browser tab
@@ -59,7 +59,7 @@ export default async function ApplicationsPage({
         search={search}
         countries={options.countries}
         phone={phone}
-        filtersOpened={filtersOpened(state, phone)}
+        filtersFold={filterPanelFold(state, UIFilterPanelEnum.APPLICATIONS, phone)}
       />
     </Stack>
   );

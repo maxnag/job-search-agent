@@ -827,6 +827,14 @@ list to work through. There is no production: the UI lives on the owner's machin
 - The default countries are `none`, Israel and Ukraine: a vacancy the owner got a card about shows in every list
   with its defaults. *No country* is the first entry of each country select
 
+**Amended with the fold of each filter panel (2026-12-23):**
+- Each filter panel remembers its own fold per kind of device: the list of vacancies, the list of applications, the
+  page of a company — one fold for every company. The field of the hash is `filters_open:<panel>:<device>`, the panel
+  a value of `UIFilterPanelEnum`; `PUT /api/ui-state/filters-open` takes `panel`, `device` and `opened`. One fold for
+  every list was rejected: folding the filters of one list folded them where the owner had not touched them
+- The panels are an enum of their own, not `UIStatePageEnum`: the page of a company remembers a fold but no query, and
+  one page may hold two groups of filters
+
 ---
 
 ## ADR-026: A choice is ticked under every Telegram message of its vacancy

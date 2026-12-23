@@ -4,8 +4,7 @@ import { Badge, Button, Collapse, Group, Stack } from '@mantine/core';
 import { IconAdjustmentsHorizontal, IconChevronDown, IconChevronUp } from '@tabler/icons-react';
 import { useState } from 'react';
 
-import { UIDeviceEnum } from '@job-agent/shared';
-
+import type { IFilterPanelFold } from '@/ui-state/filter-panel-fold.interface';
 import { rememberFiltersOpenAction } from '@/ui-state/ui-state.actions';
 
 /**
@@ -27,18 +26,11 @@ interface IFilterPanelProps {
   readonly count: number;
 
   /**
-   * The request came from a phone: the fold is remembered for a phone
+   * How the panel starts and what its fold is remembered under — `filterPanelFold()` of the page
    *
-   * @var {boolean}
+   * @var {IFilterPanelFold}
    */
-  readonly phone: boolean;
-
-  /**
-   * The filters start open — as the owner left them on this kind of device
-   *
-   * @var {boolean}
-   */
-  readonly initiallyOpened: boolean;
+  readonly fold: IFilterPanelFold;
 
   /**
    * Shown next to the button
@@ -56,18 +48,18 @@ interface IFilterPanelProps {
 }
 
 /**
- * The filters of a list folded behind a button. The fold is remembered per kind of device, one for every list, in the
- * state of the web the server reads, so the page comes folded as it was left; it is a view and never enters the address
+ * The filters of a list folded behind a button. Each panel remembers its own fold per kind of device in the state
+ * of the web the server reads, so the page comes folded as it was left; it is a view and never enters the address
  *
  * @param {IFilterPanelProps} props
  *
  * @returns {React.JSX.Element}
  */
-export function FilterPanel({ label, count, phone, initiallyOpened, aside, children }: Readonly<IFilterPanelProps>): React.JSX.Element {
-  const [opened, setOpened] = useState(initiallyOpened);
+export function FilterPanel({ label, count, fold, aside, children }: Readonly<IFilterPanelProps>): React.JSX.Element {
+  const [opened, setOpened] = useState(fold.opened);
 
   /**
-   * Fold or unfold the filters and remember it for this kind of device, the other kept
+   * Fold or unfold the filters and remember it for this panel and kind of device, the others kept
    *
    * @returns {void}
    */
@@ -75,7 +67,7 @@ export function FilterPanel({ label, count, phone, initiallyOpened, aside, child
     const next = !opened;
 
     setOpened(next);
-    void rememberFiltersOpenAction(phone ? UIDeviceEnum.PHONE : UIDeviceEnum.DESKTOP, next).catch((error: unknown) => {
+    void rememberFiltersOpenAction(fold.panel, fold.device, next).catch((error: unknown) => {
       console.warn({ message: 'Filter panel not remembered', reason: (error as Error).message });
     });
   }

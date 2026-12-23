@@ -10,6 +10,7 @@ import {
   type IUIStateSearchRequest,
   UIColorSchemeEnum,
   UIDeviceEnum,
+  UIFilterPanelEnum,
   UIStatePageEnum
 } from '@job-agent/shared';
 
@@ -30,7 +31,7 @@ const NOTHING_REMEMBERED: IUIState = { color_scheme: UIColorSchemeEnum.AUTO, fil
  */
 const uiStateSchema = z.object({
   color_scheme: z.enum(UIColorSchemeEnum),
-  filters_open: z.partialRecord(z.enum(UIDeviceEnum), z.boolean()),
+  filters_open: z.partialRecord(z.enum(UIFilterPanelEnum), z.partialRecord(z.enum(UIDeviceEnum), z.boolean())),
   searches: z.partialRecord(z.enum(UIStatePageEnum), z.string())
 });
 
@@ -53,7 +54,7 @@ async function put(path: string, body: unknown): Promise<void> {
 }
 
 /**
- * The owner's choices the web remembers: the query of each list, the color scheme, the filter panel per kind of screen
+ * The owner's choices the web remembers: the query of each list, the color scheme, each filter panel per kind of screen
  */
 export const uiStateAPI = {
   /**
@@ -103,7 +104,7 @@ export const uiStateAPI = {
   rememberColorScheme: async (request: IUIStateColorSchemeRequest): Promise<void> => put('/api/ui-state/color-scheme', request),
 
   /**
-   * Remember whether the filter panel is open on a kind of screen
+   * Remember whether a filter panel is open on a kind of screen
    *
    * @param {IUIStateFiltersOpenRequest} request
    *
