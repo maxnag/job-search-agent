@@ -39,10 +39,17 @@ interface.
    tailscale serve status        # https://<machine>.<tailnet>.ts.net (tailnet only) → the web UI
    ```
 
-5. Install Tailscale on the phone and sign in with the same account; `tailscale status` on the Mac lists it
+5. Put the name of the Mac into `.env` — without `https://` and the port — and start the web UI again. It answers 403 to
+   a name it does not know, the one of the tailnet too:
+
+   ```bash
+   WEB_ALLOWED_HOSTS=<machine>.<tailnet>.ts.net
+   ```
+
+6. Install Tailscale on the phone and sign in with the same account; `tailscale status` on the Mac lists it
 
 - **Never `tailscale funnel`** — it opens the address to the internet
-- After renaming the Mac, set the serve again: `tailscale serve reset`, then step 4
+- After renaming the Mac, set the serve again: `tailscale serve reset`, then steps 4 and 5
 - Devices of other people in the tailnet need an ACL that gives port 443 of the Mac to the owner's devices only
 - Until the web UI runs, the address answers 502
 
@@ -100,7 +107,7 @@ variable the process already has:
 | `WEB_ALLOWED_DEV_ORIGINS` | empty |
 | `OTEL_RESOURCE_ATTRIBUTES` | `service.namespace=job-agent,deployment.environment.name=production` |
 
-Everything else — the ports, the keys, `WEB_API_URL` — comes from `.env`. The log lines and the metrics of the services
+Everything else — the ports, the keys, `WEB_API_URL`, `WEB_ALLOWED_HOSTS` — comes from `.env`. The log lines and the metrics of the services
 carry `deployment_environment_name="production"` in Loki and Prometheus, those of `pnpm api:dev` and `pnpm web:dev`, and
 the lines of the commands, `local` from `.env`; the dashboards choose the environment.
 

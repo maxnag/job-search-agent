@@ -33,7 +33,9 @@ installed version live in `node_modules/next/dist/docs` — read them before wri
       machine, which have no trigger. No other page polls
 - [ ] A part of the page *System* that the API gives as `null` is a text in its place, never an error of the page; a
       failure of the API itself is an answer too (`systemAPI` gives `undefined`)
-- [ ] Every request of a page or a Server Action gets a new `x-request-id` in `proxy.ts`; the server reads it with
+- [ ] `proxy.ts` refuses a `Host` that is not the loopback or in `WEB_ALLOWED_HOSTS` (ADR-044). Its `matcher` leaves out
+      only the internals of Next: an address left out is open to other sites
+- [ ] Every request of a page, a Server Action or a route of `/api` gets a new `x-request-id` in `proxy.ts`; the server reads it with
       `currentRequestId()` and `requestRaw` sends it on to the API — a browser never chooses it. The error page shows
       it (`RequestIdProvider` in the layout)
 - [ ] `process.env` is read only in `src/server/env.ts` (Zod, defaults); a new `WEB_*` key goes into `.env.example`.

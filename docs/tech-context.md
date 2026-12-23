@@ -233,5 +233,6 @@ Secrets live in `.env` (gitignored); every key is listed in `.env.example`. The 
 | `WEB_API_URL` | the API as the web server sees it — `http://<APP_HOST>:<APP_PORT>`; never sent to the browser |
 | `WEB_API_TIMEOUT_MS` | limit of one request of the web server to the API |
 | `WEB_API_SLOW_TIMEOUT_MS` | limit of the slow requests: adding a source (a board is read), uploading a resume (the LLM reads it), deciding a candidate |
+| `WEB_ALLOWED_HOSTS` | names besides `127.0.0.1`, `localhost` and `[::1]` the web UI answers to, comma-separated, no scheme or port — the name of the machine in Tailscale; any other `Host` gets 403 (ADR-044) |
 | `WEB_ALLOWED_DEV_ORIGINS` | addresses besides `127.0.0.1` / `localhost` the dev server is opened by, comma-separated — the IP of the machine with `WEB_HOST=0.0.0.0` |
 | `MCP_MAX_ROWS` | most rows a list tool of an MCP server returns, whatever the client asks (default 50) |
