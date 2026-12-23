@@ -25,6 +25,7 @@ describe('webEnv', () => {
   it('fills the defaults when nothing is set', async () => {
     const env = await loadEnv({
       NODE_ENV: undefined,
+      WEB_ALLOWED_HOSTS: undefined,
       WEB_API_URL: undefined,
       WEB_API_TIMEOUT_MS: undefined,
       WEB_API_SLOW_TIMEOUT_MS: undefined,
@@ -37,6 +38,7 @@ describe('webEnv', () => {
 
     expect(env).toEqual({
       NODE_ENV: 'production',
+      WEB_ALLOWED_HOSTS: [],
       WEB_API_URL: 'http://127.0.0.1:3000',
       WEB_API_TIMEOUT_MS: 5000,
       WEB_API_SLOW_TIMEOUT_MS: 180000,
@@ -49,6 +51,7 @@ describe('webEnv', () => {
   it('reads the address and a number from strings', async () => {
     const env = await loadEnv({
       NODE_ENV: 'development',
+      WEB_ALLOWED_HOSTS: 'mac.tailnet.example',
       WEB_API_URL: 'http://127.0.0.1:3500',
       WEB_API_TIMEOUT_MS: '2500',
       WEB_API_SLOW_TIMEOUT_MS: '60000',
@@ -61,6 +64,7 @@ describe('webEnv', () => {
 
     expect(env).toEqual({
       NODE_ENV: 'development',
+      WEB_ALLOWED_HOSTS: ['mac.tailnet.example'],
       WEB_API_URL: 'http://127.0.0.1:3500',
       WEB_API_TIMEOUT_MS: 2500,
       WEB_API_SLOW_TIMEOUT_MS: 60000,
@@ -70,6 +74,18 @@ describe('webEnv', () => {
       OTEL_EXPORTER_OTLP_METRICS_ENDPOINT: 'http://localhost:9091/api/v1/otlp/v1/metrics',
       METRICS_EXPORT_INTERVAL_MS: 5000
     });
+  });
+
+  it('reads the allowed hosts in lower case, without spaces and empty names', async () => {
+    const env = await loadEnv({ WEB_ALLOWED_HOSTS: ' Mac.Tailnet.example, ,192.0.2.1,' });
+
+    expect(env.WEB_ALLOWED_HOSTS).toEqual(['mac.tailnet.example', '192.0.2.1']);
+  });
+
+  it('takes empty allowed hosts as none', async () => {
+    const env = await loadEnv({ WEB_ALLOWED_HOSTS: '' });
+
+    expect(env.WEB_ALLOWED_HOSTS).toEqual([]);
   });
 
   it('takes an empty OTLP endpoint as not set — the lines stay on the terminal', async () => {
@@ -87,6 +103,10 @@ describe('webEnv', () => {
   it.each([
     ['an address of the metrics that is not a URL', { OTEL_EXPORTER_OTLP_METRICS_ENDPOINT: 'prometheus' }],
     ['a metrics interval of zero', { METRICS_EXPORT_INTERVAL_MS: '0' }],
+    ['an allowed host with a scheme', { WEB_ALLOWED_HOSTS: 'https://mac.tailnet.example' }],
+    ['an allowed host with a port', { WEB_ALLOWED_HOSTS: 'mac.tailnet.example:443' }],
+    ['an allowed host with a path', { WEB_ALLOWED_HOSTS: 'mac.tailnet.example/' }],
+    ['allowed hosts divided by a space', { WEB_ALLOWED_HOSTS: 'mac.tailnet.example phone.tailnet.example' }],
     ['an address that is not a URL', { WEB_API_URL: 'the api' }],
     ['a timeout of zero', { WEB_API_TIMEOUT_MS: '0' }],
     ['a fractional timeout', { WEB_API_TIMEOUT_MS: '1.5' }],

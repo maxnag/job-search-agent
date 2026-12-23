@@ -15,10 +15,36 @@ function emptyToUndefined(value: unknown): unknown {
 }
 
 /**
+ * True for a bare name or IP of a machine — no scheme, port or path
+ *
+ * @param {string} name
+ *
+ * @returns {boolean}
+ */
+function isHostName(name: string): boolean {
+  return URL.parse(`http://${name}`)?.hostname === name;
+}
+
+/**
+ * Names of machines from a comma-separated variable, in lower case
+ */
+const hostNamesSchema = z
+  .string()
+  .default('')
+  .transform(value =>
+    value
+      .split(',')
+      .map(name => name.trim().toLowerCase())
+      .filter(Boolean)
+  )
+  .refine(names => names.every(isHostName), 'Names only, comma-separated: no scheme, port or path');
+
+/**
  * Settings of the web server, read once on start; the browser never sees them
  */
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('production'),
+  WEB_ALLOWED_HOSTS: hostNamesSchema,
   WEB_API_URL: z.url().default('http://127.0.0.1:3000'),
   /** 5 seconds */
   WEB_API_TIMEOUT_MS: z.coerce.number().int().positive().default(5000),

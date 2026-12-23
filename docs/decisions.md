@@ -711,7 +711,8 @@ list to work through. There is no production: the UI lives on the owner's machin
   theme and the fold of the filters moved to Redis, see the amendment of 2026-12-05). Every
   cookie of the web carries the `jsa-` prefix: the projects on `localhost` share the cookies of the host, whatever the
   port
-- The web may listen on the network (`WEB_HOST=0.0.0.0`; `WEB_ALLOWED_DEV_ORIGINS` for the dev server) to be opened
+- The web may listen on the network (`WEB_HOST=0.0.0.0`, the IP of the machine in `WEB_ALLOWED_HOSTS`, for the dev
+  server in `WEB_ALLOWED_DEV_ORIGINS` too) to be opened
   from a phone in the same network. The API stays on `127.0.0.1`. There is still no login and the buttons write —
   anyone in that network can use them, so it is for a trusted network only; outside it, `tailscale serve`
 
@@ -1561,13 +1562,14 @@ address on `127.0.0.1` protects from the network, not from a page in the same br
 - **The API refuses requests of other sites before any route and before their body is read**, Bull Board included: a
   `Host` that is not this machine always (DNS rebinding), a foreign `Origin` on a write (a form or a script of a site).
   A request without an `Origin` passes: the web server and tools send none, a browser sends it with every write
+- **The web refuses a foreign `Host` too**, in its proxy, before a page, a file or the event stream: its own names are
+  the loopback and `WEB_ALLOWED_HOSTS`, as it is reached by the name of the machine in the tailnet
 
 **Consequences:**
 - (+) A LinkedIn vacancy gets a verdict without its page being opened by code
 - (+) Every write of the API is closed to other sites, not only the new one
 - (−) The extension is loaded by hand and built again when the port of the web changes
-- (−) The web itself still answers any `Host`: it is reached by the name of the machine in the tailnet too, so it needs a
-  list of allowed names
+- (−) A new name of the machine in the tailnet gets 403 until it is in `WEB_ALLOWED_HOSTS`
 
 Rejected: a content script that reads the page — scraping of LinkedIn by other means; the extension calling the API —
 a second door to it; a token in the extension — a secret in a file anyone may read, where the `Origin` is enough;

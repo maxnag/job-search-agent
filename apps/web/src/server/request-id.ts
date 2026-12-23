@@ -5,8 +5,8 @@ import 'server-only';
 import { REQUEST_ID_HEADER, requestIdFrom } from '@job-agent/shared';
 
 /**
- * Request id of the request the server works on — the one the proxy gave a page or a Server Action; a route handler
- * the proxy does not see, or code outside a request, gets a new one. One value for the whole request: the API client
+ * Request id of the request the server works on — the one the proxy gave it; code outside a request gets a
+ * new one. One value for the whole request: the API client
  * sends it on in `x-request-id`
  *
  * @returns {Promise<string>}
