@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { requestLogger, testLogger } from '../test/server-logger.mock';
 import { onRequestError, register } from './instrumentation';
@@ -22,14 +22,16 @@ const CONTEXT = {
 } as ContextType;
 
 describe('instrumentation', () => {
+  beforeEach(() => {
+    vi.stubEnv('NEXT_RUNTIME', 'nodejs');
+  });
+
   afterEach(() => {
     vi.unstubAllEnvs();
     startWebMetrics.mockClear();
   });
 
   it('starts the metrics in the Node runtime of the server', async () => {
-    vi.stubEnv('NEXT_RUNTIME', 'nodejs');
-
     await register();
 
     expect(startWebMetrics).toHaveBeenCalledOnce();
@@ -40,6 +42,14 @@ describe('instrumentation', () => {
 
     expect(register()).toBeUndefined();
     expect(startWebMetrics).not.toHaveBeenCalled();
+  });
+
+  it('logs nothing in the edge runtime', async () => {
+    vi.stubEnv('NEXT_RUNTIME', 'edge');
+
+    await onRequestError(new Error('boom'), { path: '/en/vacancies', method: 'GET', headers: {} }, CONTEXT);
+
+    expect(requestLogger).not.toHaveBeenCalled();
   });
 
   it('logs an error Next caught once, under the request id of its request, with the route template, never the path', async () => {

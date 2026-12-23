@@ -31,7 +31,8 @@ export function register(): Promise<void> | undefined {
 
 /**
  * An error Next caught while rendering a page or running a Server Action or a route handler: one line under the
- * request id of that request, with the route template, never the path
+ * request id of that request, with the route template, never the path. The logger needs the Node API, so the edge
+ * runtime logs nothing
  *
  * @param {unknown} error
  * @param {Parameters<Instrumentation.onRequestError>[1]} request
@@ -40,6 +41,10 @@ export function register(): Promise<void> | undefined {
  * @returns {Promise<void>}
  */
 export const onRequestError: Instrumentation.onRequestError = async (error, request, context) => {
+  if (process.env.NEXT_RUNTIME !== NODE_RUNTIME) {
+    return;
+  }
+
   const { requestLogger } = await import('./server/logger');
   const failure = error instanceof Error ? error : new Error(String(error));
 

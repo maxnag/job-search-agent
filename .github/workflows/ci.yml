@@ -121,6 +121,10 @@ jobs:
         run: echo "ESLINT_CACHE_LOCATION=$HOME/.cache/eslint/job-search-agent/" >> "$GITHUB_ENV"
       - run: pnpm lint
       - run: pnpm prettier
+      - name: Build the web UI with its logs sent, as on the Mac
+        run: pnpm web:build
+        env:
+          OTEL_EXPORTER_OTLP_ENDPOINT: http://localhost:3100/otlp
       - id: playwright-cache
         name: Restore the Playwright browser (GitHub-hosted only)
         if: runner.environment != 'self-hosted'

@@ -1,9 +1,13 @@
+import { createRequire } from 'node:module';
+import { join } from 'node:path';
+
 import pino, { type Logger } from 'pino';
 import 'server-only';
 
 import {
   type ILogOutput,
   type ILogSettings,
+  type ILogTarget,
   LOG_MESSAGE_KEY,
   LOG_REDACT_PATHS,
   LOG_REQUEST_ID_KEY,
@@ -37,6 +41,25 @@ const settings: ILogSettings = {
 };
 
 /**
+ * Finds a package the way the web app does: its folder is the working directory of the build and of the server
+ *
+ * @type {NodeJS.Require}
+ */
+const webRequire: NodeJS.Require = createRequire(join(process.cwd(), 'package.json'));
+
+/**
+ * The target with the absolute path of its transport. pino looks a name up from the files of the call stack, and with
+ * source maps on, as in the build of Next, those are not paths of real files
+ *
+ * @param {ILogTarget} target
+ *
+ * @returns {ILogTarget}
+ */
+function withTransportPath(target: ILogTarget): ILogTarget {
+  return { ...target, target: webRequire.resolve(target.target) };
+}
+
+/**
  * The one logger of the web server: the same lines and targets as every other process of the project
  *
  * @type {Logger}
@@ -46,7 +69,7 @@ const rootLogger: Logger = pino({
   messageKey: LOG_MESSAGE_KEY,
   redact: [...LOG_REDACT_PATHS],
   formatters: { log: withErrorFields },
-  transport: { targets: logTargets(settings, WEB_OUTPUT) }
+  transport: { targets: logTargets(settings, WEB_OUTPUT).map(withTransportPath) }
 });
 
 /**

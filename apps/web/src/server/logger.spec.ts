@@ -1,6 +1,15 @@
+import { createRequire } from 'node:module';
+
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.unmock('@/server/logger');
+
+/**
+ * Finds the transports from the web app, as the logger does
+ *
+ * @type {NodeJS.Require}
+ */
+const webRequire: NodeJS.Require = createRequire(import.meta.url);
 
 /**
  * What the module gave pino and what its loggers were made of
@@ -75,18 +84,18 @@ describe('server logger', () => {
   it('writes JSON to stdout outside development and readable lines in it', async () => {
     const production = await loadLogger({ NODE_ENV: 'production', OTEL_EXPORTER_OTLP_ENDPOINT: '' });
 
-    expect(production.options.transport.targets.map(target => target.target)).toEqual(['pino/file']);
+    expect(production.options.transport.targets.map(target => target.target)).toEqual([webRequire.resolve('pino/file')]);
 
     vi.resetModules();
 
     const development = await loadLogger({ NODE_ENV: 'development', OTEL_EXPORTER_OTLP_ENDPOINT: '' });
 
-    expect(development.options.transport.targets.map(target => target.target)).toEqual(['pino-pretty']);
+    expect(development.options.transport.targets.map(target => target.target)).toEqual([webRequire.resolve('pino-pretty')]);
   });
 
   it('ships to Loki as web when an OTLP endpoint is set, leaving the project and the environment to the environment', async () => {
     const { options } = await loadLogger({ NODE_ENV: 'production', OTEL_EXPORTER_OTLP_ENDPOINT: 'http://localhost:3100/otlp' });
-    const loki = options.transport.targets.find(target => target.target === 'pino-opentelemetry-transport');
+    const loki = options.transport.targets.find(target => target.target === webRequire.resolve('pino-opentelemetry-transport'));
 
     expect(loki?.options.resourceAttributes).toMatchObject({ 'service.name': 'web' });
     expect(loki?.options.resourceAttributes).not.toHaveProperty('service.namespace');
