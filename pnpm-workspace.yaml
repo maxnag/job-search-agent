@@ -18,3 +18,12 @@ overrides:
   cheerio>parse5: 8.1.1
   parse5-parser-stream@7>parse5: 8.1.1
   parse5-htmlparser2-tree-adapter@7>parse5: 8.1.1
+
+# domutils 3 (cheerio 1.2.0, html-to-text 10): the fix is only in 4.1.0, cheerio 1.2.0 breaks with domutils 4.
+# scripts/audit-exceptions.mjs fails CI once an exception is no longer needed
+audit:
+  ignore:
+    # removeSubsets(): slow on many sibling nodes, reached by .find() of cheerio — called here on one page number at a time
+    - GHSA-42h4-gpjh-8xhf
+    # getFeed(): nothing here calls it — feeds are read with the selectors of cheerio; never call it or parseFeed of htmlparser2
+    - GHSA-67qx-9g9r-35qr
