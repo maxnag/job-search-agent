@@ -131,6 +131,8 @@ pnpm-workspace.yaml  workspaces + minimumReleaseAge
 | Stack, versions, env vars, host vs Docker | `docs/tech-context.md` |
 | Architecture decisions (ADRs) | `docs/decisions.md` |
 | The Mac: power, Tailscale, start / stop / update | `docs/mac-setup.md` |
+| Project rules, **mandatory** on top of the shared ones | `.claude/rules/` — always loaded: workflow, dependencies; the rest, observability included, when matching files are read. Rules for agents, queues and browser are added when that code appears |
+| Project memory | `docs/memory/MEMORY.md` |
 
 ## Docs map
 
@@ -154,9 +156,3 @@ Always check, whatever changed:
 - the *Last synced commit* line at the top of this file moves to the latest commit
 - the master plan in `.claude/plans/`: tick every open question the branch answered and update the phase status
 - `.claude/rules/`, when the change brings a convention not written there yet
-
-## Related Documentation
-
-- [`.claude/rules/`](.claude/rules/) — **mandatory** project details on top of the shared rules. Always loaded: workflow, dependencies, observability. Loaded when matching files are read: code-style, nestjs-patterns, testing, llm, database, one-entity-per-file, mcp, web, telegram. Rules for agents, queues and browser are added when that code appears
-- [project-brief.md](docs/project-brief.md) · [flows.md](docs/flows.md) · [tech-context.md](docs/tech-context.md) · [decisions.md](docs/decisions.md)
-- [MEMORY.md](docs/memory/MEMORY.md) — project memory

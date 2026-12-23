@@ -1,3 +1,12 @@
+---
+paths:
+  - "apps/**"
+  - "packages/**"
+  - "docker/**"
+  - "docker-compose.yml"
+  - "scripts/**"
+---
+
 # Logging & Error Handling — what this project adds
 
 ## Levels here
