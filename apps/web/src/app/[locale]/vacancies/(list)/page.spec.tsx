@@ -92,10 +92,15 @@ describe('VacanciesPage', () => {
   it.each([
     ['open on a computer with nothing remembered', false, {}, true],
     ['folded on a phone with nothing remembered', true, {}, false],
-    ['as the computer left it', false, { phone: true, desktop: false }, false],
-    ['as the phone left it', true, { phone: true, desktop: false }, true]
+    ['as the computer left it', false, { vacancies: { phone: true, desktop: false } }, false],
+    ['as the phone left it', true, { vacancies: { phone: true, desktop: false } }, true],
+    ['open whatever another list remembers', false, { applications: { desktop: false } }, true]
   ])('starts the filters %s', async (_case, phone, filtersOpen, expected) => {
-    expect(listProps(await renderPage({}, phone, { filters_open: filtersOpen })).filtersOpened).toBe(expected);
+    expect(listProps(await renderPage({}, phone, { filters_open: filtersOpen })).filtersFold).toEqual({
+      panel: 'vacancies',
+      device: phone ? 'phone' : 'desktop',
+      opened: expected
+    });
   });
 
   it('renders an address without filters with the remembered ones at once, and hands them to the address', async () => {

@@ -2,7 +2,7 @@
 
 import { z } from 'zod';
 
-import { UIColorSchemeEnum, UIDeviceEnum, UIStatePageEnum } from '@job-agent/shared';
+import { UIColorSchemeEnum, UIDeviceEnum, UIFilterPanelEnum, UIStatePageEnum } from '@job-agent/shared';
 
 import { onAPIError } from '@/server/api-fallback.helper';
 import { uiStateAPI } from '@/server/api/ui-state.a-p-i';
@@ -51,8 +51,9 @@ export async function rememberColorSchemeAction(colorScheme: UIColorSchemeEnum):
 }
 
 /**
- * Server Action: remember whether the filter panel is open on a kind of screen
+ * Server Action: remember whether a filter panel is open on a kind of screen
  *
+ * @param {UIFilterPanelEnum} panel
  * @param {UIDeviceEnum} device
  * @param {boolean} opened
  *
@@ -60,8 +61,10 @@ export async function rememberColorSchemeAction(colorScheme: UIColorSchemeEnum):
  *
  * @returns {Promise<void>}
  */
-export async function rememberFiltersOpenAction(device: UIDeviceEnum, opened: boolean): Promise<void> {
-  const request = z.object({ device: z.enum(UIDeviceEnum), opened: z.boolean() }).safeParse({ device, opened });
+export async function rememberFiltersOpenAction(panel: UIFilterPanelEnum, device: UIDeviceEnum, opened: boolean): Promise<void> {
+  const request = z
+    .object({ panel: z.enum(UIFilterPanelEnum), device: z.enum(UIDeviceEnum), opened: z.boolean() })
+    .safeParse({ panel, device, opened });
 
   if (request.success) {
     await onAPIError(

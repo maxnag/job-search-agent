@@ -2,7 +2,7 @@ import { fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { ApplicationChannelEnum, ApplicationStatusEnum, VacancyStageEnum } from '@job-agent/shared';
+import { ApplicationChannelEnum, ApplicationStatusEnum, UIDeviceEnum, UIFilterPanelEnum, VacancyStageEnum } from '@job-agent/shared';
 
 import { parseApplicationSearch } from '@/applications/application-search.helper';
 import type { ApplicationListType } from '@/server/schemas/application-list.schema';
@@ -61,7 +61,7 @@ function renderList(options: { query?: Record<string, string>; filtersOpened?: b
       search={parseApplicationSearch(options.query ?? {})}
       countries={options.countries ?? ['IL', 'DE']}
       phone={false}
-      filtersOpened={options.filtersOpened ?? true}
+      filtersFold={{ panel: UIFilterPanelEnum.APPLICATIONS, device: UIDeviceEnum.DESKTOP, opened: options.filtersOpened ?? true }}
     />
   );
 }

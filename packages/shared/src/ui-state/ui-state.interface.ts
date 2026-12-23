@@ -1,5 +1,6 @@
 import type { UIColorSchemeEnum } from './ui-color-scheme.enum.js';
 import type { UIDeviceEnum } from './ui-device.enum.js';
+import type { UIFilterPanelEnum } from './ui-filter-panel.enum.js';
 import type { UIStatePageEnum } from './ui-state-page.enum.js';
 
 /**
@@ -14,11 +15,11 @@ export interface IUIState {
   readonly color_scheme: UIColorSchemeEnum;
 
   /**
-   * Whether the filter panel is open, per kind of screen
+   * Whether each filter panel is open, per kind of screen
    *
-   * @var {Partial<Record<UIDeviceEnum, boolean>>}
+   * @var {Partial<Record<UIFilterPanelEnum, Partial<Record<UIDeviceEnum, boolean>>>>}
    */
-  readonly filters_open: Partial<Record<UIDeviceEnum, boolean>>;
+  readonly filters_open: Partial<Record<UIFilterPanelEnum, Partial<Record<UIDeviceEnum, boolean>>>>;
 
   /**
    * The last query of each list, without `?`; an empty one is the defaults
@@ -60,9 +61,16 @@ export interface IUIStateColorSchemeRequest {
 }
 
 /**
- * The filter panel opened or closed on a kind of screen, sent to the API
+ * A filter panel opened or closed on a kind of screen, sent to the API
  */
 export interface IUIStateFiltersOpenRequest {
+  /**
+   * The panel
+   *
+   * @var {UIFilterPanelEnum}
+   */
+  readonly panel: UIFilterPanelEnum;
+
   /**
    * The kind of screen
    *

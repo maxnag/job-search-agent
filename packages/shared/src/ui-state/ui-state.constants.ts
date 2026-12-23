@@ -20,7 +20,7 @@ export const UI_STATE_SEARCH_FIELD_PREFIX = 'search:';
 export const UI_STATE_COLOR_SCHEME_FIELD = 'color_scheme';
 
 /**
- * Prefix of the field of the filter panel of a kind of screen: `filters_open:desktop`
+ * Prefix of the field of a filter panel on a kind of screen: `filters_open:vacancies:desktop`
  *
  * @type {string}
  */

@@ -2,14 +2,14 @@ import { Stack } from '@mantine/core';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 
-import { UIStatePageEnum } from '@job-agent/shared';
+import { UIFilterPanelEnum, UIStatePageEnum } from '@job-agent/shared';
 
 import { ListHeader } from '@/components/list-header';
 import { VacancyList } from '@/components/vacancies/vacancy-list';
 import { vacanciesAPI } from '@/server/api/vacancies.a-p-i';
 import { isPhone } from '@/server/device';
 import { RememberedAddress } from '@/ui-state/remembered-address';
-import { filtersOpened, listUIState } from '@/ui-state/ui-state.server';
+import { filterPanelFold, listUIState } from '@/ui-state/ui-state.server';
 import { parseVacancySearch, toVacancyAPIQuery } from '@/vacancies/vacancy-search.helper';
 
 /**
@@ -46,7 +46,13 @@ export default async function VacanciesPage({ searchParams }: Readonly<PageProps
     <Stack gap="md">
       <RememberedAddress query={remembered} />
       <ListHeader title={t('title')} subtitle={t('total', { total: list.total })} />
-      <VacancyList list={list} options={options} search={search} phone={phone} filtersOpened={filtersOpened(state, phone)} />
+      <VacancyList
+        list={list}
+        options={options}
+        search={search}
+        phone={phone}
+        filtersFold={filterPanelFold(state, UIFilterPanelEnum.VACANCIES, phone)}
+      />
     </Stack>
   );
 }

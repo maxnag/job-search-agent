@@ -5,7 +5,7 @@ import { getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 
-import { ViewedKindEnum } from '@job-agent/shared';
+import { UIFilterPanelEnum, ViewedKindEnum } from '@job-agent/shared';
 
 import { parseCompanySearch, toCompanyQuery } from '@/companies/company-search.helper';
 import { ButtonLink } from '@/components/button-link';
@@ -18,7 +18,7 @@ import { companiesAPI } from '@/server/api/companies.a-p-i';
 import { uiStateAPI } from '@/server/api/ui-state.a-p-i';
 import { vacanciesAPI } from '@/server/api/vacancies.a-p-i';
 import { isPhone } from '@/server/device';
-import { filtersOpened } from '@/ui-state/ui-state.server';
+import { filterPanelFold } from '@/ui-state/ui-state.server';
 import { parseVacancySearch, toVacancyAPIQuery } from '@/vacancies/vacancy-search.helper';
 import { VACANCY_SEARCH_COMPANY } from '@/vacancies/vacancy-search.schema';
 
@@ -100,7 +100,7 @@ async function CompanyVacancies({ companyKey, query }: Readonly<ICompanyVacancie
       options={options}
       search={search}
       phone={phone}
-      filtersOpened={filtersOpened(state, phone)}
+      filtersFold={filterPanelFold(state, UIFilterPanelEnum.COMPANY, phone)}
       companyKey={companyKey}
     />
   );

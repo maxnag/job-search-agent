@@ -92,8 +92,10 @@ installed version live in `node_modules/next/dist/docs` — read them before wri
       (`src/search/default-countries.constants.ts`), never a literal `['IL', 'UA']`
 - [ ] The menu of a computer folds into a strip of icons by the burger — the cookie `jsa-navbar-collapsed`, read by
       the layout; a phone ignores it and opens the menu over the page
-- [ ] The filters of a list fold behind `FilterPanel` (`components/filter-panel.tsx`) — one fold for every list, per
-      kind of device, remembered through `rememberFiltersOpenAction`; a list never remembers it itself
+- [ ] The filters of a list fold behind `FilterPanel` (`components/filter-panel.tsx`) — each panel has its own fold,
+      per kind of device. A new group of filters gets a value of `UIFilterPanelEnum`, its page builds the fold with
+      `filterPanelFold(state, UIFilterPanelEnum.<PANEL>, phone)` and it reaches `FilterPanel` as `fold`; the panel
+      remembers a press itself, a page or a list never does
 - [ ] A list of the menu changes its address only through `useListAddress(<UIStatePageEnum>)` — it remembers the query
       before the address changes; its page reads `listUIState()` and renders `RememberedAddress`. The choices the web
       remembers for every device live in Redis through `/api/ui-state`, never in a cookie or the browser storage

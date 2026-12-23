@@ -1,11 +1,12 @@
 import 'server-only';
 
-import { type IUIState, UIDeviceEnum, type UIStatePageEnum } from '@job-agent/shared';
+import { type IUIState, UIDeviceEnum, type UIFilterPanelEnum, type UIStatePageEnum } from '@job-agent/shared';
 
 import { queryRecord } from '@/search/query-record.helper';
 import type { SearchParamsType } from '@/search/search-params.type';
 import { uiStateAPI } from '@/server/api/ui-state.a-p-i';
 
+import type { IFilterPanelFold } from './filter-panel-fold.interface';
 import type { IListUIState } from './list-ui-state.interface';
 
 /**
@@ -31,14 +32,16 @@ export async function listUIState(page: UIStatePageEnum, searchParams: SearchPar
 }
 
 /**
- * Whether the filter panel opens on this kind of screen: as the owner left it, else open on a computer and closed on a
- * phone
+ * The fold of a filter panel on this kind of screen: as the owner left it, else open on a computer and closed on a phone
  *
  * @param {IUIState} state
+ * @param {UIFilterPanelEnum} panel
  * @param {boolean} phone
  *
- * @returns {boolean}
+ * @returns {IFilterPanelFold}
  */
-export function filtersOpened(state: IUIState, phone: boolean): boolean {
-  return state.filters_open[phone ? UIDeviceEnum.PHONE : UIDeviceEnum.DESKTOP] ?? !phone;
+export function filterPanelFold(state: IUIState, panel: UIFilterPanelEnum, phone: boolean): IFilterPanelFold {
+  const device = phone ? UIDeviceEnum.PHONE : UIDeviceEnum.DESKTOP;
+
+  return { panel, device, opened: state.filters_open[panel]?.[device] ?? !phone };
 }

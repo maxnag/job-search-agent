@@ -2,6 +2,8 @@ import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { UIDeviceEnum, UIFilterPanelEnum } from '@job-agent/shared';
+
 import { rememberFiltersOpenAction } from '@/ui-state/ui-state.actions';
 
 import { renderWithProviders } from '../../test/render';
@@ -21,7 +23,15 @@ vi.mock('@/ui-state/ui-state.actions', () => ({ rememberFiltersOpenAction: vi.fn
  */
 function renderPanel(options: { phone?: boolean; opened?: boolean; aside?: React.ReactNode } = {}): void {
   renderWithProviders(
-    <FilterPanel label="Filters" count={3} phone={options.phone ?? false} initiallyOpened={options.opened ?? true} aside={options.aside}>
+    <FilterPanel
+      label="Filters"
+      count={3}
+      fold={{
+        panel: UIFilterPanelEnum.APPLICATIONS,
+        device: options.phone ? UIDeviceEnum.PHONE : UIDeviceEnum.DESKTOP,
+        opened: options.opened ?? true
+      }}
+      aside={options.aside}>
       <input aria-label="Country" />
     </FilterPanel>
   );
@@ -46,18 +56,18 @@ describe('FilterPanel', () => {
     expect(rememberFiltersOpenAction).not.toHaveBeenCalled();
   });
 
-  it('folds and unfolds on a computer, remembering each choice for a computer', async () => {
+  it('folds and unfolds on a computer, remembering each choice for its panel on a computer', async () => {
     renderPanel();
 
     const toggle = screen.getByRole('button', { name: /^Filters/ });
 
     await userEvent.click(toggle);
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
-    expect(rememberFiltersOpenAction).toHaveBeenLastCalledWith('desktop', false);
+    expect(rememberFiltersOpenAction).toHaveBeenLastCalledWith('applications', 'desktop', false);
 
     await userEvent.click(toggle);
     expect(toggle.getAttribute('aria-expanded')).toBe('true');
-    expect(rememberFiltersOpenAction).toHaveBeenLastCalledWith('desktop', true);
+    expect(rememberFiltersOpenAction).toHaveBeenLastCalledWith('applications', 'desktop', true);
     expect(rememberFiltersOpenAction).toHaveBeenCalledTimes(2);
   });
 
@@ -66,7 +76,7 @@ describe('FilterPanel', () => {
 
     await userEvent.click(screen.getByRole('button', { name: /^Filters/ }));
 
-    expect(rememberFiltersOpenAction).toHaveBeenCalledWith('phone', true);
+    expect(rememberFiltersOpenAction).toHaveBeenCalledWith('applications', 'phone', true);
   });
 
   it('keeps the fold on screen when it is not remembered, with a warning', async () => {

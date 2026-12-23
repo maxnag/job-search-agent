@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { UIColorSchemeEnum, UIDeviceEnum, UIStatePageEnum } from '@job-agent/shared';
+import { UIColorSchemeEnum, UIDeviceEnum, UIFilterPanelEnum, UIStatePageEnum } from '@job-agent/shared';
 
 import { testLogger } from '../../../test/server-logger.mock';
 import { APIErrorCodeEnum } from '../a-p-i-error-code.enum';
@@ -22,7 +22,11 @@ describe('uiStateAPI', () => {
   });
 
   it('reads everything remembered', async () => {
-    const state = { color_scheme: 'dark', filters_open: { phone: false }, searches: { '/vacancies': 'stage=listed' } };
+    const state = {
+      color_scheme: 'dark',
+      filters_open: { vacancies: { phone: false }, company: { desktop: true } },
+      searches: { '/vacancies': 'stage=listed' }
+    };
 
     fetchMock.mockResolvedValue(Response.json(state));
 
@@ -55,9 +59,9 @@ describe('uiStateAPI', () => {
     ],
     [
       'the filter panel',
-      async () => uiStateAPI.rememberFiltersOpen({ device: UIDeviceEnum.PHONE, opened: true }),
+      async () => uiStateAPI.rememberFiltersOpen({ panel: UIFilterPanelEnum.COMPANY, device: UIDeviceEnum.PHONE, opened: true }),
       '/api/ui-state/filters-open',
-      '{"device":"phone","opened":true}'
+      '{"panel":"company","device":"phone","opened":true}'
     ]
   ])('puts %s', async (_case, send, path, body) => {
     fetchMock.mockResolvedValue(new Response(null, { status: 204 }));

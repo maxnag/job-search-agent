@@ -2,7 +2,7 @@ import { type DeepMocked, createMock } from '@golevelup/ts-vitest';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { UIColorSchemeEnum, UIDeviceEnum, UIStatePageEnum } from '@job-agent/shared';
+import { UIColorSchemeEnum, UIDeviceEnum, UIFilterPanelEnum, UIStatePageEnum } from '@job-agent/shared';
 
 import { UIStateAPIService } from '../services/ui-state-a-p-i.service.js';
 import { UIStateController } from './ui-state.controller.js';
@@ -51,8 +51,8 @@ describe('UIStateController (unit)', () => {
   });
 
   it('passes the filter panel on', async () => {
-    await subjectUnderTest.updateFiltersOpen({ device: UIDeviceEnum.PHONE, opened: false });
+    await subjectUnderTest.updateFiltersOpen({ panel: UIFilterPanelEnum.APPLICATIONS, device: UIDeviceEnum.PHONE, opened: false });
 
-    expect(dependency.updateFiltersOpen).toHaveBeenCalledWith({ device: 'phone', opened: false });
+    expect(dependency.updateFiltersOpen).toHaveBeenCalledWith({ panel: 'applications', device: 'phone', opened: false });
   });
 });

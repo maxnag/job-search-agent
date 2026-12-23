@@ -4,6 +4,7 @@ import {
   type IUIState,
   UIColorSchemeEnum,
   UIDeviceEnum,
+  UIFilterPanelEnum,
   UIStatePageEnum,
   UI_STATE_COLOR_SCHEME_FIELD,
   UI_STATE_FILTERS_OPEN_FIELD_PREFIX,
@@ -31,7 +32,7 @@ const OPENED = '1';
 const CLOSED = '0';
 
 /**
- * The state of the web UI kept in one Redis hash: the last query of each list, the color scheme and the filter panel
+ * The state of the web UI kept in one Redis hash: the last query of each list, the color scheme and each filter panel
  * per kind of screen. Redis not answering never breaks the web: a read gives the defaults, a write is lost with a
  * warning
  */
@@ -65,7 +66,7 @@ export class UIStateAPIService {
 
     const colorScheme = Object.values(UIColorSchemeEnum).find(scheme => scheme === fields[UI_STATE_COLOR_SCHEME_FIELD]);
     const searches: Partial<Record<UIStatePageEnum, string>> = {};
-    const filtersOpen: Partial<Record<UIDeviceEnum, boolean>> = {};
+    const filtersOpen: Partial<Record<UIFilterPanelEnum, Partial<Record<UIDeviceEnum, boolean>>>> = {};
 
     for (const page of Object.values(UIStatePageEnum)) {
       const query = fields[`${UI_STATE_SEARCH_FIELD_PREFIX}${page}`];
@@ -75,11 +76,13 @@ export class UIStateAPIService {
       }
     }
 
-    for (const device of Object.values(UIDeviceEnum)) {
-      const opened = fields[`${UI_STATE_FILTERS_OPEN_FIELD_PREFIX}${device}`];
+    for (const panel of Object.values(UIFilterPanelEnum)) {
+      for (const device of Object.values(UIDeviceEnum)) {
+        const opened = fields[this.filtersOpenField(panel, device)];
 
-      if (opened === OPENED || opened === CLOSED) {
-        filtersOpen[device] = opened === OPENED;
+        if (opened === OPENED || opened === CLOSED) {
+          filtersOpen[panel] = { ...filtersOpen[panel], [device]: opened === OPENED };
+        }
       }
     }
 
@@ -109,14 +112,26 @@ export class UIStateAPIService {
   }
 
   /**
-   * Remember whether the filter panel is open on a kind of screen
+   * Remember whether a filter panel is open on a kind of screen
    *
    * @param {UIStateFiltersOpenBodyType} body
    *
    * @returns {Promise<void>}
    */
   async updateFiltersOpen(body: UIStateFiltersOpenBodyType): Promise<void> {
-    await this.write(`${UI_STATE_FILTERS_OPEN_FIELD_PREFIX}${body.device}`, body.opened ? OPENED : CLOSED);
+    await this.write(this.filtersOpenField(body.panel, body.device), body.opened ? OPENED : CLOSED);
+  }
+
+  /**
+   * Field of the hash a filter panel on a kind of screen is kept in
+   *
+   * @param {UIFilterPanelEnum} panel
+   * @param {UIDeviceEnum} device
+   *
+   * @returns {string}
+   */
+  private filtersOpenField(panel: UIFilterPanelEnum, device: UIDeviceEnum): string {
+    return `${UI_STATE_FILTERS_OPEN_FIELD_PREFIX}${panel}:${device}`;
   }
 
   /**
