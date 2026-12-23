@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.54.1](https://github.com/maxnag/job-search-agent/compare/v0.54.0...v0.54.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* **web:** refuse requests under a foreign host ([#210](https://github.com/maxnag/job-search-agent/issues/210)) ([2d14b3c](https://github.com/maxnag/job-search-agent/commit/2d14b3cc1091ba7c1c255445d6445eec98164084))
+
 ## [0.54.0](https://github.com/maxnag/job-search-agent/compare/v0.53.1...v0.54.0) (2026-12-23)
 
 
