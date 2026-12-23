@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.54.2](https://github.com/maxnag/job-search-agent/compare/v0.54.1...v0.54.2) (2026-12-23)
+
+
+### Bug Fixes
+
+* **web:** build with log sending turned on ([#214](https://github.com/maxnag/job-search-agent/issues/214)) ([82e7315](https://github.com/maxnag/job-search-agent/commit/82e7315d27a6b94a3409c51197b3447e01285ade))
+
 ## [0.54.1](https://github.com/maxnag/job-search-agent/compare/v0.54.0...v0.54.1) (2026-12-23)
 
 
