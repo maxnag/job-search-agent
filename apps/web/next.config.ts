@@ -49,6 +49,7 @@ const nextConfig: NextConfig = {
   allowedDevOrigins,
   serverExternalPackages: ['@job-agent/metrics'],
   experimental: {
+    agentUpgrade: false,
     optimizePackageImports: ['@mantine/charts', '@mantine/core', '@mantine/hooks', '@tabler/icons-react'],
     serverActions: { bodySizeLimit: SERVER_ACTION_BODY_LIMIT },
     proxyClientMaxBodySize: SERVER_ACTION_BODY_LIMIT
