@@ -194,6 +194,20 @@ describe('vacanciesAPI', () => {
     });
   });
 
+  it('sends a pasted text to the API and reads the card of its vacancy', async () => {
+    const body = { url: 'https://careers.example.com/jobs/7', page_title: 'Backend Developer', text: 'Northwind is hiring' };
+
+    fetchMock.mockResolvedValue(answer(200, CARD));
+
+    await expect(vacanciesAPI.addFromText(body)).resolves.toMatchObject({ vacancyId: 7, company: 'Northwind' });
+
+    const [url, init] = fetchMock.mock.calls[0] ?? [];
+
+    expect(url).toEqual(new URL('http://127.0.0.1:3000/api/vacancies/from-text'));
+    expect(init?.method).toBe('POST');
+    expect(init?.body).toBe(JSON.stringify(body));
+  });
+
   it('asks the API to fill in the form of a vacancy, with the long timeout', async () => {
     fetchMock.mockResolvedValue(answer(200, { ats: 'lever', filled: ['email', 'resume'], missing: ['city'] }));
 

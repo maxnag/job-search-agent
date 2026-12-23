@@ -2,7 +2,14 @@ import { createHash } from 'node:crypto';
 
 import { describe, expect, it } from 'vitest';
 
-import { textHash, vacancyPageText } from './vacancy-text.helper.js';
+import { compactText, textHash, vacancyPageText } from './vacancy-text.helper.js';
+
+describe('compactText', () => {
+  it('keeps the lines, without empty ones and extra whitespace, up to the limit', () => {
+    expect(compactText('  Backend \t Developer \r\n\n \nHaifa', 100)).toBe('Backend Developer\nHaifa');
+    expect(compactText('Backend Developer', 7)).toBe('Backend');
+  });
+});
 
 describe('vacancyPageText', () => {
   it('reads the main element, one line per block, without the page chrome', () => {

@@ -13,12 +13,15 @@ import { CrawlerService } from '../../crawler/services/crawler.service.js';
 import { isNoFetchURL } from '../../job-mail/helpers/job-mail-link.helper.js';
 import type { ISchemaResult } from '../../llm/interfaces/l-l-m-client.interface.js';
 import { toStoredVacancyData } from '../../matching/helpers/vacancy-data.helper.js';
+import type { IMatchRun } from '../../matching/interfaces/match-run.interface.js';
 import { VacancyMatchingService } from '../../matching/services/vacancy-matching.service.js';
 import type { SourceRowType } from '../../search/interfaces/source-row.interface.js';
 import { SourceRepository } from '../../search/repositories/source.repository.js';
 import { UNREAD_VACANCY_REASON } from '../../vacancies/constants/vacancy-skip-reason.constants.js';
 import type { IExtractionOrigin } from '../../vacancies/interfaces/extraction-origin.interface.js';
+import type { IVacancyData } from '../../vacancies/interfaces/vacancy-data.interface.js';
 import type { VacancyRowType } from '../../vacancies/interfaces/vacancy-row.interface.js';
+import type { VacancyUpdateType } from '../../vacancies/interfaces/vacancy-update.interface.js';
 import { VacancyRepository } from '../../vacancies/repositories/vacancy.repository.js';
 import { PipelineEventsService } from '../../vacancies/services/pipeline-events.service.js';
 import { VacancyExtractionOutcomeEnum } from '../enums/vacancy-extraction-outcome.enum.js';
@@ -183,6 +186,34 @@ export class VacancyExtractionOrchestrator {
   }
 
   /**
+   * Store what was extracted from a vacancy and match it against every profile — the owner is told by the caller
+   *
+   * @param {VacancyRowType} vacancy
+   * @param {IVacancyData} extracted
+   * @param {VacancyUpdateType} columns What else the caller knows of the vacancy
+   *
+   * @returns {Promise<IMatchRun>}
+   */
+  async storeExtraction(vacancy: VacancyRowType, extracted: IVacancyData, columns: VacancyUpdateType): Promise<IMatchRun> {
+    const values = {
+      vacancy_stage: VacancyStageEnum.EXTRACTED,
+      vacancy_skip_reason: null,
+      vacancy_data: { ...toStoredVacancyData(extracted) },
+      vacancy_level: extracted.level,
+      vacancy_country: extracted.country,
+      vacancy_city: extracted.city,
+      vacancy_work_mode: extracted.workMode,
+      vacancy_checked_at: new Date(),
+      vacancy_extract_failures: 0,
+      ...columns
+    };
+
+    await this.vacancyRepository.update(vacancy.vacancy_id, values);
+
+    return this.vacancyMatchingService.matchVacancy({ ...vacancy, ...values });
+  }
+
+  /**
    * Whether the source that asked for the vacancy is switched off now
    *
    * @param {VacancyRowType} vacancy
@@ -209,7 +240,8 @@ export class VacancyExtractionOrchestrator {
 
   /**
    * The vacancy ready to be read. A vacancy of a site the crawler never opens has nothing to read: it waits as `listed`
-   * with the reason, and the owner gets its card with what its listing said
+   * with the reason, and the owner gets its card with what its listing said — unless its text was pasted by the owner:
+   * then it keeps what was extracted
    *
    * @param {VacancyRowType} vacancy
    *
@@ -218,6 +250,12 @@ export class VacancyExtractionOrchestrator {
   private async withText(vacancy: VacancyRowType): Promise<VacancyRowType | undefined> {
     if (vacancy.vacancy_text_url || !isNoFetchURL(vacancy.vacancy_url)) {
       return vacancy;
+    }
+
+    if (vacancy.vacancy_data !== null) {
+      this.logger.debug({ message: 'Vacancy of a pasted text left as it is', vacancy_id: vacancy.vacancy_id });
+
+      return undefined;
     }
 
     await this.vacancyRepository.update(vacancy.vacancy_id, { vacancy_skip_reason: UNREAD_VACANCY_REASON });
@@ -404,7 +442,8 @@ export class VacancyExtractionOrchestrator {
   }
 
   /**
-   * Extract and store the text of a fetched vacancy, unless it has not changed
+   * Extract and store the text of a fetched vacancy, unless it has not changed. A vacancy extracted without a hash had
+   * its text pasted by the owner: its page is read for the first time, which is not a change
    *
    * @param {VacancyRowType} vacancy
    * @param {string} html
@@ -417,6 +456,7 @@ export class VacancyExtractionOrchestrator {
     const text = vacancyPageText(html, this.configService.get('VACANCY_TEXT_MAX_CHARS', { infer: true }));
     const hash = textHash(text);
     const wasExtracted = vacancy.vacancy_data !== null;
+    const wasRead = wasExtracted && vacancy.vacancy_text_hash !== null;
 
     if (wasExtracted && hash === vacancy.vacancy_text_hash) {
       await this.vacancyRepository.update(vacancyId, { vacancy_checked_at: new Date(), vacancy_extract_failures: 0 });
@@ -467,30 +507,15 @@ export class VacancyExtractionOrchestrator {
     }
 
     const extracted = normalizeVacancyExtraction(data, model);
-    const values = {
-      vacancy_stage: VacancyStageEnum.EXTRACTED,
-      vacancy_skip_reason: null,
-      vacancy_text_hash: hash,
-      vacancy_data: { ...toStoredVacancyData(extracted) },
-      vacancy_level: extracted.level,
-      vacancy_country: extracted.country,
-      vacancy_city: extracted.city,
-      vacancy_work_mode: extracted.workMode,
-      vacancy_checked_at: new Date(),
-      vacancy_extract_failures: 0
-    };
+    const matched = await this.storeExtraction(vacancy, extracted, { vacancy_text_hash: hash });
 
-    await this.vacancyRepository.update(vacancyId, values);
-
-    if (wasExtracted) {
+    if (wasRead) {
       await this.pipelineEventsService.vacancyChanged(vacancyId);
     }
 
-    const matched = await this.vacancyMatchingService.matchVacancy({ ...vacancy, ...values });
-
     await this.pipelineEventsService.vacanciesMatched(matched.notifiableMatchIds);
 
-    const outcome = wasExtracted ? VacancyExtractionOutcomeEnum.CHANGED : VacancyExtractionOutcomeEnum.EXTRACTED;
+    const outcome = wasRead ? VacancyExtractionOutcomeEnum.CHANGED : VacancyExtractionOutcomeEnum.EXTRACTED;
 
     this.logger.log({
       message: 'Vacancy extracted',

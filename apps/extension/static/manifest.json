@@ -1,0 +1,18 @@
+{
+  "manifest_version": 3,
+  "name": "__MSG_name__",
+  "description": "__MSG_description__",
+  "default_locale": "en",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAw1TtvL7rd/Xgc1GbzuWH3Rupquog5ToutdgSW37yOMGXWPTeZyzSMedmkssxfqCXwb01JARsK3Fuog8dn66+RyB7EayYcc6fvVN2Xkx1QwVpkEvEo8ZIpW41/HP6pz3/b8UMjsu7dEoGlGGGKUpXP6dF7T+0DxYv71Ja1lVEnMQiRVgOOitJ3laWKFZEBeX6bIIlx2mJHZyVIFGxVYfGEBnFymVqJmD4AUeOM7HopDiVnaUxBDniMG3VAx1meZCtNoXdJCRpOR1ie4g+rVHszrMIL5nukbx9HdeMLy5n0xiXjUcdUWuPb8j+ZxIuGS7k5fH9ZHe2RfxZlbbJamQWswIDAQAB",
+  "minimum_chrome_version": "127",
+  "permissions": ["sidePanel", "tabs"],
+  "background": { "service_worker": "background.js", "type": "module" },
+  "action": { "default_title": "__MSG_open__" },
+  "side_panel": { "default_path": "panel.html" },
+  "commands": {
+    "open-panel": {
+      "suggested_key": { "default": "Ctrl+Shift+Y", "mac": "Command+Shift+Y" },
+      "description": "__MSG_open__"
+    }
+  }
+}

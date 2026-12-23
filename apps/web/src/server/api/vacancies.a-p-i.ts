@@ -2,7 +2,7 @@ import { connection } from 'next/server';
 import { cache } from 'react';
 import 'server-only';
 
-import type { IApplyFormRequest, IVacancyActionRequest } from '@job-agent/shared';
+import type { IApplyFormRequest, IPastedVacancyRequest, IVacancyActionRequest } from '@job-agent/shared';
 
 import type { IVacancyAction } from '@/vacancies/vacancy-action.interface';
 
@@ -63,6 +63,22 @@ export const vacanciesAPI = {
 
     return requestOptional(`/api/vacancies/${vacancyId}`, vacancyCardSchema);
   }),
+
+  /**
+   * Send a text the owner copied from the page of a vacancy — waits while the LLM reads it
+   *
+   * @param {IPastedVacancyRequest} body
+   *
+   * @throws {APIClientError} If the API refuses (`apiCode` says why), fails or answers in an unknown shape
+   *
+   * @returns {Promise<VacancyCardType>}
+   */
+  addFromText: async (body: IPastedVacancyRequest): Promise<VacancyCardType> =>
+    requestJSON('/api/vacancies/from-text', vacancyCardSchema, {
+      method: 'POST',
+      body,
+      timeoutMs: webEnv.WEB_API_SLOW_TIMEOUT_MS
+    }),
 
   /**
    * Send the owner's choice about a vacancy to the API; `applied` may carry the channel and the profile of the

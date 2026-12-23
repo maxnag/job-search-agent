@@ -33,6 +33,9 @@ Open http://127.0.0.1:3001, upload your resume on the Resumes page and add a car
 The Mac in detail — power, phone access, updates: [docs/mac-setup.md](docs/mac-setup.md). Changing the code:
 `pnpm api:dev` and `pnpm web:dev` reload on every save.
 
+A vacancy found by hand: `pnpm extension:build`, load `apps/extension/dist` in Chrome, paste the copied page into its side
+panel — [docs/mac-setup.md](docs/mac-setup.md#browser-extension).
+
 ## Keys (.env)
 
 `.env.example` runs locally as it is; fill in only what you need — each variable there has a comment.

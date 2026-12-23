@@ -16,6 +16,13 @@ import { ManualVacancyService } from './manual-vacancy.service.js';
 const URL = 'https://jobs.board.example/northwind/8';
 
 /**
+ * Dedup key of that vacancy
+ *
+ * @type {string}
+ */
+const DEDUP_KEY = 'northwind|data engineer';
+
+/**
  * The source of the vacancies added by hand
  *
  * @type {SourceRowType}
@@ -23,14 +30,27 @@ const URL = 'https://jobs.board.example/northwind/8';
 const MANUAL_SOURCE = { source_id: 3, source_url: 'manual:' } as SourceRowType;
 
 /**
- * A stored vacancy
+ * A stored vacancy, the one of the link unless told otherwise
  *
  * @param {number} vacancyId
+ * @param {Partial<VacancyRowType>} [values]
  *
  * @returns {VacancyRowType}
  */
-function vacancy(vacancyId: number): VacancyRowType {
-  return { vacancy_id: vacancyId, vacancy_url: URL } as VacancyRowType;
+function vacancy(vacancyId: number, values: Partial<VacancyRowType> = {}): VacancyRowType {
+  return { vacancy_id: vacancyId, vacancy_url: URL, vacancy_dedup_key: DEDUP_KEY, vacancy_dedup_country: '', ...values } as VacancyRowType;
+}
+
+/**
+ * A stored vacancy with the same company and title at another link
+ *
+ * @param {number} vacancyId
+ * @param {string} country Empty when unknown
+ *
+ * @returns {VacancyRowType}
+ */
+function sameTitle(vacancyId: number, country: string): VacancyRowType {
+  return vacancy(vacancyId, { vacancy_url: `https://jobs.other.example/${vacancyId}`, vacancy_dedup_country: country });
 }
 
 describe('ManualVacancyService (unit)', () => {
@@ -43,8 +63,7 @@ describe('ManualVacancyService (unit)', () => {
     sources = createMock<SourceRepository>();
     vacancies = createMock<VacancyRepository>();
     sources.findByURL.mockResolvedValue(MANUAL_SOURCE);
-    vacancies.findByURL.mockResolvedValue(undefined);
-    vacancies.findByDedupKey.mockResolvedValue(undefined);
+    vacancies.findKnown.mockResolvedValue([]);
     vacancies.create.mockResolvedValue(vacancy(40));
     moduleFixture = await Test.createTestingModule({
       providers: [
@@ -67,13 +86,13 @@ describe('ManualVacancyService (unit)', () => {
 
   describe('findOrCreate', () => {
     it('answers the vacancy known by its link, adding nothing', async () => {
-      vacancies.findByURL.mockResolvedValue(vacancy(17));
+      vacancies.findKnown.mockResolvedValue([sameTitle(16, ''), vacancy(17)]);
 
       await expect(subjectUnderTest.findOrCreate({ url: URL, title: 'Data Engineer', company: 'Northwind Ltd' })).resolves.toEqual({
         vacancyId: 17,
         created: false
       });
-      expect(vacancies.findByURL).toHaveBeenCalledWith(URL);
+      expect(vacancies.findKnown).toHaveBeenCalledWith([URL], [DEDUP_KEY]);
       expect(sources.findByURL).not.toHaveBeenCalled();
       expect(vacancies.create).not.toHaveBeenCalled();
     });
@@ -90,8 +109,37 @@ describe('ManualVacancyService (unit)', () => {
         vacancy_url: URL,
         vacancy_title: 'Data Engineer',
         vacancy_company: 'Northwind Ltd',
-        vacancy_dedup_key: 'northwind|data engineer'
+        vacancy_dedup_key: DEDUP_KEY,
+        vacancy_dedup_country: ''
       });
+    });
+
+    it.each([
+      { name: 'in the same country', rows: [sameTitle(50, ''), sameTitle(51, 'IL')], country: 'IL', expected: 51 },
+      { name: 'listed without a country', rows: [sameTitle(51, 'UA'), sameTitle(52, '')], country: 'IL', expected: 52 },
+      {
+        name: 'listed first, when the country is not known',
+        rows: [sameTitle(54, 'UA'), sameTitle(53, 'IL')],
+        country: undefined,
+        expected: 53
+      }
+    ])('answers the vacancy of the same company and title $name', async ({ rows, country, expected }) => {
+      vacancies.findKnown.mockResolvedValue(rows);
+
+      await expect(subjectUnderTest.findOrCreate({ url: URL, title: 'Data Engineer', company: 'Northwind', country })).resolves.toEqual({
+        vacancyId: expected,
+        created: false
+      });
+      expect(vacancies.create).not.toHaveBeenCalled();
+    });
+
+    it('adds a vacancy when the one of the same company and title is in another country', async () => {
+      vacancies.findKnown.mockResolvedValue([sameTitle(55, 'UA')]);
+
+      await expect(
+        subjectUnderTest.findOrCreate({ url: URL, title: 'Data Engineer', company: 'Northwind', country: 'IL' })
+      ).resolves.toEqual({ vacancyId: 40, created: true });
+      expect(vacancies.create).toHaveBeenCalledWith(expect.objectContaining({ vacancy_dedup_country: 'IL' }));
     });
 
     it('clips a title longer than 200 characters and a company longer than 120', async () => {
@@ -142,24 +190,22 @@ describe('ManualVacancyService (unit)', () => {
 
     it('answers the vacancy of the same link another call added at the same moment', async () => {
       vacancies.create.mockResolvedValue(undefined);
-      vacancies.findByURL.mockResolvedValueOnce(undefined).mockResolvedValueOnce(vacancy(41));
+      vacancies.findKnown.mockResolvedValueOnce([]).mockResolvedValueOnce([vacancy(41)]);
 
       await expect(subjectUnderTest.findOrCreate({ url: URL, title: 'Data Engineer', company: 'Northwind' })).resolves.toEqual({
         vacancyId: 41,
         created: false
       });
-      expect(vacancies.findByDedupKey).not.toHaveBeenCalled();
     });
 
-    it('answers the vacancy of the same company and title with no known country when the link is new', async () => {
+    it('answers the vacancy of the same company and title another call added at the same moment', async () => {
       vacancies.create.mockResolvedValue(undefined);
-      vacancies.findByDedupKey.mockResolvedValue(vacancy(42));
+      vacancies.findKnown.mockResolvedValueOnce([]).mockResolvedValueOnce([sameTitle(42, '')]);
 
       await expect(subjectUnderTest.findOrCreate({ url: URL, title: 'Data Engineer', company: 'Northwind' })).resolves.toEqual({
         vacancyId: 42,
         created: false
       });
-      expect(vacancies.findByDedupKey).toHaveBeenCalledWith('northwind|data engineer', '');
     });
 
     it('refuses when the vacancy is neither added nor found', async () => {

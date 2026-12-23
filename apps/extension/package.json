@@ -1,0 +1,16 @@
+{
+  "name": "@job-agent/extension",
+  "version": "0.53.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build:assets": "node --env-file-if-exists=../../.env scripts/copy-assets.mjs"
+  },
+  "dependencies": {
+    "@job-agent/shared": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/chrome": "^0.3.8",
+    "vitest": "^5.1.1"
+  }
+}

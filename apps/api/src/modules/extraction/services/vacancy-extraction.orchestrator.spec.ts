@@ -261,6 +261,14 @@ describe('VacancyExtractionOrchestrator (unit)', () => {
     expect(events.vacancyChanged).toHaveBeenCalledWith(7);
   });
 
+  it('reads the page of a vacancy the owner pasted for the first time: no change to tell of', async () => {
+    vacancies.findOne.mockResolvedValue({ ...VACANCY, vacancy_data: { title: 'Pasted' }, vacancy_text_hash: null });
+
+    await expect(subjectUnderTest.extract(7)).resolves.toMatchObject({ outcome: VacancyExtractionOutcomeEnum.EXTRACTED });
+    expect(vacancies.update).toHaveBeenCalledWith(7, expect.objectContaining({ vacancy_text_hash: textHash(PAGE_TEXT) }));
+    expect(events.vacancyChanged).not.toHaveBeenCalled();
+  });
+
   it('closes a vacancy the page says is closed', async () => {
     extraction.extract.mockResolvedValue({ data: { ...EXTRACTION, is_open: false }, model: 'm' });
 
@@ -495,6 +503,20 @@ describe('VacancyExtractionOrchestrator (unit)', () => {
       expect(atsClient.fetchPosting).not.toHaveBeenCalled();
       expect(extraction.extract).not.toHaveBeenCalled();
       expect(matching.matchVacancy).not.toHaveBeenCalled();
+    });
+
+    it('keeps what was extracted from a pasted text of a LinkedIn vacancy, with no card', async () => {
+      vacancies.findOne.mockResolvedValue({
+        ...VACANCY,
+        vacancy_url: 'https://www.linkedin.com/jobs/view/555/',
+        vacancy_data: { title: 'Pasted' }
+      });
+
+      await subjectUnderTest.extract(7, { force: true });
+
+      expect(crawler.fetchPage).not.toHaveBeenCalled();
+      expect(vacancies.update).not.toHaveBeenCalled();
+      expect(events.vacancyUnread).not.toHaveBeenCalled();
     });
 
     it('never opens a Glassdoor link either', async () => {

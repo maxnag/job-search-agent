@@ -36,37 +36,6 @@ export class VacancyRepository {
   }
 
   /**
-   * Vacancy by its URL
-   *
-   * @param {string} url
-   *
-   * @returns {Promise<VacancyRowType | undefined>}
-   */
-  async findByURL(url: string): Promise<VacancyRowType | undefined> {
-    const [row] = await this.databaseService.db.select().from(vacancies).where(eq(vacancies.vacancy_url, url)).limit(1);
-
-    return row;
-  }
-
-  /**
-   * Vacancy by its dedup key within a country — empty for one of no known country
-   *
-   * @param {string} dedupKey
-   * @param {string} dedupCountry
-   *
-   * @returns {Promise<VacancyRowType | undefined>}
-   */
-  async findByDedupKey(dedupKey: string, dedupCountry: string): Promise<VacancyRowType | undefined> {
-    const [row] = await this.databaseService.db
-      .select()
-      .from(vacancies)
-      .where(and(eq(vacancies.vacancy_dedup_key, dedupKey), eq(vacancies.vacancy_dedup_country, dedupCountry)))
-      .limit(1);
-
-    return row;
-  }
-
-  /**
    * Add one vacancy; `undefined` when one with the URL, or with the dedup key in the country, already exists
    *
    * @param {VacancyInsertType} values

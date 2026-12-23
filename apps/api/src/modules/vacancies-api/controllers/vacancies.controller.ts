@@ -6,7 +6,9 @@ import { ZodValidationPipe } from '../../../common/pipes/zod-validation.pipe.js'
 import { ApplyFormService } from '../../apply-form/services/apply-form.service.js';
 import { type ApplyFormBodyType, applyFormBodySchema } from '../schemas/apply-form-body.schema.js';
 import { type VacancyActionBodyType, vacancyActionBodySchema } from '../schemas/vacancy-action-body.schema.js';
+import { type VacancyFromTextBodyType, vacancyFromTextBodySchema } from '../schemas/vacancy-from-text-body.schema.js';
 import { type VacancyListQueryType, vacancyListQuerySchema } from '../schemas/vacancy-list-query.schema.js';
+import { PastedVacancyService } from '../services/pasted-vacancy.service.js';
 import { VacanciesAPIService } from '../services/vacancies-a-p-i.service.js';
 
 /**
@@ -17,10 +19,12 @@ export class VacanciesController {
   /**
    * @param {VacanciesAPIService} vacanciesAPIService
    * @param {ApplyFormService} applyFormService
+   * @param {PastedVacancyService} pastedVacancyService
    */
   constructor(
     private readonly vacanciesAPIService: VacanciesAPIService,
-    private readonly applyFormService: ApplyFormService
+    private readonly applyFormService: ApplyFormService,
+    private readonly pastedVacancyService: PastedVacancyService
   ) {}
 
   /**
@@ -59,6 +63,25 @@ export class VacanciesController {
   @Get(':id')
   async findOne(@Param('id', ParseIntPipe) vacancyId: number): Promise<IVacancyCard> {
     return this.vacanciesAPIService.findOne(vacancyId);
+  }
+
+  /**
+   * Read a vacancy from the text the owner copied from its page, and give its card with the verdicts; the vacancy is
+   * found by its address, or by its company and title, or added
+   *
+   * @param {VacancyFromTextBodyType} body
+   *
+   * @throws {BadRequestException} `REQUEST_INVALID` for a wrong body, `VACANCY_TEXT_TOO_SHORT`
+   * @throws {UnprocessableEntityException} `VACANCY_URL_UNKNOWN` for a page of LinkedIn or Glassdoor without a vacancy,
+   *   `VACANCY_NOT_POSTING` for a text that is not an open vacancy
+   * @throws {BadGatewayException} `VACANCY_EXTRACTION_FAILED` if the LLM did not read the text
+   *
+   * @returns {Promise<IVacancyCard>}
+   */
+  @Post('from-text')
+  @HttpCode(HttpStatus.OK)
+  async addFromText(@Body(new ZodValidationPipe(vacancyFromTextBodySchema)) body: VacancyFromTextBodyType): Promise<IVacancyCard> {
+    return this.vacanciesAPIService.findOne(await this.pastedVacancyService.add(body));
   }
 
   /**

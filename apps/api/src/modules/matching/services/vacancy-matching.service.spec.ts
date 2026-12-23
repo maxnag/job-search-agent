@@ -148,6 +148,17 @@ describe('VacancyMatchingService (unit)', () => {
     });
   });
 
+  describe('markShown', () => {
+    it('marks each verdict the owner sees as told', async () => {
+      await subjectUnderTest.markShown([101, 102]);
+
+      expect(matches.markNotified.mock.calls).toEqual([
+        [101, expect.any(Date)],
+        [102, expect.any(Date)]
+      ]);
+    });
+  });
+
   describe('matchProfile', () => {
     it('matches every extracted vacancy against the current resume of one profile', async () => {
       matches.findExtractedVacancies.mockResolvedValue([FIT, NO_FIT]);

@@ -2,8 +2,8 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-> **Last synced commit:** `798905c` (chore(main): release 0.53.0)
-> Run `git log 798905c..HEAD --stat` to see what changed since this doc was last updated.
+> **Last synced commit:** `c1efffc` (chore(main): release 0.53.1)
+> Run `git log c1efffc..HEAD --stat` to see what changed since this doc was last updated.
 > Plus run `git status --short` and also include these changes when docs update.
 > Keep this file under 200 lines — detail belongs in `docs/`, `.claude/rules/` (path-scoped) or a skill.
 
@@ -38,6 +38,7 @@ pnpm api:dev                           # tsc -b --watch + API with node --watch 
 pnpm api:start                         # build, then the API without watch (the owner's Mac)
 pnpm web:dev                           # the web UI with hot reload at http://127.0.0.1:3001 (needs the running API)
 pnpm web:build && pnpm web:start       # production build of the web UI, then serve it
+pnpm extension:build                   # the Chrome extension → apps/extension/dist, for the web UI at WEB_PORT (docs/mac-setup.md)
 pnpm mac:start | mac:stop | mac:status # the mini-production on the Mac: API + web as launchd services, by command (docs/mac-setup.md)
 pnpm mcp:jobs-db                       # build, then the jobs-db MCP server on stdio — Claude Code starts it from .mcp.json
 pnpm build                             # tsc -b over the project references — every package and app
@@ -84,6 +85,8 @@ job alerts   ─► email queue  ─► (LLM tells the kind by headers) ─► L
 - **Queues** (BullMQ, Redis): `search`, `email`, `extract` (`EXTRACT_CONCURRENCY`, `1` for Ollama — it serves one request at a time), `notify` (one message a second). Schedules are Job Schedulers (`upsertJobScheduler`) on cron patterns of the day hours — nothing is scheduled in the quiet hours `QUIET_HOURS_START` → `QUIET_HOURS_END` (ADR-035); Bull Board is mounted as a NestJS route
 - **MCP servers** (ADR-023) are entry points of the API over a Nest context without queues; `jobs-db` answers the owner's questions in Claude Code / Claude Desktop — six read tools, `record_action`, the same choice a card button stores (`applied` opens the application), `add_source` and `set_source_active` (ADR-029). Logs go to stderr — stdout is the protocol. `browser`, `gmail`, `notify` come with the agents that need them
 - **Web UI** (ADR-025): Next.js is the only door to the API (`/api/dashboard`, `/api/vacancies`, `/api/applications`, `/api/companies`, `/api/sources`, `/api/resumes`, `/api/viewed`, `/api/ui-state`, `/api/mail-replies`, `/api/system`, the stream `/api/events`) — server components read it through one server-only client, the browser never knows its address; language in the address (`/en`, `/uk` — the home page: applications and their answers, the vacancies of the owner's countries, charts of `@mantine/charts`), filters in the query string, Mantine; a phone is told by `User-Agent`; the query of each list, the theme and the fold of each filter panel are remembered in Redis (`/api/ui-state`), the language and the menu fold in `jsa-` cookies. What the owner opened is kept in `viewed_records` and shown in every list, the opened vacancies and applications hidden by default (a reply that is news takes the mark off its application); an open page refreshes itself when a Postgres trigger tells its topic changed, over one stream per browser (ADR-033, one user only); no link prefetches — a page and its requests to the API come only with a click (ADR-036); each row of a list of vacancies has *Interested / Skip*. A source and a resume are added from the web by the same code as the commands, a source is switched on and off there (a switched-off one is neither scanned nor extracted, ADR-029); a company is the normalized name of the dedup key; *Applied* opens an application (ADR-027), its status is set by the owner only in the web — or by code from a reply in the mailbox (ADR-031); *Fill in the form* fills a Greenhouse / Lever / Comeet form in a visible browser on the Mac by code, never sends it (ADR-028)
+- **Browser extension** (ADR-044): the owner pastes the copied text of a vacancy page into a Chrome side panel; it goes to `/api/pasted-vacancies` of the web, then to `POST /api/vacancies/from-text`: the `extract` step reads it with an addition to its prompt (the summary in Ukrainian), the vacancy is stored under the address of the tab and matched at once, no card is sent. The extension reads no page by itself
+- **Requests of other sites** are refused by the API before any route: a foreign `Host` always, a foreign `Origin` on a write (`rejectForeignRequests`, ADR-044)
 - **Telegram cards on events** (ADR-019): a `fit` / `almost` vacancy at once (none once it has an application), a LinkedIn / Glassdoor vacancy without a description (once, no verdict), a closed or changed one the owner saw (nothing about a vacancy skipped last), a stopped source, a company board from discovery (*Add as a source / Ignore*), a reply about an application (no buttons); buttons *Interested / Skip / Applied* are stored, and a choice from any channel is ticked under every card of the vacancy (ADR-026). The owner sends the CV themselves
 - **Metrics** (ADR-040): the API and the web send them over OTLP to Prometheus — off without `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT`; commands and MCP servers send none; a collector measures Postgres, Redis and Docker. The folder *Metrics* of Grafana shows the Mac, the processes, the queues, the LLM and the crawler, the stores. The page *System* of the web shows the short of it — services, queues, LLM spend, the Mac and Docker, charts, the slowest queries of Postgres — and each part that cannot be read says so without hiding the rest (ADR-042)
 - **LLM spend** (ADR-041): every call, a failed one too, is a row of `llm_calls` with its tokens and price; the prices are rows of `llm_prices` — a new model gets a row there, never a price in code
@@ -95,6 +98,7 @@ Details: [docs/project-brief.md](docs/project-brief.md), decisions: [docs/decisi
 ```
 apps/api/            NestJS 12: workers, agents, Telegram, /health, Bull Board; MCP entry points in src/mcp
 apps/web/            Next.js web UI: server components call the API, the browser talks only to Next
+apps/extension/      Chrome extension (Manifest V3, side panel): the pasted text of a vacancy → the web UI
 packages/shared/     shared enums and registries: queue, job and scheduler names, log constants
 packages/db/         Drizzle schema, SQL migrations, seeds, client
 packages/mcp/        MCP wiring: the stdio server factory, server names, tool answer helpers
@@ -141,6 +145,7 @@ What `docs-sync` checks for a changed file:
 | filter / dedup rules, config schema | `docs/project-brief.md` → filters |
 | `.env.example`, `package.json`, `pnpm-workspace.yaml`, `docker-compose.yml` | `docs/tech-context.md` |
 | `scripts/launchd.mjs` | `docs/mac-setup.md` |
+| `apps/extension/**` | `docs/project-brief.md` → Browser extension, `docs/mac-setup.md` |
 | Root scripts | `CLAUDE.md` → Commands |
 | New architectural decision | `docs/decisions.md` |
 

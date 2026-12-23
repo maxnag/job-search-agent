@@ -1537,3 +1537,38 @@ service to start. A third-party API that fails is nothing the owner can repair.
 
 Rejected: the LLM provider and the search API in `checks` — an alert the owner can do nothing about; alerts sent by
 the API itself — its notices go through Redis, and a stopped API sends none.
+
+---
+
+## ADR-044: A vacancy found by hand is pasted into a browser extension; the API refuses requests of other sites
+
+**Status:** Accepted
+
+**Context:** The owner also finds vacancies by hand, mostly on LinkedIn, whose pages the project never opens (ADR-003),
+and wants the verdict at once. A route that takes a text from the browser is open to every site the owner visits: an
+address on `127.0.0.1` protects from the network, not from a page in the same browser.
+
+**Decision:**
+- **The owner copies and pastes; the extension reads no page.** It has no content script and no access to sites: it sees
+  the pasted text and the address and title of the tab. It is a side panel, so the page stays open next to it
+- **The extension talks to the web, the web to the API** (ADR-025): `POST /api/pasted-vacancies` takes only JSON and only
+  the `Origin` of the extension, whose id is fixed by the public key in its manifest. The extension may call only the
+  address of the web
+- **The same extraction and rules, in the request itself**: the owner waits for the answer, so there is no queue, and the
+  verdicts shown count as told — no Telegram card. The summary of a pasted vacancy is in Ukrainian, of any other in English
+- **Nothing is written before the LLM has read an open vacancy.** The vacancy is found by its address, then by the dedup
+  key; the hash of the page stays empty, so the crawler reads a page it may open and corrects a wrong reading
+- **The API refuses requests of other sites before any route and before their body is read**, Bull Board included: a
+  `Host` that is not this machine always (DNS rebinding), a foreign `Origin` on a write (a form or a script of a site).
+  A request without an `Origin` passes: the web server and tools send none, a browser sends it with every write
+
+**Consequences:**
+- (+) A LinkedIn vacancy gets a verdict without its page being opened by code
+- (+) Every write of the API is closed to other sites, not only the new one
+- (−) The extension is loaded by hand and built again when the port of the web changes
+- (−) The web itself still answers any `Host`: it is reached by the name of the machine in the tailnet too, so it needs a
+  list of allowed names
+
+Rejected: a content script that reads the page — scraping of LinkedIn by other means; the extension calling the API —
+a second door to it; a token in the extension — a secret in a file anyone may read, where the `Origin` is enough;
+the `extract` queue — the owner would wait for an answer that comes elsewhere.

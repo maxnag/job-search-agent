@@ -16,6 +16,6 @@ import { VacancyExtractionService } from './services/vacancy-extraction.service.
 @Module({
   imports: [ATSModule, CrawlerModule, LLMModule, MatchingModule, SearchModule, VacanciesModule],
   providers: [VacancyExtractionService, VacancyExtractionOrchestrator, ExtractConsumer],
-  exports: [VacancyExtractionOrchestrator]
+  exports: [VacancyExtractionOrchestrator, VacancyExtractionService]
 })
 export class ExtractionModule {}

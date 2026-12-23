@@ -23,6 +23,7 @@ flowchart LR
     pages["Career pages, ATS boards and feeds<br/>(sources: html · rendered · ats · feed)"]
     mail["Job-alert e-mails and replies<br/>(IMAP)"]
     brave["Brave web search<br/>(discovery)"]
+    paste["Text pasted into the browser extension"]
   end
 
   subgraph Queues["BullMQ queues (Redis)"]
@@ -41,6 +42,7 @@ flowchart LR
   pages --> search
   brave --> search
   mail --> email
+  paste -->|"through the web, no queue"| db
   search -->|"new links"| extract
   email -->|"new links"| extract
   extract -->|"extraction + rules"| db
@@ -227,7 +229,7 @@ flowchart LR
     listing["listing<br/>vacancy-listing.md"]
     mail["mail<br/>job-mail-triage.md"]
     mailReply["mail_reply<br/>mail-reply.md"]
-    extractStep["extract<br/>vacancy-extract.md"]
+    extractStep["extract<br/>vacancy-extract.md<br/>+ vacancy-extract-pasted.md for a pasted text"]
   end
 
   cv["cv:import / web upload<br/>(PDF text)"] --> resume --> profile[("resumes: skills by kind and years,<br/>experience, languages, contacts")]
@@ -288,6 +290,8 @@ flowchart TD
   action --> tick[["notify: vacancy-action-sync<br/>ticks the choice under every card"]]
 ```
 
+- A text pasted into the browser extension takes the same LLM step and the same rules in the request itself, without a
+  queue and without a card (below)
 - A new resume version re-matches every open extracted vacancy without the LLM
 - A failed read below the limit fails the job and is counted in `vacancy_extract_failures`; a successful read resets
   it. A timeout, `429` or a truncated answer is not counted — it says nothing about the page
@@ -300,6 +304,29 @@ flowchart TD
 - Every message about a vacancy carries what the owner already did: the latest choice ticked under its buttons; a closed
   notice, which has none, writes out the choice and the application. A closed vacancy with an application gets the
   event *Vacancy closed* in the history of the application, its status kept
+
+### A pasted vacancy (ADR-044)
+
+```mermaid
+sequenceDiagram
+  actor Owner
+  participant Panel as Chrome side panel
+  participant Web as Web UI
+  participant API
+  participant LLM
+
+  Owner->>Panel: Copies the page, pastes the text
+  Panel->>Web: POST /api/pasted-vacancies { url, page_title, text }
+  Note over Web: Only the Origin of the extension, only JSON
+  Web->>API: POST /api/vacancies/from-text
+  API->>LLM: extract: vacancy-extract.md + vacancy-extract-pasted.md
+  LLM-->>API: JSON
+  Note over API: Too short, no vacancy, LLM failed: nothing is written
+  API->>API: Known by the address or the dedup key, else new in manual:
+  API->>API: Store, match by the rules, mark the verdicts as told
+  API-->>Web: Card of the vacancy
+  Web-->>Panel: Essence, requirements, verdicts with reasons
+```
 
 ## 7. Applying
 

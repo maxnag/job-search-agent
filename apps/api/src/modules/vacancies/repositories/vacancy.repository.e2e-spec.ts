@@ -64,23 +64,6 @@ describe('VacancyRepository (e2e)', () => {
     await expect(repository.findKnown([], [])).resolves.toEqual([]);
   });
 
-  it('finds a vacancy by its URL', async () => {
-    const vacancy = await insertVacancy(database, sourceId);
-
-    await expect(repository.findByURL(vacancy.vacancy_url)).resolves.toMatchObject({ vacancy_id: vacancy.vacancy_id });
-    await expect(repository.findByURL('https://careers.example.com/jobs/unknown')).resolves.toBeUndefined();
-  });
-
-  it('finds a vacancy by its dedup key within the country given only', async () => {
-    const noCountry = await insertVacancy(database, sourceId, { vacancy_dedup_key: 'northwind|data engineer' });
-
-    await insertVacancy(database, sourceId, { vacancy_dedup_key: 'contoso|data engineer', vacancy_dedup_country: 'IL' });
-
-    await expect(repository.findByDedupKey('northwind|data engineer', '')).resolves.toMatchObject({ vacancy_id: noCountry.vacancy_id });
-    await expect(repository.findByDedupKey('northwind|data engineer', 'IL')).resolves.toBeUndefined();
-    await expect(repository.findByDedupKey('contoso|data engineer', '')).resolves.toBeUndefined();
-  });
-
   describe('create', () => {
     const values = {
       vacancy_url: 'https://jobs.board.example/northwind/8',

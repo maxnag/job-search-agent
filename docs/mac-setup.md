@@ -46,6 +46,18 @@ interface.
 - Devices of other people in the tailnet need an ACL that gives port 443 of the Mac to the owner's devices only
 - Until the web UI runs, the address answers 502
 
+### Browser extension
+
+A side panel of Chrome that analyses the pasted text of a vacancy page (ADR-044).
+
+1. `pnpm extension:build` — it prints the folder and the address of the web UI
+2. `chrome://extensions` → *Developer mode* on → *Load unpacked* → `apps/extension/dist`
+3. Open the panel by the icon or `Cmd+Shift+Y` (`chrome://extensions/shortcuts` changes the keys); on the page of a
+   vacancy press `Cmd+A`, `Cmd+C`, then `Cmd+V` in the panel
+
+After an update, or a change of `WEB_PORT`, build it again and press *Reload* on its card in `chrome://extensions`. The
+language of the panel is the one of Chrome: Ukrainian or English.
+
 ## Start, stop, status
 
 The API and the web UI run as two launchd services, started only by a command — never at login:

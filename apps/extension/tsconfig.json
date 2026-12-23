@@ -1,0 +1,10 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["dom", "dom.iterable", "es2024"],
+    "types": ["chrome", "node"],
+    "composite": false,
+    "noEmit": true
+  },
+  "include": ["src"]
+}

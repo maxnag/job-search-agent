@@ -1,0 +1,100 @@
+{
+  "name": {
+    "message": "Job Search Agent"
+  },
+  "description": {
+    "message": "Paste the text of a vacancy page and see whether it fits your resume"
+  },
+  "open": {
+    "message": "Open the vacancy panel"
+  },
+  "placeholder": {
+    "message": "Select the page (Cmd+A), copy it (Cmd+C) and paste it here (Cmd+V)"
+  },
+  "reading": {
+    "message": "Reading the vacancy…"
+  },
+  "retry": {
+    "message": "Try again"
+  },
+  "reference": {
+    "message": "Request id: $ID$",
+    "placeholders": {
+      "id": {
+        "content": "$1"
+      }
+    }
+  },
+  "noAddress": {
+    "message": "Open the page of a vacancy in the tab first"
+  },
+  "openCard": {
+    "message": "Open the card"
+  },
+  "noMatches": {
+    "message": "There is no resume to match with"
+  },
+  "summary": {
+    "message": "In short"
+  },
+  "requirements": {
+    "message": "Main requirements"
+  },
+  "years": {
+    "message": "Years of experience"
+  },
+  "requiredLanguages": {
+    "message": "Languages, required"
+  },
+  "preferredLanguages": {
+    "message": "Languages, an advantage"
+  },
+  "frameworks": {
+    "message": "Frameworks and tools"
+  },
+  "hebrew": {
+    "message": "Hebrew"
+  },
+  "hebrew_required": {
+    "message": "Required"
+  },
+  "hebrew_advantage": {
+    "message": "An advantage"
+  },
+  "hebrew_none": {
+    "message": "Not required"
+  },
+  "verdict_fit": {
+    "message": "Fits"
+  },
+  "verdict_almost": {
+    "message": "Almost fits"
+  },
+  "verdict_no_fit": {
+    "message": "Does not fit"
+  },
+  "error_general": {
+    "message": "The vacancy was not analysed"
+  },
+  "error_WEB_UNAVAILABLE": {
+    "message": "The web UI is not running: start the project and try again"
+  },
+  "error_API_UNAVAILABLE": {
+    "message": "The API is not running: start the project and try again"
+  },
+  "error_API_TIMEOUT": {
+    "message": "The answer took too long, try again"
+  },
+  "error_VACANCY_TEXT_TOO_SHORT": {
+    "message": "The text is too short: copy the whole page"
+  },
+  "error_VACANCY_URL_UNKNOWN": {
+    "message": "The address of the tab names no vacancy: open the vacancy on its own page"
+  },
+  "error_VACANCY_NOT_POSTING": {
+    "message": "This is not a vacancy, or it is closed already"
+  },
+  "error_VACANCY_EXTRACTION_FAILED": {
+    "message": "The LLM did not read the text, try again"
+  }
+}

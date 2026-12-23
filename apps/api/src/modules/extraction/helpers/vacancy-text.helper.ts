@@ -19,6 +19,23 @@ const NON_CONTENT = 'script, style, noscript, svg, template, iframe, nav, header
 const BLOCKS = 'p, div, li, br, tr, h1, h2, h3, h4, h5, h6, section, article, dt, dd';
 
 /**
+ * Text with one line per block: whitespace collapsed, empty lines dropped, at most `maxChars`
+ *
+ * @param {string} text
+ * @param {number} maxChars
+ *
+ * @returns {string}
+ */
+export function compactText(text: string, maxChars: number): string {
+  return text
+    .split('\n')
+    .map(line => line.replace(/\s+/g, ' ').trim())
+    .filter(line => line !== '')
+    .join('\n')
+    .slice(0, maxChars);
+}
+
+/**
  * Text of a vacancy page: the `main` or `article` element when the page has one, the body otherwise, without hidden
  * elements; one line per block, whitespace collapsed, empty lines dropped, at most `maxChars`
  *
@@ -35,14 +52,8 @@ export function vacancyPageText(html: string, maxChars: number): string {
   $(BLOCKS).after('\n');
 
   const root = ['main', 'article', 'body'].map(selector => $(selector).first()).find(element => element.length > 0);
-  const text = (root ?? $.root()).text();
 
-  return text
-    .split('\n')
-    .map(line => line.replace(/\s+/g, ' ').trim())
-    .filter(line => line !== '')
-    .join('\n')
-    .slice(0, maxChars);
+  return compactText((root ?? $.root()).text(), maxChars);
 }
 
 /**

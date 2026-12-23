@@ -22,6 +22,13 @@ export interface IManualVacancyRequest {
    * @var {string}
    */
   readonly company: string;
+
+  /**
+   * Country known before the vacancy is stored, ISO 3166-1 alpha-2
+   *
+   * @var {string}
+   */
+  readonly country?: string;
 }
 
 /**
