@@ -33,7 +33,7 @@ pnpm test apps/api/src/modules/resume/helpers/experience.helper.spec.ts   # one 
 ## Web specs (`apps/web`)
 
 - [ ] They run in the Vitest project `web` (`jsdom`, the JSX transform of Vitest — the SWC of the `api` project parses
-      no JSX); `pnpm test` runs both projects, `npx vitest run --project web` only the web
+      no JSX); `pnpm test` runs every project, `npx vitest run --project web` only the web
 - [ ] A component is rendered with `renderWithProviders(ui, locale)` (`apps/web/test/render.tsx`) — the Mantine theme
       in its test environment (`env="test"`: no delayed transitions, no portals, no detached-target check — jsdom gives
       every element a zero size) and the real dictionary; texts are found by what the user reads, never by a class
@@ -48,6 +48,12 @@ pnpm test apps/api/src/modules/resume/helpers/experience.helper.spec.ts   # one 
 - [ ] The API is never called: `fetch` is stubbed with `vi.stubGlobal`, or the module of the section is mocked —
       `vi.mock('@/server/api/vacancies.a-p-i', () => ({ vacanciesAPI: { list: vi.fn() } }))`
 - [ ] `window.location` cannot be spied on in jsdom — a full page load is checked through what builds its address
+
+## Extension specs (`apps/extension`)
+
+- [ ] They run in the Vitest project `extension` (`jsdom`); `npx vitest run --project extension` runs only them
+- [ ] `chrome` is stubbed with `chromeMock()` (`apps/extension/test/chrome.mock.ts`): the real English texts, the rest
+      mocks. A script that works on load (`panel.ts`, `background.ts`) is imported in the test after `vi.resetModules()`
 
 ## Before reporting tests done
 

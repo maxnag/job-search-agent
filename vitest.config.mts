@@ -20,10 +20,18 @@ export default defineConfig({
         test: {
           name: 'api',
           include: ['{apps,packages}/*/src/**/*.spec.ts'],
-          exclude: ['apps/web/**', '**/node_modules/**'],
+          exclude: ['apps/web/**', 'apps/extension/**', '**/node_modules/**'],
           environment: 'node',
           setupFiles: ['apps/api/test/setup.ts'],
           env
+        }
+      },
+      {
+        test: {
+          name: 'extension',
+          root: resolve(import.meta.dirname, 'apps/extension'),
+          include: ['src/**/*.spec.ts'],
+          environment: 'jsdom'
         }
       },
       {

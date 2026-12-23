@@ -37,6 +37,6 @@ import { ManualVacancyService } from './services/manual-vacancy.service.js';
     MailReplyOrchestrator,
     JobMailReadOrchestrator
   ],
-  exports: [JobMailReadOrchestrator, MailReplyDecisionService]
+  exports: [JobMailReadOrchestrator, MailReplyDecisionService, ManualVacancyService]
 })
 export class JobMailModule {}

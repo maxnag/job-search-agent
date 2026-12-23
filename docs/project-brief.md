@@ -167,6 +167,16 @@ keeps its mode. An empty text never reaches the LLM. A vacancy that gives nothin
 fails the schema — `VACANCY_EXTRACT_MAX_FAILURES` times in a row (`vacancy_extract_failures`) is `skipped` with the
 failed fields as the reason; a successful read resets the count.
 
+**Browser extension** (ADR-044): the owner copies the page of a vacancy and pastes it into the side panel of Chrome.
+The panel sends the text with the address and the title of its tab to the web, the web to
+`POST /api/vacancies/from-text`. The `extract` step reads it by the same prompt with an addition: only the main vacancy
+of the page, the summary in Ukrainian. Nothing is written when the text is short (`VACANCY_MIN_TEXT_CHARS`), is no open
+vacancy or the LLM fails. The address is brought to one form — a LinkedIn or Glassdoor vacancy to the one its link in a
+job mail has, any other without tracking, a user name and a password. A vacancy known by the address or by the dedup key
+is updated, a new one belongs to the source `manual:`. The verdicts are shown in the panel, so no Telegram card is sent
+about them. The hash of the page text is left empty: a page the crawler may open is read by it later, one of LinkedIn or
+Glassdoor keeps what was pasted.
+
 **Dedup:** by URL, and by the normalized pair "company + title" (lowercase, without Ltd/Inc) within one country —
 the same title of a company in two countries is two vacancies; a position of unknown country joins either.
 

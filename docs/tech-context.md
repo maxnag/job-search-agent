@@ -32,6 +32,7 @@ ranges, the lockfile holds the versions below. Peer compatibility was checked by
 | Logs | `nestjs-pino`, `pino-http`, `pino`, `pino-opentelemetry-transport`, `pino-pretty` (the web: `pino`, the transport and `pino-pretty`) | 5.3.2, 11.0.0, 10.4.0, 5.0.0, 13.2.0 | host |
 | Metrics | OpenTelemetry (`sdk-metrics`, `exporter-metrics-otlp-proto`, `instrumentation-runtime-node`, `instrumentation-host-metrics`), `systeminformation` (memory of the Mac) | 3.1.2, 0.302.0, 0.39.1, 0.9.1, 5.33.34 | host |
 | Tests | Vitest + `unplugin-swc` (`@swc/core`) | 5.1.1, 2.0.0 (1.16.22) | host |
+| Browser extension | Chrome Manifest V3, `@types/chrome` | 0.3.10 | host |
 | Web tests | Testing Library (`react`, `dom`, `user-event`) + `jsdom`, the Vitest project `web` | 16.3.3, 10.4.2, 14.6.13 + 31.0.1 | host |
 | Lint / format | ESLint, `typescript-eslint`, Prettier | 10.15.0, 8.73.0, 3.10.1 | host |
 | Git hooks | husky: pre-commit → gitleaks, then lint-staged, commit-msg → commitlint, post-checkout / post-merge / post-rewrite → `pnpm install` when the manifests changed | 9.1.7 | host |
@@ -65,6 +66,11 @@ ranges, the lockfile holds the versions below. Peer compatibility was checked by
   and `@job-agent/metrics` first. Its TypeScript resolves modules as a bundler (`@/` alias, no `.js` extension); `pnpm typecheck` runs
   `next typegen` before `tsc --noEmit`, so the route types exist. It reads `.env` through `--env-file-if-exists` and
   never exposes a variable to the browser (ADR-025)
+- **Browser extension:** `apps/extension` is built by `tsc -b` without a bundler — a script of the panel imports only
+  types of a package. `pnpm extension:build` writes `dist/` with the version and the address of the web
+  (`http://127.0.0.1:<WEB_PORT>`) in the manifest: its only host permission and the only address its policy lets it
+  call, so a changed `WEB_PORT` needs a new build. The `key` of the manifest is a public key that fixes the id of the
+  extension; the web checks that id (`EXTENSION_ORIGIN`)
 - **CI:** the pull request workflow has one required check `checks`, which collects `changes`, `build` (install,
   audit, typecheck, lint, format, tests; skipped for docs-only changes), `pr-title` (Conventional Commits) and
   `secrets` (gitleaks over the history); a change of the title reruns the workflow

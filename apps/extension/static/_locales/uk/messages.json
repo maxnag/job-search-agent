@@ -1,0 +1,100 @@
+{
+  "name": {
+    "message": "Job Search Agent"
+  },
+  "description": {
+    "message": "Вставте текст сторінки вакансії й дізнайтеся, чи підходить вона до резюме"
+  },
+  "open": {
+    "message": "Відкрити панель вакансії"
+  },
+  "placeholder": {
+    "message": "Виділіть сторінку (Cmd+A), скопіюйте (Cmd+C) і вставте сюди (Cmd+V)"
+  },
+  "reading": {
+    "message": "Читаю вакансію…"
+  },
+  "retry": {
+    "message": "Спробувати ще раз"
+  },
+  "reference": {
+    "message": "Id запиту: $ID$",
+    "placeholders": {
+      "id": {
+        "content": "$1"
+      }
+    }
+  },
+  "noAddress": {
+    "message": "Спершу відкрийте у вкладці сторінку вакансії"
+  },
+  "openCard": {
+    "message": "Відкрити картку"
+  },
+  "noMatches": {
+    "message": "Немає резюме для порівняння"
+  },
+  "summary": {
+    "message": "Коротко"
+  },
+  "requirements": {
+    "message": "Головні вимоги"
+  },
+  "years": {
+    "message": "Років досвіду"
+  },
+  "requiredLanguages": {
+    "message": "Мови програмування, обов'язково"
+  },
+  "preferredLanguages": {
+    "message": "Мови програмування, перевага"
+  },
+  "frameworks": {
+    "message": "Фреймворки та інструменти"
+  },
+  "hebrew": {
+    "message": "Іврит"
+  },
+  "hebrew_required": {
+    "message": "Потрібен"
+  },
+  "hebrew_advantage": {
+    "message": "Перевага"
+  },
+  "hebrew_none": {
+    "message": "Не потрібен"
+  },
+  "verdict_fit": {
+    "message": "Підходить"
+  },
+  "verdict_almost": {
+    "message": "Майже підходить"
+  },
+  "verdict_no_fit": {
+    "message": "Не підходить"
+  },
+  "error_general": {
+    "message": "Вакансію не вдалося проаналізувати"
+  },
+  "error_WEB_UNAVAILABLE": {
+    "message": "Веб не запущено: запустіть проєкт і спробуйте ще раз"
+  },
+  "error_API_UNAVAILABLE": {
+    "message": "API не запущено: запустіть проєкт і спробуйте ще раз"
+  },
+  "error_API_TIMEOUT": {
+    "message": "Відповідь тривала надто довго, спробуйте ще раз"
+  },
+  "error_VACANCY_TEXT_TOO_SHORT": {
+    "message": "Текст надто короткий: скопіюйте всю сторінку"
+  },
+  "error_VACANCY_URL_UNKNOWN": {
+    "message": "Адреса вкладки не вказує на вакансію: відкрийте вакансію окремою сторінкою"
+  },
+  "error_VACANCY_NOT_POSTING": {
+    "message": "Це не вакансія, або її вже закрито"
+  },
+  "error_VACANCY_EXTRACTION_FAILED": {
+    "message": "LLM не прочитала текст, спробуйте ще раз"
+  }
+}

@@ -1,5 +1,5 @@
 import { type DeepMocked, createMock } from '@golevelup/ts-vitest';
-import { BadGatewayException, NotFoundException } from '@nestjs/common';
+import { BadGatewayException, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
@@ -7,6 +7,7 @@ import { ATSKindEnum, ApplyFormFieldEnum, type IVacancyCard, type IVacancyListPa
 
 import { ApplyFormService } from '../../apply-form/services/apply-form.service.js';
 import { vacancyListQuerySchema } from '../schemas/vacancy-list-query.schema.js';
+import { PastedVacancyService } from '../services/pasted-vacancy.service.js';
 import { VacanciesAPIService } from '../services/vacancies-a-p-i.service.js';
 import { VacanciesController } from './vacancies.controller.js';
 
@@ -15,15 +16,18 @@ describe('VacanciesController (unit)', () => {
   let subjectUnderTest: VacanciesController;
   let service: DeepMocked<VacanciesAPIService>;
   let applyForm: DeepMocked<ApplyFormService>;
+  let pastedVacancy: DeepMocked<PastedVacancyService>;
 
   beforeEach(async () => {
     service = createMock<VacanciesAPIService>();
     applyForm = createMock<ApplyFormService>();
+    pastedVacancy = createMock<PastedVacancyService>();
     moduleFixture = await Test.createTestingModule({
       controllers: [VacanciesController],
       providers: [
         { provide: VacanciesAPIService, useValue: service },
-        { provide: ApplyFormService, useValue: applyForm }
+        { provide: ApplyFormService, useValue: applyForm },
+        { provide: PastedVacancyService, useValue: pastedVacancy }
       ]
     }).compile();
 
@@ -66,6 +70,27 @@ describe('VacanciesController (unit)', () => {
     service.findOne.mockRejectedValue(new NotFoundException());
 
     await expect(subjectUnderTest.findOne(7)).rejects.toThrow(NotFoundException);
+  });
+
+  it('answers the card of a vacancy read from a pasted text', async () => {
+    const card = { vacancy_id: 7 } as IVacancyCard;
+    const body = { url: 'https://jobs.board.example/northwind/8', pageTitle: 'Data Engineer', text: 'Northwind is hiring' };
+
+    pastedVacancy.add.mockResolvedValue(7);
+    service.findOne.mockResolvedValue(card);
+
+    await expect(subjectUnderTest.addFromText(body)).resolves.toBe(card);
+    expect(pastedVacancy.add).toHaveBeenCalledWith(body);
+    expect(service.findOne).toHaveBeenCalledWith(7);
+  });
+
+  it('passes a refused text on', async () => {
+    pastedVacancy.add.mockRejectedValue(new UnprocessableEntityException());
+
+    await expect(subjectUnderTest.addFromText({ url: 'https://jobs.board.example', pageTitle: '', text: '' })).rejects.toThrow(
+      UnprocessableEntityException
+    );
+    expect(service.findOne).not.toHaveBeenCalled();
   });
 
   it('records a choice', async () => {

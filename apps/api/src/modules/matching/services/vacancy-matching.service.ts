@@ -82,6 +82,19 @@ export class VacancyMatchingService {
   }
 
   /**
+   * Mark verdicts the owner sees right now as told, so no card is sent about them
+   *
+   * @param {readonly number[]} vacancyMatchIds
+   *
+   * @returns {Promise<void>}
+   */
+  async markShown(vacancyMatchIds: readonly number[]): Promise<void> {
+    const shownAt = new Date();
+
+    await Promise.all(vacancyMatchIds.map(async vacancyMatchId => this.vacancyMatchRepository.markNotified(vacancyMatchId, shownAt)));
+  }
+
+  /**
    * Store the verdict of every vacancy against every profile
    *
    * @param {readonly IMatchProfile[]} profiles
