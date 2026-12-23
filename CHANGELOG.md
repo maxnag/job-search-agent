@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.54.0](https://github.com/maxnag/job-search-agent/compare/v0.53.1...v0.54.0) (2026-12-23)
+
+
+### Features
+
+* analyse a vacancy pasted into a browser extension ([#208](https://github.com/maxnag/job-search-agent/issues/208)) ([8adbdea](https://github.com/maxnag/job-search-agent/commit/8adbdeae0871263569117fdb366410f6d43a6f22))
+
 ## [0.53.1](https://github.com/maxnag/job-search-agent/compare/v0.53.0...v0.53.1) (2026-12-23)
 
 
