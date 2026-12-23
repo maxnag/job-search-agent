@@ -10,7 +10,7 @@
     "@job-agent/shared": "workspace:*"
   },
   "devDependencies": {
-    "@types/chrome": "^0.3.8",
-    "vitest": "^5.1.1"
+    "@types/chrome": "^0.3.10",
+    "vitest": "^5.1.2"
   }
 }
