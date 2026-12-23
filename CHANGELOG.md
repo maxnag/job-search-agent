@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.53.1](https://github.com/maxnag/job-search-agent/compare/v0.53.0...v0.53.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* **web:** remember the fold of each filter panel apart ([#205](https://github.com/maxnag/job-search-agent/issues/205)) ([3c7502f](https://github.com/maxnag/job-search-agent/commit/3c7502f07fc029dff1f896319cf9b494c8cbd739))
+
 ## [0.53.0](https://github.com/maxnag/job-search-agent/compare/v0.52.0...v0.53.0) (2026-12-22)
 
 
