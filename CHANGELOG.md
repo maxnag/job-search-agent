@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.55.0](https://github.com/maxnag/job-search-agent/compare/v0.54.2...v0.55.0) (2026-12-24)
+
+
+### Features
+
+* **web:** show only slow queries on the System page, after the charts ([#216](https://github.com/maxnag/job-search-agent/issues/216)) ([6d6ad7f](https://github.com/maxnag/job-search-agent/commit/6d6ad7fcfc776e032cabf87b207d6dcf62c31a3b))
+
 ## [0.54.2](https://github.com/maxnag/job-search-agent/compare/v0.54.1...v0.54.2) (2026-12-23)
 
 
