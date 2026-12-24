@@ -54,10 +54,7 @@ const SYSTEM: SystemType = {
   },
   slowQueries: {
     since: new Date('2026-12-19T06:00:00Z'),
-    queries: [
-      { query: 'select slow', calls: 2, meanMs: 100, maxMs: 200, totalMs: 200 },
-      { query: 'select quick', calls: 2, meanMs: 99.9, maxMs: 100, totalMs: 199.8 }
-    ]
+    queries: [{ query: 'select slow', calls: 2, meanMs: 120, maxMs: 200, totalMs: 240 }]
   },
   mac: { memory: { usedBytes: 2 ** 30 * 60, totalBytes: 2 ** 30 * 64 }, disk: null },
   docker: null
@@ -165,14 +162,24 @@ describe('SystemPage', () => {
     expect(screen.getByText('unpriced-model').closest('tr')?.textContent).toContain('—');
   });
 
-  it('marks a query slow from 100 ms on average', async () => {
+  it('shows the slow queries last, after the charts', async () => {
     await renderPage(SYSTEM);
 
-    const meanOf = (query: string): string | null | undefined =>
-      screen.getByText(query).closest('tr')?.querySelectorAll('td')[1]?.getAttribute('style');
+    expect(screen.getByText('select slow')).toBeDefined();
+    expect(screen.getByText(/Slower than 100 ms on average/)).toBeDefined();
+    expect(
+      screen
+        .getAllByRole('heading')
+        .map(({ textContent }) => textContent)
+        .slice(-2)
+    ).toEqual(['Charts', 'Slowest queries of Postgres']);
+  });
 
-    expect(meanOf('select slow')).toContain('red');
-    expect(meanOf('select quick') ?? '').not.toContain('red');
+  it('hides the slow queries when there are none', async () => {
+    await renderPage({ ...SYSTEM, slowQueries: { since: new Date('2026-12-19T06:00:00Z'), queries: [] } });
+
+    expect(screen.queryByText('Slowest queries of Postgres')).toBeNull();
+    expect(screen.getByText('Charts')).toBeDefined();
   });
 
   it('shows the Mac and says what is not known', async () => {

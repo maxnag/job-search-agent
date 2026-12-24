@@ -7,6 +7,7 @@ import {
   type ISystemQueue,
   type ISystemSlowQueries,
   type ISystemUsage,
+  SLOW_QUERY_MEAN_MS,
   SystemServiceEnum,
   SystemServiceStateEnum
 } from '@job-agent/shared';
@@ -33,7 +34,7 @@ import { SystemChartsService } from './system-charts.service.js';
 const DATABASE_TIMEOUT_MS = 3000;
 
 /**
- * Slowest queries shown
+ * Most slow queries shown
  *
  * @type {number}
  */
@@ -168,14 +169,15 @@ export class SystemAPIService {
   }
 
   /**
-   * The slowest queries; null when Postgres does not answer or keeps no statistics
+   * The slow queries, the slowest first; null when Postgres does not answer or keeps no statistics
    *
    * @returns {Promise<ISystemSlowQueries | null>}
    */
   private async slowQueries(): Promise<ISystemSlowQueries | null> {
     return this.orNull('slow_queries', async () => {
       const [since, rows] = await withTimeout(
-        async () => Promise.all([this.slowQueryRepository.findStart(), this.slowQueryRepository.findSlowest(SLOW_QUERIES)]),
+        async () =>
+          Promise.all([this.slowQueryRepository.findStart(), this.slowQueryRepository.findSlowest(SLOW_QUERIES, SLOW_QUERY_MEAN_MS)]),
         DATABASE_TIMEOUT_MS
       );
 

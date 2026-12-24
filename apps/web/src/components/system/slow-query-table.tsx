@@ -1,14 +1,9 @@
 import { Code, Spoiler, Stack, Table, TableScrollContainer, TableTbody, TableTd, TableTh, TableThead, TableTr, Text } from '@mantine/core';
 import { getFormatter, getTranslations } from 'next-intl/server';
 
-import type { SystemType } from '@/server/schemas/system.schema';
+import { SLOW_QUERY_MEAN_MS } from '@job-agent/shared';
 
-/**
- * Average duration from which a query is marked as slow — 100 ms
- *
- * @type {number}
- */
-const SLOW_MEAN_MS = 100;
+import type { SystemType } from '@/server/schemas/system.schema';
 
 /**
  * Height of a folded text in pixels — two lines
@@ -29,7 +24,7 @@ const MIN_WIDTH = 760;
  */
 interface ISlowQueryTableProps {
   /**
-   * The slowest queries and since when they are counted
+   * The slow queries and since when they are counted
    *
    * @var {NonNullable<SystemType['slowQueries']>}
    */
@@ -37,7 +32,7 @@ interface ISlowQueryTableProps {
 }
 
 /**
- * The queries of Postgres that take the longest on average, the slow ones marked; a long text unfolds on a click
+ * The queries of Postgres that are slow on average; a long text unfolds on a click
  *
  * @param {ISlowQueryTableProps} props
  *
@@ -50,7 +45,7 @@ export async function SlowQueryTable({ slowQueries }: Readonly<ISlowQueryTablePr
   return (
     <Stack gap="xs">
       <Text size="sm" c="dimmed">
-        {t('slowQueriesSince', { since: format.dateTime(slowQueries.since, 'dateTime') })}
+        {t('slowQueriesSince', { limit: SLOW_QUERY_MEAN_MS, since: format.dateTime(slowQueries.since, 'dateTime') })}
       </Text>
       <TableScrollContainer minWidth={MIN_WIDTH}>
         <Table verticalSpacing="xs">
@@ -71,9 +66,7 @@ export async function SlowQueryTable({ slowQueries }: Readonly<ISlowQueryTablePr
                     <Code style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{query}</Code>
                   </Spoiler>
                 </TableTd>
-                <TableTd ta="right" {...(meanMs >= SLOW_MEAN_MS ? { c: 'red', fw: 700 } : {})}>
-                  {milliseconds(meanMs)}
-                </TableTd>
+                <TableTd ta="right">{milliseconds(meanMs)}</TableTd>
                 <TableTd ta="right">{milliseconds(maxMs)}</TableTd>
                 <TableTd ta="right">{format.number(calls)}</TableTd>
                 <TableTd ta="right">{milliseconds(totalMs)}</TableTd>

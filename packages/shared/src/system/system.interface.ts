@@ -262,7 +262,7 @@ export interface ISystemSlowQuery {
 }
 
 /**
- * The statements that take the longest on average
+ * The statements slower than `SLOW_QUERY_MEAN_MS` on average
  */
 export interface ISystemSlowQueries {
   /**
@@ -273,7 +273,7 @@ export interface ISystemSlowQueries {
   readonly since: string;
 
   /**
-   * Statements, the slowest first
+   * Statements, the slowest first; empty when none is slow
    *
    * @var {ISystemSlowQuery[]}
    */

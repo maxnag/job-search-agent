@@ -742,7 +742,7 @@
     },
     "grafana": "Відкрити в Grafana",
     "slowQueriesTitle": "Найповільніші запити Postgres",
-    "slowQueriesSince": "За середнім часом, рахунок від {since}. Значення в текстах замінено на $1, $2 …",
+    "slowQueriesSince": "У середньому довші за {limit} мс, рахунок від {since}. Значення в текстах замінено на $1, $2 …",
     "slowQueriesUnknown": "Postgres не відповідає або не веде статистику (pg_stat_statements).",
     "slowQueryColumns": {
       "query": "Запит",

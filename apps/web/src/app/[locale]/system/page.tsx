@@ -33,12 +33,26 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /**
- * The state now: the services, the queues, the spend on the LLM, the machines and the slowest queries. A part that could
- * not be read says so in its place
+ * Props of the state
+ */
+interface ISystemViewProps {
+  /**
+   * The charts, shown before the slow queries
+   *
+   * @var {React.ReactNode}
+   */
+  readonly charts: React.ReactNode;
+}
+
+/**
+ * The state now: the services, the queues, the spend on the LLM, the machines, then the charts given and the slow
+ * queries, when there are any. A part that could not be read says so in its place
+ *
+ * @param {ISystemViewProps} props
  *
  * @returns {Promise<React.JSX.Element>}
  */
-async function SystemView(): Promise<React.JSX.Element> {
+async function SystemView({ charts }: Readonly<ISystemViewProps>): Promise<React.JSX.Element> {
   const [t, system] = await Promise.all([getTranslations('system'), systemAPI.get()]);
 
   if (system === undefined) {
@@ -64,13 +78,16 @@ async function SystemView(): Promise<React.JSX.Element> {
           {system.docker === null ? <Text c="dimmed">{t('dockerUnknown')}</Text> : <MachineUsage machine={system.docker} />}
         </Section>
       </SimpleGrid>
-      <Section title={t('slowQueriesTitle')} aside={<GrafanaLink dashboard="metrics-postgresql" />}>
-        {system.slowQueries === null ? (
-          <Text c="dimmed">{t('slowQueriesUnknown')}</Text>
-        ) : (
-          <SlowQueryTable slowQueries={system.slowQueries} />
-        )}
-      </Section>
+      {charts}
+      {system.slowQueries?.queries.length === 0 ? null : (
+        <Section title={t('slowQueriesTitle')} aside={<GrafanaLink dashboard="metrics-postgresql" />}>
+          {system.slowQueries === null ? (
+            <Text c="dimmed">{t('slowQueriesUnknown')}</Text>
+          ) : (
+            <SlowQueryTable slowQueries={system.slowQueries} />
+          )}
+        </Section>
+      )}
     </Stack>
   );
 }
@@ -114,7 +131,7 @@ async function ChartsView({ period }: Readonly<IChartsViewProps>): Promise<React
 
 /**
  * The page "System": whether everything runs, whether the queues move, what the LLM costs and how much room is left.
- * The state and the charts stream in apart — a slow Prometheus does not hold the state
+ * The charts stream in apart, inside the state — a slow Prometheus does not hold the rest
  *
  * @param {PageProps<'/[locale]/system'>} props
  *
@@ -131,10 +148,13 @@ export default async function SystemPage({ searchParams }: Readonly<PageProps<'/
       <SystemRefresh />
       <Title order={2}>{t('title')}</Title>
       <Suspense fallback={<Skeleton h={480} radius="md" />}>
-        <SystemView />
-      </Suspense>
-      <Suspense key={period} fallback={<Skeleton h={300} radius="md" />}>
-        <ChartsView period={period} />
+        <SystemView
+          charts={
+            <Suspense key={period} fallback={<Skeleton h={300} radius="md" />}>
+              <ChartsView period={period} />
+            </Suspense>
+          }
+        />
       </Suspense>
     </Stack>
   );

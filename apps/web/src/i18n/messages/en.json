@@ -742,7 +742,7 @@
     },
     "grafana": "Open in Grafana",
     "slowQueriesTitle": "Slowest queries of Postgres",
-    "slowQueriesSince": "By average time, counted since {since}. The values in the texts are replaced by $1, $2 …",
+    "slowQueriesSince": "Slower than {limit} ms on average, counted since {since}. The values in the texts are replaced by $1, $2 …",
     "slowQueriesUnknown": "Postgres does not answer or keeps no statistics (pg_stat_statements).",
     "slowQueryColumns": {
       "query": "Query",
