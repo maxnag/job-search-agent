@@ -143,8 +143,9 @@ The menus *Logs* and *Metrics* lead from one folder to the other and keep the pe
 the process. A gap in a chart of the queues means Redis did not answer.
 
 The page *System* of the web (`/en/system`) shows the state at a glance and links to these dashboards; a phone gets no
-links — Grafana listens on the loopback. Its list of the slowest queries comes from `pg_stat_statements`, counted since
-the last reset: `select pg_stat_statements_reset()` starts it anew.
+links — Grafana listens on the loopback. Its list of slow queries, over 100 ms on average (`SLOW_QUERY_MEAN_MS`),
+comes from `pg_stat_statements`, counted since the last reset: `select pg_stat_statements_reset()` starts it anew. With no
+slow query the page has no such section.
 
 Nothing of the project runs in an image of its own (ADR-024). Postgres creates the `job_agent_test` database on the first start of an empty volume
 (`docker/postgres/init`); an existing volume needs `CREATE DATABASE job_agent_test` by hand.

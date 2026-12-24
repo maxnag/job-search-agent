@@ -94,6 +94,7 @@ describe('SystemAPIService (unit)', () => {
       since: '2026-12-19T06:00:00.000Z',
       queries: [{ query: 'select $1', calls: 2, mean_ms: 120, max_ms: 200, total_ms: 240 }]
     });
+    expect(slowQueries.findSlowest).toHaveBeenCalledWith(10, 100);
     expect(system.llm_spend?.month.calls).toBe(0);
   });
 

@@ -2,8 +2,8 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-> **Last synced commit:** `5e1562d` (chore(main): release 0.54.0)
-> Run `git log 5e1562d..HEAD --stat` to see what changed since this doc was last updated.
+> **Last synced commit:** `4ec9ce4` (chore(main): release 0.54.2)
+> Run `git log 4ec9ce4..HEAD --stat` to see what changed since this doc was last updated.
 > Plus run `git status --short` and also include these changes when docs update.
 > Keep this file under 200 lines — detail belongs in `docs/`, `.claude/rules/` (path-scoped) or a skill.
 
@@ -88,7 +88,7 @@ job alerts   ─► email queue  ─► (LLM tells the kind by headers) ─► L
 - **Browser extension** (ADR-044): the owner pastes the copied text of a vacancy page into a Chrome side panel; it goes to `/api/pasted-vacancies` of the web, then to `POST /api/vacancies/from-text`: the `extract` step reads it with an addition to its prompt (the summary in Ukrainian), the vacancy is stored under the address of the tab and matched at once, no card is sent. The extension reads no page by itself
 - **Requests of other sites** are refused by the API before any route: a foreign `Host` always, a foreign `Origin` on a write (`rejectForeignRequests`, ADR-044); the web refuses a foreign `Host` in `proxy.ts` — its names are the loopback and `WEB_ALLOWED_HOSTS`
 - **Telegram cards on events** (ADR-019): a `fit` / `almost` vacancy at once (none once it has an application), a LinkedIn / Glassdoor vacancy without a description (once, no verdict), a closed or changed one the owner saw (nothing about a vacancy skipped last), a stopped source, a company board from discovery (*Add as a source / Ignore*), a reply about an application (no buttons); buttons *Interested / Skip / Applied* are stored, and a choice from any channel is ticked under every card of the vacancy (ADR-026). The owner sends the CV themselves
-- **Metrics** (ADR-040): the API and the web send them over OTLP to Prometheus — off without `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT`; commands and MCP servers send none; a collector measures Postgres, Redis and Docker. The folder *Metrics* of Grafana shows the Mac, the processes, the queues, the LLM and the crawler, the stores. The page *System* of the web shows the short of it — services, queues, LLM spend, the Mac and Docker, charts, the slowest queries of Postgres — and each part that cannot be read says so without hiding the rest (ADR-042)
+- **Metrics** (ADR-040): the API and the web send them over OTLP to Prometheus — off without `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT`; commands and MCP servers send none; a collector measures Postgres, Redis and Docker. The folder *Metrics* of Grafana shows the Mac, the processes, the queues, the LLM and the crawler, the stores. The page *System* of the web shows the short of it — services, queues, LLM spend, the Mac and Docker, charts, the slow queries of Postgres when there are any — and each part that cannot be read says so without hiding the rest (ADR-042)
 - **LLM spend** (ADR-041): every call, a failed one too, is a row of `llm_calls` with its tokens and price; the prices are rows of `llm_prices` — a new model gets a row there, never a price in code
 
 Details: [docs/project-brief.md](docs/project-brief.md), decisions: [docs/decisions.md](docs/decisions.md).

@@ -1497,7 +1497,7 @@ when something is broken.
 **Decision:**
 - **One page with the short of it**, the dashboards of Grafana stay for the rest. The API gathers it under `/api/system`:
   the dependencies, the models of the LLM from `llm_settings`, the queues from Redis, the spend from `llm_calls`, the
-  machines, the slowest queries from `pg_stat_statements`; the charts come apart, `/api/system/charts`
+  machines, the queries slower than 100 ms on average from `pg_stat_statements`; the charts come apart, `/api/system/charts`
 - **A part that cannot be read is null**, with a limit of time of its own: without Prometheus, Redis or Postgres the rest
   of the page stays, and the page opens even without the API
 - **The expressions of Prometheus are written in the code**; a request names a period from a list. The server is the one
@@ -1505,11 +1505,12 @@ when something is broken.
 - **The page polls**, every 30 seconds while it is visible: Redis, Prometheus and the machine tell the stream of ADR-033
   nothing. The check of the LLM provider is kept for a minute — it is a request to the provider
 - **The Mac and the Docker machine are shown apart**, each with what lives on it
+- **Slow queries are shown only when there are any**: at most ten, the slowest first; no section means none is slow
 
 **Consequences:**
 - (+) The state is seen from any device of the owner in one look, a broken dependency included
 - (−) The page may tell the state of the LLM provider up to a minute late
-- (−) The slowest queries are averages since the last reset: a query that got slow today drowns in its history
+- (−) The slow queries are averages since the last reset: a query that got slow today drowns in its history
 
 Rejected: Grafana panels inside the page — it is not reachable from the phone and has no languages; the charts from
 snapshots in Postgres — a second store of the same numbers; alerts here — a separate service of the owner watches.

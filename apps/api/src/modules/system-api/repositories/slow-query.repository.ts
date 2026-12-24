@@ -29,15 +29,16 @@ export class SlowQueryRepository {
   constructor(private readonly databaseService: DatabaseService) {}
 
   /**
-   * The statements of this database that take the longest on average
+   * The statements of this database that take longer than the limit on average, the slowest first
    *
    * @param {number} limit
+   * @param {number} minMeanMs
    *
    * @throws {Error} If the extension is not installed or not loaded
    *
    * @returns {Promise<ISlowQueryRow[]>}
    */
-  async findSlowest(limit: number): Promise<ISlowQueryRow[]> {
+  async findSlowest(limit: number, minMeanMs: number): Promise<ISlowQueryRow[]> {
     const { rows } = await this.databaseService.db.execute<Record<keyof ISlowQueryRow, string | number>>(sql`
       select left(statement.query, ${QUERY_MAX_LENGTH}) as "query",
              statement.calls as "calls",
@@ -46,7 +47,9 @@ export class SlowQueryRepository {
              statement.total_exec_time as "totalMs"
       from pg_stat_statements as statement
       join pg_database as base on base.oid = statement.dbid
-      where base.datname = current_database() and statement.query ~* ${SHOWN_STATEMENTS}
+      where base.datname = current_database()
+        and statement.query ~* ${SHOWN_STATEMENTS}
+        and statement.mean_exec_time > ${minMeanMs}
       order by statement.mean_exec_time desc
       limit ${limit}
     `);
