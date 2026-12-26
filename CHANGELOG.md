@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.56.0](https://github.com/maxnag/job-search-agent/compare/v0.55.0...v0.56.0) (2026-12-26)
+
+
+### Features
+
+* **discovery:** check the known boards every day without the web search ([#218](https://github.com/maxnag/job-search-agent/issues/218)) ([637c0c0](https://github.com/maxnag/job-search-agent/commit/637c0c0f7613f4c194bcd057c8bb3cc6e5701d6a))
+
 ## [0.55.0](https://github.com/maxnag/job-search-agent/compare/v0.54.2...v0.55.0) (2026-12-24)
 
 
