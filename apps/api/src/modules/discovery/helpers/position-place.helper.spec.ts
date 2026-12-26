@@ -71,6 +71,14 @@ describe('positionPlaces', () => {
     expect(positionPlaces([position({ country: 'IL' })], [HYBRID_IL])).toEqual({ known: [], unknown: 1 });
   });
 
+  it('reads remote work from the location when the system gives no work mode', () => {
+    const remoteUA = profile([{ country: 'UA', work_modes: [WorkModeEnum.REMOTE] }]);
+    const result = positionPlaces([position({ location: 'Ukraine - Remote' }), position({ location: 'Ukraine' })], [remoteUA]);
+
+    expect(result.known).toEqual([expect.objectContaining({ country: 'UA', workMode: WorkModeEnum.REMOTE })]);
+    expect(result.unknown).toBe(1);
+  });
+
   it('keeps a position without a work mode when the country is searched in every mode', () => {
     expect(positionPlaces([position({ country: 'IL' })], [ANY_MODE_IL]).known).toHaveLength(1);
   });

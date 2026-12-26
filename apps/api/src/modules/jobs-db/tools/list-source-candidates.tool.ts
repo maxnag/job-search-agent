@@ -28,7 +28,7 @@ const INPUT = {
   status: z
     .enum(SourceCandidateStatusEnum)
     .optional()
-    .describe('proposed — offered and not decided, added, ignored, empty — no fitting positions'),
+    .describe('proposed — offered and not decided, added, ignored, empty — no fitting positions, unread — not read yet'),
   limit: limitInput()
 };
 

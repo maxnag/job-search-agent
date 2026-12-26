@@ -19,6 +19,7 @@
     "job-mail:read": "pnpm --silent api:build && node --env-file-if-exists=.env --enable-source-maps apps/api/dist/cli/job-mail-read.js",
     "sources:add": "pnpm --silent api:build && node --env-file-if-exists=.env --enable-source-maps apps/api/dist/cli/sources-add.js",
     "sources:discover": "pnpm --silent api:build && node --env-file-if-exists=.env --enable-source-maps apps/api/dist/cli/sources-discover.js",
+    "sources:recheck": "pnpm --silent api:build && node --env-file-if-exists=.env --enable-source-maps apps/api/dist/cli/sources-recheck.js",
     "sources:scan": "pnpm --silent api:build && node --env-file-if-exists=.env --enable-source-maps apps/api/dist/cli/sources-scan.js",
     "vacancies:report": "pnpm --silent api:build && node --env-file-if-exists=.env --enable-source-maps apps/api/dist/cli/vacancies-report.js",
     "mcp:jobs-db": "pnpm --silent api:build >&2 && node --env-file-if-exists=.env --enable-source-maps apps/api/dist/mcp/jobs-db.server.js",

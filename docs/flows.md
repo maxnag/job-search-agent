@@ -27,7 +27,7 @@ flowchart LR
   end
 
   subgraph Queues["BullMQ queues (Redis)"]
-    search[["search<br/>scan-sources · scan-source · discover-sources"]]
+    search[["search<br/>scan-sources · scan-source · discover-sources<br/>check-candidates"]]
     email[["email<br/>read-job-mail"]]
     extract[["extract<br/>extract-vacancy"]]
     notify[["notify<br/>vacancy-matched · vacancy-closed · source-candidate …"]]
@@ -56,7 +56,7 @@ flowchart LR
 ```
 
 - `scan-sources` every `SEARCH_INTERVAL_MS` (± `SEARCH_JITTER_MS`) queues one `scan-source` per source;
-  `discover-sources` runs by `DISCOVER_CRON`; `read-job-mail` every `JOB_MAIL_INTERVAL_MS`; `notify-pending`
+  `discover-sources` runs by `DISCOVER_CRON`, `check-candidates` by `CANDIDATE_CHECK_CRON`; `read-job-mail` every `JOB_MAIL_INTERVAL_MS`; `notify-pending`
   every `NOTIFY_SWEEP_MS` picks up cards not sent yet. All of them only outside the quiet hours
   (`QUIET_HOURS_START` → `QUIET_HOURS_END`, 21 → 7): the first run of the day at their end; work queued before them
   finishes, and its cards go out at once (ADR-035)
@@ -66,7 +66,8 @@ flowchart LR
 ## 2. Discovery — how company boards are found
 
 Code builds web queries from the profiles, keeps only the boards a result leads to, reads each board through its
-public API and stores the ones with wanted positions as candidates. Search results themselves are never stored.
+public API and stores it as a candidate. Search results themselves are never stored. A candidate with no wanted
+position, or not read, is checked again every day without the web search (ADR-045).
 
 ```mermaid
 flowchart TD
@@ -74,7 +75,7 @@ flowchart TD
   profiles --> queries["Queries: site:‹domain of the system› ‹country› ‹role›<br/>discovery-query.helper.ts · ATS_BOARD_SITES<br/>at most DISCOVER_MAX_QUERIES"]
   queries --> brave["Brave Search API<br/>(BRAVE_SEARCH_API_KEY)"]
   brave --> parse["Each result URL → its board<br/>parseATSBoard · *_ADDRESSES of each client"]
-  parse --> known{"Already a source,<br/>or a candidate checked<br/>within DISCOVER_RECHECK_MS?"}
+  parse --> known{"Already a source<br/>or a candidate?"}
   known -->|yes| skip(["skipped"])
   known -->|no| read["Read the board through its API<br/>(Greenhouse · Lever · Comeet client,<br/>DISCOVER_BOARD_TIMEOUT_MS)"]
   read --> place["Code: company, country and work mode<br/>(positionPlaces · listingSkipReason)"]
@@ -83,6 +84,12 @@ flowchart TD
   role --> count{"Wanted positions > 0?"}
   placeOnly --> count
   count -->|no| empty[("source_candidates: empty")]
+  read -->|"not read"| unread[("source_candidates: unread")]
+  daily(["check-candidates<br/>(CANDIDATE_CHECK_CRON or sources:recheck)"]) --> again["Read the board through its API;<br/>a refusal of the system leaves its rest for the next check"]
+  empty --> daily
+  unread --> daily
+  again --> newTitles["Code: company and place of every position<br/>LLM: only the titles not read under the same preferences"]
+  newTitles --> count
   count -->|yes| proposed[("source_candidates: proposed<br/>with example titles")]
   proposed --> card["Telegram card: Add as a source / Ignore<br/>(at most DISCOVER_MAX_CARDS waiting)"]
   proposed --> webTab["Web: tab Candidates"]

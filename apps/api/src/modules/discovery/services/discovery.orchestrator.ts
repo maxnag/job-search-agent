@@ -8,7 +8,7 @@ import { LLMProviderEnum, OutOfFundsProviderEnum, SourceCandidateStatusEnum } fr
 import type { IEnv } from '../../../config/env.schema.js';
 import { boardIdentity, parseATSBoard } from '../../ats/helpers/a-t-s-board.helper.js';
 import type { IATSBoard } from '../../ats/interfaces/a-t-s-board.interface.js';
-import type { IATSListing, IATSPosition } from '../../ats/interfaces/a-t-s-client.interface.js';
+import type { IATSPosition } from '../../ats/interfaces/a-t-s-client.interface.js';
 import { OUT_OF_FUNDS_ERROR_CODES } from '../../billing/constants/out-of-funds.constants.js';
 import { isOutOfFundsError, outOfFundsError } from '../../billing/helpers/out-of-funds-error.helper.js';
 import { OutOfFundsService } from '../../billing/services/out-of-funds.service.js';
@@ -16,17 +16,20 @@ import type { IProfilePreferencesEntry } from '../../search/interfaces/profile-p
 import { SourceRepository } from '../../search/repositories/source.repository.js';
 import { ATSListingService } from '../../search/services/a-t-s-listing.service.js';
 import { ProfilePreferencesService } from '../../search/services/profile-preferences.service.js';
-import { VACANCY_FIELD_LIMITS, clipText } from '../../vacancies/helpers/vacancy-fields.helper.js';
-import { PipelineEventsService } from '../../vacancies/services/pipeline-events.service.js';
 import { BraveSearchClient } from '../clients/brave-search.client.js';
 import { DiscoveryStageEnum } from '../enums/discovery-stage.enum.js';
+import { boardErrorCode } from '../helpers/board-error-code.helper.js';
 import { buildDiscoveryQueries } from '../helpers/discovery-query.helper.js';
-import { positionPlaces } from '../helpers/position-place.helper.js';
+import { positionExamples } from '../helpers/position-example.helper.js';
+import { positionHash, preferencesHash } from '../helpers/position-hash.helper.js';
+import { sourceBoardIdentities } from '../helpers/source-board-identities.helper.js';
 import { sourceCandidateBoard } from '../helpers/source-candidate-board.helper.js';
 import type { IDiscoveryProgress } from '../interfaces/discovery-progress.interface.js';
 import type { IDiscoveredBoard, IDiscoverySummary } from '../interfaces/discovery-summary.interface.js';
-import type { SourceCandidateRowType } from '../interfaces/source-candidate-row.interface.js';
+import type { IScreenedBoard } from '../interfaces/screened-board.interface.js';
 import { SourceCandidateRepository } from '../repositories/source-candidate.repository.js';
+import { BoardScreeningService } from './board-screening.service.js';
+import { CandidateCardService } from './candidate-card.service.js';
 
 /**
  * Pause between two web search queries
@@ -34,13 +37,6 @@ import { SourceCandidateRepository } from '../repositories/source-candidate.repo
  * @type {number}
  */
 const QUERY_PAUSE_MS = 1000;
-
-/**
- * Positions of a proposed board shown on its card
- *
- * @type {number}
- */
-const CARD_EXAMPLES = 3;
 
 /**
  * Search errors after which no later query can succeed — the run stops
@@ -105,7 +101,8 @@ export class DiscoveryOrchestrator {
    * @param {BraveSearchClient} braveSearchClient
    * @param {ATSListingService} atsListingService
    * @param {ProfilePreferencesService} profilePreferencesService
-   * @param {PipelineEventsService} pipelineEventsService
+   * @param {BoardScreeningService} boardScreeningService
+   * @param {CandidateCardService} candidateCardService
    * @param {SourceCandidateRepository} sourceCandidateRepository
    * @param {SourceRepository} sourceRepository
    * @param {ConfigService<IEnv, true>} configService
@@ -115,7 +112,8 @@ export class DiscoveryOrchestrator {
     private readonly braveSearchClient: BraveSearchClient,
     private readonly atsListingService: ATSListingService,
     private readonly profilePreferencesService: ProfilePreferencesService,
-    private readonly pipelineEventsService: PipelineEventsService,
+    private readonly boardScreeningService: BoardScreeningService,
+    private readonly candidateCardService: CandidateCardService,
     private readonly sourceCandidateRepository: SourceCandidateRepository,
     private readonly sourceRepository: SourceRepository,
     private readonly configService: ConfigService<IEnv, true>,
@@ -134,8 +132,8 @@ export class DiscoveryOrchestrator {
   /**
    * One discovery run; a dry run reads the boards and stores nothing. The boards of each applicant tracking system are
    * read one after another, the systems side by side — every site still gets one request at a time. At the end cards
-   * of the boards this run proposed are queued, the most matching first, so that at most `DISCOVER_MAX_CARDS` wait
-   * for the owner's decision; the rest are decided in the web UI
+   * of the proposed boards never offered yet are queued, the most matching first, so that at most `DISCOVER_MAX_CARDS`
+   * wait for the owner's decision; the rest get theirs from later runs
    *
    * @param {boolean} dryRun
    * @param {(progress: IDiscoveryProgress) => void} [onProgress] Told after every query and every board
@@ -167,10 +165,7 @@ export class DiscoveryOrchestrator {
     const outcomes = results.flatMap(result => (result.status === 'fulfilled' ? result.value : []));
     const discovered = outcomes.filter(outcome => outcome !== undefined);
     const failed = fresh.length - discovered.length;
-    const proposed = discovered.flatMap(board =>
-      board.status === SourceCandidateStatusEnum.PROPOSED && board.candidateId !== undefined ? [board.candidateId] : []
-    );
-    const cards = dryRun ? 0 : await this.queueCards(proposed);
+    const cards = dryRun ? 0 : await this.candidateCardService.queueCards();
     const summary = { queries: queries.length, boards: boards.length, known: boards.length - fresh.length, failed, cards, discovered };
 
     this.logger.log({
@@ -264,8 +259,7 @@ export class DiscoveryOrchestrator {
 
   /**
    * Boards that are neither a source nor a candidate, compared by `boardIdentity` — a Comeet board under another slug
-   * is the same board. A candidate with no matching position counts as new again once `DISCOVER_RECHECK_MS` have
-   * passed since its check
+   * is the same board. A known candidate is checked again by `CandidateCheckOrchestrator`, never here
    *
    * @param {readonly IATSBoard[]} boards
    *
@@ -273,21 +267,10 @@ export class DiscoveryOrchestrator {
    */
   private async newBoards(boards: readonly IATSBoard[]): Promise<IATSBoard[]> {
     const [sources, candidates] = await Promise.all([this.sourceRepository.findAll(), this.sourceCandidateRepository.findAll()]);
-    const sourceBoards = new Set(
-      sources
-        .map(source => parseATSBoard(source.source_url))
-        .filter(board => board !== undefined)
-        .map(board => boardIdentity(board))
-    );
-    const candidateBoards = new Map(candidates.map(row => [boardIdentity(sourceCandidateBoard(row)), row]));
-    const recheckBefore = Date.now() - this.configService.get('DISCOVER_RECHECK_MS', { infer: true });
+    const sourceBoards = sourceBoardIdentities(sources);
+    const candidateBoards = new Set(candidates.map(row => boardIdentity(sourceCandidateBoard(row))));
 
-    return boards.filter(board => {
-      const identity = boardIdentity(board);
-      const candidate = candidateBoards.get(identity);
-
-      return !sourceBoards.has(identity) && (!candidate || isDueForRecheck(candidate, recheckBefore));
-    });
+    return boards.filter(board => !sourceBoards.has(boardIdentity(board)) && !candidateBoards.has(boardIdentity(board)));
   }
 
   /**
@@ -295,22 +278,22 @@ export class DiscoveryOrchestrator {
    * counted by company and place only — a board is never lost to an LLM error, but a refusal for money stops the run
    *
    * @param {IATSBoard} board
-   * @param {IATSListing} listing
-   * @param {string} company
+   * @param {IScreenedBoard} screened
    * @param {readonly IProfilePreferencesEntry[]} profiles
    *
    * @throws {Error} `LLM_OUT_OF_FUNDS` if the Anthropic API refused for money
    *
-   * @returns {Promise<IATSPosition[]>}
+   * @returns {Promise<readonly IATSPosition[]>}
    */
   private async wantedPositions(
     board: IATSBoard,
-    listing: IATSListing,
-    company: string,
+    screened: IScreenedBoard,
     profiles: readonly IProfilePreferencesEntry[]
-  ): Promise<IATSPosition[]> {
+  ): Promise<readonly IATSPosition[]> {
+    const { company, passing } = screened;
+
     try {
-      return await this.atsListingService.passingRoles(board, listing, company, profiles);
+      return await this.atsListingService.passingRoles(board, { company, positions: passing }, company, profiles);
     } catch (error) {
       if (isOutOfFundsError(error)) {
         throw error;
@@ -323,13 +306,13 @@ export class DiscoveryOrchestrator {
         reason: (error as Error).message
       });
 
-      return this.atsListingService.passingPositions(listing, company, profiles);
+      return passing;
     }
   }
 
   /**
-   * Read the boards of one applicant tracking system one after another; a board not read is `undefined`, a refusal of a
-   * paid API for money stops the group
+   * Read the boards of one applicant tracking system one after another; a board not read is `undefined` and
+   * stored as `unread` for the daily check, a refusal of a paid API for money stops the group
    *
    * @param {readonly IATSBoard[]} group
    * @param {IBoardCheck} check
@@ -351,6 +334,10 @@ export class DiscoveryOrchestrator {
 
         outcomes.push(undefined);
         this.logger.debug({ message: 'Board not read', kind: board.kind, board: board.board, reason: (error as Error).message });
+
+        if (!check.dryRun) {
+          await this.sourceCandidateRepository.createUnread(board, boardErrorCode(error));
+        }
       }
 
       check.counter.done++;
@@ -366,9 +353,8 @@ export class DiscoveryOrchestrator {
   }
 
   /**
-   * Read a board, count the positions the profiles want and store the candidate. Only positions whose place is known
-   * may count as wanted (`positionPlaces`): the country from the field or the location text, and the work mode where
-   * it matters; the rest are counted as unknown
+   * Read a board, count the positions the profiles want and store the candidate, with the positions the LLM has read —
+   * the daily check does not ask about them again
    *
    * @param {IATSBoard} board
    * @param {IBoardCheck} check
@@ -379,19 +365,17 @@ export class DiscoveryOrchestrator {
    * @returns {Promise<IDiscoveredBoard>}
    */
   private async checkBoard(board: IATSBoard, check: IBoardCheck): Promise<IDiscoveredBoard> {
-    const listing = await this.atsListingService.fetchBoard(board, this.configService.get('DISCOVER_BOARD_TIMEOUT_MS', { infer: true }));
-    const company = clipText(listing.company?.trim() || board.board, VACANCY_FIELD_LIMITS.company);
-    const places = positionPlaces(listing.positions, check.profiles);
-    const passing = await this.wantedPositions(board, { ...listing, positions: places.known }, company, check.profiles);
-    const matching = passing.length;
+    const screened = await this.boardScreeningService.screen(board, check.profiles);
+    const wanted = await this.wantedPositions(board, screened, check.profiles);
+    const matching = wanted.length;
     const status = matching > 0 ? SourceCandidateStatusEnum.PROPOSED : SourceCandidateStatusEnum.EMPTY;
     const discovered = {
       kind: board.kind,
       board: board.board,
-      company,
-      positions: listing.positions.length,
+      company: screened.company,
+      positions: screened.positions,
       matching,
-      unknown: places.unknown,
+      unknown: screened.unknown,
       status
     };
 
@@ -403,59 +387,18 @@ export class DiscoveryOrchestrator {
       source_candidate_ats_kind: board.kind,
       source_candidate_ats_region: board.region,
       source_candidate_board: board.board,
-      source_candidate_company: company,
+      source_candidate_company: screened.company,
       source_candidate_status: status,
       source_candidate_positions: discovered.positions,
       source_candidate_matching: matching,
-      source_candidate_unknown: places.unknown,
-      source_candidate_examples: passing
-        .slice(0, CARD_EXAMPLES)
-        .map(position => [position.title, position.location].filter(value => !!value).join(' — '))
+      source_candidate_unknown: screened.unknown,
+      source_candidate_examples: positionExamples(wanted),
+      source_candidate_read_hashes: screened.passing.map(position => positionHash(position)),
+      source_candidate_preferences_hash: preferencesHash(check.profiles)
     });
 
     this.logger.debug({ message: 'Board checked', candidate_id: row.source_candidate_id, kind: board.kind, status, matching });
 
     return { ...discovered, candidateId: row.source_candidate_id };
   }
-
-  /**
-   * Queue the cards of the boards this run proposed, the most matching first, up to `DISCOVER_MAX_CARDS` cards waiting
-   * for a decision — the cards still open count, however many runs queued them. Telegram tells only of what this run
-   * found; the boards proposed before and never offered wait in the web UI
-   *
-   * @param {readonly number[]} proposedIds Candidates this run checked and proposed
-   *
-   * @returns {Promise<number>} The number of cards queued
-   */
-  private async queueCards(proposedIds: readonly number[]): Promise<number> {
-    const room = this.configService.get('DISCOVER_MAX_CARDS', { infer: true }) - (await this.sourceCandidateRepository.countOpenCards());
-
-    if (room <= 0) {
-      return 0;
-    }
-
-    const candidates = await this.sourceCandidateRepository.findUnnotified(room, proposedIds);
-
-    for (const candidate of candidates) {
-      await this.pipelineEventsService.sourceCandidateProposed(candidate.source_candidate_id);
-    }
-
-    await this.sourceCandidateRepository.markNotified(candidates.map(candidate => candidate.source_candidate_id));
-
-    return candidates.length;
-  }
-}
-
-/**
- * True for a candidate with no matching position whose last check is older than `recheckBefore`
- *
- * @param {SourceCandidateRowType} candidate
- * @param {number} recheckBefore
- *
- * @returns {boolean}
- */
-function isDueForRecheck(candidate: SourceCandidateRowType, recheckBefore: number): boolean {
-  return (
-    candidate.source_candidate_status === SourceCandidateStatusEnum.EMPTY && candidate.source_candidate_checked_at.getTime() < recheckBefore
-  );
 }

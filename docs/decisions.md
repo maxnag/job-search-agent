@@ -1575,3 +1575,35 @@ address on `127.0.0.1` protects from the network, not from a page in the same br
 Rejected: a content script that reads the page — scraping of LinkedIn by other means; the extension calling the API —
 a second door to it; a token in the extension — a secret in a file anyone may read, where the `Origin` is enough;
 the `extract` queue — the owner would wait for an answer that comes elsewhere.
+
+## ADR-045: Known boards are checked every day through their own APIs, not through the web search
+
+**Status:** Accepted; replaces `DISCOVER_RECHECK_MS` of ADR-021 and the limit of the cards to one run of its amendment
+of 2026-11-28
+
+**Context:** a board with no fitting position was read again after 30 days, and only when the web search happened to
+return it once more. A board that could not be read was not stored at all. A vacancy opened there reached the owner
+weeks late or never, while each search is paid and mostly returned boards already known.
+
+**Decision:**
+- **Every `empty` or `unread` candidate is read once a day** on `CANDIDATE_CHECK_CRON`, through the public API of its
+  system. The web search only finds new boards; the check needs no key of it
+- **Code screens every position each time, the LLM reads only new titles.** The fingerprints of the positions it has read
+  are kept with the candidate, together with that of the preferences; changed preferences have everything read again
+- **A failure never loses a board:** a new board not read is stored as `unread` with the code of the error. When the LLM
+  fails, nothing is stored and the next check asks again — counting by place alone would send false cards
+- **A refusal of a system (403, 429, a captcha) stops its boards until the next check** (ADR-017), which starts from the
+  ones unchecked the longest
+- **A decision of the owner is never overwritten** by a check that was running meanwhile
+- **A proposed board without a card gets one from a later run**, once fewer than `DISCOVER_MAX_CARDS` wait
+- **The word "remote" in the location counts as the work mode** where the system gives none; next to an office or a
+  hybrid the mode stays unknown
+
+**Consequences:**
+- (+) A fitting vacancy on a known board is found within a day, whatever the budget of the web search
+- (+) The LLM is asked only about what has changed
+- (−) The check takes minutes, and the scans of the `search` queue wait for it
+- (−) A position of a country searched only for remote work, whose location does not say "remote", stays unknown
+
+Rejected: making every such board a source — hundreds of them scanned every few hours; keeping the ids of all positions —
+the screening by code costs nothing.

@@ -95,9 +95,15 @@ Discovery finds new boards: code builds web search queries from the profiles (Br
 `site:<domain of the system> <country> "<role>"`, so the boards of every region are found), keeps only the board each
 result URL leads to, lists the new boards
 through their APIs and stores what the systems answered in `source_candidates`. A board with fitting positions is
-proposed; the owner decides — *Add* or *Ignore* — on the tab *Candidates* of the web, or under the Telegram card that
-a run sends for the boards it found. Search results are never stored.
-`pnpm sources:discover [--dry-run]` runs it by hand; it also runs weekly on `DISCOVER_CRON`.
+proposed; the owner decides — *Add* or *Ignore* — on the tab *Candidates* of the web, or under its Telegram card. At
+most `DISCOVER_MAX_CARDS` cards wait for a decision, the other proposed boards get theirs from later runs. Search
+results are never stored. `pnpm sources:discover [--dry-run]` runs it by hand; it also runs on `DISCOVER_CRON`.
+
+A board with no fitting position (`empty`) or not read (`unread`) is checked again every day on `CANDIDATE_CHECK_CRON`,
+through the API of its system and without the web search (ADR-045). Code screens all its positions each time; the LLM
+reads only the titles it has not read under the same preferences. `pnpm sources:recheck [--dry-run]` runs the check by
+hand. A system that gives no work mode, as Greenhouse, tells remote work only by the word in the location; a searched
+country that accepts only some work modes counts a position without one as unknown, never as fitting.
 
 ### RSS and Atom feeds
 
@@ -189,7 +195,7 @@ extracted vacancy without the LLM.
 **Telegram cards, on events:** a `fit` or `almost` vacancy at once, with buttons *Interested*, *Skip*, *Applied*;
 a LinkedIn or Glassdoor vacancy that passed the screening, once, without a description or a verdict, with the same
 buttons (ADR-032); a closed or changed vacancy the owner already saw;
-nothing more about a vacancy the owner skipped last — from any channel — until they choose otherwise; no card for a vacancy that has an application; a stopped source; a company board the latest discovery run found,
+nothing more about a vacancy the owner skipped last — from any channel — until they choose otherwise; no card for a vacancy that has an application; a stopped source; a company board with fitting positions,
 with *Add as a source* / *Ignore*; a reply about an application, without buttons. A message about a vacancy puts its id
 before the title — the search field of the web list finds a vacancy by it — and shows what the owner already did:
 the latest choice ticked under the buttons, or written out with the application in a closed notice. `no_fit` is never sent. Presses are stored and
@@ -215,7 +221,7 @@ failure, and jobs that must survive the Mac's sleep.
 
 | Queue | Does | Specifics |
 |---|---|---|
-| `search` | scan a source → screened positions; discovery of boards | Job Schedulers: scans every `SEARCH_INTERVAL_MS` + jitter, discovery on `DISCOVER_CRON`; `concurrency: 1`, one request at a time per site |
+| `search` | scan a source → screened positions; discovery of boards; the daily check of the known ones | Job Schedulers: scans every `SEARCH_INTERVAL_MS` + jitter, discovery on `DISCOVER_CRON`, the check on `CANDIDATE_CHECK_CRON`; `concurrency: 1`, one request at a time per site |
 | `email` | read the mailbox → kinds, vacancies of the job alerts | Job Scheduler every `JOB_MAIL_INTERVAL_MS`; `concurrency: 1`; removed until restart when the password is refused |
 | `extract` | open a vacancy → JSON → match → save | `EXTRACT_CONCURRENCY` (`1` for Ollama), retries with growing backoff |
 | `notify` | cards and notices to Telegram, the tick of a choice under them | `concurrency: 1`, one message a second; sweep of unsent cards and unsynced choices every `NOTIFY_SWEEP_MS` |

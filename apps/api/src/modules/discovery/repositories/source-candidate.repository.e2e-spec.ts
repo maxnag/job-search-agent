@@ -172,6 +172,83 @@ describe('SourceCandidateRepository (e2e)', () => {
     });
   });
 
+  describe('the daily check', () => {
+    const BOARD = { kind: ATSKindEnum.GREENHOUSE, region: ATSRegionEnum.MAIN, board: 'northwind' };
+
+    const CHECKED = {
+      source_candidate_company: 'Northwind',
+      source_candidate_status: SourceCandidateStatusEnum.EMPTY,
+      source_candidate_positions: 7,
+      source_candidate_matching: 0,
+      source_candidate_unknown: 2,
+      source_candidate_examples: [],
+      source_candidate_read_hashes: ['a', 'b'],
+      source_candidate_preferences_hash: 'p'
+    };
+
+    it('stores a board not read once and leaves a known one as it is', async () => {
+      await repository.createUnread(BOARD, 'FETCH_HTTP_ERROR');
+      await repository.createUnread(BOARD, 'FETCH_FAILED');
+
+      await expect(repository.findAll()).resolves.toEqual([
+        expect.objectContaining({
+          source_candidate_company: 'northwind',
+          source_candidate_status: SourceCandidateStatusEnum.UNREAD,
+          source_candidate_failures: 1,
+          source_candidate_error: 'FETCH_HTTP_ERROR'
+        })
+      ]);
+    });
+
+    it('finds the empty and the unread candidates, the longest unchecked first', async () => {
+      const recent = await repository.upsert(found('recent', { source_candidate_status: SourceCandidateStatusEnum.EMPTY }));
+
+      await repository.createUnread(BOARD, 'FETCH_FAILED');
+      await repository.upsert(found('proposed'));
+      await repository.upsert(found('ignored', { source_candidate_status: SourceCandidateStatusEnum.IGNORED }));
+      await repository.upsert(found('added', { source_candidate_status: SourceCandidateStatusEnum.ADDED }));
+      await repository.storeFailure(recent.source_candidate_id, 'SOURCE_BLOCKED', false);
+
+      expect((await repository.findCheckable()).map(row => row.source_candidate_board)).toEqual(['northwind', 'recent']);
+    });
+
+    it('counts the failures of a board, but not a refusal of its system, until it is read', async () => {
+      const { source_candidate_id: id } = await repository.upsert(
+        found('northwind', { source_candidate_status: SourceCandidateStatusEnum.EMPTY })
+      );
+
+      await repository.storeFailure(id, 'FETCH_FAILED', true);
+      await repository.storeFailure(id, 'SOURCE_BLOCKED', false);
+
+      await expect(repository.findOne(id)).resolves.toMatchObject({
+        source_candidate_status: SourceCandidateStatusEnum.EMPTY,
+        source_candidate_failures: 1,
+        source_candidate_error: 'SOURCE_BLOCKED'
+      });
+
+      await expect(repository.storeCheck(id, CHECKED)).resolves.toBe(true);
+      await expect(repository.findOne(id)).resolves.toMatchObject({
+        ...CHECKED,
+        source_candidate_failures: 0,
+        source_candidate_error: null
+      });
+    });
+
+    it('writes nothing over a decision of the owner', async () => {
+      const { source_candidate_id: id } = await repository.upsert(
+        found('northwind', { source_candidate_status: SourceCandidateStatusEnum.EMPTY })
+      );
+
+      await repository.markDecided(id, SourceCandidateStatusEnum.IGNORED, null);
+
+      await expect(repository.storeCheck(id, CHECKED)).resolves.toBe(false);
+      await expect(repository.findOne(id)).resolves.toMatchObject({
+        source_candidate_status: SourceCandidateStatusEnum.IGNORED,
+        source_candidate_positions: 10
+      });
+    });
+  });
+
   describe('cards', () => {
     it('offers the unnotified proposed candidates, most matching first, then by id, up to the limit', async () => {
       const few = await repository.upsert(found('few', { source_candidate_matching: 1 }));
@@ -187,14 +264,12 @@ describe('SourceCandidateRepository (e2e)', () => {
 
       await repository.markNotified([told.source_candidate_id]);
 
-      const ids = [many, few, alsoFew, told].map(row => row.source_candidate_id);
-
-      expect((await repository.findUnnotified(10, ids)).map(row => row.source_candidate_id)).toEqual([
+      expect((await repository.findUnnotified(10)).map(row => row.source_candidate_id)).toEqual([
         many.source_candidate_id,
         few.source_candidate_id,
         alsoFew.source_candidate_id
       ]);
-      expect(await repository.findUnnotified(1, ids)).toHaveLength(1);
+      expect(await repository.findUnnotified(1)).toHaveLength(1);
     });
 
     it('counts as open only the cards sent for candidates still undecided', async () => {

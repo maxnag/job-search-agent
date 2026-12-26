@@ -36,7 +36,8 @@ const STATUS_COLORS: Readonly<Record<SourceCandidateStatusEnum, string>> = {
   [SourceCandidateStatusEnum.PROPOSED]: 'blue',
   [SourceCandidateStatusEnum.ADDED]: 'teal',
   [SourceCandidateStatusEnum.IGNORED]: 'gray',
-  [SourceCandidateStatusEnum.EMPTY]: 'gray'
+  [SourceCandidateStatusEnum.EMPTY]: 'gray',
+  [SourceCandidateStatusEnum.UNREAD]: 'orange'
 };
 
 /**

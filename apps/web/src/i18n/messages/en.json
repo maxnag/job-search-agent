@@ -225,7 +225,8 @@
       "proposed": "Proposed",
       "added": "Added",
       "ignored": "Ignored",
-      "empty": "Nothing fitting"
+      "empty": "Nothing fitting",
+      "unread": "Not read yet"
     },
     "atsKind": {
       "comeet": "Comeet",

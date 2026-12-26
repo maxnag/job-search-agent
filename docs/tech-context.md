@@ -218,9 +218,9 @@ Secrets live in `.env` (gitignored); every key is listed in `.env.example`. The 
 | `NOTIFY_SWEEP_MS` | how often cards not sent yet are picked up — whole minutes dividing an hour, in milliseconds |
 | `BRAVE_SEARCH_API_KEY` | key of the Brave Search API for the discovery; empty — no discovery, the API runs without it |
 | `DISCOVER_MAX_QUERIES`, `DISCOVER_CRON` | most web search queries of one discovery run; its schedule (cron, server time) |
-| `DISCOVER_RECHECK_MS` | a board with no fitting position is checked again after this long |
-| `DISCOVER_BOARD_TIMEOUT_MS` | limit of reading one board during the discovery |
-| `DISCOVER_MAX_CARDS` | most board cards waiting for the owner's decision at once |
+| `CANDIDATE_CHECK_CRON` | schedule of the check of the known boards with no fitting position or not read (cron, server time); needs no Brave key |
+| `DISCOVER_BOARD_TIMEOUT_MS` | limit of reading one board during the discovery and the check |
+| `DISCOVER_MAX_CARDS` | most board cards waiting for the owner's decision at once; the rest come from later runs |
 | `JOB_MAIL_PROVIDER` | adapter of the mailbox: `imap` |
 | `JOB_MAIL_IMAP_HOST`, `JOB_MAIL_IMAP_PORT`, `JOB_MAIL_IMAP_MAILBOX` | IMAP server over TLS and the folder read (`imap.gmail.com`, `993`, `INBOX`) |
 | `JOB_MAIL_IMAP_DONE_MAILBOX` | folder a handled job alert or reply is moved to, after it is marked as read — the path of a Gmail label as Gmail shows it (`JobSearch/Done`), created by hand; empty — only marked. A dry run says whether the server has it |

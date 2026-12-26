@@ -12,6 +12,7 @@ import { createRequestContextMock } from '../../../../test/request-context.mock.
 import { createWorkerMock } from '../../../../test/worker.mock.js';
 import { CrawlErrorCodeEnum } from '../../crawler/enums/crawl-error-code.enum.js';
 import { CrawlError } from '../../crawler/errors/crawl.error.js';
+import { CandidateCheckOrchestrator } from '../../discovery/services/candidate-check.orchestrator.js';
 import { DiscoveryOrchestrator } from '../../discovery/services/discovery.orchestrator.js';
 import { RequestContextService } from '../../logging/services/request-context.service.js';
 import { RedisService } from '../../redis/services/redis.service.js';
@@ -59,6 +60,7 @@ describe('SearchConsumer (unit)', () => {
   let subjectUnderTest: SearchConsumer;
   let orchestrator: DeepMocked<SourceScanOrchestrator>;
   let discovery: DeepMocked<DiscoveryOrchestrator>;
+  let candidateCheck: DeepMocked<CandidateCheckOrchestrator>;
 
   const env: Record<string, unknown> = { NODE_ENV: 'development' };
 
@@ -66,12 +68,14 @@ describe('SearchConsumer (unit)', () => {
     env.NODE_ENV = 'development';
     orchestrator = createMock<SourceScanOrchestrator>();
     discovery = createMock<DiscoveryOrchestrator>();
+    candidateCheck = createMock<CandidateCheckOrchestrator>();
     moduleFixture = await Test.createTestingModule({
       providers: [
         { provide: RequestContextService, useValue: createRequestContextMock() },
         SearchConsumer,
         { provide: SourceScanOrchestrator, useValue: orchestrator },
         { provide: DiscoveryOrchestrator, useValue: discovery },
+        { provide: CandidateCheckOrchestrator, useValue: candidateCheck },
         { provide: ConfigService, useValue: createConfigMock(env) },
         { provide: RedisService, useValue: createMock<RedisService>() }
       ]
@@ -147,6 +151,15 @@ describe('SearchConsumer (unit)', () => {
         discovered: [{ ...board, candidate_id: 9 }]
       });
       expect(discovery.discover).toHaveBeenCalledWith(false);
+    });
+
+    it('runs the scheduled check of the known boards for real, not as a dry run', async () => {
+      const summary = { boards: 5, read: 4, asked: 2, failed: 1, skipped: 0, cards: 0, proposed: [] };
+
+      candidateCheck.check.mockResolvedValue(summary);
+
+      await expect(subjectUnderTest.process(job(JobNameEnum.CHECK_CANDIDATES))).resolves.toEqual(summary);
+      expect(candidateCheck.check).toHaveBeenCalledWith(false);
     });
 
     it('stops the discovery for good when the web search refuses the key', async () => {
