@@ -4,9 +4,18 @@ import { and, asc, count, desc, eq, inArray, isNotNull, isNull, sql } from 'driz
 import { sourceCandidates } from '@job-agent/db';
 import { SourceCandidateStatusEnum } from '@job-agent/shared';
 
+import type { IATSBoard } from '../../ats/interfaces/a-t-s-board.interface.js';
 import { DatabaseService } from '../../database/services/database.service.js';
+import type { CandidateCheckValuesType } from '../interfaces/candidate-check-values.interface.js';
 import type { SourceCandidateInsertType } from '../interfaces/source-candidate-insert.interface.js';
 import type { SourceCandidateRowType } from '../interfaces/source-candidate-row.interface.js';
+
+/**
+ * States the daily check reads again; the others are the owner's decision or wait for it
+ *
+ * @type {readonly SourceCandidateStatusEnum[]}
+ */
+const CHECKABLE_STATUSES: readonly SourceCandidateStatusEnum[] = [SourceCandidateStatusEnum.EMPTY, SourceCandidateStatusEnum.UNREAD];
 
 /**
  * Data access of the company boards the discovery found
@@ -52,26 +61,20 @@ export class SourceCandidateRepository {
   }
 
   /**
-   * Proposed candidates among the given ones whose card was not queued yet, the most matching positions first
+   * Proposed candidates whose card was not queued yet, the most matching positions first
    *
    * @param {number} limit
-   * @param {readonly number[]} sourceCandidateIds
    *
    * @returns {Promise<SourceCandidateRowType[]>}
    */
-  async findUnnotified(limit: number, sourceCandidateIds: readonly number[]): Promise<SourceCandidateRowType[]> {
-    if (sourceCandidateIds.length === 0) {
-      return [];
-    }
-
+  async findUnnotified(limit: number): Promise<SourceCandidateRowType[]> {
     return this.databaseService.db
       .select()
       .from(sourceCandidates)
       .where(
         and(
           eq(sourceCandidates.source_candidate_status, SourceCandidateStatusEnum.PROPOSED),
-          isNull(sourceCandidates.source_candidate_notified_at),
-          inArray(sourceCandidates.source_candidate_id, [...sourceCandidateIds])
+          isNull(sourceCandidates.source_candidate_notified_at)
         )
       )
       .orderBy(desc(sourceCandidates.source_candidate_matching), asc(sourceCandidates.source_candidate_id))
@@ -125,6 +128,91 @@ export class SourceCandidateRepository {
   }
 
   /**
+   * Candidates with no fitting position or not read yet, the longest unchecked first — so the ones a refusal of their
+   * system left outcome first the next time
+   *
+   * @returns {Promise<SourceCandidateRowType[]>}
+   */
+  async findCheckable(): Promise<SourceCandidateRowType[]> {
+    return this.databaseService.db
+      .select()
+      .from(sourceCandidates)
+      .where(inArray(sourceCandidates.source_candidate_status, [...CHECKABLE_STATUSES]))
+      .orderBy(asc(sourceCandidates.source_candidate_checked_at), asc(sourceCandidates.source_candidate_id));
+  }
+
+  /**
+   * Store a board the discovery found and could not read; a board already stored stays as it is
+   *
+   * @param {IATSBoard} board
+   * @param {string} errorCode
+   *
+   * @returns {Promise<void>}
+   */
+  async createUnread(board: IATSBoard, errorCode: string): Promise<void> {
+    await this.databaseService.db
+      .insert(sourceCandidates)
+      .values({
+        source_candidate_ats_kind: board.kind,
+        source_candidate_ats_region: board.region,
+        source_candidate_board: board.board,
+        source_candidate_company: board.board,
+        source_candidate_status: SourceCandidateStatusEnum.UNREAD,
+        source_candidate_failures: 1,
+        source_candidate_error: errorCode
+      })
+      .onConflictDoNothing();
+  }
+
+  /**
+   * Store the check of a known candidate, unless the owner has decided on it meanwhile
+   *
+   * @param {number} sourceCandidateId
+   * @param {CandidateCheckValuesType} values
+   *
+   * @returns {Promise<boolean>} False when the candidate is decided and nothing was written
+   */
+  async storeCheck(sourceCandidateId: number, values: CandidateCheckValuesType): Promise<boolean> {
+    const rows = await this.databaseService.db
+      .update(sourceCandidates)
+      .set({
+        ...values,
+        source_candidate_failures: 0,
+        source_candidate_error: null,
+        source_candidate_checked_at: sql`now()`
+      })
+      .where(
+        and(
+          eq(sourceCandidates.source_candidate_id, sourceCandidateId),
+          inArray(sourceCandidates.source_candidate_status, [...CHECKABLE_STATUSES])
+        )
+      )
+      .returning({ sourceCandidateId: sourceCandidates.source_candidate_id });
+
+    return rows.length > 0;
+  }
+
+  /**
+   * Note that a known candidate was not read; its status and counts stay
+   *
+   * @param {number} sourceCandidateId
+   * @param {string} errorCode
+   * @param {boolean} isBoardFailure False when the whole system refused — not counted against the board
+   *
+   * @returns {Promise<void>}
+   */
+  async storeFailure(sourceCandidateId: number, errorCode: string, isBoardFailure: boolean): Promise<void> {
+    await this.databaseService.db
+      .update(sourceCandidates)
+      .set({
+        source_candidate_failures: sql`${sourceCandidates.source_candidate_failures} + ${isBoardFailure ? 1 : 0}`,
+        source_candidate_error: errorCode,
+        source_candidate_checked_at: sql`now()`
+      })
+      .where(eq(sourceCandidates.source_candidate_id, sourceCandidateId));
+  }
+
+  /**
    * Store a checked board: a new candidate, or the next check of a known one — its counts, status and check time
    *
    * @param {SourceCandidateInsertType} values
@@ -150,6 +238,10 @@ export class SourceCandidateRepository {
           source_candidate_matching: values.source_candidate_matching,
           source_candidate_unknown: values.source_candidate_unknown ?? 0,
           source_candidate_examples: values.source_candidate_examples ?? [],
+          source_candidate_read_hashes: values.source_candidate_read_hashes ?? [],
+          source_candidate_preferences_hash: values.source_candidate_preferences_hash ?? null,
+          source_candidate_failures: 0,
+          source_candidate_error: null,
           source_candidate_checked_at: sql`now()`
         }
       })

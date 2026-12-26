@@ -225,8 +225,7 @@ export const envSchema = z
     BRAVE_SEARCH_API_KEY: z.preprocess(emptyToUndefined, z.string().min(1).optional()),
     DISCOVER_MAX_QUERIES: positiveInt().default(40),
     DISCOVER_CRON: z.preprocess(emptyToUndefined, z.string().min(1).default('0 9 * * 1')),
-    /** 30 days */
-    DISCOVER_RECHECK_MS: positiveInt().default(2_592_000_000),
+    CANDIDATE_CHECK_CRON: z.preprocess(emptyToUndefined, z.string().min(1).default('0 10 * * *')),
     /** 10 seconds */
     DISCOVER_BOARD_TIMEOUT_MS: positiveInt().default(10_000),
     DISCOVER_MAX_CARDS: positiveInt().default(10),

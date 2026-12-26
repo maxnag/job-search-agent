@@ -16,16 +16,16 @@ import type { SourceRowType } from '../../search/interfaces/source-row.interface
 import { SourceRepository } from '../../search/repositories/source.repository.js';
 import { ATSListingService } from '../../search/services/a-t-s-listing.service.js';
 import { ProfilePreferencesService } from '../../search/services/profile-preferences.service.js';
-import { PipelineEventsService } from '../../vacancies/services/pipeline-events.service.js';
 import { BraveSearchClient } from '../clients/brave-search.client.js';
 import { DiscoveryStageEnum } from '../enums/discovery-stage.enum.js';
+import { positionHash, preferencesHash } from '../helpers/position-hash.helper.js';
 import type { SourceCandidateRowType } from '../interfaces/source-candidate-row.interface.js';
 import { SourceCandidateRepository } from '../repositories/source-candidate.repository.js';
+import { BoardScreeningService } from './board-screening.service.js';
+import { CandidateCardService } from './candidate-card.service.js';
 import { DiscoveryOrchestrator } from './discovery.orchestrator.js';
 
 vi.mock('node:timers/promises', () => ({ setTimeout: vi.fn(() => Promise.resolve()) }));
-
-const DAY_MS = 86_400_000;
 
 const PROFILE: IProfilePreferencesEntry = {
   name: 'developer',
@@ -78,7 +78,6 @@ function candidate(changes: Partial<SourceCandidateRowType>): SourceCandidateRow
     source_candidate_ats_region: ATSRegionEnum.MAIN,
     source_candidate_board: 'Contoso',
     source_candidate_status: SourceCandidateStatusEnum.IGNORED,
-    source_candidate_checked_at: new Date(),
     ...changes
   } as SourceCandidateRowType;
 }
@@ -89,7 +88,7 @@ describe('DiscoveryOrchestrator (unit)', () => {
   let brave: DeepMocked<BraveSearchClient>;
   let listings: DeepMocked<ATSListingService>;
   let preferences: DeepMocked<ProfilePreferencesService>;
-  let events: DeepMocked<PipelineEventsService>;
+  let cards: DeepMocked<CandidateCardService>;
   let candidates: DeepMocked<SourceCandidateRepository>;
   let sources: DeepMocked<SourceRepository>;
   let env: Record<string, unknown>;
@@ -98,17 +97,16 @@ describe('DiscoveryOrchestrator (unit)', () => {
     brave = createMock<BraveSearchClient>();
     listings = createMock<ATSListingService>();
     preferences = createMock<ProfilePreferencesService>();
-    events = createMock<PipelineEventsService>();
+    cards = createMock<CandidateCardService>();
     candidates = createMock<SourceCandidateRepository>();
     sources = createMock<SourceRepository>();
-    env = { DISCOVER_MAX_QUERIES: 1, DISCOVER_RECHECK_MS: 2_592_000_000, DISCOVER_BOARD_TIMEOUT_MS: 8000, DISCOVER_MAX_CARDS: 10 };
+    env = { DISCOVER_MAX_QUERIES: 1, DISCOVER_BOARD_TIMEOUT_MS: 8000 };
     preferences.findAll.mockResolvedValue([PROFILE]);
     brave.search.mockResolvedValue([NORTHWIND]);
     sources.findAll.mockResolvedValue([]);
     candidates.findAll.mockResolvedValue([]);
     candidates.upsert.mockImplementation(values => Promise.resolve({ ...candidate({}), ...values, source_candidate_id: 40 }));
-    candidates.countOpenCards.mockResolvedValue(0);
-    candidates.findUnnotified.mockResolvedValue([]);
+    cards.queueCards.mockResolvedValue(0);
     listings.fetchBoard.mockResolvedValue({ company: 'Northwind', positions: [position('Backend Engineer')] });
     listings.passingPositions.mockImplementation((listing: IATSListing) =>
       listing.positions.filter(item => item.title.includes('Backend'))
@@ -119,10 +117,11 @@ describe('DiscoveryOrchestrator (unit)', () => {
     moduleFixture = await Test.createTestingModule({
       providers: [
         DiscoveryOrchestrator,
+        BoardScreeningService,
         { provide: BraveSearchClient, useValue: brave },
         { provide: ATSListingService, useValue: listings },
         { provide: ProfilePreferencesService, useValue: preferences },
-        { provide: PipelineEventsService, useValue: events },
+        { provide: CandidateCardService, useValue: cards },
         { provide: SourceCandidateRepository, useValue: candidates },
         { provide: SourceRepository, useValue: sources },
         { provide: ConfigService, useValue: createConfigMock(new Proxy({}, { get: (_target, key: string) => env[key] })) }
@@ -180,7 +179,14 @@ describe('DiscoveryOrchestrator (unit)', () => {
         source_candidate_positions: 6,
         source_candidate_matching: 4,
         source_candidate_unknown: 1,
-        source_candidate_examples: ['Backend Engineer — Haifa', 'Backend Lead', 'Backend Architect — Haifa']
+        source_candidate_examples: ['Backend Engineer — Haifa', 'Backend Lead', 'Backend Architect — Haifa'],
+        source_candidate_read_hashes: [
+          position('Backend Engineer'),
+          position('Backend Lead', { location: null }),
+          position('Backend Architect'),
+          position('Senior Backend')
+        ].map(item => positionHash(item)),
+        source_candidate_preferences_hash: preferencesHash([PROFILE])
       });
       expect(summary).toEqual({
         queries: 1,
@@ -259,8 +265,7 @@ describe('DiscoveryOrchestrator (unit)', () => {
       const summary = await subjectUnderTest.discover(true);
 
       expect(candidates.upsert).not.toHaveBeenCalled();
-      expect(candidates.countOpenCards).not.toHaveBeenCalled();
-      expect(events.sourceCandidateProposed).not.toHaveBeenCalled();
+      expect(cards.queueCards).not.toHaveBeenCalled();
       expect(summary.cards).toBe(0);
       expect(summary.discovered[0]).not.toHaveProperty('candidateId');
     });
@@ -285,7 +290,7 @@ describe('DiscoveryOrchestrator (unit)', () => {
       expect(sleep).toHaveBeenCalledWith(1000);
     });
 
-    it('skips the boards of sources and the known candidates, and rechecks an old empty one', async () => {
+    it('skips the boards of sources and every known candidate, an empty one included', async () => {
       brave.search.mockResolvedValue([NORTHWIND, CONTOSO, FABRIKAM, 'https://jobs.lever.co/Litware/b1', 'https://jobs.lever.co/Adatum/c1']);
       sources.findAll.mockResolvedValue([{ source_url: 'https://job-boards.greenhouse.io/northwind' } as SourceRowType]);
       candidates.findAll.mockResolvedValue([
@@ -293,13 +298,7 @@ describe('DiscoveryOrchestrator (unit)', () => {
         candidate({ source_candidate_ats_kind: ATSKindEnum.COMEET, source_candidate_board: 'fabrikam-labs/a1.00b' }),
         candidate({
           source_candidate_board: 'Litware',
-          source_candidate_status: SourceCandidateStatusEnum.EMPTY,
-          source_candidate_checked_at: new Date(Date.now() - 31 * DAY_MS)
-        }),
-        candidate({
-          source_candidate_board: 'Adatum',
-          source_candidate_status: SourceCandidateStatusEnum.EMPTY,
-          source_candidate_checked_at: new Date(Date.now() - 29 * DAY_MS)
+          source_candidate_status: SourceCandidateStatusEnum.EMPTY
         })
       ]);
 
@@ -308,7 +307,7 @@ describe('DiscoveryOrchestrator (unit)', () => {
       expect(summary.boards).toBe(5);
       expect(summary.known).toBe(4);
       expect(listings.fetchBoard).toHaveBeenCalledTimes(1);
-      expect(listings.fetchBoard).toHaveBeenCalledWith({ kind: ATSKindEnum.LEVER, board: 'Litware', region: ATSRegionEnum.MAIN }, 8000);
+      expect(listings.fetchBoard).toHaveBeenCalledWith({ kind: ATSKindEnum.LEVER, board: 'Adatum', region: ATSRegionEnum.MAIN }, 8000);
     });
 
     it('counts a board that cannot be read as failed and goes on with the others', async () => {
@@ -322,6 +321,21 @@ describe('DiscoveryOrchestrator (unit)', () => {
       expect(summary.failed).toBe(1);
       expect(summary.discovered.map(board => board.board)).toEqual(['tailspin']);
       expect(debugSpy).toHaveBeenCalledWith(expect.objectContaining({ message: 'Board not read', board: 'northwind', reason: 'HTTP 404' }));
+    });
+
+    it('stores a new board it could not read under the code of the error, but not on a dry run', async () => {
+      listings.fetchBoard.mockRejectedValue(new Error('FETCH_HTTP_ERROR: HTTP 404'));
+
+      await subjectUnderTest.discover(true);
+
+      expect(candidates.createUnread).not.toHaveBeenCalled();
+
+      await subjectUnderTest.discover(false);
+
+      expect(candidates.createUnread).toHaveBeenCalledWith(
+        { kind: ATSKindEnum.GREENHOUSE, board: 'northwind', region: ATSRegionEnum.MAIN },
+        'FETCH_HTTP_ERROR'
+      );
     });
 
     it('warns about a failed search query and goes on', async () => {
@@ -357,36 +371,13 @@ describe('DiscoveryOrchestrator (unit)', () => {
       ]);
     });
 
-    it('queues cards for the boards this run proposed, up to the room left, and marks them', async () => {
-      candidates.countOpenCards.mockResolvedValue(7);
-      candidates.findUnnotified.mockResolvedValue([candidate({ source_candidate_id: 3 }), candidate({ source_candidate_id: 4 })]);
+    it('has the cards of the proposed boards queued and counts them', async () => {
+      cards.queueCards.mockResolvedValue(2);
 
       const summary = await subjectUnderTest.discover(false);
 
-      expect(candidates.findUnnotified).toHaveBeenCalledWith(3, [40]);
-      expect(events.sourceCandidateProposed.mock.calls).toEqual([[3], [4]]);
-      expect(candidates.markNotified).toHaveBeenCalledWith([3, 4]);
+      expect(cards.queueCards).toHaveBeenCalledTimes(1);
       expect(summary.cards).toBe(2);
-    });
-
-    it('asks for no card of an older board when this run proposed nothing', async () => {
-      listings.fetchBoard.mockResolvedValue({ company: null, positions: [position('Designer')] });
-
-      const summary = await subjectUnderTest.discover(false);
-
-      expect(candidates.findUnnotified).toHaveBeenCalledWith(10, []);
-      expect(events.sourceCandidateProposed).not.toHaveBeenCalled();
-      expect(summary.cards).toBe(0);
-    });
-
-    it.each([10, 12])('queues no card when %i cards are open', async open => {
-      candidates.countOpenCards.mockResolvedValue(open);
-
-      const summary = await subjectUnderTest.discover(false);
-
-      expect(candidates.findUnnotified).not.toHaveBeenCalled();
-      expect(candidates.markNotified).not.toHaveBeenCalled();
-      expect(summary.cards).toBe(0);
     });
   });
 });

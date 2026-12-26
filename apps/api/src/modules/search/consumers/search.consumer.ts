@@ -6,20 +6,22 @@ import type { Job } from 'bullmq';
 import { JobNameEnum } from '@job-agent/shared';
 
 import type { IEnv } from '../../../config/env.schema.js';
+import type { ICandidateCheckJobResult } from '../../discovery/interfaces/candidate-check-job-result.interface.js';
 import type { IDiscoveryJobResult } from '../../discovery/interfaces/discovery-job-result.interface.js';
+import { CandidateCheckOrchestrator } from '../../discovery/services/candidate-check.orchestrator.js';
 import { DiscoveryOrchestrator } from '../../discovery/services/discovery.orchestrator.js';
 import { QueueWorkerHost } from '../../queues/consumers/queue-worker.host.js';
 import { jobErrorOptions, toJobError } from '../../queues/helpers/job-error.helper.js';
 import { logJobFailure } from '../../queues/helpers/job-failure.helper.js';
 import { RedisService } from '../../redis/services/redis.service.js';
-import { toDiscoveryJobResult, toSourceScanJobResult } from '../helpers/scan-job-result.helper.js';
+import { toCandidateCheckJobResult, toDiscoveryJobResult, toSourceScanJobResult } from '../helpers/scan-job-result.helper.js';
 import type { IScanSourceJob } from '../interfaces/scan-source-job.interface.js';
 import type { ISourceScanJobResult } from '../interfaces/source-scan-job-result.interface.js';
 import { SourceScanOrchestrator } from '../services/source-scan.orchestrator.js';
 
 /**
- * Worker of the `search` queue, one job at a time: the schedule's fan-out, the scan of each source and the discovery
- * of company boards
+ * Worker of the `search` queue, one job at a time: the schedule's fan-out, the scan of each source, the discovery
+ * of company boards and the check of the known ones
  */
 @Processor('search', { concurrency: 1 })
 export class SearchConsumer extends QueueWorkerHost {
@@ -33,12 +35,14 @@ export class SearchConsumer extends QueueWorkerHost {
   /**
    * @param {SourceScanOrchestrator} sourceScanOrchestrator
    * @param {DiscoveryOrchestrator} discoveryOrchestrator
+   * @param {CandidateCheckOrchestrator} candidateCheckOrchestrator
    * @param {ConfigService<IEnv, true>} configService
    * @param {RedisService} redisService
    */
   constructor(
     private readonly sourceScanOrchestrator: SourceScanOrchestrator,
     private readonly discoveryOrchestrator: DiscoveryOrchestrator,
+    private readonly candidateCheckOrchestrator: CandidateCheckOrchestrator,
     private readonly configService: ConfigService<IEnv, true>,
     redisService: RedisService
   ) {
@@ -53,9 +57,11 @@ export class SearchConsumer extends QueueWorkerHost {
    * @throws {UnrecoverableError} For an unknown job or a permanent failure — no retry
    * @throws {Error} For a transient failure — retried with backoff
    *
-   * @returns {Promise<ISourceScanJobResult | IDiscoveryJobResult | number>}
+   * @returns {Promise<ISourceScanJobResult | IDiscoveryJobResult | ICandidateCheckJobResult | number>}
    */
-  async handle(job: Job<IScanSourceJob, unknown, JobNameEnum>): Promise<ISourceScanJobResult | IDiscoveryJobResult | number> {
+  async handle(
+    job: Job<IScanSourceJob, unknown, JobNameEnum>
+  ): Promise<ISourceScanJobResult | IDiscoveryJobResult | ICandidateCheckJobResult | number> {
     try {
       if (job.name === JobNameEnum.SCAN_SOURCES) {
         return await this.sourceScanOrchestrator.queueScans();
@@ -67,6 +73,10 @@ export class SearchConsumer extends QueueWorkerHost {
 
       if (job.name === JobNameEnum.DISCOVER_SOURCES) {
         return toDiscoveryJobResult(await this.discoveryOrchestrator.discover(false));
+      }
+
+      if (job.name === JobNameEnum.CHECK_CANDIDATES) {
+        return toCandidateCheckJobResult(await this.candidateCheckOrchestrator.check(false));
       }
     } catch (error) {
       throw toJobError(error, jobErrorOptions(this.configService));

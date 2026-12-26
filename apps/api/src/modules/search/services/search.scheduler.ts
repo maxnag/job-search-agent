@@ -11,9 +11,10 @@ import { cronHours, everyHoursPattern, isQuietHour, localTimeZone, quietHoursOf 
 
 /**
  * Keeps the Job Schedulers of the `search` queue: the scan of the sources every `SEARCH_INTERVAL_MS` outside the
- * quiet hours, the first of the day at their end, and the discovery of company boards on the `DISCOVER_CRON` schedule —
- * the owner's own, only warned about when it falls into the quiet hours; removed while `BRAVE_SEARCH_API_KEY` is not
- * set. Cron schedules both, so neither their creation nor a restart runs them at once
+ * quiet hours, the first of the day at their end, the discovery of company boards on the `DISCOVER_CRON` schedule, removed
+ * while `BRAVE_SEARCH_API_KEY` is not set, and the check of the known boards on `CANDIDATE_CHECK_CRON`. The last two are
+ * the owner's own, only warned about when they fall into the quiet hours. Cron schedules them all, so neither their
+ * creation nor a restart runs them at once
  */
 @Injectable()
 export class SearchScheduler implements OnApplicationBootstrap {
@@ -50,6 +51,7 @@ export class SearchScheduler implements OnApplicationBootstrap {
   private async schedule(): Promise<void> {
     await this.scheduleScans();
     await this.scheduleDiscovery();
+    await this.scheduleCandidateCheck();
   }
 
   /**
@@ -76,18 +78,19 @@ export class SearchScheduler implements OnApplicationBootstrap {
   }
 
   /**
-   * Warn when the discovery schedule of the owner runs in the quiet hours — the schedule stays as they set it
+   * Warn when a schedule of the owner runs in the quiet hours — it stays as they set it
    *
+   * @param {string} subject What runs, for the message
    * @param {string} pattern
    *
    * @returns {void}
    */
-  private warnQuietDiscovery(pattern: string): void {
+  private warnQuietHours(subject: string, pattern: string): void {
     const quiet = quietHoursOf(this.configService);
     const quietHours = cronHours(pattern)?.filter(hour => isQuietHour(hour, quiet)) ?? [];
 
     if (quietHours.length > 0) {
-      this.logger.warn({ message: 'Discovery runs in the quiet hours', cron: pattern, hours: quietHours });
+      this.logger.warn({ message: `${subject} runs in the quiet hours`, cron: pattern, hours: quietHours });
     }
   }
 
@@ -114,9 +117,31 @@ export class SearchScheduler implements OnApplicationBootstrap {
       );
 
       this.logger.log({ message: 'Discovery scheduled', cron: pattern });
-      this.warnQuietDiscovery(pattern);
+      this.warnQuietHours('Discovery', pattern);
     } catch (error) {
       this.logger.error(`Discovery not scheduled: ${(error as Error).message}`, (error as Error).stack);
+    }
+  }
+
+  /**
+   * Upsert the scheduler of the check of the known boards
+   *
+   * @returns {Promise<void>}
+   */
+  private async scheduleCandidateCheck(): Promise<void> {
+    const pattern = this.configService.get('CANDIDATE_CHECK_CRON', { infer: true });
+
+    try {
+      await this.searchQueue.upsertJobScheduler(
+        SchedulerIdEnum.CHECK_CANDIDATES,
+        { pattern, tz: localTimeZone() },
+        { name: JobNameEnum.CHECK_CANDIDATES }
+      );
+
+      this.logger.log({ message: 'Candidate check scheduled', cron: pattern });
+      this.warnQuietHours('Candidate check', pattern);
+    } catch (error) {
+      this.logger.error(`Candidate check not scheduled: ${(error as Error).message}`, (error as Error).stack);
     }
   }
 }

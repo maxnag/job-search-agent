@@ -21,10 +21,11 @@ describe('SearchScheduler (unit)', () => {
    *
    * @param {string | undefined} key
    * @param {string} [discoverCron]
+   * @param {string} [checkCron]
    *
    * @returns {Promise<void>}
    */
-  async function compile(key: string | undefined, discoverCron = '0 7 * * 1'): Promise<void> {
+  async function compile(key: string | undefined, discoverCron = '0 7 * * 1', checkCron = '0 10 * * *'): Promise<void> {
     moduleFixture = await Test.createTestingModule({
       providers: [
         SearchScheduler,
@@ -34,6 +35,7 @@ describe('SearchScheduler (unit)', () => {
           useValue: createConfigMock({
             SEARCH_INTERVAL_MS: 21_600_000,
             DISCOVER_CRON: discoverCron,
+            CANDIDATE_CHECK_CRON: checkCron,
             BRAVE_SEARCH_API_KEY: key,
             QUIET_HOURS_START: 21,
             QUIET_HOURS_END: 7
@@ -153,6 +155,46 @@ describe('SearchScheduler (unit)', () => {
 
       await vi.waitFor(() => {
         expect(error).toHaveBeenCalledWith('Discovery not scheduled: Redis down', expect.any(String));
+      });
+    });
+  });
+
+  describe('the check of the known boards', () => {
+    it('is scheduled by its cron without a key of the web search', async () => {
+      const log = vi.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
+
+      subjectUnderTest.onApplicationBootstrap();
+
+      await vi.waitFor(() => {
+        expect(log).toHaveBeenCalledWith({ message: 'Candidate check scheduled', cron: '0 10 * * *' });
+      });
+      expect(queue.upsertJobScheduler).toHaveBeenCalledWith(
+        SchedulerIdEnum.CHECK_CANDIDATES,
+        { pattern: '0 10 * * *', tz: Intl.DateTimeFormat().resolvedOptions().timeZone },
+        { name: JobNameEnum.CHECK_CANDIDATES }
+      );
+    });
+
+    it('warns of a cron in the quiet hours and keeps it', async () => {
+      const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+
+      await moduleFixture.close();
+      await compile('test-key', '0 7 * * 1', '0 5 * * *');
+      subjectUnderTest.onApplicationBootstrap();
+
+      await vi.waitFor(() => {
+        expect(warn).toHaveBeenCalledWith({ message: 'Candidate check runs in the quiet hours', cron: '0 5 * * *', hours: [5] });
+      });
+    });
+
+    it('logs a failed schedule instead of crashing the start', async () => {
+      const error = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+
+      queue.upsertJobScheduler.mockRejectedValue(new Error('Redis down'));
+      subjectUnderTest.onApplicationBootstrap();
+
+      await vi.waitFor(() => {
+        expect(error).toHaveBeenCalledWith('Candidate check not scheduled: Redis down', expect.any(String));
       });
     });
   });

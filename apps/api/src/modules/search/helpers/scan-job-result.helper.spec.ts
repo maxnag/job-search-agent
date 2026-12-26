@@ -4,7 +4,7 @@ import { ATSKindEnum, SourceCandidateStatusEnum } from '@job-agent/shared';
 
 import { ListingGapEnum } from '../enums/listing-gap.enum.js';
 import { SourceScanOutcomeEnum } from '../enums/source-scan-outcome.enum.js';
-import { toDiscoveryJobResult, toSourceScanJobResult } from './scan-job-result.helper.js';
+import { toCandidateCheckJobResult, toDiscoveryJobResult, toSourceScanJobResult } from './scan-job-result.helper.js';
 
 /**
  * A board the discovery read, without the candidate it became
@@ -51,6 +51,17 @@ describe('toSourceScanJobResult', () => {
       queued: 6,
       unread: 0,
       gaps: ['pagination']
+    });
+  });
+});
+
+describe('toCandidateCheckJobResult', () => {
+  it('names the candidate of a proposed board as the queue does and keeps the counts', () => {
+    const counts = { boards: 4, read: 3, asked: 2, failed: 1, skipped: 0, cards: 1 };
+
+    expect(toCandidateCheckJobResult({ ...counts, proposed: [{ ...BOARD, candidateId: 9 }] })).toEqual({
+      ...counts,
+      proposed: [{ ...BOARD, candidate_id: 9 }]
     });
   });
 });

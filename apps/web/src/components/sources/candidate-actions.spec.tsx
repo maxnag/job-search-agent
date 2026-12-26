@@ -19,6 +19,7 @@ describe('CandidateActions', () => {
   it.each([
     [SourceCandidateStatusEnum.PROPOSED, ['Add', 'Ignore']],
     [SourceCandidateStatusEnum.EMPTY, ['Add', 'Ignore']],
+    [SourceCandidateStatusEnum.UNREAD, ['Add', 'Ignore']],
     [SourceCandidateStatusEnum.IGNORED, ['Add']],
     [SourceCandidateStatusEnum.ADDED, []]
   ])('offers the decisions a %s candidate can take', (status, buttons) => {

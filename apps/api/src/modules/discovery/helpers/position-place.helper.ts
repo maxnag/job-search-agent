@@ -5,6 +5,7 @@ import { placePosition } from '../../search/helpers/position-place.helper.js';
 import type { IProfilePreferencesEntry } from '../../search/interfaces/profile-preferences-entry.interface.js';
 import type { IPositionPlaces } from '../interfaces/position-places.interface.js';
 import { countryFromLocation } from './location-country.helper.js';
+import { workModeFromLocation } from './location-work-mode.helper.js';
 
 /**
  * Every work mode — a place that accepts all of them does not need to know the mode
@@ -14,7 +15,8 @@ import { countryFromLocation } from './location-country.helper.js';
 const ALL_WORK_MODES: readonly WorkModeEnum[] = Object.values(WorkModeEnum);
 
 /**
- * Split the positions of a board by whether their place is known well enough to judge
+ * Split the positions of a board by whether their place is known well enough to judge; a country or a work mode the
+ * system does not give is read from the location text
  *
  * @param {readonly IATSPosition[]} positions
  * @param {readonly IProfilePreferencesEntry[]} profiles
@@ -31,10 +33,11 @@ export function positionPlaces(positions: readonly IATSPosition[], profiles: rea
 
   for (const position of positions.map(item => placePosition(item, profiles))) {
     const country = position.country ?? countryFromLocation(position.location, countries);
+    const workMode = position.workMode ?? workModeFromLocation(position.location);
     const modeMatters = country !== null && countries.includes(country) && !anyMode.has(country);
 
-    if (country !== null && !(modeMatters && position.workMode === null)) {
-      known.push({ ...position, country });
+    if (country !== null && !(modeMatters && workMode === null)) {
+      known.push({ ...position, country, workMode });
     }
   }
 
