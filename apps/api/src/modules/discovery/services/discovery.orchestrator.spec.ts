@@ -11,6 +11,8 @@ import { ATSKindEnum, ATSRegionEnum, RoleFamilyEnum, SourceCandidateStatusEnum, 
 import { createConfigMock } from '../../../../test/config-service.mock.js';
 import type { IATSBoard } from '../../ats/interfaces/a-t-s-board.interface.js';
 import type { IATSListing, IATSPosition } from '../../ats/interfaces/a-t-s-client.interface.js';
+import { CrawlErrorCodeEnum } from '../../crawler/enums/crawl-error-code.enum.js';
+import { CrawlError } from '../../crawler/errors/crawl.error.js';
 import type { IProfilePreferencesEntry } from '../../search/interfaces/profile-preferences-entry.interface.js';
 import type { SourceRowType } from '../../search/interfaces/source-row.interface.js';
 import { SourceRepository } from '../../search/repositories/source.repository.js';
@@ -23,6 +25,7 @@ import type { SourceCandidateRowType } from '../interfaces/source-candidate-row.
 import { SourceCandidateRepository } from '../repositories/source-candidate.repository.js';
 import { BoardScreeningService } from './board-screening.service.js';
 import { CandidateCardService } from './candidate-card.service.js';
+import { DiscoveryPositionService } from './discovery-position.service.js';
 import { DiscoveryOrchestrator } from './discovery.orchestrator.js';
 
 vi.mock('node:timers/promises', () => ({ setTimeout: vi.fn(() => Promise.resolve()) }));
@@ -89,6 +92,7 @@ describe('DiscoveryOrchestrator (unit)', () => {
   let listings: DeepMocked<ATSListingService>;
   let preferences: DeepMocked<ProfilePreferencesService>;
   let cards: DeepMocked<CandidateCardService>;
+  let places: DeepMocked<DiscoveryPositionService>;
   let candidates: DeepMocked<SourceCandidateRepository>;
   let sources: DeepMocked<SourceRepository>;
   let env: Record<string, unknown>;
@@ -98,6 +102,8 @@ describe('DiscoveryOrchestrator (unit)', () => {
     listings = createMock<ATSListingService>();
     preferences = createMock<ProfilePreferencesService>();
     cards = createMock<CandidateCardService>();
+    places = createMock<DiscoveryPositionService>();
+    places.read.mockResolvedValue(0);
     candidates = createMock<SourceCandidateRepository>();
     sources = createMock<SourceRepository>();
     env = { DISCOVER_MAX_QUERIES: 1, DISCOVER_BOARD_TIMEOUT_MS: 8000 };
@@ -122,6 +128,7 @@ describe('DiscoveryOrchestrator (unit)', () => {
         { provide: ATSListingService, useValue: listings },
         { provide: ProfilePreferencesService, useValue: preferences },
         { provide: CandidateCardService, useValue: cards },
+        { provide: DiscoveryPositionService, useValue: places },
         { provide: SourceCandidateRepository, useValue: candidates },
         { provide: SourceRepository, useValue: sources },
         { provide: ConfigService, useValue: createConfigMock(new Proxy({}, { get: (_target, key: string) => env[key] })) }
@@ -165,7 +172,7 @@ describe('DiscoveryOrchestrator (unit)', () => {
 
       const summary = await subjectUnderTest.discover(false);
 
-      expect(brave.search).toHaveBeenCalledWith('site:comeet.com/jobs Israel "backend"');
+      expect(brave.search).toHaveBeenCalledWith({ query: 'site:comeet.com/jobs Israel "backend"', page: 0 });
       expect(listings.fetchBoard).toHaveBeenCalledWith(
         { kind: ATSKindEnum.GREENHOUSE, board: 'northwind', region: ATSRegionEnum.MAIN },
         8000
@@ -369,6 +376,66 @@ describe('DiscoveryOrchestrator (unit)', () => {
         [{ stage: DiscoveryStageEnum.QUERY, done: 1, total: 1 }],
         [{ stage: DiscoveryStageEnum.BOARD, done: 1, total: 1, board: 'greenhouse northwind' }]
       ]);
+    });
+
+    it('goes on from where the last run stopped, round the end of the list, and remembers the next place', async () => {
+      env['DISCOVER_MAX_QUERIES'] = 3;
+      places.read.mockResolvedValue(6);
+
+      await subjectUnderTest.discover(false);
+
+      expect(brave.search.mock.calls.map(([step]) => step)).toEqual([
+        { query: 'site:lever.co Israel "backend"', page: 1 },
+        { query: 'site:apply.workable.com Israel "backend"', page: 1 },
+        { query: 'site:comeet.com/jobs Israel "backend"', page: 0 }
+      ]);
+      expect(places.store).toHaveBeenCalledWith(1);
+    });
+
+    it('moves on past one failed search', async () => {
+      vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+      env['DISCOVER_MAX_QUERIES'] = 2;
+      brave.search.mockRejectedValueOnce(new Error('BRAVE_SEARCH_FAILED: HTTP 500')).mockResolvedValueOnce([]);
+
+      await subjectUnderTest.discover(false);
+
+      expect(places.store).toHaveBeenCalledWith(2);
+    });
+
+    it('keeps its place on a dry run, when every search failed and when the run stops', async () => {
+      vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+
+      await subjectUnderTest.discover(true);
+
+      brave.search.mockRejectedValue(new Error('BRAVE_SEARCH_FAILED: HTTP 500'));
+      await subjectUnderTest.discover(false);
+
+      brave.search.mockRejectedValue(new Error('BRAVE_SEARCH_OUT_OF_FUNDS: no credit'));
+      await expect(subjectUnderTest.discover(false)).rejects.toThrow('BRAVE_SEARCH_OUT_OF_FUNDS');
+
+      expect(places.store).not.toHaveBeenCalled();
+    });
+
+    it('leaves the rest of a system that refuses the crawler for the daily check', async () => {
+      const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+
+      brave.search.mockResolvedValue([NORTHWIND, 'https://job-boards.greenhouse.io/tailspin/jobs/2', CONTOSO]);
+      listings.fetchBoard.mockImplementation(async (board: IATSBoard) =>
+        board.kind === ATSKindEnum.GREENHOUSE
+          ? Promise.reject(new CrawlError(CrawlErrorCodeEnum.SOURCE_BLOCKED, 'HTTP 429'))
+          : Promise.resolve({ company: 'Contoso', positions: [] })
+      );
+
+      const summary = await subjectUnderTest.discover(false);
+
+      expect(listings.fetchBoard).toHaveBeenCalledTimes(2);
+      expect(candidates.createUnread.mock.calls.map(([board, code]) => [board.board, code])).toEqual([
+        ['northwind', 'SOURCE_BLOCKED'],
+        ['tailspin', 'SOURCE_BLOCKED']
+      ]);
+      expect(summary).toMatchObject({ boards: 3, failed: 2 });
+      expect(summary.discovered.map(board => board.board)).toEqual(['Contoso']);
+      expect(warn).toHaveBeenCalledWith({ message: 'Discovery stopped by the system', kind: ATSKindEnum.GREENHOUSE, skipped: 1 });
     });
 
     it('has the cards of the proposed boards queued and counts them', async () => {

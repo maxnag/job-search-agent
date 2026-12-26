@@ -88,8 +88,7 @@ the link.
 Workable gives a job open in several places as a row per place; the rows are joined into one position, and code puts it
 in the first place a profile searches in, by country, work mode and city — the location text keeps all of them. It
 tells only a remote job: the mode of any other is unknown until its text is read. There is no request for one job, so
-its text is taken from the list with descriptions. Discovery does not search for Workable boards — they are added by
-hand — and their application form is opened, not filled in.
+its text is taken from the list with descriptions. Their application form is opened, not filled in.
 
 Discovery finds new boards: code builds web search queries from the profiles (Brave Search API,
 `site:<domain of the system> <country> "<role>"`, so the boards of every region are found), keeps only the board each
@@ -98,6 +97,10 @@ through their APIs and stores what the systems answered in `source_candidates`. 
 proposed; the owner decides — *Add* or *Ignore* — on the tab *Candidates* of the web, or under its Telegram card. At
 most `DISCOVER_MAX_CARDS` cards wait for a decision, the other proposed boards get theirs from later runs. Search
 results are never stored. `pnpm sources:discover [--dry-run]` runs it by hand; it also runs on `DISCOVER_CRON`.
+
+The searches form one list: every system × country × role, the first two pages of results of each. A run sends the next
+`DISCOVER_MAX_QUERIES` of it and the next run goes on from there, round the end; the place is kept in Redis and moves
+once the boards found are read. By default 40 searches from Sunday to Thursday stay within the 1000 free ones a month.
 
 A board with no fitting position (`empty`) or not read (`unread`) is checked again every day on `CANDIDATE_CHECK_CRON`,
 through the API of its system and without the web search (ADR-045). Code screens all its positions each time; the LLM

@@ -7,6 +7,7 @@ import type { IEnv } from '../../../config/env.schema.js';
 import { outOfFundsError } from '../../billing/helpers/out-of-funds-error.helper.js';
 import { OutOfFundsService } from '../../billing/services/out-of-funds.service.js';
 import { braveOutOfFundsReason } from '../helpers/brave-out-of-funds.helper.js';
+import type { IDiscoveryStep } from '../interfaces/discovery-step.interface.js';
 import { braveSearchSchema } from '../schemas/brave-search.schema.js';
 
 /**
@@ -69,9 +70,9 @@ export class BraveSearchClient {
   }
 
   /**
-   * The URLs of the first page of results of a query
+   * The URLs of a page of results of a query
    *
-   * @param {string} query
+   * @param {IDiscoveryStep} step
    *
    * @throws {Error} `BRAVE_SEARCH_DISABLED` if no key is configured
    * @throws {Error} `BRAVE_SEARCH_OUT_OF_FUNDS` if the API refused for money, or its flag is set — no request is sent then
@@ -81,7 +82,7 @@ export class BraveSearchClient {
    *
    * @returns {Promise<string[]>}
    */
-  async search(query: string): Promise<string[]> {
+  async search({ query, page }: IDiscoveryStep): Promise<string[]> {
     const key = this.configService.get('BRAVE_SEARCH_API_KEY', { infer: true });
 
     if (!key) {
@@ -98,6 +99,7 @@ export class BraveSearchClient {
 
     url.searchParams.set('q', query);
     url.searchParams.set('count', `${RESULTS_PER_QUERY}`);
+    url.searchParams.set('offset', `${page}`);
 
     const response = await this.request(url, key);
 

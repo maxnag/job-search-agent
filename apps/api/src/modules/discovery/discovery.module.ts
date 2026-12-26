@@ -7,6 +7,7 @@ import { SourceCandidateRepository } from './repositories/source-candidate.repos
 import { BoardScreeningService } from './services/board-screening.service.js';
 import { CandidateCardService } from './services/candidate-card.service.js';
 import { CandidateCheckOrchestrator } from './services/candidate-check.orchestrator.js';
+import { DiscoveryPositionService } from './services/discovery-position.service.js';
 import { DiscoveryOrchestrator } from './services/discovery.orchestrator.js';
 import { SourceCandidateService } from './services/source-candidate.service.js';
 
@@ -22,6 +23,7 @@ import { SourceCandidateService } from './services/source-candidate.service.js';
     BoardScreeningService,
     CandidateCardService,
     CandidateCheckOrchestrator,
+    DiscoveryPositionService,
     DiscoveryOrchestrator,
     SourceCandidateService
   ],

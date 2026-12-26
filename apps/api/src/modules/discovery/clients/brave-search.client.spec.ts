@@ -78,7 +78,7 @@ describe('BraveSearchClient (unit)', () => {
         })
       );
 
-      const urls = await subjectUnderTest.search('site:jobs.lever.co Israel "backend"');
+      const urls = await subjectUnderTest.search({ query: 'site:jobs.lever.co Israel "backend"', page: 1 });
 
       expect(urls).toEqual(['https://jobs.lever.co/Contoso/1', 'https://job-boards.greenhouse.io/northwind/jobs/2']);
 
@@ -86,6 +86,7 @@ describe('BraveSearchClient (unit)', () => {
 
       expect((url as URL).searchParams.get('q')).toBe('site:jobs.lever.co Israel "backend"');
       expect((url as URL).searchParams.get('count')).toBe('20');
+      expect((url as URL).searchParams.get('offset')).toBe('1');
       expect(init?.headers).toEqual({ accept: 'application/json', 'x-subscription-token': 'test-key' });
       expect(init?.signal).toBeInstanceOf(AbortSignal);
     });
@@ -93,14 +94,14 @@ describe('BraveSearchClient (unit)', () => {
     it('gives no URLs when the answer has no web results', async () => {
       vi.spyOn(globalThis, 'fetch').mockResolvedValue(answer(200, { query: {} }));
 
-      expect(await subjectUnderTest.search('q')).toEqual([]);
+      expect(await subjectUnderTest.search({ query: 'q', page: 0 })).toEqual([]);
     });
 
     it('throws BRAVE_SEARCH_DISABLED without a key and sends nothing', async () => {
       const fetchSpy = vi.spyOn(globalThis, 'fetch');
       const { moduleFixture: other, client } = await setUp(undefined);
 
-      await expect(client.search('q')).rejects.toThrow('BRAVE_SEARCH_DISABLED');
+      await expect(client.search({ query: 'q', page: 0 })).rejects.toThrow('BRAVE_SEARCH_DISABLED');
       expect(fetchSpy).not.toHaveBeenCalled();
       await other.close();
     });
@@ -108,25 +109,27 @@ describe('BraveSearchClient (unit)', () => {
     it.each([401, 403])('throws BRAVE_SEARCH_UNAUTHORIZED on HTTP %i', async status => {
       vi.spyOn(globalThis, 'fetch').mockResolvedValue(answer(status));
 
-      await expect(subjectUnderTest.search('q')).rejects.toThrow(`BRAVE_SEARCH_UNAUTHORIZED: HTTP ${status}`);
+      await expect(subjectUnderTest.search({ query: 'q', page: 0 })).rejects.toThrow(`BRAVE_SEARCH_UNAUTHORIZED: HTTP ${status}`);
     });
 
     it('throws BRAVE_SEARCH_RATE_LIMITED on HTTP 429', async () => {
       vi.spyOn(globalThis, 'fetch').mockResolvedValue(answer(429));
 
-      await expect(subjectUnderTest.search('q')).rejects.toThrow('BRAVE_SEARCH_RATE_LIMITED');
+      await expect(subjectUnderTest.search({ query: 'q', page: 0 })).rejects.toThrow('BRAVE_SEARCH_RATE_LIMITED');
     });
 
     it('throws BRAVE_SEARCH_FAILED on another HTTP error', async () => {
       vi.spyOn(globalThis, 'fetch').mockResolvedValue(answer(500));
 
-      await expect(subjectUnderTest.search('q')).rejects.toThrow('BRAVE_SEARCH_FAILED: HTTP 500');
+      await expect(subjectUnderTest.search({ query: 'q', page: 0 })).rejects.toThrow('BRAVE_SEARCH_FAILED: HTTP 500');
     });
 
     it('throws BRAVE_SEARCH_FAILED for an answer of another shape', async () => {
       vi.spyOn(globalThis, 'fetch').mockResolvedValue(answer(200, { web: { results: [{ title: 'no url' }] } }));
 
-      await expect(subjectUnderTest.search('q')).rejects.toThrow('BRAVE_SEARCH_FAILED: the answer does not match the schema');
+      await expect(subjectUnderTest.search({ query: 'q', page: 0 })).rejects.toThrow(
+        'BRAVE_SEARCH_FAILED: the answer does not match the schema'
+      );
     });
 
     it('throws BRAVE_SEARCH_FAILED when the request fails, keeping the cause', async () => {
@@ -134,7 +137,7 @@ describe('BraveSearchClient (unit)', () => {
 
       vi.spyOn(globalThis, 'fetch').mockRejectedValue(failure);
 
-      const error = await subjectUnderTest.search('q').catch((caught: unknown) => caught);
+      const error = await subjectUnderTest.search({ query: 'q', page: 0 }).catch((caught: unknown) => caught);
 
       expect((error as Error).message).toBe('BRAVE_SEARCH_FAILED: socket hang up');
       expect((error as Error).cause).toBe(failure);

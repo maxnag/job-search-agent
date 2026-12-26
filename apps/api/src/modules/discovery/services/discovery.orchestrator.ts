@@ -12,6 +12,8 @@ import type { IATSPosition } from '../../ats/interfaces/a-t-s-client.interface.j
 import { OUT_OF_FUNDS_ERROR_CODES } from '../../billing/constants/out-of-funds.constants.js';
 import { isOutOfFundsError, outOfFundsError } from '../../billing/helpers/out-of-funds-error.helper.js';
 import { OutOfFundsService } from '../../billing/services/out-of-funds.service.js';
+import { CrawlErrorCodeEnum } from '../../crawler/enums/crawl-error-code.enum.js';
+import { CrawlError } from '../../crawler/errors/crawl.error.js';
 import type { IProfilePreferencesEntry } from '../../search/interfaces/profile-preferences-entry.interface.js';
 import { SourceRepository } from '../../search/repositories/source.repository.js';
 import { ATSListingService } from '../../search/services/a-t-s-listing.service.js';
@@ -19,17 +21,19 @@ import { ProfilePreferencesService } from '../../search/services/profile-prefere
 import { BraveSearchClient } from '../clients/brave-search.client.js';
 import { DiscoveryStageEnum } from '../enums/discovery-stage.enum.js';
 import { boardErrorCode } from '../helpers/board-error-code.helper.js';
-import { buildDiscoveryQueries } from '../helpers/discovery-query.helper.js';
+import { buildDiscoverySteps, nextSteps } from '../helpers/discovery-query.helper.js';
 import { positionExamples } from '../helpers/position-example.helper.js';
 import { positionHash, preferencesHash } from '../helpers/position-hash.helper.js';
 import { sourceBoardIdentities } from '../helpers/source-board-identities.helper.js';
 import { sourceCandidateBoard } from '../helpers/source-candidate-board.helper.js';
 import type { IDiscoveryProgress } from '../interfaces/discovery-progress.interface.js';
+import type { IDiscoveryStep } from '../interfaces/discovery-step.interface.js';
 import type { IDiscoveredBoard, IDiscoverySummary } from '../interfaces/discovery-summary.interface.js';
 import type { IScreenedBoard } from '../interfaces/screened-board.interface.js';
 import { SourceCandidateRepository } from '../repositories/source-candidate.repository.js';
 import { BoardScreeningService } from './board-screening.service.js';
 import { CandidateCardService } from './candidate-card.service.js';
+import { DiscoveryPositionService } from './discovery-position.service.js';
 
 /**
  * Pause between two web search queries
@@ -103,6 +107,7 @@ export class DiscoveryOrchestrator {
    * @param {ProfilePreferencesService} profilePreferencesService
    * @param {BoardScreeningService} boardScreeningService
    * @param {CandidateCardService} candidateCardService
+   * @param {DiscoveryPositionService} discoveryPositionService
    * @param {SourceCandidateRepository} sourceCandidateRepository
    * @param {SourceRepository} sourceRepository
    * @param {ConfigService<IEnv, true>} configService
@@ -114,6 +119,7 @@ export class DiscoveryOrchestrator {
     private readonly profilePreferencesService: ProfilePreferencesService,
     private readonly boardScreeningService: BoardScreeningService,
     private readonly candidateCardService: CandidateCardService,
+    private readonly discoveryPositionService: DiscoveryPositionService,
     private readonly sourceCandidateRepository: SourceCandidateRepository,
     private readonly sourceRepository: SourceRepository,
     private readonly configService: ConfigService<IEnv, true>,
@@ -130,7 +136,9 @@ export class DiscoveryOrchestrator {
   }
 
   /**
-   * One discovery run; a dry run reads the boards and stores nothing. The boards of each applicant tracking system are
+   * One discovery run: the next `DISCOVER_MAX_QUERIES` searches of the list, from where the last run stopped. The
+   * position moves once the boards found are read, so a run that stops halfway sends its searches again and loses
+   * nothing. A dry run reads the boards and stores nothing. The boards of each applicant tracking system are
    * read one after another, the systems side by side — every site still gets one request at a time. At the end cards
    * of the proposed boards never offered yet are queued, the most matching first, so that at most `DISCOVER_MAX_CARDS`
    * wait for the owner's decision; the rest get theirs from later runs
@@ -148,8 +156,10 @@ export class DiscoveryOrchestrator {
     await this.assertLLMFunded();
 
     const profiles = await this.profilePreferencesService.findAll();
-    const queries = buildDiscoveryQueries(profiles, this.configService.get('DISCOVER_MAX_QUERIES', { infer: true }));
-    const boards = await this.searchBoards(queries, onProgress);
+    const steps = buildDiscoverySteps(profiles);
+    const position = await this.discoveryPositionService.read();
+    const queries = nextSteps(steps, position, this.configService.get('DISCOVER_MAX_QUERIES', { infer: true }));
+    const { boards, answered } = await this.searchBoards(queries, onProgress);
     const fresh = await this.newBoards(boards);
     const counter = { done: 0, total: fresh.length };
     const groups = [...Map.groupBy(fresh, board => board.kind).values()];
@@ -166,6 +176,11 @@ export class DiscoveryOrchestrator {
     const discovered = outcomes.filter(outcome => outcome !== undefined);
     const failed = fresh.length - discovered.length;
     const cards = dryRun ? 0 : await this.candidateCardService.queueCards();
+
+    if (!dryRun && answered > 0) {
+      await this.discoveryPositionService.store((position + queries.length) % steps.length);
+    }
+
     const summary = { queries: queries.length, boards: boards.length, known: boards.length - fresh.length, failed, cards, discovered };
 
     this.logger.log({
@@ -203,24 +218,33 @@ export class DiscoveryOrchestrator {
   }
 
   /**
-   * Distinct boards among the results of every query; a failed query is skipped, unless no later one can succeed
+   * Distinct boards among the results of every search, and how many searches were answered; a failed one is skipped,
+   * unless no later one can succeed
    *
-   * @param {readonly string[]} queries
+   * @param {readonly IDiscoveryStep[]} queries
    * @param {(progress: IDiscoveryProgress) => void} [onProgress]
    *
    * @throws {Error} `BRAVE_SEARCH_DISABLED`, `BRAVE_SEARCH_OUT_OF_FUNDS`, `BRAVE_SEARCH_UNAUTHORIZED` or `BRAVE_SEARCH_RATE_LIMITED`
    *
-   * @returns {Promise<IATSBoard[]>}
+   * @returns {Promise<{ boards: IATSBoard[]; answered: number }>}
    */
-  private async searchBoards(queries: readonly string[], onProgress?: (progress: IDiscoveryProgress) => void): Promise<IATSBoard[]> {
+  private async searchBoards(
+    queries: readonly IDiscoveryStep[],
+    onProgress?: (progress: IDiscoveryProgress) => void
+  ): Promise<{ boards: IATSBoard[]; answered: number }> {
     const boards = new Map<string, IATSBoard>();
+    let answered = 0;
 
     for (const [index, query] of queries.entries()) {
       if (index > 0) {
         await sleep(QUERY_PAUSE_MS);
       }
 
-      for (const board of await this.searchQuery(query)) {
+      const found = await this.searchQuery(query);
+
+      answered += found ? 1 : 0;
+
+      for (const board of found ?? []) {
         if (!boards.has(boardIdentity(board))) {
           boards.set(boardIdentity(board), board);
         }
@@ -229,19 +253,19 @@ export class DiscoveryOrchestrator {
       onProgress?.({ stage: DiscoveryStageEnum.QUERY, done: index + 1, total: queries.length });
     }
 
-    return [...boards.values()];
+    return { boards: [...boards.values()], answered };
   }
 
   /**
-   * Boards among the results of one query
+   * Boards among the results of one search; undefined when it failed
    *
-   * @param {string} query
+   * @param {IDiscoveryStep} query
    *
    * @throws {Error} `BRAVE_SEARCH_DISABLED`, `BRAVE_SEARCH_OUT_OF_FUNDS`, `BRAVE_SEARCH_UNAUTHORIZED` or `BRAVE_SEARCH_RATE_LIMITED`
    *
-   * @returns {Promise<IATSBoard[]>}
+   * @returns {Promise<IATSBoard[] | undefined>}
    */
-  private async searchQuery(query: string): Promise<IATSBoard[]> {
+  private async searchQuery(query: IDiscoveryStep): Promise<IATSBoard[] | undefined> {
     try {
       return (await this.braveSearchClient.search(query)).map(url => parseATSBoard(url)).filter(board => board !== undefined);
     } catch (error) {
@@ -253,7 +277,7 @@ export class DiscoveryOrchestrator {
 
       this.logger.warn({ message: 'Search query failed', reason: message });
 
-      return [];
+      return undefined;
     }
   }
 
@@ -312,7 +336,8 @@ export class DiscoveryOrchestrator {
 
   /**
    * Read the boards of one applicant tracking system one after another; a board not read is `undefined` and
-   * stored as `unread` for the daily check, a refusal of a paid API for money stops the group
+   * stored as `unread` for the daily check, and so are the rest once the system refuses the crawler. A refusal of a paid
+   * API for money stops the group
    *
    * @param {readonly IATSBoard[]} group
    * @param {IBoardCheck} check
@@ -324,7 +349,7 @@ export class DiscoveryOrchestrator {
   private async checkGroup(group: readonly IATSBoard[], check: IBoardCheck): Promise<(IDiscoveredBoard | undefined)[]> {
     const outcomes: (IDiscoveredBoard | undefined)[] = [];
 
-    for (const board of group) {
+    for (const [index, board] of group.entries()) {
       try {
         outcomes.push(await this.checkBoard(board, check));
       } catch (error) {
@@ -338,6 +363,12 @@ export class DiscoveryOrchestrator {
         if (!check.dryRun) {
           await this.sourceCandidateRepository.createUnread(board, boardErrorCode(error));
         }
+
+        if (error instanceof CrawlError && error.code === CrawlErrorCodeEnum.SOURCE_BLOCKED) {
+          await this.leaveForDailyCheck(group.slice(index + 1), check);
+
+          return outcomes;
+        }
       }
 
       check.counter.done++;
@@ -350,6 +381,22 @@ export class DiscoveryOrchestrator {
     }
 
     return outcomes;
+  }
+
+  /**
+   * Store the boards left when their system refused the crawler — the daily check reads them
+   *
+   * @param {readonly IATSBoard[]} boards
+   * @param {IBoardCheck} check
+   *
+   * @returns {Promise<void>}
+   */
+  private async leaveForDailyCheck(boards: readonly IATSBoard[], check: IBoardCheck): Promise<void> {
+    this.logger.warn({ message: 'Discovery stopped by the system', kind: boards[0]?.kind, skipped: boards.length });
+
+    for (const board of check.dryRun ? [] : boards) {
+      await this.sourceCandidateRepository.createUnread(board, CrawlErrorCodeEnum.SOURCE_BLOCKED);
+    }
   }
 
   /**

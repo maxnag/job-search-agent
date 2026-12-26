@@ -549,6 +549,18 @@ hides the rest behind a button, and its filter does not change the address, so t
 - **Its application form is not filled in:** the page of the position is opened as is (ADR-028)
 - Rejected: the internal API the page itself calls — not documented, and its country filter is done by our code
 
+**Amendment (2026-12-26) — the discovery goes through its searches in turn:** every run sent the same queries and read
+the same first 20 results, so about nine boards of ten were known already, and the free requests of the month ran out.
+- **Workable boards are searched for** (`site:apply.workable.com`), which replaces the point above: nearly every board a
+  trial search returned was new, against none to two per query on the other systems
+- **The searches are one list** — system × country × role, pages 1 and 2 — and a run sends the next
+  `DISCOVER_MAX_QUERIES` of it. The place is a field in Redis; it moves once the boards found are read, so a run that
+  stops halfway repeats its searches and loses nothing. One failed search waits for the next round
+- **A system that refuses the crawler** is left alone for the rest of the run; its boards are stored as `unread` and read
+  by the daily check (ADR-045)
+- Rejected after a trial: searching only fresh pages (`freshness`) — nearly empty, and the date of the search engine is
+  days later than that of the posting; reading deeper — page 5 repeats page 2, page 10 is empty
+
 ## ADR-022: Job-alert e-mails over IMAP, the kind told from the headers
 
 **Status:** Accepted
