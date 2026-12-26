@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.57.0](https://github.com/maxnag/job-search-agent/compare/v0.56.0...v0.57.0) (2026-12-26)
+
+
+### Features
+
+* **discovery:** go through the web searches in turn and search Workable ([#220](https://github.com/maxnag/job-search-agent/issues/220)) ([0e311ae](https://github.com/maxnag/job-search-agent/commit/0e311aeb2aeae36890d9051616a364bc0b5ab3b7))
+
 ## [0.56.0](https://github.com/maxnag/job-search-agent/compare/v0.55.0...v0.56.0) (2026-12-26)
 
 
