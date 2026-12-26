@@ -217,7 +217,7 @@ Secrets live in `.env` (gitignored); every key is listed in `.env.example`. The 
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | the owner's bot (`<bot id>:<secret>` from @BotFather) and the chat of the cards; both or neither — without them nothing is sent |
 | `NOTIFY_SWEEP_MS` | how often cards not sent yet are picked up — whole minutes dividing an hour, in milliseconds |
 | `BRAVE_SEARCH_API_KEY` | key of the Brave Search API for the discovery; empty — no discovery, the API runs without it |
-| `DISCOVER_MAX_QUERIES`, `DISCOVER_CRON` | most web search queries of one discovery run; its schedule (cron, server time) |
+| `DISCOVER_MAX_QUERIES`, `DISCOVER_CRON` | how many searches of the list one discovery run sends, the next run going on from there; its schedule (cron, server time). Brave gives 1000 free requests a month |
 | `CANDIDATE_CHECK_CRON` | schedule of the check of the known boards with no fitting position or not read (cron, server time); needs no Brave key |
 | `DISCOVER_BOARD_TIMEOUT_MS` | limit of reading one board during the discovery and the check |
 | `DISCOVER_MAX_CARDS` | most board cards waiting for the owner's decision at once; the rest come from later runs |

@@ -155,13 +155,10 @@ describe('atsAddresses', () => {
   it.each([
     [ATSKindEnum.GREENHOUSE, 'greenhouse.io'],
     [ATSKindEnum.LEVER, 'lever.co'],
-    [ATSKindEnum.COMEET, 'comeet.com/jobs']
+    [ATSKindEnum.COMEET, 'comeet.com/jobs'],
+    [ATSKindEnum.WORKABLE, 'apply.workable.com']
   ])('narrows the web search for %s to the site of every region', (kind, site) => {
     expect(atsAddresses(kind).searchSite).toBe(site);
-  });
-
-  it('has no site to search for Workable — the discovery does not look for its boards', () => {
-    expect(atsAddresses(ATSKindEnum.WORKABLE).searchSite).toBeUndefined();
   });
 
   it('refuses a system with no addresses', () => {

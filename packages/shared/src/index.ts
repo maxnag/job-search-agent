@@ -18,6 +18,7 @@ export * from './dashboard/dashboard-bucket.enum.js';
 export * from './dashboard/dashboard-funnel-node.enum.js';
 export * from './dashboard/dashboard.constants.js';
 export * from './dashboard/dashboard.interface.js';
+export * from './discovery/discovery.constants.js';
 export * from './lists/list-page.constants.js';
 export * from './llm/l-l-m-call-outcome.enum.js';
 export * from './llm/l-l-m-provider.enum.js';

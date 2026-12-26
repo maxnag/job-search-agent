@@ -2,6 +2,7 @@ import { RoleFamilyEnum, WorkModeEnum } from '@job-agent/shared';
 
 import { ATS_ADDRESSES } from '../../ats/helpers/a-t-s-board.helper.js';
 import type { IProfilePreferencesEntry } from '../../search/interfaces/profile-preferences-entry.interface.js';
+import type { IDiscoveryStep } from '../interfaces/discovery-step.interface.js';
 
 /**
  * Pages of the boards a query searches, one per applicant tracking system the discovery searches
@@ -9,6 +10,13 @@ import type { IProfilePreferencesEntry } from '../../search/interfaces/profile-p
  * @type {readonly string[]}
  */
 export const ATS_BOARD_SITES: readonly string[] = ATS_ADDRESSES.flatMap(addresses => addresses.searchSite ?? []);
+
+/**
+ * Pages of results read per query: the later ones mostly repeat the boards of the first two
+ *
+ * @type {number}
+ */
+const PAGES_PER_QUERY = 2;
 
 /**
  * Words a board title of a role family is found by; null for the families a search would not find well
@@ -58,31 +66,39 @@ interface IQueryPlace {
 }
 
 /**
- * Web search queries that find boards with positions the profiles want: every board site × every country of the
- * profiles (`remote` added where only remote work is wanted) × every searched role family, at most `maxQueries`
+ * Web searches that find boards with positions the profiles want: every board site × every country of the profiles
+ * (`remote` added where only remote work is wanted) × every searched role family, the first pages of all before the
+ * second ones. The sites and the countries alternate, so a run that takes a part of the list reaches each of them
  *
  * @param {readonly IProfilePreferencesEntry[]} profiles
- * @param {number} maxQueries
  *
- * @returns {string[]}
+ * @returns {IDiscoveryStep[]}
  */
-export function buildDiscoveryQueries(profiles: readonly IProfilePreferencesEntry[], maxQueries: number): string[] {
+export function buildDiscoverySteps(profiles: readonly IProfilePreferencesEntry[]): IDiscoveryStep[] {
   const roles = [...new Set(profiles.flatMap(profile => profile.preferences.role_families))]
     .map(family => ROLE_WORDS[family])
     .filter(words => words !== null);
-  const queries: string[] = [];
+  const places = queryPlaces(profiles);
+  const queries = roles.flatMap(role =>
+    places.flatMap(place => ATS_BOARD_SITES.map(site => `site:${site} ${place.country}${place.remoteOnly ? ' remote' : ''} "${role}"`))
+  );
 
-  for (const place of queryPlaces(profiles)) {
-    for (const role of roles) {
-      for (const site of ATS_BOARD_SITES) {
-        const remote = place.remoteOnly ? ' remote' : '';
+  return Array.from({ length: PAGES_PER_QUERY }, (_value, page) => queries.map(query => ({ query, page }))).flat();
+}
 
-        queries.push(`site:${site} ${place.country}${remote} "${role}"`);
-      }
-    }
-  }
+/**
+ * The next `count` steps from a position, going round the end of the list; never a step twice
+ *
+ * @param {readonly IDiscoveryStep[]} steps
+ * @param {number} position
+ * @param {number} count
+ *
+ * @returns {IDiscoveryStep[]}
+ */
+export function nextSteps(steps: readonly IDiscoveryStep[], position: number, count: number): IDiscoveryStep[] {
+  const start = steps.length > 0 ? position % steps.length : 0;
 
-  return queries.slice(0, maxQueries);
+  return [...steps.slice(start), ...steps.slice(0, start)].slice(0, count);
 }
 
 /**

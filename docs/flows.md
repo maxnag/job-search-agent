@@ -72,12 +72,12 @@ position, or not read, is checked again every day without the web search (ADR-04
 ```mermaid
 flowchart TD
   start(["discover-sources<br/>(DISCOVER_CRON or sources:discover)"]) --> profiles["Profiles: places, work modes, role families"]
-  profiles --> queries["Queries: site:‹domain of the system› ‹country› ‹role›<br/>discovery-query.helper.ts · ATS_BOARD_SITES<br/>at most DISCOVER_MAX_QUERIES"]
+  profiles --> queries["Queries: site:‹domain of the system› ‹country› ‹role›, pages 1 and 2<br/>discovery-query.helper.ts · ATS_BOARD_SITES<br/>the next DISCOVER_MAX_QUERIES from where the last run stopped"]
   queries --> brave["Brave Search API<br/>(BRAVE_SEARCH_API_KEY)"]
   brave --> parse["Each result URL → its board<br/>parseATSBoard · *_ADDRESSES of each client"]
   parse --> known{"Already a source<br/>or a candidate?"}
   known -->|yes| skip(["skipped"])
-  known -->|no| read["Read the board through its API<br/>(Greenhouse · Lever · Comeet client,<br/>DISCOVER_BOARD_TIMEOUT_MS)"]
+  known -->|no| read["Read the board through its API<br/>(Greenhouse · Lever · Comeet · Workable client,<br/>DISCOVER_BOARD_TIMEOUT_MS)"]
   read --> place["Code: company, country and work mode<br/>(positionPlaces · listingSkipReason)"]
   place --> role["LLM step listing: role and level of the titles left<br/>code decides — role and level rules"]
   role -->|"LLM failed"| placeOnly["counted by place only (warn)"]

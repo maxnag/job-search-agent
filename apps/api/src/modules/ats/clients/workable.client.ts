@@ -46,14 +46,14 @@ const RESERVED_SEGMENTS: ReadonlySet<string> = new Set([JOB_SEGMENT, 'api']);
 
 /**
  * Where Workable is on the web: a board `apply.workable.com/<board>`, a position `/<board>/j/<shortcode>`. The short
- * link of a position, `/j/<shortcode>`, names no board. The discovery does not search for its boards, and no filler
- * knows its forms
+ * link of a position, `/j/<shortcode>`, names no board. No filler knows its forms
  *
  * @type {IATSAddresses}
  */
 export const WORKABLE_ADDRESSES: IATSAddresses = {
   kind: ATSKindEnum.WORKABLE,
   hosts: new Map([[BOARDS_HOST, ATSRegionEnum.MAIN]]),
+  searchSite: BOARDS_HOST,
   parseBoard: (_url, segments) =>
     isBoardName(segments[0]) && !RESERVED_SEGMENTS.has(segments[0]) ? { kind: ATSKindEnum.WORKABLE, board: segments[0] } : undefined,
   postingId: (_url, segments) => (segments[1] === JOB_SEGMENT ? segments[2] : undefined),
